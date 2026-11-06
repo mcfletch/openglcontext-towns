@@ -106,7 +106,8 @@ def cloth_mesh(sheet: Any, cache: MaterialCache) -> PBRMesh:
 def cloth_nodes(sheets: Sequence[Any], cache: MaterialCache) -> list[SceneNode]:
     """Each sheet as a glTF node tagged ``cloth``, which the engine loads back as a soft body pinned where the sheet is tied."""
     return [SceneNode(mesh=cloth_mesh(sheet, cache), name='cloth',
-                      hook={'kind': 'cloth', 'pinned': [int(i) for i in sheet.pinned], 'mass': float(sheet.mass)}) for sheet in sheets]
+                      hook={'kind': 'cloth', 'pinned': [int(i) for i in sheet.pinned], 'mass': float(sheet.mass), 'bendCompliance': 0.03,
+                      'wind': [float(v) for v in sheet.wind]}) for sheet in sheets]
 
 
 def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache) -> list[Any]:
@@ -117,7 +118,7 @@ def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache) -> list[Any]:
     for sheet in sheets:
         mesh = cloth_mesh(sheet, cache)
         nodes.append(Cloth(children=[Shape(geometry=mesh, appearance=mesh.appearance)], pinned=[int(i) for i in sheet.pinned],
-                           mass=float(sheet.mass)))
+                           mass=float(sheet.mass), bendCompliance=0.03, wind=tuple(float(v) for v in sheet.wind)))
     return nodes
 
 

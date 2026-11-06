@@ -46,3 +46,14 @@ def test_region_hands_back_the_cloth_it_made(library) -> None:
     cloths: list = []
     TownGeometry(town, library).region((-30.0, -30.0, 30.0, 30.0), (0.0, 0.0), Levels(60.0, 80.0), ground=False, props=False, cloths=cloths)
     assert len(cloths) > 10
+
+
+def test_awning_is_cut_longer_than_the_span_between_its_ties() -> None:
+    """Slack: the front edge's length along the cloth exceeds the straight line between its two pinned corners."""
+    sheet = awning_sheet('awning_red', (0, 3, 0), (3, 3, 0), (0, 2.4, 2), (3, 2.4, 2))
+    p = sheet.positions
+    columns = len([i for i in sheet.pinned if p[i, 2] < 1e-6]) - 1
+    front = p[-(columns + 1):]
+    along = float(np.sum(np.linalg.norm(np.diff(front, axis=0), axis=1)))
+    assert along > 3.0 * 1.02
+    assert sheet.wind != (0.0, 0.0, 0.0)

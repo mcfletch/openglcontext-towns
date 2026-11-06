@@ -78,7 +78,7 @@ def awning(frame: Frame, *, x0: float, x1: float, y: float, z: float, drop: floa
     """A sloping cloth awning, from ``y`` on the wall at ``z`` outward and down."""
     # cloth for the engine to drape: tied along the wall, held out at the front corners by the iron rail below
     frame.mesh.cloths.append(awning_sheet(material, frame.point((x0, y, z)), frame.point((x1, y, z)), frame.point((x0, y - drop, z + reach)),
-                                          frame.point((x1, y - drop, z + reach)), sag=0.05, seed=x0 * 1.3 + z))
+                                          frame.point((x1, y - drop, z + reach)), seed=x0 * 1.3 + z))
     frame.mesh.cloths.append(hanging_sheet(material, frame.point((x0, y - drop, z + reach)), frame.point((x1, y - drop, z + reach)), 0.18,
                                            sag=0.015, seed=x0))
     for x in (x0, x1):

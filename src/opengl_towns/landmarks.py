@@ -60,7 +60,7 @@ def market_stall(frame: Frame, x: float, y: float, z: float, yaw: float, stream:
     # the engine drapes it: a sheet tied along the back rail and to the front posts, sagging between them, and a valance below
     frame.mesh.cloths.append(awning_sheet(awning, P(-width / 2 - 0.05, hb + 0.04, back - 0.05), P(width / 2 + 0.05, hb + 0.04, back - 0.05),
                                           P(-width / 2 - 0.05, hf + 0.04, front + 0.2), P(width / 2 + 0.05, hf + 0.04, front + 0.2),
-                                          sag=0.1, seed=x * 0.7 + z))
+                                          seed=x * 0.7 + z))
     frame.mesh.cloths.append(hanging_sheet(awning, P(-width / 2 - 0.05, hf + 0.04, front + 0.2), P(width / 2 + 0.05, hf + 0.04, front + 0.2),
                                            0.3, sag=0.025, seed=z))
     # the counter: a plank on two trestles with a lower shelf

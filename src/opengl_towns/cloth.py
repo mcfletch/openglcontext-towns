@@ -24,7 +24,8 @@ class ClothSheet:
     indices: np.ndarray
     pinned: list[int]
     mass: float = 0.4
-    wind: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    #: A steady push, in newtons, shared among the vertices: enough to make hung cloth stir.
+    wind: tuple[float, float, float] = (0.05, 0.0, 0.03)
     extras: dict[str, float] = field(default_factory=dict)
 
     @property
@@ -53,19 +54,24 @@ def _bilinear(c00: np.ndarray, c10: np.ndarray, c11: np.ndarray, c01: np.ndarray
 
 
 def awning_sheet(material: str, wall_left: np.ndarray, wall_right: np.ndarray, front_left: np.ndarray, front_right: np.ndarray, *,
-                 sag: float = 0.12, ripple: float = 0.025, seed: float = 0.0, scale: float = 0.7, mass: float = 0.5) -> ClothSheet:
+                 sag: float | None = None, ripple: float = 0.04, seed: float = 0.0, scale: float = 0.7, mass: float = 0.5) -> ClothSheet:
     """A cloth roof tied along a wall or back rail (``wall_*``) and by its two front corners (``front_*``).
 
-    The free front edge sags between the corners by ``sag`` metres, and a ripple a few centimetres deep runs across it.
+    The free front edge sags between the corners by ``sag`` metres (a tenth of the width by default) and a ripple a few
+    centimetres deep runs across it. The cloth is cut longer than the distance between its ties by what that sag and ripple
+    use up, so the simulation has slack to hang, give and flutter with; a sheet cut to the span would be as taut as a drum.
     """
     wl, wr, fl, fr = (np.asarray(p, dtype='f8') for p in (wall_left, wall_right, front_left, front_right))
     width = float(np.linalg.norm(wr - wl))
     reach = float(np.linalg.norm((fl + fr) / 2 - (wl + wr) / 2))
+    sag = min(0.45, 0.1 * width) if sag is None else sag
     columns, rows = max(4, int(width / 0.35)), max(3, int(reach / 0.35))
     u, v = np.meshgrid(np.linspace(0.0, 1.0, columns + 1), np.linspace(0.0, 1.0, rows + 1))
     points = _bilinear(wl, wr, fr, fl, u, v)
     points[..., 1] -= sag * np.sin(math.pi * u) * v ** 2
     points[..., 1] += ripple * np.sin(u * math.pi * (3 + int(width)) + seed) * v
+    # the cloth bellies out and down between the ties along the whole sheet, not only at its free edge
+    points[..., 1] -= 0.4 * sag * np.sin(math.pi * u) * np.sin(math.pi * v)
     positions = points.reshape(-1, 3).astype('f4')
     uvs = np.stack([u.ravel() * width / scale, v.ravel() * reach / scale], axis=1).astype('f4')
     corner = rows * (columns + 1)
