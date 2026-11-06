@@ -17,7 +17,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.meshbuilder import unit_vector
 from opengl_towns.rng import Stream
 
-__all__ = ['WallFrame', 'Opening', 'wall_panel', 'beam', 'prism', 'window', 'door', 'gable_roof',
+__all__ = ['surround', 'WallFrame', 'Opening', 'wall_panel', 'beam', 'prism', 'window', 'door', 'gable_roof',
            'chimney', 'timber_frame', 'jetty_underside', 'gable_infill', 'dormer', 'EYE']
 
 EYE = np.eye(3)
@@ -701,3 +701,13 @@ def arched_doorway(frame: Frame, wall: WallFrame, o: Opening, *, stone: str, ris
     for s in (o.s0 - 0.22, o.s1):
         frame.box(stone, wall.at(s, 0.0, -0.02), np.stack([wall.right, wall.up, wall.normal]),
                   (0.22, o.t1, 0.12))
+
+
+def surround(frame: Frame, wall: WallFrame, o: Opening, material: str, *, width: float = 0.15, depth: float = 0.06) -> None:
+    """A dressed frame round an opening in a flat wall: jambs, a lintel wider than the opening, and a sill."""
+    axes = np.stack([wall.right, wall.up, wall.normal])
+    w = width
+    frame.box(material, wall.at(o.s0 - w, o.t0 - 0.06, 0.0), axes, (w, o.t1 - o.t0 + 0.06 + w, depth))
+    frame.box(material, wall.at(o.s1, o.t0 - 0.06, 0.0), axes, (w, o.t1 - o.t0 + 0.06 + w, depth))
+    frame.box(material, wall.at(o.s0 - w - 0.05, o.t1, 0.0), axes, (o.s1 - o.s0 + 2 * w + 0.1, w * 1.1, depth + 0.03))
+    frame.box(material, wall.at(o.s0 - w - 0.04, o.t0 - 0.12, 0.0), axes, (o.s1 - o.s0 + 2 * w + 0.08, 0.07, depth + 0.07))

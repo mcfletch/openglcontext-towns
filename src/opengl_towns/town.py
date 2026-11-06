@@ -58,6 +58,12 @@ class Town:
         out: list[Plot] = []
         for block in self.blocks:
             out.extend(plots_for_block(block, self.fields, self.seed))
+        centres = np.array([p.centre for p in out]) if out else np.zeros((0, 2))
+        if len(centres):
+            from opengl_towns.terrain import slope
+            wet = self.terrain.water(centres[:, 0], centres[:, 1])
+            steep = slope(self.terrain, centres[:, 0], centres[:, 1], step=3.0) > 0.45
+            out = [p for p, bad in zip(out, wet | steep) if not bad]
         reserved = self.reserved_polygons()
         if reserved:
             from opengl_towns.geometry import clip_convex, area

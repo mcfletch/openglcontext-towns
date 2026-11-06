@@ -58,11 +58,16 @@ VARIANTS: dict[str, tuple[str, tuple[float, float, float], float, float, float]]
     'thatch_gold': ('reed_roof_04', (1.0, 0.92, 0.78), 0.42, 0.95, 0.9),
     'thatch_grey': ('reed_roof_03', (0.95, 0.92, 0.86), 0.38, 0.85, 0.7),
     'oak_dark': ('old_planks_02', (0.62, 0.50, 0.40), 0.12, 0.55, 0.7),
+    'oak_red': ('old_planks_02', (0.78, 0.22, 0.15), 0.14, 0.58, 1.2),
     'oak_mid': ('old_planks_02', (0.85, 0.68, 0.50), 0.18, 0.70, 0.8),
     'oak_weathered': ('brown_planks_03', (0.9, 0.82, 0.72), 0.22, 0.70, 0.5),
     'door_oak': ('wooden_gate', (1.0, 0.9, 0.8), 0.15, 0.75, 0.9),
     'shutter_green': ('worn_shutter', (0.40, 0.65, 0.45), 0.25, 0.80, 1.4),
     'shutter_blue': ('worn_shutter', (0.35, 0.50, 0.75), 0.25, 0.80, 1.4),
+    'shutter_brown': ('worn_shutter', (0.55, 0.38, 0.24), 0.2, 0.62, 0.9),
+    'shutter_white': ('worn_shutter', (0.95, 0.94, 0.88), 0.5, 0.92, 0.2),
+    'stone_granite': ('stone_wall', (0.82, 0.84, 0.86), 0.22, 0.68, 0.2),
+    'stone_rubble': ('rustic_stone_wall', (1.0, 0.93, 0.82), 0.28, 0.80, 0.6),
     'shutter_red': ('worn_shutter', (0.75, 0.30, 0.25), 0.25, 0.80, 1.4),
     'stone_warm': ('old_stone_wall', (1.0, 0.92, 0.80), 0.30, 0.90, 0.7),
     'stone_grey': ('stone_wall', (0.92, 0.94, 0.98), 0.30, 0.88, 0.3),
@@ -74,8 +79,8 @@ VARIANTS: dict[str, tuple[str, tuple[float, float, float], float, float, float]]
     'grass_dry': ('grass_path_2', (0.95, 0.9, 0.65), 0.25, 0.65, 0.9),
     'mud_leaves': ('brown_mud_leaves_01', (0.95, 0.85, 0.75), 0.10, 0.45, 0.8),
     'dirt_dark': ('brown_mud', (0.95, 0.85, 0.75), 0.10, 0.40, 0.7),
-    'cobble_warm': ('cobblestone_floor_01', (1.0, 0.93, 0.82), 0.14, 0.52, 0.8),
-    'cobble_grey': ('cobblestone_floor_08', (0.96, 0.96, 1.0), 0.14, 0.50, 0.6),
+    'cobble_warm': ('cobblestone_floor_01', (1.0, 0.95, 0.86), 0.28, 0.66, 0.7),
+    'cobble_grey': ('cobblestone_floor_08', (0.96, 0.96, 1.0), 0.30, 0.68, 0.5),
 }
 
 

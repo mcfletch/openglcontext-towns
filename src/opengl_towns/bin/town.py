@@ -26,10 +26,10 @@ from opengl_towns.views import View
 __all__ = ['main', 'sample_plan', 'views_for']
 
 
-def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300) -> TownPlan:
+def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: str = 'english') -> TownPlan:
     """A market town: a square at the middle and a parish church off to one side."""
     church_at = (radius * 0.30, -radius * 0.24)
-    return (TownPlan(world=World(seed=seed, radius=radius, year=year))
+    return (TownPlan(world=World(seed=seed, radius=radius, year=year, style=style))
             .with_feature(Feature('market', 'market', (0.0, 0.0), size=(40.0, 30.0), name='Market'))
             .with_feature(Feature('church', 'church', church_at, size=(14.0, 34.0), angle=1.57, name='St Mary')))
 
@@ -83,7 +83,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--seed', type=int, default=4)
         p.add_argument('--radius', type=float, default=230.0, help='the town wall radius in metres')
         p.add_argument('--year', type=int, default=1300)
+        p.add_argument('--style', choices=('english', 'german', 'breton', 'italian'), default='english',
+                       help='the local architecture: timber and thatch, plaster and tile, granite and slate, or rubble and terracotta')
         p.add_argument('--relief', type=float, default=8.0, help='how hilly the ground is, metres')
+        p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
     export = sub.choices['export']
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
@@ -91,8 +94,9 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--mid', type=float, default=95.0, help='and nearer than this at reduced detail; the rest as massing')
     export.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
-    plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year)
-    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief))
+    plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style)
+    river = np.array([[-420.0, 150.0], [-200.0, 105.0], [-40.0, 120.0], [120.0, 80.0], [300.0, 110.0], [450.0, 60.0]]) if args.river else None
+    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=20.0))
     started = time.time()
     if args.command == 'save':
         args.out.write_text(plan.to_json())

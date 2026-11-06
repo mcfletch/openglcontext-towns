@@ -24,6 +24,7 @@ from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
+from opengl_towns.waterworks import boat, bridge, wharf
 
 __all__ = ['TownGeometry', 'Levels']
 
@@ -132,6 +133,8 @@ class TownGeometry:
             for k in range(len(dense) - 1):
                 if not (x0 - pad <= dense[k, 0] <= x1 + pad and z0 - pad <= dense[k, 1] <= z1 + pad):
                     continue
+                if self.terrain.water(np.array([dense[k, 0]]), np.array([dense[k, 1]]))[0]:
+                    continue
                 hl = self.height(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0]]),
                                  np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1]])) + 0.012
                 mesh.quad(material, np.array([right[k, 0], hl[2], right[k, 1]]), np.array([left[k, 0], hl[0], left[k, 1]]),
@@ -139,6 +142,79 @@ class TownGeometry:
                           cell=40.0, u_axis=np.array([direction[k, 1], 0.0, -direction[k, 0]]),
                           v_up=np.array([direction[k, 0], 0.0, direction[k, 1]]))
         mesh.color = saved
+
+    # -- water -----------------------------------------------------------------------------
+
+    @property
+    def water_level(self) -> float:
+        level = getattr(self.terrain, 'water_level', None)
+        return -0.4 if level is None else float(level)
+
+    def water(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 6.0) -> None:
+        """The surface of every river or lake in ``bounds``, as cells at the water level."""
+        x0, z0, x1, z1 = bounds
+        xs = np.arange(math.floor(x0 / cell) * cell, x1 + cell, cell)
+        zs = np.arange(math.floor(z0 / cell) * cell, z1 + cell, cell)
+        gx, gz = np.meshgrid(xs[:-1] + cell / 2, zs[:-1] + cell / 2)
+        wet = self.terrain.water(gx, gz)
+        y = self.water_level
+        for j, i in zip(*np.nonzero(wet)):
+            x, z = xs[i], zs[j]
+            mesh.quad('water', (x, y, z + cell), (x + cell, y, z + cell), (x + cell, y, z), (x, y, z), cell=40.0)
+
+    def bridges(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
+        x0, z0, x1, z1 = bounds
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, Weathering(Stream(self.seed, 'bridge'), age=0.7, height=6.0, size=(20, 6)))
+        with frame.active():
+            for k, (a, b, width) in enumerate(self.town.streets.bridges):
+                mid = (a + b) / 2
+                if not (x0 <= mid[0] <= x1 and z0 <= mid[1] <= z1):
+                    continue
+                deck = max(float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))) + 0.35
+                bridge(frame, a, b, deck, deck, width + 1.2, self.water_level, Stream(self.seed, 'bridge', k))
+
+    def waterfront(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
+        """Wharves with cranes, stacked goods and moored boats where the bank is inside the wall."""
+        x0, z0, x1, z1 = bounds
+        boundary = self.town.streets.boundary
+        step = 6.0
+        xs = np.arange(x0, x1, step)
+        zs = np.arange(z0, z1, step)
+        gx, gz = np.meshgrid(xs, zs)
+        wet = self.terrain.water(gx, gz)
+        edge = np.zeros_like(wet)
+        edge[:, :-1] |= wet[:, :-1] & ~wet[:, 1:]
+        edge[:, 1:] |= wet[:, 1:] & ~wet[:, :-1]
+        edge[:-1, :] |= wet[:-1, :] & ~wet[1:, :]
+        edge[1:, :] |= wet[1:, :] & ~wet[:-1, :]
+        candidates = []
+        for j, i in zip(*np.nonzero(edge)):
+            p = np.array([gx[j, i], gz[j, i]])
+            if not points_in_polygon(p[None, :], boundary)[0]:
+                continue
+            candidates.append((Stream(self.seed, 'quay', int(p[0]), int(p[1])).uniform(), p))
+        candidates.sort(key=lambda c: c[0])
+        chosen: list[np.ndarray] = []
+        for _, p in candidates:
+            if all(np.linalg.norm(p - q) > 30.0 for q in chosen):
+                chosen.append(p)
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, Weathering(Stream(self.seed, 'quays'), age=0.8, height=4.0, size=(20, 4)), detail=min(detail, 1))
+        level = self.water_level
+        with frame.active():
+            for k, p in enumerate(chosen):
+                dx = float(self.height(p[0] + 3, p[1]) - self.height(p[0] - 3, p[1]))
+                dz = float(self.height(p[0], p[1] + 3) - self.height(p[0], p[1] - 3))
+                out = -np.array([dx, dz])
+                n = float(np.linalg.norm(out))
+                if n < 1e-6:
+                    continue
+                out /= n
+                s = Stream(self.seed, 'wharf', k)
+                wharf(frame, p, out, level + 0.9, level, s, length=16.0, crane_at=0.5 if s.chance(0.6) else None)
+                along = np.array([-out[1], out[0]])
+                q = p + out * 7.5 + along * s.uniform(-4, 4)
+                boat(frame, float(q[0]), level - 0.1, float(q[1]), math.atan2(along[0], along[1]) + math.pi / 2, s.child('boat'),
+                     length=s.uniform(5.0, 8.0))
 
     # -- landmarks -----------------------------------------------------------------
 
@@ -243,6 +319,9 @@ class TownGeometry:
         for builder, detail in ((near, 0), (mid, 1), (far, 2)):
             self.landmarks(builder, bounds, detail) if _inside(self.town, bounds, focus, levels, detail) else None
         self.wall(mid, bounds, 1)
+        self.water(far, bounds)
+        self.bridges(mid, bounds)
+        self.waterfront(mid, bounds, 1)
         if ground:
             self.ground(far, bounds)
             self.ways(far, bounds)

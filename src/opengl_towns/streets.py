@@ -34,6 +34,8 @@ class StreetNetwork:
     gates: list[np.ndarray] = field(default_factory=list)
     core: np.ndarray = field(default_factory=lambda: np.zeros(2))
     grid: CostGrid | None = None
+    #: Spans where a way crosses water: (start, end, width of the way), in x, z.
+    bridges: list[tuple[np.ndarray, np.ndarray, float]] = field(default_factory=list)
 
     def polylines(self) -> list[tuple[np.ndarray, str]]:
         return [(pts, kind) for _id, kind, pts in self.lines]
@@ -238,7 +240,29 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
         if route is not None and polyline_length(route) < 1.9 * d[j] + 20.0:
             add('street', route)
             adjacency = _adjacency(net)
+    net.bridges = _find_bridges(net, terrain)
     return net
+
+
+def _find_bridges(net: StreetNetwork, terrain: Terrain) -> list[tuple[np.ndarray, np.ndarray, float]]:
+    """The stretches of each way that cross water, extended onto the banks."""
+    widths = {'main': 7.4, 'street': 5.0, 'lane': 2.8}
+    found: list[tuple[np.ndarray, np.ndarray, float]] = []
+    for _i, kind, pts in net.lines:
+        dense = resample_polyline(pts, 2.0)
+        wet = terrain.water(dense[:, 0], dense[:, 1])
+        k = 0
+        while k < len(dense):
+            if not wet[k]:
+                k += 1
+                continue
+            j = k
+            while j + 1 < len(dense) and wet[j + 1]:
+                j += 1
+            lo, hi = max(0, k - 2), min(len(dense) - 1, j + 2)
+            found.append((dense[lo].copy(), dense[hi].copy(), widths.get(kind, 5.0)))
+            k = j + 1
+    return found
 
 
 def _adjacency(net: StreetNetwork) -> dict[tuple[float, float], list[tuple[tuple[float, float], float]]]:

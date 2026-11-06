@@ -21,7 +21,7 @@ class CostGrid:
     """A coarse grid of the cost of walking each cell: 1 on flat ground, more on a slope, blocked on water."""
 
     def __init__(self, terrain: Terrain, bounds: tuple[float, float, float, float], seed: int, cell: float = 6.0,
-                 wiggle: float = 0.45, steep: float = 0.22) -> None:
+                 wiggle: float = 0.45, steep: float = 0.22, bridge_cost: float | None = 14.0) -> None:
         x0, z0, x1, z1 = bounds
         self.cell = cell
         self.x0, self.z0 = x0, z0
@@ -41,7 +41,8 @@ class CostGrid:
         wet[:, :-1] |= water[:, 1:]
         wobble = fractal_noise(seed + 3, gx, gz, 55.0, 2)
         cost = 1.0 + (grade / steep) ** 2 * 6.0 + wiggle * wobble * 2.0
-        cost[wet] = np.inf
+        #: What a cell of water costs to cross: a bridge is long, but it is cheaper than no road. None forbids it.
+        cost[wet] = np.inf if bridge_cost is None else cost[wet] + bridge_cost
         self.cost = cost
         self.water = wet
 

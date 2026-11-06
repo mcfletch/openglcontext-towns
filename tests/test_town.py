@@ -9,7 +9,7 @@ from opengl_towns.terrain import FlatTerrain, RollingTerrain
 from opengl_towns.town import Town
 
 
-def small_plan(seed: int = 4, **world: object) -> TownPlan:
+def small_plan(seed: int = 4, **world: object) -> TownPlan:  # noqa: D103
     return (TownPlan(world=World(seed=seed, radius=140.0, **world))
             .with_feature(Feature('m', 'market', (0.0, 0.0), size=(30.0, 22.0)))
             .with_feature(Feature('c', 'church', (45.0, -35.0), size=(14.0, 30.0), angle=1.2)))
@@ -118,3 +118,20 @@ def test_a_building_is_found_by_position(town: Town) -> None:
 
 def test_flat_terrain_town_builds(town: Town) -> None:
     assert len(Town(small_plan(), FlatTerrain()).buildings) > 100
+
+
+@pytest.mark.parametrize('style', ['english', 'german', 'breton', 'italian'])
+def test_each_style_builds_its_own_kind_of_town(style: str) -> None:
+    town = Town(small_plan(style=style), FlatTerrain())
+    roofs = {b.house.roof for b in town.buildings}
+    facades = {b.house.facade for b in town.buildings}
+    assert len(town.buildings) > 100
+    if style == 'breton':
+        assert roofs == {'roof_slate'} and 'stone' in facades
+    if style == 'italian':
+        assert roofs <= {'roof_tile_orange', 'roof_tile_brown'}
+        assert min(b.house.pitch for b in town.buildings) < 30
+    if style == 'german':
+        assert 'plaster' in facades and not any(r.startswith('thatch') for r in roofs)
+    if style == 'english':
+        assert 'timber' in facades

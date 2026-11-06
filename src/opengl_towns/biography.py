@@ -27,6 +27,30 @@ _PLASTER = (('plaster_white', 3.0), ('plaster_cream', 3.2), ('plaster_ochre', 2.
 _SHUTTERS = (('shutter_green', 3.0), ('shutter_blue', 2.4), ('shutter_red', 2.0), (None, 1.0))
 _TILES = (('roof_tile_red', 3.0), ('roof_tile_orange', 2.0), ('roof_tile_brown', 2.5))
 
+#: What each architectural style builds with. ``facade`` weights the wall construction, ``pitch`` is the roof
+#: pitch range in degrees, ``jetty`` scales the overhang of upper floors and ``ext_stair`` is the chance of an
+#: outside stair to a first-floor door.
+STYLES: dict[str, dict[str, Any]] = {
+    'english': {'facade': (('timber', 0.62), ('plaster', 0.28), ('stone', 0.10)), 'tiles': _TILES, 'pitch': (42, 53),
+                'plaster': _PLASTER, 'shutters': _SHUTTERS, 'jetty': 1.0, 'stone': 'stone_warm', 'ext_stair': 0.0,
+                'thatch': True, 'dormers': 0.6, 'ridge_z': 0.75},
+    'german': {'facade': (('plaster', 0.55), ('timber', 0.33), ('stone', 0.12)),
+               'tiles': (('roof_tile_brown', 3.0), ('roof_tile_red', 3.0), ('roof_slate', 1.0)), 'pitch': (50, 58),
+               'plaster': (('plaster_cream', 3.0), ('plaster_ochre', 2.4), ('plaster_pink', 1.6), ('plaster_sage', 1.2),
+                           ('plaster_white', 2.0), ('plaster_terracotta', 1.0)),
+               'shutters': (('shutter_green', 3.0), ('shutter_red', 2.0), ('shutter_blue', 1.5), (None, 2.0)), 'jetty': 0.45, 'timber': (('oak_dark', 2.0), ('oak_red', 2.0)),
+               'stone': 'stone_warm', 'ext_stair': 0.0, 'thatch': False, 'dormers': 0.7, 'ridge_z': 0.55},
+    'breton': {'facade': (('stone', 0.72), ('timber', 0.18), ('plaster', 0.10)), 'tiles': (('roof_slate', 1.0),),
+               'pitch': (44, 52), 'plaster': _PLASTER[:3] + _PLASTER[6:],
+               'shutters': (('shutter_white', 3.0), ('shutter_blue', 2.0), ('shutter_red', 1.5), ('shutter_green', 1.0), (None, 1.0)),
+               'jetty': 0.3, 'stone': 'stone_granite', 'ext_stair': 0.0, 'thatch': False, 'dormers': 0.9, 'ridge_z': 0.3},
+    'italian': {'facade': (('stone', 0.72), ('plaster', 0.28)),
+                'tiles': (('roof_tile_orange', 2.0), ('roof_tile_brown', 3.0)), 'pitch': (19, 26),
+                'plaster': (('plaster_ochre', 3.0), ('plaster_terracotta', 3.0), ('plaster_cream', 2.0), ('plaster_pink', 1.0)),
+                'shutters': (('shutter_brown', 3.0), ('shutter_green', 2.0), (None, 1.5)), 'jetty': 0.0,
+                'stone': 'stone_rubble', 'ext_stair': 0.3, 'thatch': False, 'dormers': 0.0, 'ridge_z': 0.2},
+}
+
 
 @dataclass
 class BuildingSpec:
@@ -53,6 +77,7 @@ def _pick(stream: Stream, table: tuple) -> Any:
 def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | None:
     """The building on ``plot``, or None where the plot is left as a yard."""
     year = plan.world.year
+    style = STYLES.get(plan.world.style, STYLES['english'])
     s = Stream(seed, 'building', plot.id)
     w, c, a = plot.wealth, plot.centrality, plot.age
     width = plot.width
@@ -85,7 +110,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | Non
     heights = heights[:storeys_n] if len(heights) >= storeys_n else heights + (2.1,) * (storeys_n - len(heights))
     jetty = [0.0]
     for k in range(1, storeys_n):
-        base = s.child('j', k).uniform(0.34, 0.55) if kind != 'hovel' else 0.0
+        base = s.child('j', k).uniform(0.34, 0.55) * style['jetty'] if kind != 'hovel' else 0.0
         jetty.append(base * (1.15 if plot.kind == 'lane' else 1.0))
     # a jetty may not close the street: the two sides together leave at least a metre and a half of sky
     cap = {'main': 1.8, 'street': 1.0, 'lane': 0.55, 'wall': 1.4}[plot.kind]
@@ -98,30 +123,35 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | Non
         depth = min(plot.depth - 6.0, 8.0)
     # --- materials
     thatch_p = np.clip((1.0 - w) * 0.9 - 0.45 * c + (0.25 if year < 1250 else 0.0), 0.0, 0.85)
-    thatched = kind == 'hovel' or (kind in ('tenement', 'house') and s.child('thatch').chance(thatch_p))
+    thatched = style['thatch'] and (kind == 'hovel' or (kind in ('tenement', 'house') and s.child('thatch').chance(thatch_p)))
     if thatched:
         roof, edge, thick, pitch = ('thatch_gold' if s.child('tg').chance(0.6) else 'thatch_grey'), 'thatch_edge', 0.3, s.child('p').uniform(48, 55)
         if roof == 'thatch_grey':
             edge = 'thatch_edge'
-    elif kind in ('merchant', 'inn') and s.child('slate').chance(0.4):
+    elif style is STYLES['english'] and kind in ('merchant', 'inn') and s.child('slate').chance(0.4):
         roof, edge, thick, pitch = 'roof_slate', 'roof_edge', 0.11, s.child('p').uniform(44, 50)
     else:
-        roof, edge, thick, pitch = _pick(s.child('tile'), _TILES), 'roof_edge', 0.11, s.child('p').uniform(42, 53)
-    plaster = _pick(s.child('plaster'), _PLASTER if w > 0.2 else _PLASTER[4:7] + _PLASTER[:2])
+        lo, hi = style['pitch']
+        roof, edge, thick, pitch = _pick(s.child('tile'), style['tiles']), 'roof_edge', 0.11, s.child('p').uniform(lo, hi)
+    plaster = _pick(s.child('plaster'), style['plaster'] if w > 0.2 else _PLASTER[4:7] + _PLASTER[:2])
+    facade = _pick(s.child('facade'), style['facade'])
+    if kind == 'hovel' and style is STYLES['english']:
+        facade = 'timber'
     stone_storeys = 1 if kind in ('merchant', 'inn') and s.child('stone').chance(0.45) else 0
-    style = tuple(s.child('style', k).choice(('panel', 'close', 'grid'), (4.0, 1.0 + 3.0 * w, 1.0 + w)) for k in range(storeys_n))
+    wall_styles = tuple(s.child('style', k).choice(('panel', 'close', 'grid'), (4.0, 1.0 + 3.0 * w, 1.0 + w)) for k in range(storeys_n))
     narrow = width < 5.6
-    ridge = 'z' if (narrow and s.child('ridge').chance(0.75)) or kind == 'tenement' and s.child('ridge').chance(0.6) else 'x'
+    ridge = 'z' if (narrow and s.child('ridge').chance(style['ridge_z'])) or kind == 'tenement' and s.child('ridge').chance(style['ridge_z'] * 0.8) else 'x'
     if ridge == 'z' and width > 7.5:
         ridge = 'x'
     chimney = s.child('chim').choice(('side', 'ridge', 'ridge', 'none') if kind != 'hovel' else ('ridge', 'none'))
     shop = kind == 'shop'
     house = HouseSpec(
         width=width, depth=depth, storeys=heights, jetty=tuple(jetty), ridge_axis=ridge, pitch=pitch,
-        roof=roof, roof_edge=edge, roof_thick=thick, plaster=plaster, timber='oak_dark', stone='stone_warm',
-        ground='plaster', stone_storeys=stone_storeys, style=style, chimney=chimney,
-        dormers=(1 + int(width > 7 and w > 0.5)) if ridge == 'x' and storeys_n >= 3 and kind != 'hovel' and not thatched and s.child('dor').chance(0.6) else 0,
-        shutters=_pick(s.child('shut'), _SHUTTERS) if kind != 'hovel' else None,
+        roof=roof, roof_edge=edge, roof_thick=thick, plaster=plaster,
+        timber=_pick(s.child('timber'), style.get('timber', (('oak_dark', 1.0),))),
+        ground='plaster', stone_storeys=stone_storeys, facade=facade, stone=style['stone'], ext_stair=(style['ext_stair'] > 0 and storeys_n >= 2 and s.child('xs').chance(style['ext_stair'])), style=wall_styles, chimney=chimney,
+        dormers=(1 + int(width > 6.5 and w > 0.35)) if ridge == 'x' and storeys_n >= (2 if style is STYLES['breton'] else 3) and kind != 'hovel' and not thatched and s.child('dor').chance(style['dormers']) else 0,
+        shutters=_pick(s.child('shut'), style['shutters']) if kind != 'hovel' else None,
         door_x=s.child('door').uniform(0.08, 0.7), shop=shop, awning=(s.child('awn').choice(('awning_red', 'awning_blue', 'awning_green', 'awning_ochre')) if shop and s.child('awn2').chance(0.65) else None),
         sign=(shop or kind == 'inn') and s.child('sign').chance(0.55),
         flowers=False, window_boxes=0.1 + 0.4 * w * (0.5 + c), open_windows=0.2, ivy=0.15 + 0.25 * (1.0 - c) * (0.4 + w),

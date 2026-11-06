@@ -8,7 +8,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
-    arched_doorway, oriel,
+    arched_doorway, oriel, surround,
     EYE, Opening, WallFrame, beam, chimney, dormer, door, gable_infill, gable_roof, jetty_underside,
     timber_frame, wall_panel, window,
 )
@@ -58,6 +58,13 @@ class HouseSpec:
     lanterns: int = 0
     barrels: int = 0
     plinth: float = 0.5
+    #: How the walls are made: ``'timber'`` (framed, plastered between), ``'plaster'`` (flat render with stone or
+    #: painted surrounds to the openings) or ``'stone'`` (rubble or dressed stone throughout).
+    facade: str = 'timber'
+    #: Material of the surrounds of a flat facade's windows and doors.
+    trim: str = 'trim_white'
+    #: An outside stair along the front to a door on the first floor.
+    ext_stair: bool = False
     #: Metres of stone footing below the front door's level, where the ground falls away.
     foundation: float = 0.0
     eave_overhang: float = 0.5
@@ -72,6 +79,11 @@ def _windows(spec: HouseSpec, storey: int, width: float, stream: Stream, *, fron
     ww = 0.78 if storey == 0 else 0.85
     wh = min(1.05, height * 0.42)
     t0 = height * (0.36 if storey else 0.38)
+    if spec.facade != 'timber':
+        # a regular rhythm: tall openings in a row, the same on every floor, as a rendered or dressed-stone front has
+        count = max(1, int((width + 0.5) / 2.1)) if front else max(0, int(width / 2.8))
+        ww, wh = 0.92, min(1.35, height * 0.52)
+        t0 = 0.85 if storey == 0 else height * 0.3
     for k in range(count):
         c = width * (k + 0.5) / count
         wins.append(Opening(c - ww / 2, t0, c + ww / 2, t0 + wh))
@@ -100,8 +112,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     for i in range(n_storeys):
         y0, h = ys[i], spec.storeys[i]
         z_front = zf[i]
-        stone_ground = (i == 0 and spec.ground == 'stone') or i < spec.stone_storeys
+        stone_ground = (i == 0 and spec.ground == 'stone') or i < spec.stone_storeys or spec.facade == 'stone'
+        plain = spec.facade == 'plaster' and not stone_ground
+        flat = stone_ground or plain
         wall_mat = stone if stone_ground else plaster
+        trim = 'stone_blocks' if stone_ground else spec.trim
         wall_style = spec.style[min(i, len(spec.style) - 1)]
         # ---- front wall
         fw = WallFrame((0, y0, z_front), (1, 0, 0))
@@ -137,8 +152,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                     openings.append(shop_o)
             openings.append(door_o)
             _front_openings = openings
-        if stone_ground:
-            wall_panel(frame, stone, fw, W, h, openings, reveal=0.2, door_reveal=0.38)
+        if flat:
+            wall_panel(frame, wall_mat, fw, W, h, openings, reveal=0.2, door_reveal=0.38)
+            if i > 0:
+                # a string course where the floors meet
+                frame.box(trim, fw.at(-0.04, -0.08, 0.0), np.stack([fw.right, fw.up, fw.normal]), (W + 0.08, 0.16, 0.1))
         else:
             timber_frame(frame, fw, W, h, openings, stream.child('ft', i), timber=timber, plaster=plaster,
                          style=wall_style, foot=spec.plinth if i == 0 else 0.0)
@@ -146,10 +164,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 _plinth(frame, stone, fw, W, spec.plinth, [o for o in openings if o.kind == 'door'])
         for o in openings:
             if o.kind == 'door':
-                hood = (not stone_ground and i == 0 and stream.child('hood').chance(0.5))
+                hood = (not flat and i == 0 and stream.child('hood').chance(0.5))
                 door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step',
                      canopy=(spec.roof, spec.roof_edge) if hood else None)
-                if stone_ground:
+                if flat:
                     arched_doorway(frame, fw, o, stone='stone_blocks')
             elif o.kind == 'shop':
                 _shop_front(frame, fw, o, timber, shutter)
@@ -159,7 +177,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 oriel(frame, fw, o.s0, o.s1, o.t0, o.t1, stream.child('oriel'), timber=timber, plaster=plaster,
                       glass=glass, tile=spec.roof, edge='roof_edge')
             else:
-                frame_reveal = 0.2 if stone_ground else 0.14
+                frame_reveal = 0.2 if flat else 0.14
                 ws = stream.child('wchoice', i, int(o.s0 * 10))
                 sash = ws.choice(('left', 'right', 'both'), (1.0, 1.0, 1.5)) if ws.chance(spec.open_windows) else 'closed'
                 greenery = None
@@ -168,8 +186,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 window(frame, fw, o, ws, frame_mat=timber, glass=glass, shutter_mat=shutter,
                        shutters='open' if shutter else 'none', reveal=frame_reveal,
                        flower_box=timber if greenery else None, greenery=greenery,
-                       shutter_offset=0.015 if stone_ground else FRAMED_SHUTTER, sash=sash)
-        if stone_ground:
+                       shutter_offset=0.015 if flat else FRAMED_SHUTTER, sash=sash)
+                if flat:
+                    surround(frame, fw, o, trim)
+        if stone_ground and spec.facade != 'stone':
             # oak lintels over openings
             for o in openings:
                 if o.kind != 'shop':
@@ -181,8 +201,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             sw = WallFrame(o_pt, right)
             wins = [Opening(side_len * k / 2 + side_len / 4 - 0.4, h * 0.38, side_len * k / 2 + side_len / 4 + 0.4,
                             h * 0.38 + min(1.0, h * 0.4)) for k in range(2)] if (i > 0 and side_len > 4) else []
-            if stone_ground:
-                wall_panel(frame, stone, sw, side_len, h, wins, reveal=0.2)
+            if flat:
+                wall_panel(frame, wall_mat, sw, side_len, h, wins, reveal=0.2)
             else:
                 timber_frame(frame, sw, side_len, h, wins, stream.child('fs' + tag, i), timber=timber,
                              plaster=plaster, style=wall_style, foot=spec.plinth if i == 0 else 0.0)
@@ -192,15 +212,17 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 wsx = stream.child('ws' + tag, i)
                 window(frame, sw, o, wsx, frame_mat=timber, glass=glass, shutter_mat=shutter,
                        shutters='open' if shutter else 'none',
-                       shutter_offset=0.015 if stone_ground else FRAMED_SHUTTER,
+                       shutter_offset=0.015 if flat else FRAMED_SHUTTER,
                        sash='left' if wsx.chance(spec.open_windows * 0.7) else 'closed')
+                if flat:
+                    surround(frame, sw, o, trim)
         bw = WallFrame((W, y0, zb), (-1, 0, 0))
         bwins = [Opening(W * 0.5 - 0.4, h * 0.38, W * 0.5 + 0.4, h * 0.38 + min(1.0, h * 0.4))] if i > 0 else []
         if i == 0 and arch_o is not None:
             bwins = [Opening(W - arch_o.s1, 0.0, W - arch_o.s0, arch_o.t1, 'arch_way')]
             _passage(frame, arch_o, zb, zf[0], plaster, timber, stone_ground)
-        if stone_ground:
-            wall_panel(frame, stone, bw, W, h, bwins, reveal=0.2)
+        if flat:
+            wall_panel(frame, wall_mat, bw, W, h, bwins, reveal=0.2)
         else:
             timber_frame(frame, bw, W, h, bwins, stream.child('fb', i), timber=timber, plaster=plaster,
                          style=wall_style, foot=spec.plinth if i == 0 else 0.0)
