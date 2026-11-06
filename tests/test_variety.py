@@ -131,3 +131,25 @@ def test_towns_have_arcades_civic_halls_porches_and_several_trades() -> None:
     assert sum(h.porch for h in houses) >= 3
     assert len({h.trade for h in houses if h.trade}) >= 4
     assert any(b.kind == 'merchant' for b in town.buildings)
+
+
+def test_civic_halls_stand_apart_and_arcades_are_on_the_main_streets() -> None:
+    from opengl_towns.bin.town import sample_plan
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=3.0))
+    halls = [np.array(b.origin) for b in town.buildings if b.kind == 'civic']
+    for i, a in enumerate(halls):
+        for b in halls[i + 1:]:
+            assert float(np.linalg.norm(a - b)) >= 45.0
+    assert all(b.plot is not None and b.plot.kind == 'main' for b in town.buildings if b.house.arcade)
+
+
+def test_the_town_offers_a_view_of_each_special_kind_of_building_it_has() -> None:
+    from opengl_towns.bin.town import sample_plan, views_for
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=3.0))
+    names = {v.name for v in views_for(town, 105.0)}
+    assert {'market', 'street'} <= names
+    assert names & {'civic', 'arcade', 'smithy', 'bakery', 'tavern', 'crosswing', 'porch'}

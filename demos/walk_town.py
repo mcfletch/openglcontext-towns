@@ -1,6 +1,6 @@
 """Generate a medieval town and walk about in it.
 
-    python demos/walk_town.py [--style fantasy] [--seed 4] [--river] [--mood day|dusk|night] [--fly]
+    python demos/walk_town.py [--style fantasy] [--seed 4] [--river] [--mood day|dusk|night] [--camera civic] [--fly]
 
 The town is made from the plan as the camera nears each square of it: buildings, roads, walls, market and river, with grass and
 flowers over the open ground. Walk with the arrow keys or ``W A S D``, look with the mouse, ``f`` to fly and ``g`` to hand the
@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--relief', type=float, default=6.0, help='how hilly the ground is, metres')
     parser.add_argument('--river', action='store_true')
     parser.add_argument('--mood', default='day', choices=('day', 'dusk', 'night'))
-    parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls or street')
+    parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls, street, or a kind of building this town has (civic, arcade, smithy, bakery, tavern, crosswing, porch)')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
     parser.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
@@ -44,7 +44,10 @@ def main(argv: list[str] | None = None) -> None:
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library, component_directory=component_directory())
     tiles = TownTiles(geometry, library)
-    view = {v.name: v for v in views_for(town, 105.0)}[args.camera]
+    views = {v.name: v for v in views_for(town, 105.0)}
+    if args.camera not in views:
+        parser.error('no camera %r; this town has %s' % (args.camera, ', '.join(views)))
+    view = views[args.camera]
     view_town(tiles, start=tuple(view.eye), target=tuple(view.target), reach=200.0, mood=args.mood, walk=not args.fly)  # type: ignore[arg-type]
 
 

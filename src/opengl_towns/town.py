@@ -19,6 +19,7 @@ from opengl_towns.biography import (
     derive_building,
     pool_designs,
     resolve_overlaps,
+    space_civic,
     vary_neighbours,
 )
 from opengl_towns.blocks import Block, blocks_from_faces, subdivide
@@ -151,7 +152,7 @@ class Town:
             building = derive_building(plot, self.plan, self.seed, with_override=False)
             if building is not None:
                 base.append(building)
-        varied = pool_designs(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self._roads())), self.seed, self.plan.world.designs)
+        varied = pool_designs(space_civic(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self._roads()))), self.seed, self.plan.world.designs)
         standing = {p.id for p in self.plots}
         return [_apply_override(b, self.plan.override_for(b.id)) for b in varied if b.id in standing]
 

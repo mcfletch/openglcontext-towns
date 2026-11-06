@@ -96,7 +96,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     # --- what it is
     if width >= 9.0 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
         kind = 'inn'
-    elif width >= 8.8 and on_street and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
+    elif width >= 8.8 and plot.kind == 'main' and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
         kind = 'civic'
     elif w < 0.10:
         kind = 'hovel'
@@ -496,7 +496,7 @@ def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stre
                         clock=s.child('clock').chance(0.55), style=('panel',) * n, lanterns=2, barrels=0, awning=None, shop=False,
                         sign=False, wing=0.0, wing_depth=0.0, back_door=True, ext_stair=False, plinth=0.0)
     arcade_chance = {'civic': 0.55, 'merchant': 0.3, 'inn': 0.2}.get(kind, 0.0)
-    if on_street and house.width >= 7.5 and len(house.storeys) >= 2 and not house.ext_stair and s.child('arcade').chance(arcade_chance):
+    if plot.kind == 'main' and house.width >= 7.5 and len(house.storeys) >= 2 and not house.ext_stair and s.child('arcade').chance(arcade_chance):
         jetty = (-2.4, 2.4, *([0.0] * (len(house.jetty) - 2)))
         storeys = (max(house.storeys[0], 3.5), *house.storeys[1:])
         house = replace(house, arcade=True, jetty=jetty[:len(house.jetty)], storeys=storeys, arch=None, entrance=True, shop=False, sign=False,
@@ -505,3 +505,21 @@ def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stre
             and house.width >= 4.6 and s.child('porch').chance(0.22)):
         house = replace(house, porch=True)
     return house
+
+
+def space_civic(specs: list[BuildingSpec], apart: float = 45.0) -> list[BuildingSpec]:
+    """Civic halls at least ``apart`` metres from one another: a hall within that of an earlier one is a stone merchant's house."""
+    kept: list[np.ndarray] = []
+    out = []
+    for spec in specs:
+        if spec.kind == 'civic':
+            here = np.array(spec.origin)
+            if any(float(np.linalg.norm(here - other)) < apart for other in kept):
+                h = spec.house
+                n = len(h.storeys)
+                jetty = (0.0, *([0.3] * (n - 1)))
+                spec = replace(spec, kind='merchant', house=replace(h, civic=False, clock=False, arcade=False, jetty=jetty, hip=False, entrance=True))
+            else:
+                kept.append(here)
+        out.append(spec)
+    return out

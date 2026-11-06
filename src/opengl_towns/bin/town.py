@@ -113,6 +113,19 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
         target = pts[max(0, min(len(pts) - 1, i + step * 5))]
         eye_y = h(eye[0], eye[1]) + 1.75
         views.append(View('street', (eye[0], eye_y, eye[1]), (target[0], eye_y + 0.8, target[1])))
+    # a view of the nearest of each kind of special building, from nine metres out in front of it
+    seen: set[str] = set()
+    for building in sorted(town.buildings, key=lambda b: float(np.linalg.norm(np.array(b.origin) - np.array(centre)))):
+        house = building.house
+        for label, wanted in (('civic', house.civic), ('arcade', house.arcade), ('smithy', house.trade == 'smithy'), ('bakery', house.trade == 'bakery'),
+                              ('tavern', house.trade == 'tavern'), ('crosswing', house.cross_wing > 0.0), ('porch', house.porch)):
+            if not wanted or label in seen or float(np.linalg.norm(np.array(building.origin) - np.array(centre))) > region * 0.95:
+                continue
+            seen.add(label)
+            c, sn = math.cos(building.yaw), math.sin(building.yaw)
+            front = np.array(building.origin) + np.array([c, -sn]) * house.width / 2
+            eye = front + np.array([sn, c]) * 9.0
+            views.append(View(label, (eye[0], h(eye[0], eye[1]) + 1.7, eye[1]), (front[0], h(front[0], front[1]) + 4.0, front[1])))
     for a, b, _width in town.streets.bridges[:1]:
         axis = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
         mid = (a + b) / 2
