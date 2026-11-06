@@ -17,7 +17,7 @@ from opengl_extrusions import Mesh
 from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.church import build_church, church_origin
-from opengl_towns.dressing import blotch, ground_color, puddle
+from opengl_towns.dressing import blotch, ground_color, meadow_color, puddle
 from opengl_towns.fortifications import gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import points_in_polygon
@@ -25,8 +25,10 @@ from opengl_towns.house import build_house, build_massing
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.plants import PlantCatalogue
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
+from opengl_towns.trees import TreeCatalogue
 from opengl_towns.waterworks import boat, bridge, wharf
 from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, pocket_square
 
@@ -36,6 +38,9 @@ __all__ = ['TownGeometry', 'Levels']
 WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
 
+
+#: Ground within this many metres of a street or lane is trodden earth; the rest is grass.
+BARE_BESIDE_WAYS = 6.5
 
 #: Where the viewer is: one (x, z), or several for a path or a set of cameras.
 Focus = tuple[float, float] | Sequence[tuple[float, float]]
@@ -52,9 +57,13 @@ class Levels:
 class TownGeometry:
     """Builds the geometry of a town, by region."""
 
-    def __init__(self, town: Town, library: MaterialLibrary) -> None:
+    def __init__(self, town: Town, library: MaterialLibrary, plants: PlantCatalogue | None = None,
+                 trees: TreeCatalogue | None = None) -> None:
         self.town = town
         self.library = library
+        #: The engine's baked shrubs and flowers; their materials join the library before it is copied below.
+        self.plants = plants if plants is not None else PlantCatalogue(library)
+        self.trees = trees if trees is not None else TreeCatalogue(library)
         self.terrain = town.terrain
         self.seed = town.seed
         self._materials = {name: library[name] for name in library._materials}
@@ -97,27 +106,63 @@ class TownGeometry:
                 build_house(frame, house, stream)
         if detail < 2:
             footpath(mesh, spec, self.height)
-            dress_yard(mesh, spec, self.height, detail, self.seed)
+            dress_yard(mesh, spec, self.height, detail, self.seed, self.plants, self.trees, base)
 
     # -- ground and ways ---------------------------------------------------------
 
-    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 8.0) -> None:
-        """Bare ground inside the town wall, draped over the terrain."""
+    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 4.0) -> None:
+        """The ground over ``bounds`` draped on the terrain: trodden earth inside the town wall, grass outside."""
         x0, z0, x1, z1 = bounds
         xs = np.arange(math.floor(x0 / cell) * cell, x1 + cell, cell)
         zs = np.arange(math.floor(z0 / cell) * cell, z1 + cell, cell)
         boundary = self.town.streets.boundary
         saved = mesh.color
-        mesh.color = ground_color(self.seed + 11, 0.8)
-        for z in zs[:-1]:
-            for x in xs[:-1]:
-                centre = np.array([[x + cell / 2, z + cell / 2]])
-                if not points_in_polygon(centre, boundary)[0]:
+        gx, gz = np.meshgrid(xs, zs)
+        heights = self.height(gx, gz)
+        centres = np.stack([(gx[:-1, :-1] + cell / 2).ravel(), (gz[:-1, :-1] + cell / 2).ravel()], axis=1)
+        inside = points_in_polygon(centres, boundary).reshape(gx[:-1, :-1].shape)
+        # earth is trodden bare near the ways; further off it grows grass
+        ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in self.town.streets.lines if kind != 'edge']
+                              + [np.array(lane) for block in self.town.blocks for lane in block.lanes])
+        nearest = np.full(len(centres), np.inf)
+        for start in range(0, len(ways), 512):
+            chunk = ways[start:start + 512]
+            nearest = np.minimum(nearest, np.min(np.hypot(centres[:, None, 0] - chunk[None, :, 0], centres[:, None, 1] - chunk[None, :, 1]), axis=1))
+        bare = (nearest < BARE_BESIDE_WAYS).reshape(inside.shape)
+        for iz in range(len(zs) - 1):
+            for ix in range(len(xs) - 1):
+                if self.terrain.water(np.array([xs[ix] + cell / 2]), np.array([zs[iz] + cell / 2]))[0]:
                     continue
-                pts = [(x, z), (x + cell, z), (x + cell, z + cell), (x, z + cell)]
-                hs = self.height(np.array([p[0] for p in pts]), np.array([p[1] for p in pts]))
-                a, b, cc, d = [np.array([p[0], hs[i] - 0.03, p[1]]) for i, p in enumerate(pts)]
-                mesh.quad('yard_mud', a, d, cc, b, cell=40.0)
+                town_side = bool(inside[iz, ix]) and bool(bare[iz, ix])
+                mesh.color = ground_color(self.seed + 11, 0.8) if town_side else meadow_color(self.seed + 13)
+                corner = [(ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1)]
+                a, b, c, d = [np.array([xs[i], heights[j, i] - 0.03, zs[j]]) for i, j in corner]
+                mesh.quad('yard_mud' if town_side else 'grass', a, d, c, b, cell=40.0)
+        mesh.color = saved
+
+    def apron(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], reach: float = 700.0, cell: float = 20.0) -> None:
+        """Coarse grass from ``bounds`` out to ``reach`` metres beyond it, so the ground meets the horizon."""
+        x0, z0, x1, z1 = bounds
+        def axis(lo: float, hi: float) -> np.ndarray:
+            n = int(reach // cell) + 1
+            return np.concatenate([np.linspace(lo - reach, lo, n, endpoint=False), np.linspace(lo, hi, int((hi - lo) // cell) + 2), np.linspace(hi, hi + reach, n + 1)[1:]])
+
+        xs, zs = axis(x0, x1), axis(z0, z1)
+        gx, gz = np.meshgrid(xs, zs)
+        heights = self.height(gx, gz)
+        saved = mesh.color
+        mesh.color = meadow_color(self.seed + 13)
+        for iz in range(len(zs) - 1):
+            for ix in range(len(xs) - 1):
+                cx, cz = (xs[ix] + xs[ix + 1]) / 2, (zs[iz] + zs[iz + 1]) / 2
+                if x0 < cx < x1 and z0 < cz < z1:
+                    continue
+                if self.terrain.water(np.array([cx]), np.array([cz]))[0]:
+                    continue
+                corner = [(ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1)]
+                # sunk below the fine terrain beside it, which a ridge can lift above a coarse cell
+                a, b, c, d = [np.array([xs[i], heights[j, i] - 0.8, zs[j]]) for i, j in corner]
+                mesh.quad('grass', a, d, c, b, cell=40.0)
         mesh.color = saved
 
     def ways(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
@@ -290,7 +335,7 @@ class TownGeometry:
                 continue
             if Stream(self.seed, 'pocket-pick', node).uniform() > 0.22:
                 continue
-            pocket_square(mesh, p, self.height, self.seed, 1)
+            pocket_square(mesh, p, self.height, self.seed, 0 if _distance(focus, p[0], p[1]) < levels.near else 1, trees=self.trees)
 
     def alleys(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
         """Rooms built across lanes and stretches of lane roofed over, in the poorer quarters."""
@@ -412,6 +457,7 @@ class TownGeometry:
         self.waterfront(mid, bounds, 1)
         if ground:
             self.ground(far, bounds)
+            self.apron(far, bounds)
             self.ways(far, bounds)
         if props:
             self.street_litter(near, bounds, focus, levels)

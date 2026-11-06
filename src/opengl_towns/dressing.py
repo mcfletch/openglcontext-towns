@@ -23,6 +23,17 @@ __all__ = ['LIFT', 'ground_color', 'blotch', 'puddle', 'litter_pile', 'stain', '
 LIFT = 0.012
 
 
+def meadow_color(seed: int):
+    """A colour function for grass: broad light and dark swathes with a dry, yellower tint in places."""
+    def color(points: np.ndarray, material: object) -> np.ndarray:
+        x, z = points[:, 0], points[:, 2]
+        swathe = fractal_noise(seed, x, z, 23.0, 3)
+        dry = np.clip(fractal_noise(seed + 3, x, z, 40.0, 2) * 1.8 - 0.8, 0, 1)
+        shade = 0.7 + 0.5 * swathe
+        return np.stack([np.clip(shade * (1 + 0.25 * dry), 0, 1), np.clip(shade, 0, 1), np.clip(shade * (1 - 0.3 * dry), 0, 1)], axis=1)
+    return color
+
+
 def ground_color(seed: int, wet: float = 0.5):
     """A colour function for ground quads: broad dark patches, wet hollows and a mud tint."""
     def color(points: np.ndarray, material: object) -> np.ndarray:

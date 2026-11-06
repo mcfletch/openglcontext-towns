@@ -56,14 +56,17 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
             continue
         for i in range(2, len(pts) - 2):
             d = float(np.linalg.norm(pts[i]))
-            if 50.0 < d < region * 0.8 and (best is None or abs(d - 72.0) < best[0]):
+            clear = all(town.building_at(pts[i][0] + 5.0 * math.cos(a), pts[i][1] + 5.0 * math.sin(a)) is None
+                        for a in np.linspace(0.0, 2 * math.pi, 8, endpoint=False))
+            if clear and 50.0 < d < region * 0.8 and (best is None or abs(d - 72.0) < best[0]):
                 step = -1 if np.linalg.norm(pts[0]) < np.linalg.norm(pts[-1]) else 1
                 best = (abs(d - 72.0), pts, i, step)
     if best is not None:
         _, pts, i, step = best
         eye = pts[i]
         target = pts[max(0, min(len(pts) - 1, i + step * 5))]
-        views.append(View('street', (eye[0], h(eye[0], eye[1]) + 1.75, eye[1]), (target[0], h(target[0], target[1]) + 3.0, target[1])))
+        eye_y = h(eye[0], eye[1]) + 1.75
+        views.append(View('street', (eye[0], eye_y, eye[1]), (target[0], eye_y + 0.8, target[1])))
     for g in [g for g in town.streets.gates if float(np.linalg.norm(g)) < region * 0.95][:1]:
         inward = -g / max(float(np.linalg.norm(g)), 1e-9)
         e = g + inward * 38.0

@@ -119,3 +119,24 @@ def test_plan_overlay_stays_inside_its_bounds(library, fantasy_town: Town) -> No
     pos = np.concatenate([p.positions for p in mesh.primitives])
     # a line starting inside the bounds may run a block's length past them
     assert np.abs(pos[:, [0, 2]]).max() < 50.0 + 40.0
+
+
+def test_retaining_wall_spans_ground_to_terrace(library) -> None:
+    from opengl_towns.yards import retaining_wall
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    retaining_wall(frame, np.array([0.0, 0.0]), np.array([3.0, 0.0]), 0.0, 1.5)
+    pos = positions(mesh)
+    assert pos[:, 1].min() < 0.0
+    assert 1.6 < pos[:, 1].max() < 2.0
+    assert pos[:, 0].min() > -0.1 and pos[:, 0].max() < 3.1
+
+
+def test_steps_climb_between_terrace_and_ground(library) -> None:
+    from opengl_towns.yards import steps
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    steps(frame, np.array([0.0, 0.0]), np.array([1.0, 0.0]), np.array([0.0, 1.0]), 0.0, -1.5, Stream(1, 's'))
+    pos = positions(mesh)
+    assert pos[:, 1].max() <= 0.01 and pos[:, 1].min() < -1.4
+    assert pos[:, 2].min() > -0.01 and 2.6 < pos[:, 2].max() < 2.8  # eight treads of 0.34 m run out from the wall

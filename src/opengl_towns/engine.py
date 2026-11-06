@@ -52,13 +52,14 @@ def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
     library = cache.library
     settings: dict[str, Any] = {'baseColor': material.tint}
     if material.texture:
-        arm = cache.image(library.map_path(material.texture, 'arm'))
-        settings.update(
-            baseTexture=cache.image(library.colour_path(material)),
-            metallicRoughnessTexture=arm,
-            occlusionTexture=arm,
-            normalTexture=cache.image(library.map_path(material.texture, 'nor_gl')),
-            metallic=material.metallic, roughness=material.roughness)
+        settings.update(baseTexture=cache.image(library.colour_path(material)), metallic=material.metallic,
+                        roughness=material.roughness)
+        arm_path, normal_path = library.map_path(material.texture, 'arm'), library.map_path(material.texture, 'nor_gl')
+        if arm_path.exists():
+            arm = cache.image(arm_path)
+            settings.update(metallicRoughnessTexture=arm, occlusionTexture=arm)
+        if normal_path.exists():
+            settings.update(normalTexture=cache.image(normal_path))
     else:
         settings.update(metallic=material.plain_metallic, roughness=material.plain_roughness)
     if any(material.emissive):

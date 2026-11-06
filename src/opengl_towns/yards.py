@@ -17,8 +17,10 @@ from opengl_towns.geometry import point_in_polygon
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.outbuildings import ShedSpec, build_shed
 from opengl_towns.parts import EYE, beam
+from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, blob
 from opengl_towns.rng import Stream
+from opengl_towns.trees import TreeCatalogue, place_tree
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
 
 __all__ = ['footpath', 'dress_yard', 'pocket_square', 'FOOTPATH_RISE']
@@ -33,14 +35,74 @@ def _lifted(mesh: MeshBuilder, height: Callable[[float, float], float], x: float
     return Frame(mesh, (0.0, float(height(x, z)), 0.0), 0.0, None, detail=detail)
 
 
+def _tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Callable[[float, float], float], detail: int,
+          at: np.ndarray, size: float, stream: Stream) -> None:
+    """A tree at ``at``: a maple from the catalogue near the viewer, a lump of foliage otherwise."""
+    x, z = float(at[0]), float(at[1])
+    if trees and detail == 0:
+        place_tree(mesh, trees, stream.integer(0, len(trees)), x, float(height(x, z)), z, stream.uniform(0, math.tau), size * 1.15)
+    else:
+        tree(_lifted(mesh, height, x, z, detail), x, z, size, stream)
+
+
+MAX_RAISE = 1.0
+
+
+def _flat(level: float) -> Callable[[float, float], float]:
+    def height(x: float, z: float) -> float:
+        return level
+    return height
+
+
+def _box(frame: Frame, material: str, a: np.ndarray, b: np.ndarray, y0: float, y1: float, thickness: float) -> None:
+    """A box from the ground-plan line a-b, centred on it, from ``y0`` to ``y1``."""
+    length = float(np.linalg.norm(b - a))
+    if length < 0.05 or y1 - y0 < 0.01:
+        return
+    u = np.array([b[0] - a[0], 0.0, b[1] - a[1]]) / length
+    axes = np.stack([u, UP, np.cross(u, UP)])
+    if np.linalg.det(axes) < 0:
+        axes[2] = -axes[2]
+    frame.box(material, np.array([a[0], y0, a[1]]) - axes[2] * thickness / 2, axes, (length, y1 - y0, thickness), cell=40.0)
+
+
+def retaining_wall(frame: Frame, a: np.ndarray, b: np.ndarray, ground: float, terrace: float, thickness: float = 0.5) -> None:
+    """A rubble wall from the ground at ``ground`` up to a granite coping a little above ``terrace`` or ``ground``, the higher of them."""
+    top = max(ground, terrace) + 0.18
+    _box(frame, 'stone_rubble', a, b, min(ground, terrace) - 0.2, top, thickness)
+    _box(frame, 'stone_granite', a, b, top, top + 0.1, thickness + 0.1)
+
+
+def steps(frame: Frame, at: np.ndarray, along: np.ndarray, outward: np.ndarray, terrace: float, ground: float, stream: Stream,
+          width: float = 1.2, tread: float = 0.34) -> None:
+    """A flight of stone steps through a retaining wall at ``at``, joining ``terrace`` to ``ground``, going out toward ``outward``.
+
+    Steps up from a terrace to higher ground stand inside the wall; steps down to lower ground
+    stand outside it.
+    """
+    rise = ground - terrace
+    n = max(2, int(math.ceil(abs(rise) / 0.19)))
+    half = along * width / 2
+    for k in range(n):
+        if rise > 0:
+            top = terrace + (k + 1) * rise / n
+            t0, base = -(n - k) * tread, terrace
+        else:
+            top = terrace + k * rise / n
+            t0, base = k * tread, ground
+        centre = at + outward * (t0 + tread / 2)
+        _box(frame, 'stone_step', centre - half, centre + half, min(base, top) - 0.1, top, tread)
+
+
 def _pieces(p: np.ndarray, q: np.ndarray, step: float = 3.0) -> list[tuple[np.ndarray, np.ndarray]]:
     """``p`` to ``q`` cut into runs no longer than ``step``, so each can stand at the ground under it."""
     n = max(1, int(math.ceil(float(np.linalg.norm(q - p)) / step)))
     return [(p + (q - p) * (k / n), p + (q - p) * ((k + 1) / n)) for k in range(n)]
 
 
-def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, float], float], stream: Stream) -> None:
-    """A clipped hedge from ``p`` to ``q``: a dark core with overlapping lumps of three leaf shades."""
+def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, float], float], stream: Stream,
+          plants: PlantCatalogue | None = None) -> None:
+    """A clipped hedge from ``p`` to ``q``: a dark core of lumps, with the engine's shrubs in front when there are any."""
     length = float(np.linalg.norm(q - p))
     if length < 0.5:
         return
@@ -55,6 +117,13 @@ def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, f
         base = float(height(c[0], c[1]))
         blob(frame, stream.child('s', k).choice(shades), (c[0] - u[1] * off, base + 0.55 + stream.child('y', k).uniform(0.0, 0.18), c[1] + u[0] * off),
              r, squash=1.25)
+    shrubs = plants.species('shrub') if plants else []
+    for k in range(int(length / 0.7) + 1 if shrubs else 0):
+        c = p + u * min(k * 0.7, length)
+        pick = stream.child('shrub', k)
+        species = pick.choice(shrubs)
+        place_plant(frame.mesh, species, float(c[0]) - u[1] * 0.15, float(height(c[0], c[1])), float(c[1]) + u[0] * 0.15, pick,
+                    scale=pick.uniform(0.7, 1.0) * 1.1 / species.height)
     blob(frame, 'leaf_dark', (p[0] + u[0] * length * 0.5, float(height(*(p + u * length * 0.5))) + 0.5, p[1] + u[1] * length * 0.5),
          0.3, squash=1.0)
 
@@ -125,8 +194,14 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
     return None
 
 
-def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed: int) -> None:
-    """Fill the ground behind ``spec``'s building with a garden, a work yard, a court or an orchard."""
+def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed: int,
+               plants: PlantCatalogue | None = None, trees: TreeCatalogue | None = None, level: float | None = None) -> None:
+    """Fill the ground behind ``spec``'s building with a garden, a work yard, a court or an orchard.
+
+    With ``level``, the building's floor height, the yard is a flat terrace at that height (raised, up to a
+    metre, to clear the rising ground); stone walls hold it where the terrain differs and a flight of steps
+    joins it to ground that is more than 0.6 m above or below.
+    """
     rect = _rect(spec)
     if rect is None:
         return
@@ -166,17 +241,36 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed:
         p = at(a, t)
         return float(height(p[0], p[1]))
 
-    # the boundary: a hedge or a fence along the sides and the back, a stone wall for the well-off
+    terrain = height
+    platform: float | None = None
+    if level is not None:
+        samples = [terrain(*at(a, t)) for a in (0.0, width / 2, width) for t in (0.0, depth / 2, depth)]
+        platform = min(max(level, float(max(samples))), level + MAX_RAISE)
+        height = _flat(platform)
+
+    # the boundary: a hedge or a fence along the sides and the back, a stone wall for the well-off,
+    # and a retaining wall wherever the terrace stands more than 0.3 m from the ground beside it
     for (a0, t0), (a1, t1) in (((0, 0), (0, depth)), ((width, 0), (width, depth)), ((0, depth), (width, depth))):
         p, q = at(a0, t0), at(a1, t1)
-        if wealth > 0.6:
-            for a, b in _pieces(p, q):
-                stone_wall(_lifted(mesh, height, *(a + b) / 2, detail), (a[0], a[1]), (b[0], b[1]), height=1.3, thickness=0.4)
-        elif s.child('b', a0, t0).chance(0.5):
-            for k, (a, b) in enumerate(_pieces(p, q)):
-                fence(_lifted(mesh, height, *(a + b) / 2, detail), (a[0], a[1]), (b[0], b[1]), stream=s.child('f', a0, t0, k))
-        else:
-            hedge(frame, p, q, lambda a, b: float(height(a, b)), s.child('h', a0, t0))
+        style = 'wall' if wealth > 0.6 else ('fence' if s.child('b', a0, t0).chance(0.5) else 'hedge')
+        for k, (a, b) in enumerate(_pieces(p, q)):
+            mid = (a + b) / 2
+            drop = platform - float(terrain(mid[0], mid[1])) if platform is not None else 0.0
+            if abs(drop) > 0.3:
+                retaining_wall(frame, a, b, float(terrain(mid[0], mid[1])), platform)
+            elif style == 'wall':
+                stone_wall(_lifted(mesh, height, *mid, detail), (a[0], a[1]), (b[0], b[1]), height=1.3, thickness=0.4)
+            elif style == 'fence':
+                fence(_lifted(mesh, height, *mid, detail), (a[0], a[1]), (b[0], b[1]), stream=s.child('f', a0, t0, k))
+            else:
+                hedge(frame, a, b, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k), plants)
+        if platform is not None and t0 == depth and a0 == 0:
+            mid = (p + q) / 2
+            rise = float(terrain(mid[0], mid[1])) - platform
+            if abs(rise) > 0.6:
+                steps(frame, mid, -along, inward, platform, float(terrain(mid[0], mid[1])), s.child('steps'))
+    flowers = plants.species('flower') if plants else []
+    shrubs = plants.species('shrub') if plants else []
     if choice == 'garden':
         ground('grass', 0.0, width, 0.0, depth)
         rows = max(2, int(width / 1.3))
@@ -186,7 +280,11 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed:
             if detail == 0:
                 for k in range(int(depth * 0.7 / 0.35)):
                     p = at(a, 0.6 + k * 0.35)
-                    blob(frame, s.child('crop', r, k).choice(('leaf', 'leaf_light', 'ivy_light')), (p[0], y_at(a, 0.6 + k * 0.35) + 0.12, p[1]), 0.13, squash=0.8)
+                    if flowers:
+                        pick = s.child('crop', r, k)
+                        place_plant(mesh, pick.choice(flowers), float(p[0]), y_at(a, 0.6 + k * 0.35), float(p[1]), pick, scale=pick.uniform(1.6, 2.6), cards=2)
+                    else:
+                        blob(frame, s.child('crop', r, k).choice(('leaf', 'leaf_light', 'ivy_light')), (p[0], y_at(a, 0.6 + k * 0.35) + 0.12, p[1]), 0.13, squash=0.8)
         if detail == 0:
             # stepping stones from the back door down the garden
             for k in range(int(depth * 0.7 / 0.7)):
@@ -195,7 +293,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed:
                 prism(frame, 'stone_step', (q[0], y_at(0, 0) + 0.01, q[1]), 0.34 + 0.06 * (k % 2), 0.06, sides=9)
         if depth > 4.0:
             p = at(width * s.uniform(0.3, 0.7), depth - 1.1)
-            tree(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 4.5 + 2.0 * s.uniform(), s.child('fruit'))
+            _tree(mesh, trees, height, detail, p, 4.5 + 2.0 * s.uniform(), s.child('fruit'))
     elif choice == 'workyard':
         ground('yard_mud', 0.0, width, 0.0, depth)
         p = at(width * 0.2, depth * 0.55)
@@ -235,7 +333,18 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed:
         ground('grass', 0.0, width, 0.0, depth)
         for k in range(max(1, int(width / 3.2))):
             p = at(0.9 + k * 3.0, depth * (0.4 + 0.3 * s.child('o', k).uniform()))
-            tree(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 4.0 + 2.5 * s.child('oh', k).uniform(), s.child('tree', k))
+            _tree(mesh, trees, height, detail, p, 4.0 + 2.5 * s.child('oh', k).uniform(), s.child('tree', k))
+        if detail == 0 and flowers:
+            for k in range(min(60, int(width * depth / 1.2))):
+                pick = s.child('wild', k)
+                q = at(pick.uniform(0.2, width - 0.2), pick.uniform(0.3, depth - 0.3))
+                place_plant(mesh, pick.choice(flowers), float(q[0]), float(height(q[0], q[1])), float(q[1]), pick, scale=pick.uniform(1.8, 3.0), cards=2)
+        if detail == 0 and shrubs:
+            for k in range(max(1, int(width / 4.0))):
+                pick = s.child('bush', k)
+                q = at(pick.uniform(0.5, width - 0.5), depth - 0.5)
+                species = pick.choice(shrubs)
+                place_plant(mesh, species, float(q[0]), float(height(q[0], q[1])), float(q[1]), pick, scale=pick.uniform(0.8, 1.2) * 1.4 / species.height)
         if detail == 0 and width > 3.0:
             p = at(width * 0.3, depth * 0.3)
             haystack(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 0.9, 1.8, s.child('rick'))
@@ -249,7 +358,8 @@ class _null:
         return None
 
 
-def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height, seed: int, detail: int, *, radius: float = 5.0) -> None:
+def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height, seed: int, detail: int, *, radius: float = 5.0,
+                  trees: TreeCatalogue | None = None) -> None:
     """A little square: a paved disc with a kerb, benches round a tree or a well, and a lamp post."""
     s = Stream(seed, 'pocket', int(centre[0]), int(centre[1]))
     y = float(height(centre[0], centre[1])) + 0.1
@@ -268,7 +378,7 @@ def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height, seed: int, deta
         mesh.warp, mesh.color = saved
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
     if s.child('centre').chance(0.5):
-        tree(frame, float(centre[0]), float(centre[1]), 7.0 + 2.0 * s.uniform(), s.child('tree'))
+        _tree(mesh, trees, height, detail, centre, 7.0 + 2.0 * s.uniform(), s.child('tree'))
     else:
         well(frame, float(centre[0]), float(centre[1]), s.child('well'))
     for k in range(3):
