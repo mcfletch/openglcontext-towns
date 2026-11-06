@@ -153,3 +153,15 @@ def test_the_town_offers_a_view_of_each_special_kind_of_building_it_has() -> Non
     names = {v.name for v in views_for(town, 105.0)}
     assert {'market', 'street'} <= names
     assert names & {'civic', 'arcade', 'smithy', 'bakery', 'tavern', 'crosswing', 'porch'}
+
+
+def test_every_style_of_town_has_a_civic_hall_near_its_middle() -> None:
+    from opengl_towns.bin.town import sample_plan
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    for style in ('english', 'fantasy', 'german', 'breton', 'italian'):
+        town = Town(sample_plan(4, 230.0, 1300, style), RollingTerrain(104, relief=5.0))
+        halls = [b for b in town.buildings if b.kind == 'civic']
+        assert halls, style
+        assert min(float(np.hypot(*b.origin)) for b in halls) < 130.0, style
+        assert all(b.house.civic and b.house.facade == 'stone' for b in halls)

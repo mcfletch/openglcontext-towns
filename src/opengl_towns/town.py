@@ -152,9 +152,34 @@ class Town:
             building = derive_building(plot, self.plan, self.seed, with_override=False)
             if building is not None:
                 base.append(building)
-        varied = pool_designs(space_civic(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self._roads()))), self.seed, self.plan.world.designs)
+        arranged = self._arranged(base)
+        for hall in self._civic_candidates(arranged):
+            tried = self._arranged([hall if b.id == hall.id else b for b in base] if any(b.id == hall.id for b in base) else [*base, hall])
+            if any(b.id == hall.id and b.kind == 'civic' for b in tried):
+                arranged = tried
+                break
         standing = {p.id for p in self.plots}
-        return [_apply_override(b, self.plan.override_for(b.id)) for b in varied if b.id in standing]
+        return [_apply_override(b, self.plan.override_for(b.id)) for b in arranged if b.id in standing]
+
+    #: How near the middle of town, metres, a civic hall stands at the farthest.
+    CIVIC_REACH = 130.0
+
+    def _arranged(self, base: list[BuildingSpec]) -> list[BuildingSpec]:
+        """``base`` as the town stands: neighbours varied, buildings over a way or each other removed, halls apart, houses sharing designs."""
+        return pool_designs(space_civic(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self._roads()))),
+                            self.seed, self.plan.world.designs)
+
+    def _civic_candidates(self, arranged: list[BuildingSpec]) -> list[BuildingSpec]:
+        """Halls to try where the town has none near its middle: one for each wide main-street plot there, nearest first; none when it has one."""
+        centre = np.array(self.plan.world.centre)
+        if any(b.kind == 'civic' and float(np.linalg.norm(np.array(b.origin) - centre)) < self.CIVIC_REACH for b in arranged):
+            return []
+        standing = {p.id for p in self.plots}
+        plots = sorted((p for p in self.candidate_plots if p.id in standing and p.kind == 'main' and p.width >= 8.5
+                        and float(np.linalg.norm(p.centre - centre)) < self.CIVIC_REACH),
+                       key=lambda p: float(np.linalg.norm(p.centre - centre)))[:10]
+        halls = [derive_building(plot, self.plan, self.seed, with_override=False, force_kind='civic') for plot in plots]
+        return [hall for hall in halls if hall is not None]
 
     def _roads(self) -> list[tuple[float, np.ndarray]]:
         """Every way's half width and centreline: the streets and the lanes that cut the blocks."""

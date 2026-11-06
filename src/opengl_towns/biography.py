@@ -83,7 +83,7 @@ def _pick(stream: Stream, table: tuple) -> Any:
     return stream.choice([t[0] for t in table], [t[1] for t in table])
 
 
-def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: bool = True) -> BuildingSpec | None:
+def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: bool = True, force_kind: str | None = None) -> BuildingSpec | None:
     """The building on ``plot``, or None where the plot is left as a yard."""
     year = plan.world.year
     style = STYLES.get(plan.world.style, STYLES['english'])
@@ -94,7 +94,9 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     if width < 2.6:
         return None
     # --- what it is
-    if width >= 9.0 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
+    if force_kind is not None:
+        kind = force_kind
+    elif width >= 9.0 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
         kind = 'inn'
     elif width >= 8.8 and plot.kind == 'main' and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
         kind = 'civic'
