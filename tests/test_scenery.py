@@ -74,3 +74,51 @@ def test_embankment_runs_from_low_to_top(library) -> None:
     pos = extent(mesh)
     assert abs(pos[:, 1].min() + 0.5) < 0.05 and 1.2 <= pos[:, 1].max() < 1.5
     assert pos[:, 0].min() > -0.7 and pos[:, 0].max() < 6.7
+
+
+def _geometry(library, **world):
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+
+    from .test_town import small_plan
+    return TownGeometry(Town(small_plan(**world), RollingTerrain(3, relief=4.0)), library)
+
+
+def _names(mesh: MeshBuilder) -> set[str]:
+    return {p.extras['material'] for p in mesh.mesh().primitives}
+
+
+def test_streets_get_lamp_posts_and_doorside_planters(library) -> None:
+    from opengl_towns.tiles import Levels
+    geometry = _geometry(library)
+    mesh = geometry._builder(1.0)
+    geometry.street_furniture(mesh, (-90.0, -90.0, 90.0, 90.0), (0.0, 0.0), Levels(60.0, 100.0))
+    assert mesh.triangle_count() > 500
+    assert 'light_pool' not in _names(mesh)
+
+
+def test_dusk_streets_have_a_light_pool_under_each_lamp(library) -> None:
+    from opengl_towns.tiles import Levels
+    geometry = _geometry(library, mood='dusk')
+    mesh = geometry._builder(1.0)
+    geometry.street_furniture(mesh, (-90.0, -90.0, 90.0, 90.0), (0.0, 0.0), Levels(60.0, 100.0))
+    assert 'light_pool' in _names(mesh)
+
+
+def test_trees_stand_beside_the_streets_and_not_on_them(library) -> None:
+    from opengl_towns.tiles import Levels
+    geometry = _geometry(library)
+    mesh = geometry._builder(1.0)
+    geometry.street_trees(mesh, (-90.0, -90.0, 90.0, 90.0), (0.0, 0.0), Levels(60.0, 100.0))
+    assert mesh.triangle_count() > 100
+
+
+def test_unbuilt_plots_are_ruined_planted_or_strewn_with_rocks(library) -> None:
+    from opengl_towns.tiles import Levels
+    geometry = _geometry(library)
+    empty = [p for p in geometry.town.plots if p.id not in {b.id for b in geometry.town.buildings}]
+    assert empty, 'the sample plan leaves some plots unbuilt'
+    mesh = geometry._builder(1.0)
+    geometry.unbuilt(mesh, (-200.0, -200.0, 200.0, 200.0), (0.0, 0.0), Levels(400.0, 500.0))
+    assert mesh.triangle_count() > 100

@@ -36,7 +36,7 @@ from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, roc
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
 from opengl_towns.waterworks import barge, boat, bridge, wharf
-from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, pocket_square, steps
+from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, plant_tree, pocket_square, steps
 
 __all__ = ['TownGeometry', 'Levels']
 
@@ -602,6 +602,7 @@ class TownGeometry:
             self.light_pools(mid, bounds, focus, levels)
         self.street_furniture(near, bounds, focus, levels)
         self.unbuilt(mid, bounds, focus, levels)
+        self.street_trees(mid, bounds, focus, levels)
         if not self._flat_water:
             self.river_banks(mid, bounds)
         self.alleys(mid, bounds, focus, levels)
@@ -726,6 +727,38 @@ class TownGeometry:
                 ruin(frame, float(p[0]), float(self.height(p[0], p[1])), float(p[1]), yaw, s.child('ruin'), width=w, depth=d)
             elif roll < 0.6:
                 rock_cluster(frame, float(c[0]), float(self.height(c[0], c[1])), float(c[1]), 2.5, s.child('rocks'), count=s.integer(3, 6))
+            shrubs = self.plants.species('shrub')
+            if shrubs and roll >= 0.35 and _distance(focus, c[0], c[1]) < levels.near + 25.0:
+                for k in range(s.integer(4, 9)):
+                    p = s.child('bramble', k)
+                    x, z = c[0] + p.uniform(-plot.width / 2, plot.width / 2) * 0.8, c[1] + p.uniform(-plot.depth / 2, plot.depth / 2) * 0.8
+                    if self.terrain.water(np.array([x]), np.array([z]))[0]:
+                        continue
+                    species = p.choice(shrubs)
+                    place_plant(mesh, species, x, float(self.height(x, z)), z, p, scale=p.uniform(0.8, 1.5) * 0.9 / species.height, cards=3)
+
+    def street_trees(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Trees standing in the verge of streets and lanes, leaning over them, now and then along the way."""
+        x0, z0, x1, z1 = bounds
+        for ident, kind, pts in self.town.streets.lines:
+            if kind not in ('main', 'street'):
+                continue
+            dense = _resample(pts, 26.0)
+            for k in range(1, len(dense) - 1):
+                p = dense[k]
+                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.mid:
+                    continue
+                s = Stream(self.seed, 'street-tree', ident, k)
+                if s.uniform() > 0.35:
+                    continue
+                tangent = dense[k + 1] - dense[k - 1]
+                tangent /= max(float(np.linalg.norm(tangent)), 1e-9)
+                normal = np.array([-tangent[1], tangent[0]]) * s.choice((-1.0, 1.0))
+                q = p + normal * (WAY_WIDTH.get(kind, 5.0) / 2 + 1.6)
+                if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
+                        or self._on_bridge(q)):
+                    continue
+                plant_tree(mesh, self.trees, self.height, 0 if _distance(focus, q[0], q[1]) < levels.near else 1, q, 6.5 + 2.5 * s.uniform(), s.child('t'))
 
     def river_banks(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
         """Stone embankments along a river where it runs through the town, with a flight of steps down to the water here and there."""

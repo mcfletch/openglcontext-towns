@@ -19,6 +19,7 @@
 - Gable ends closed on far houses, church porches and town halls.
 - Street furniture: lamp posts with light pools at dusk along main streets, planters, barrels and crates beside doors; ruins and rock clusters on unbuilt plots; stone embankments with steps along rivers through the town; plank walkways across lanes.
 - Pocket squares may have a fountain; boulders are jittered domes; ruins carry ivy patches; `spikes/scenery.py` renders each piece.
+- Trees stand in the verge of streets; unbuilt plots grow brambles; `spikes/cloth_check.py` and `spikes/cloth_town.py` report how many awnings the engine simulates (all 574 in a streamed market district).
 - `--mood dusk|night`: lit windows, and a light, sky and fog for the streamed viewer; crookedness by style; steeper fantasy roofs.
 - `roofs`: roofs grown from an outline; half-hip and gambrel houses.
 - Awnings are cloth sheets pinned where tied, written with the `cloth` hook and made `Cloth` nodes in streamed tiles; the engine simulates them.

@@ -26,7 +26,7 @@ from opengl_towns.terrain import Ground
 from opengl_towns.trees import TreeCatalogue, place_tree
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
 
-__all__ = ['footpath', 'dress_yard', 'yard_kind', 'pocket_square', 'FOOTPATH_RISE']
+__all__ = ['footpath', 'dress_yard', 'yard_kind', 'pocket_square', 'plant_tree', 'FOOTPATH_RISE']
 
 UP = np.array([0.0, 1.0, 0.0])
 #: How far a street footpath stands above the street, metres.
@@ -38,7 +38,7 @@ def _lifted(mesh: MeshBuilder, height: Ground, x: float, z: float, detail: int) 
     return Frame(mesh, (0.0, float(height(x, z)), 0.0), 0.0, None, detail=detail)
 
 
-def _tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Ground, detail: int,
+def plant_tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Ground, detail: int,
           at: np.ndarray, size: float, stream: Stream) -> None:
     """A tree at ``at``: a maple from the catalogue within walking distance, a lump of foliage otherwise."""
     x, z = float(at[0]), float(at[1])
@@ -368,7 +368,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
                 prism(frame, 'stone_step', (q[0], y_at(0, 0) + 0.01, q[1]), 0.34 + 0.06 * (k % 2), 0.06, sides=9)
         if depth > 4.0:
             p = at(width * s.uniform(0.3, 0.7), depth - 1.1)
-            _tree(mesh, trees, height, detail, p, 4.5 + 2.0 * s.uniform(), s.child('fruit'))
+            plant_tree(mesh, trees, height, detail, p, 4.5 + 2.0 * s.uniform(), s.child('fruit'))
     elif choice == 'workyard':
         ground('yard_mud', 0.0, width, 0.0, depth)
         p = at(width * 0.2, depth * 0.55)
@@ -410,7 +410,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
         ground('grass', 0.0, width, 0.0, depth)
         for k in range(max(1, int(width / 3.2))):
             p = at(0.9 + k * 3.0, depth * (0.4 + 0.3 * s.child('o', k).uniform()))
-            _tree(mesh, trees, height, detail, p, 4.0 + 2.5 * s.child('oh', k).uniform(), s.child('tree', k))
+            plant_tree(mesh, trees, height, detail, p, 4.0 + 2.5 * s.child('oh', k).uniform(), s.child('tree', k))
         if detail == 0 and flowers:
             for k in range(min(60, int(width * depth / 1.2))):
                 pick = s.child('wild', k)
@@ -456,7 +456,7 @@ def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height: Ground, seed: i
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
     middle = s.child('centre').choice(('tree', 'fountain', 'well'), (4.0, 3.0, 3.0))
     if middle == 'tree':
-        _tree(mesh, trees, height, detail, centre, 7.0 + 2.0 * s.uniform(), s.child('tree'))
+        plant_tree(mesh, trees, height, detail, centre, 7.0 + 2.0 * s.uniform(), s.child('tree'))
     elif middle == 'fountain':
         fountain(frame, float(centre[0]), y, float(centre[1]), s.child('fountain'), radius=min(1.9, radius * 0.38))
     else:
