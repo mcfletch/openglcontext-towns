@@ -1,0 +1,175 @@
+"""What stands on a plot: a building's kind, size, materials and age, from the plot's place and history.
+
+Every field of a building comes from the plot's wealth, age and centrality, the town's year, and a
+stream seeded by the plot's id, so the same plot holds the same building every time and an edit to
+a neighbour changes nothing here. A plan's per-building override is applied last.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field, fields as dc_fields, replace
+from typing import Any
+
+import numpy as np
+
+from opengl_towns.geometry import point_in_polygon
+from opengl_towns.house import HouseSpec
+from opengl_towns.plan import TownPlan
+from opengl_towns.plots import Plot
+from opengl_towns.rng import Stream
+
+__all__ = ['BuildingSpec', 'derive_building', 'KINDS']
+
+KINDS = ('hovel', 'tenement', 'house', 'shop', 'merchant', 'inn')
+
+_PLASTER = (('plaster_white', 3.0), ('plaster_cream', 3.2), ('plaster_ochre', 2.0), ('plaster_pink', 1.2),
+            ('plaster_sage', 1.0), ('plaster_terracotta', 1.2), ('plaster_worn', 1.5), ('plaster_grey', 0.6))
+_SHUTTERS = (('shutter_green', 3.0), ('shutter_blue', 2.4), ('shutter_red', 2.0), (None, 1.0))
+_TILES = (('roof_tile_red', 3.0), ('roof_tile_orange', 2.0), ('roof_tile_brown', 2.5))
+
+
+@dataclass
+class BuildingSpec:
+    """One building: where it stands and what it is built from."""
+
+    id: str
+    kind: str
+    house: HouseSpec
+    #: Position of the building's front-left corner as seen from the street, and its heading.
+    origin: tuple[float, float]
+    yaw: float
+    #: Years since the building was built; drives lean, sag, dirt.
+    years: float
+    wear: float
+    plot: Plot | None = None
+    overridden: tuple[str, ...] = ()
+    notes: dict[str, Any] = field(default_factory=dict)
+
+
+def _pick(stream: Stream, table: tuple) -> Any:
+    return stream.choice([t[0] for t in table], [t[1] for t in table])
+
+
+def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | None:
+    """The building on ``plot``, or None where the plot is left as a yard."""
+    year = plan.world.year
+    s = Stream(seed, 'building', plot.id)
+    w, c, a = plot.wealth, plot.centrality, plot.age
+    width = plot.width
+    on_street = plot.kind in ('main', 'street')
+    if width < 2.6:
+        return None
+    # --- what it is
+    if width >= 9.5 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
+        kind = 'inn'
+    elif w < 0.13:
+        kind = 'hovel'
+    elif w < 0.30:
+        kind = 'tenement'
+    elif w >= 0.62 or width > 8.5:
+        kind = 'merchant'
+    elif on_street and c > 0.34 and s.child('shop').chance(0.5 + 0.4 * c):
+        kind = 'shop'
+    else:
+        kind = 'house'
+    # --- how big
+    storeys_n = {'hovel': 1, 'tenement': 2, 'house': 2, 'shop': 2, 'merchant': 3, 'inn': 3}[kind]
+    if kind in ('tenement', 'house', 'shop') and (c > 0.45 or width < 4.6) and s.child('up').chance(0.55):
+        storeys_n += 1
+    if kind == 'merchant' and s.child('up').chance(0.3):
+        storeys_n += 1
+    if kind == 'hovel' and s.child('loft').chance(0.3):
+        storeys_n = 2
+    ground = s.child('g').uniform(2.7, 3.1) + (0.3 if kind in ('shop', 'inn', 'merchant') else 0.0)
+    heights = (ground if kind != 'hovel' else 2.2,) + tuple(s.child('h', k).uniform(2.25, 2.6) for k in range(1, storeys_n))
+    heights = heights[:storeys_n] if len(heights) >= storeys_n else heights + (2.1,) * (storeys_n - len(heights))
+    jetty = [0.0]
+    for k in range(1, storeys_n):
+        base = s.child('j', k).uniform(0.34, 0.55) if kind != 'hovel' else 0.0
+        jetty.append(base * (1.15 if plot.kind == 'lane' else 1.0))
+    # a jetty may not close the street: the two sides together leave at least a metre and a half of sky
+    cap = {'main': 1.8, 'street': 1.0, 'lane': 0.55, 'wall': 1.4}[plot.kind]
+    total = sum(jetty)
+    if total > cap:
+        jetty = [j * cap / total for j in jetty]
+    depth = min(plot.depth - (3.0 + 4.0 * (1.0 - w)), 5.0 + 6.0 * w + 2.0 * s.child('d').uniform())
+    depth = max(depth, 4.0)
+    if kind == 'inn':
+        depth = min(plot.depth - 6.0, 8.0)
+    # --- materials
+    thatch_p = np.clip((1.0 - w) * 0.9 - 0.45 * c + (0.25 if year < 1250 else 0.0), 0.0, 0.85)
+    thatched = kind == 'hovel' or (kind in ('tenement', 'house') and s.child('thatch').chance(thatch_p))
+    if thatched:
+        roof, edge, thick, pitch = ('thatch_gold' if s.child('tg').chance(0.6) else 'thatch_grey'), 'thatch_edge', 0.3, s.child('p').uniform(48, 55)
+        if roof == 'thatch_grey':
+            edge = 'thatch_edge'
+    elif kind in ('merchant', 'inn') and s.child('slate').chance(0.4):
+        roof, edge, thick, pitch = 'roof_slate', 'roof_edge', 0.11, s.child('p').uniform(44, 50)
+    else:
+        roof, edge, thick, pitch = _pick(s.child('tile'), _TILES), 'roof_edge', 0.11, s.child('p').uniform(42, 53)
+    plaster = _pick(s.child('plaster'), _PLASTER if w > 0.2 else _PLASTER[4:7] + _PLASTER[:2])
+    stone_storeys = 1 if kind in ('merchant', 'inn') and s.child('stone').chance(0.45) else 0
+    style = tuple(s.child('style', k).choice(('panel', 'close', 'grid'), (4.0, 1.0 + 3.0 * w, 1.0 + w)) for k in range(storeys_n))
+    narrow = width < 5.6
+    ridge = 'z' if (narrow and s.child('ridge').chance(0.75)) or kind == 'tenement' and s.child('ridge').chance(0.6) else 'x'
+    if ridge == 'z' and width > 7.5:
+        ridge = 'x'
+    chimney = s.child('chim').choice(('side', 'ridge', 'ridge', 'none') if kind != 'hovel' else ('ridge', 'none'))
+    shop = kind == 'shop'
+    house = HouseSpec(
+        width=width, depth=depth, storeys=heights, jetty=tuple(jetty), ridge_axis=ridge, pitch=pitch,
+        roof=roof, roof_edge=edge, roof_thick=thick, plaster=plaster, timber='oak_dark', stone='stone_warm',
+        ground='plaster', stone_storeys=stone_storeys, style=style, chimney=chimney,
+        dormers=(1 + int(width > 7 and w > 0.5)) if ridge == 'x' and storeys_n >= 3 and kind != 'hovel' and not thatched and s.child('dor').chance(0.6) else 0,
+        shutters=_pick(s.child('shut'), _SHUTTERS) if kind != 'hovel' else None,
+        door_x=s.child('door').uniform(0.08, 0.7), shop=shop, awning=(s.child('awn').choice(('awning_red', 'awning_blue', 'awning_green', 'awning_ochre')) if shop and s.child('awn2').chance(0.65) else None),
+        sign=(shop or kind == 'inn') and s.child('sign').chance(0.55),
+        flowers=False, window_boxes=0.1 + 0.4 * w * (0.5 + c), open_windows=0.2, ivy=0.15 + 0.25 * (1.0 - c) * (0.4 + w),
+        pots=0.3 * w, lanterns=(1 if kind == 'shop' and s.child('lan').chance(0.4) else 2 if kind == 'inn' else 0),
+        barrels=(1 if kind in ('shop', 'tenement') and s.child('bar').chance(0.35) else 2 if kind == 'inn' else 0),
+        oriel=(s.child('oriel').uniform(0.3, 0.7) if storeys_n >= 2 and width > 5.4 and w > 0.45 and s.child('or2').chance(0.35) else None),
+        arch=0.5 if kind == 'inn' else None, plinth=s.child('plinth').uniform(0.35, 0.65),
+        hip=(kind in ('merchant', 'inn') and ridge == 'x' and s.child('hip').chance(0.12)))
+    if kind == 'inn':
+        house = replace(house, storeys=house.storeys[:3] if len(house.storeys) >= 3 else house.storeys, door_x=0.05)
+    # --- age: how long it has stood, from the town's year and where in the town it is
+    oldest = 25.0 + 230.0 * (1.0 - a) ** 1.3
+    years = float(min(oldest * s.child('years').uniform(0.25, 1.0), year - 1000.0))
+    wear = float(np.clip(1.0 - math.exp(-years / 90.0) + 0.25 * (1.0 - w) * s.child('neglect').uniform(), 0.15, 1.0))
+    # --- placement: the front stands on the frontage, extending into the plot
+    p0, p1 = plot.front
+    inward = plot.inward
+    out = -inward
+    yaw = math.atan2(out[0], out[1])
+    depth = _fit_depth(plot, p1, inward, width, depth)
+    if depth is None:
+        return None
+    house = replace(house, depth=depth)
+    spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
+    return _apply_override(spec, plan.override_for(plot.id))
+
+
+def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float) -> float | None:
+    """The deepest building up to ``depth`` whose back corners lie inside the plot."""
+    along = -(plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
+    d = depth
+    while d >= 4.0:
+        back = [corner + along * 0.15 + inward * d, corner + along * (width - 0.15) + inward * d]
+        if all(point_in_polygon(p, plot.polygon) for p in back):
+            return d
+        d -= 0.6
+    return None
+
+
+def _apply_override(spec: BuildingSpec, patch: dict[str, Any]) -> BuildingSpec:
+    """A plan's per-building patch: HouseSpec fields by name, plus ``years`` and ``scale``."""
+    if not patch:
+        return spec
+    names = {f.name for f in dc_fields(HouseSpec)}
+    house_changes = {k: (tuple(v) if isinstance(v, list) else v) for k, v in patch.items() if k in names}
+    house = replace(spec.house, **house_changes)
+    if 'scale' in patch:
+        house = replace(house, width=house.width * float(patch['scale']), depth=house.depth * float(patch['scale']))
+    years = float(patch.get('years', spec.years))
+    wear = float(np.clip(1.0 - math.exp(-years / 90.0), 0.1, 1.0)) if 'years' in patch else spec.wear
+    return replace(spec, house=house, years=years, wear=wear, overridden=tuple(sorted(patch)))

@@ -1,0 +1,108 @@
+"""A town: a plan and a terrain turned, stage by stage, into streets, blocks, plots and buildings.
+
+Each stage is computed when first asked for and kept. :class:`Town` holds the stages for one plan; a
+changed plan is a new :class:`Town`, and blocks, plots and buildings whose inputs did not change
+come out identical, since each draws only from a stream seeded by its own id.
+"""
+from __future__ import annotations
+
+from functools import cached_property
+
+import numpy as np
+
+from opengl_towns.biography import BuildingSpec, derive_building
+from opengl_towns.blocks import Block, blocks_from_faces, subdivide
+from opengl_towns.fields import Fields
+from opengl_towns.graph import RoadGraph, build_graph
+from opengl_towns.plan import TownPlan
+from opengl_towns.plots import Plot, plots_for_block
+from opengl_towns.streets import StreetNetwork, generate_streets
+from opengl_towns.terrain import FlatTerrain, Terrain
+
+__all__ = ['Town']
+
+
+class Town:
+    """The generated town for a plan on a terrain."""
+
+    def __init__(self, plan: TownPlan, terrain: Terrain | None = None) -> None:
+        self.plan = plan
+        self.terrain: Terrain = terrain if terrain is not None else FlatTerrain()
+        self.seed = plan.world.seed
+        self.fields = Fields(plan)
+
+    @cached_property
+    def streets(self) -> StreetNetwork:
+        net = generate_streets(self.plan, self.terrain, self.fields)
+        self.fields.set_main_roads([pts for _i, kind, pts in net.lines if kind == 'main'])
+        return net
+
+    @cached_property
+    def graph(self) -> RoadGraph:
+        net = self.streets
+        kind = 'wall' if self.plan.world.walls else 'edge'
+        ring = np.vstack([net.boundary, net.boundary[:1]])
+        return build_graph([*net.polylines(), (ring, kind)])
+
+    @cached_property
+    def blocks(self) -> list[Block]:
+        """Every leaf block, after lanes are cut."""
+        _ = self.streets
+        leaves: list[Block] = []
+        for block in blocks_from_faces(self.graph.faces()):
+            leaves.extend(subdivide(block, self.fields, self.seed))
+        return leaves
+
+    @cached_property
+    def plots(self) -> list[Plot]:
+        out: list[Plot] = []
+        for block in self.blocks:
+            out.extend(plots_for_block(block, self.fields, self.seed))
+        reserved = self.reserved_polygons()
+        if reserved:
+            from opengl_towns.geometry import clip_convex, area
+            keep = []
+            for plot in out:
+                if any(len(clip_convex(plot.polygon, r)) >= 3 and area(clip_convex(plot.polygon, r)) > 0.05 * area(plot.polygon)
+                       for r in reserved):
+                    continue
+                keep.append(plot)
+            out = keep
+        return out
+
+    def reserved_polygons(self) -> list[np.ndarray]:
+        """Ground held empty or for a landmark: the plan's reservations, and each feature's footprint."""
+        from opengl_towns.geometry import ensure_ccw
+        polys = [ensure_ccw(np.array(r.polygon, dtype='f8')) for r in self.plan.reserves if len(r.polygon) >= 3]
+        for f in self.plan.features:
+            if f.kind in ('well', 'cross', 'gate'):
+                continue
+            half = np.array(f.size) / 2 + (6.0 if f.kind != 'market' else 0.0)
+            c, s = np.cos(f.angle), np.sin(f.angle)
+            corners = np.array([[-half[0], -half[1]], [half[0], -half[1]], [half[0], half[1]], [-half[0], half[1]]])
+            rot = np.array([[c, s], [-s, c]])
+            polys.append(ensure_ccw(corners @ rot + np.array(f.position)))
+        for z in self.plan.zones:
+            if z.kind in ('park', 'no-build') and len(z.polygon) >= 3:
+                polys.append(ensure_ccw(np.array(z.polygon, dtype='f8')))
+        return polys
+
+    @cached_property
+    def buildings(self) -> list[BuildingSpec]:
+        out = []
+        for plot in self.plots:
+            building = derive_building(plot, self.plan, self.seed)
+            if building is not None:
+                out.append(building)
+        return out
+
+    def building(self, building_id: str) -> BuildingSpec | None:
+        return next((b for b in self.buildings if b.id == building_id), None)
+
+    def building_at(self, x: float, z: float) -> BuildingSpec | None:
+        """The building whose plot holds the point."""
+        from opengl_towns.geometry import point_in_polygon
+        for b in self.buildings:
+            if b.plot is not None and point_in_polygon((x, z), b.plot.polygon):
+                return b
+        return None

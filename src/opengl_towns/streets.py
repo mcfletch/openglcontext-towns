@@ -101,13 +101,14 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
         if len(pts) >= 2:
             add(road.kind, pts, road.id)
 
-    # the market square's edge, where roads from the gates end
-    market_r = max(markets[0].size) * 0.5 if markets else 12.0
+    # the market square's edge, a ring street where the roads from the gates end
+    market_r = (math.hypot(*markets[0].size) * 0.5 + 3.0) if markets else 14.0
+    ring_ends: list[np.ndarray] = []
 
     def toward_core(p: np.ndarray) -> np.ndarray:
         d = core - p
         n = np.linalg.norm(d)
-        return core if n < market_r else p + d / n * (n - market_r * 0.8)
+        return core if n < market_r else p + d / n * (n - market_r)
 
     # gates, evenly spread round the boundary with a hash jitter
     count = 4 + int(radius / 110)
@@ -156,7 +157,14 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
             continue
         add('main', route)
         placed_gates.append(g)
+        if np.linalg.norm(route[-1] - core) < market_r * 1.05:
+            ring_ends.append(route[-1])
     net.gates = placed_gates
+
+    angles = sorted({round(2 * math.pi * k / 28, 6) for k in range(28)}
+                    | {round(math.atan2(*(e - core)[::-1]) % (2 * math.pi), 6) for e in ring_ends})
+    ring = np.array([core + market_r * np.array([math.cos(a), math.sin(a)]) for a in angles])
+    add('street', np.vstack([ring, ring[:1]]), 'market-ring')
 
     # features: each landmark is joined to the nearest way by a street
     for f in plan.features:
