@@ -14,9 +14,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from opengl_extrusions import Mesh, Primitive
+
 from opengl_towns.materials import Material
 
-__all__ = ['MeshBuilder', 'Chunk', 'unit_vector', 'rotation_y']
+__all__ = ['MeshBuilder', 'unit_vector', 'rotation_y']
 
 Vec = np.ndarray
 Warp = Callable[[np.ndarray], np.ndarray]
@@ -36,8 +38,8 @@ def rotation_y(angle: float) -> np.ndarray:
 
 
 @dataclass
-class Chunk:
-    """Vertices and triangles of one material."""
+class _Batch:
+    """The vertices and triangles collected so far for one material."""
 
     positions: list[np.ndarray] = field(default_factory=list)
     normals: list[np.ndarray] = field(default_factory=list)
@@ -74,7 +76,7 @@ class MeshBuilder:
     def __init__(self, materials: dict[str, Material], *, warp: Warp | None = None,
                  color: ColorFn | None = None, cell: float = 0.75) -> None:
         self.materials = materials
-        self.chunks: dict[str, Chunk] = {}
+        self.chunks: dict[str, _Batch] = {}
         self.warp = warp
         self.color = color
         self.cell = cell
@@ -89,8 +91,12 @@ class MeshBuilder:
     def quad(self, material: str, p0: Vec, p1: Vec, p2: Vec, p3: Vec, *,
              cell: float | None = None, u_axis: Vec | None = None, v_up: Vec | None = None,
              offset: tuple[float, float] = (0.0, 0.0), flip_uv: bool = False,
-             color: tuple[float, float, float] | None = None, fade: tuple[float, float] | None = None) -> None:
+             color: tuple[float, float, float] | None = None, fade: tuple[float, float] | None = None,
+             uv: Sequence[tuple[float, float]] | None = None, shade: Vec | None = None) -> None:
         """A planar quad p0 p1 p2 p3 counter-clockwise seen from the front.
+
+        ``uv`` gives the texture coordinates of p0 p1 p2 p3 outright (a card with a leaf picture on it),
+        and ``shade`` the shading normal of every vertex (leaf cards are shaded as if on a sphere).
 
         ``fade`` is the opacity at the bottom edge and at the top edge (p0 p1, p3 p2), interpolated
         up the quad, for stains that thin out.
@@ -114,12 +120,13 @@ class MeshBuilder:
                 + s[:, None, None] * (1 - t)[None, :, None] * p1
                 + s[:, None, None] * t[None, :, None] * p2
                 + (1 - s)[:, None, None] * t[None, :, None] * p3)
-        self._emit(material, grid, normal, u_axis, v_up, offset, flip_uv, color, fade)
+        self._emit(material, grid, normal, u_axis, v_up, offset, flip_uv, color, fade, uv, shade)
 
     def _emit(self, material: str, grid: np.ndarray, normal: np.ndarray,
               u_axis: Vec | None, v_up: Vec | None, offset: tuple[float, float],
               flip_uv: bool, color: tuple[float, float, float] | None,
-              fade: tuple[float, float] | None = None) -> None:
+              fade: tuple[float, float] | None = None, uv: Sequence[tuple[float, float]] | None = None,
+              shade: Vec | None = None) -> None:
         mat = self.materials[material]
         nu, nv = grid.shape[0] - 1, grid.shape[1] - 1
         edge_u = grid[-1, 0] - grid[0, 0]
@@ -132,10 +139,18 @@ class MeshBuilder:
         u = positions @ axis_u / mat.scale + offset[0] + self.uv_offset[0]
         v = -(positions @ axis_v) / mat.scale + offset[1] + self.uv_offset[1]
         uvs = np.stack([v, u] if flip_uv else [u, v], axis=1)
+        if uv is not None:
+            s_ = np.linspace(0.0, 1.0, nu + 1)[:, None]
+            t_ = np.linspace(0.0, 1.0, nv + 1)[None, :]
+            c = np.asarray(uv, dtype='f8')
+            uvs = ((1 - s_)[..., None] * (1 - t_)[..., None] * c[0] + s_[..., None] * (1 - t_)[..., None] * c[1]
+                   + s_[..., None] * t_[..., None] * c[2] + (1 - s_)[..., None] * t_[..., None] * c[3]).reshape(-1, 2)
         if self.warp is not None:
             positions = self.warp(positions)
             grid = positions.reshape(grid.shape)
-        if nu * nv > 1:
+        if shade is not None:
+            normals = np.tile(unit_vector(shade), (len(positions), 1))
+        elif nu * nv > 1:
             normals = self._grid_normals(grid, normal)
         else:
             flat = unit_vector(np.cross(grid[-1, 0] - grid[0, 0], grid[0, -1] - grid[0, 0]))
@@ -161,7 +176,7 @@ class MeshBuilder:
         c = index[1:, 1:].ravel()
         d = index[:-1, 1:].ravel()
         triangles = np.stack([a, b, c, a, c, d], axis=1).reshape(-1)
-        self.chunks.setdefault(material, Chunk()).add(
+        self.chunks.setdefault(material, _Batch()).add(
             positions, normals, uvs, tangents, colors, triangles)
 
     @staticmethod
@@ -173,6 +188,43 @@ class MeshBuilder:
         normals = np.where(length > 1e-12, normals / np.maximum(length, 1e-12), reference)
         flip = np.sum(normals * reference, axis=1, keepdims=True) < 0
         return np.where(flip, -normals, normals)
+
+    def add_primitive(self, material: str, primitive: Primitive, matrix: np.ndarray | None = None) -> None:
+        """Take a primitive some other generator made (an extrusion, a lathe, a mesh read from a file).
+
+        ``matrix`` is an optional 4x4 placement. The primitive's own attributes are kept, and
+        any it lacks are filled (flat tangents, white vertex colour).
+        """
+        if matrix is not None:
+            primitive = primitive.transformed(matrix)
+        count = len(primitive.positions)
+        a = primitive.attributes
+        zeros = np.zeros((count, 3), dtype='f4')
+        tangents = a.get('TANGENT', np.tile(np.array([1.0, 0.0, 0.0, 1.0], dtype='f4'), (count, 1)))
+        colors = a.get('COLOR_0', np.ones((count, 4), dtype='f4'))
+        if colors.shape[1] == 3:
+            colors = np.concatenate([colors, np.ones((count, 1), dtype='f4')], axis=1)
+        indices = primitive.indices if primitive.indices is not None else np.arange(count, dtype='u4')
+        self.chunks.setdefault(material, _Batch()).add(
+            primitive.positions.astype('f8'), a.get('NORMAL', zeros).astype('f8'),
+            a.get('TEXCOORD_0', np.zeros((count, 2), dtype='f4')).astype('f8'), tangents.astype('f8'),
+            colors.astype('f8'), indices)
+
+    def mesh(self, name: str = 'town') -> Mesh:
+        """Everything built so far as an ``opengl_extrusions`` mesh: a primitive for each material.
+
+        The mesh's ``materials`` list names them in primitive order; the engine adapter
+        (:mod:`opengl_towns.engine`) dresses each from the kit's material library.
+        """
+        names = list(self.chunks)
+        primitives = []
+        for index, material in enumerate(names):
+            arrays = self.chunks[material].arrays()
+            primitives.append(Primitive(
+                {'POSITION': arrays['positions'], 'NORMAL': arrays['normals'], 'TEXCOORD_0': arrays['uvs'],
+                 'TANGENT': arrays['tangents'], 'COLOR_0': arrays['colors']},
+                arrays['indices'], material=index, extras={'material': material}))
+        return Mesh(primitives, name, [{'name': n} for n in names])
 
     def polygon(self, material: str, points: Sequence[Vec], *, u_axis: Vec | None = None,
                 v_up: Vec | None = None, offset: tuple[float, float] = (0.0, 0.0),
@@ -201,7 +253,7 @@ class MeshBuilder:
         else:
             colors = np.ones((len(pts), 4))
         fan = np.array([[0, i, i + 1] for i in range(1, len(pts) - 1)]).reshape(-1)
-        self.chunks.setdefault(material, Chunk()).add(
+        self.chunks.setdefault(material, _Batch()).add(
             positions, normals, uvs, tangents, colors, fan)
 
     def box(self, material: str, origin: Vec, axes: np.ndarray, size: Sequence[float], *,

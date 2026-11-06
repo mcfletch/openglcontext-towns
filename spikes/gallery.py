@@ -6,7 +6,8 @@ import math
 from pathlib import Path
 
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.glb import Camera, Sun, write_glb
+from opengl_towns.engine import write_scene
+from opengl_towns.views import View as Camera
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.kit import kit_library
 from opengl_towns.meshbuilder import MeshBuilder
@@ -64,8 +65,7 @@ def main() -> None:
         Camera('door_cottage', (centres[0] - 1.6, 1.5, 3.4), (centres[0] - 1.8, 1.2, 0.0), 55.0),
         Camera('row_high', (-8.0, 9.0, 21.0), (3.0, 3.6, 0.0), 48.0),
     )
-    sun = Sun(direction=(0.4, -0.5, -0.75), color=(1.0, 0.88, 0.7), lux=4.2)
-    args.out.write_bytes(write_glb(mesh, library, cameras=cameras, sun=sun))
+    write_scene(mesh.mesh(), library, args.out, views=tuple(cameras))
     print('triangles', mesh.triangle_count())
 
 

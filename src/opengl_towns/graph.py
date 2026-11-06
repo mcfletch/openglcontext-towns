@@ -1,0 +1,146 @@
+"""A planar road graph from polylines: crossings split, junctions shared, blocks read off as faces."""
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from opengl_towns.geometry import area, ensure_ccw
+
+__all__ = ['RoadGraph', 'Face', 'build_graph']
+
+#: Widths (metres) of each kind of way, kerb to kerb.
+WIDTHS = {'main': 8.0, 'street': 5.4, 'lane': 2.8, 'wall': 7.0, 'edge': 2.0}
+#: Importance when two kinds share an edge: the larger wins.
+RANK = {'edge': 0, 'lane': 1, 'street': 2, 'main': 3, 'wall': 4}
+
+
+@dataclass
+class Face:
+    """A block of ground bounded by ways: its outline and the kind of way along each edge."""
+
+    polygon: np.ndarray
+    kinds: list[str]
+    nodes: list[int]
+
+
+@dataclass
+class RoadGraph:
+    points: list[tuple[float, float]] = field(default_factory=list)
+    edges: dict[tuple[int, int], str] = field(default_factory=dict)
+
+    def neighbours(self) -> dict[int, list[int]]:
+        out: dict[int, list[int]] = defaultdict(list)
+        for a, b in self.edges:
+            out[a].append(b)
+            out[b].append(a)
+        return out
+
+    def edge_kind(self, a: int, b: int) -> str:
+        return self.edges.get((a, b)) or self.edges[(b, a)]
+
+    def faces(self) -> list[Face]:
+        """Every bounded face, each counter-clockwise."""
+        edges = dict(self.edges)
+        while True:  # prune dead ends: they bound no block
+            degree: dict[int, int] = defaultdict(int)
+            for a, b in edges:
+                degree[a] += 1
+                degree[b] += 1
+            dead = {n for n, d in degree.items() if d < 2}
+            if not dead:
+                break
+            edges = {e: k for e, k in edges.items() if e[0] not in dead and e[1] not in dead}
+        adj: dict[int, list[int]] = defaultdict(list)
+        for a, b in edges:
+            adj[a].append(b)
+            adj[b].append(a)
+        pts = np.array(self.points, dtype='f8')
+        for n, lst in adj.items():
+            lst.sort(key=lambda m: math.atan2(pts[m][1] - pts[n][1], pts[m][0] - pts[n][0]))
+        seen: set[tuple[int, int]] = set()
+        faces: list[Face] = []
+        for a, b in list(edges) + [(b, a) for a, b in edges]:
+            if (a, b) in seen:
+                continue
+            ring = []
+            u, v = a, b
+            guard = 0
+            while (u, v) not in seen and guard < 10000:
+                seen.add((u, v))
+                ring.append(u)
+                nb = adj[v]
+                i = nb.index(u)
+                w = nb[(i - 1) % len(nb)]
+                u, v = v, w
+                guard += 1
+            if len(ring) < 3:
+                continue
+            poly = pts[ring]
+            if area(poly) <= 1.0:
+                continue  # the outer face winds the other way
+            kinds = [self.edge_kind(ring[i], ring[(i + 1) % len(ring)]) for i in range(len(ring))]
+            faces.append(Face(poly, kinds, ring))
+        return faces
+
+
+def build_graph(polylines: list[tuple[np.ndarray, str]], snap: float = 0.4) -> RoadGraph:
+    """Split every polyline where it crosses another and join them at shared points."""
+    segs: list[tuple[np.ndarray, np.ndarray, str]] = []
+    for line, kind in polylines:
+        for a, b in zip(line[:-1], line[1:]):
+            if np.linalg.norm(b - a) > 1e-3:
+                segs.append((np.asarray(a, dtype='f8'), np.asarray(b, dtype='f8'), kind))
+    n = len(segs)
+    if n == 0:
+        return RoadGraph()
+    a = np.array([s[0] for s in segs])
+    b = np.array([s[1] for s in segs])
+    r = b - a
+    cuts: list[list[float]] = [[] for _ in range(n)]
+    for i in range(n):
+        lo = np.minimum(a[i], b[i]) - 1e-6
+        hi = np.maximum(a[i], b[i]) + 1e-6
+        close = np.flatnonzero(
+            (np.maximum(a[:, 0], b[:, 0]) >= lo[0]) & (np.minimum(a[:, 0], b[:, 0]) <= hi[0])
+            & (np.maximum(a[:, 1], b[:, 1]) >= lo[1]) & (np.minimum(a[:, 1], b[:, 1]) <= hi[1]))
+        close = close[close != i]
+        if close.size == 0:
+            continue
+        s = r[close]
+        denom = r[i, 0] * s[:, 1] - r[i, 1] * s[:, 0]
+        ok = np.abs(denom) > 1e-9
+        d = a[close] - a[i]
+        t = np.where(ok, (d[:, 0] * s[:, 1] - d[:, 1] * s[:, 0]) / np.where(ok, denom, 1.0), -1.0)
+        u = np.where(ok, (d[:, 0] * r[i, 1] - d[:, 1] * r[i, 0]) / np.where(ok, denom, 1.0), -1.0)
+        hit = ok & (t > 1e-6) & (t < 1 - 1e-6) & (u >= -1e-6) & (u <= 1 + 1e-6)
+        cuts[i].extend(t[hit].tolist())
+    graph = RoadGraph()
+    index: dict[tuple[int, int], int] = {}
+
+    def node(p: np.ndarray) -> int:
+        key = (round(p[0] / snap), round(p[1] / snap))
+        for dx in (0, 1, -1):
+            for dz in (0, 1, -1):
+                k = (key[0] + dx, key[1] + dz)
+                if k in index:
+                    q = np.array(graph.points[index[k]])
+                    if abs(q[0] - p[0]) < snap and abs(q[1] - p[1]) < snap:
+                        return index[k]
+        index[key] = len(graph.points)
+        graph.points.append((float(p[0]), float(p[1])))
+        return index[key]
+
+    for i, (p, q, kind) in enumerate(segs):
+        ts = sorted({0.0, 1.0, *cuts[i]})
+        ids = [node(p + (q - p) * t) for t in ts]
+        for u, v in zip(ids[:-1], ids[1:]):
+            if u == v:
+                continue
+            key = (u, v) if (u, v) in graph.edges else (v, u) if (v, u) in graph.edges else (u, v)
+            old = graph.edges.get(key)
+            if old is None or RANK[kind] > RANK[old]:
+                graph.edges[key] = kind
+    return graph

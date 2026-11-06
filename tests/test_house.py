@@ -7,7 +7,6 @@ import struct
 import numpy as np
 
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.glb import Camera, write_glb
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
@@ -61,15 +60,24 @@ def test_house_fits_within_its_dimensions(library) -> None:
     assert lo[1] > -0.7  # doorsteps sink below the doorway
 
 
-def test_glb_roundtrips_its_json(library) -> None:
+def test_mesh_is_a_valid_extrusions_mesh(library) -> None:
+    mesh = make(library, HouseSpec()).mesh()
+    mesh.validate()
+    assert len(mesh.primitives) == len(mesh.materials)
+    assert {p.extras['material'] for p in mesh.primitives} == {m['name'] for m in mesh.materials}
+
+
+def test_engine_writer_round_trips_the_scene(library, tmp_path) -> None:
+    import json
+    import struct
+
+    from opengl_towns.engine import write_scene
     mesh = make(library, HouseSpec())
-    data = write_glb(mesh, library, cameras=(Camera('c', (0, 2, 10), (0, 2, 0)),))
+    data = write_scene(mesh.mesh(), library, tmp_path / 'house.glb')
     magic, version, total = struct.unpack_from('<III', data)
     assert (magic, version, total) == (0x46546C67, 2, len(data))
-    length, kind = struct.unpack_from('<II', data, 12)
+    length, _kind = struct.unpack_from('<II', data, 12)
     document = json.loads(data[20:20 + length])
     assert document['asset']['version'] == '2.0'
-    assert document['cameras'][0]['name'] == 'c'
-    assert len(document['meshes'][0]['primitives']) == len(mesh.chunks)
-    for accessor in document['accessors']:
-        assert accessor['count'] > 0
+    assert len(document['meshes']) == len(mesh.chunks)
+    assert (tmp_path / 'house.glb').read_bytes() == data

@@ -29,6 +29,8 @@ class Material:
     metallic: float = 1.0
     normal_strength: float = 1.0
     double_sided: bool = False
+    #: Draw as a cut-out: pixels with alpha below the cutoff are not drawn (leaves, grass blades).
+    mask: bool = False
     alpha: float = 1.0
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
     #: Colour for a material with no texture; ``roughness`` and ``metallic`` are then plain factors.
@@ -63,4 +65,6 @@ class MaterialLibrary:
     def colour_path(self, material: Material) -> Path:
         """The colour map of a textured material."""
         assert material.texture is not None
-        return self.map_path(material.diffuse or material.texture, 'diff')
+        name = material.diffuse or material.texture
+        png = self.textures / ('%s_diff.png' % name)
+        return png if png.exists() else self.map_path(name, 'diff')

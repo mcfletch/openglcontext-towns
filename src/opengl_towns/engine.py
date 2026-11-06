@@ -1,0 +1,95 @@
+"""The engine adapter: a town's mesh as OpenGLContext nodes, and as a glTF file the engine's writer makes.
+
+The layout and geometry code produces :class:`opengl_extrusions.Mesh` objects. This module is the only
+place that knows OpenGLContext: it dresses each primitive with the kit's material (a
+``PhysicalMaterial`` over the texture set), and hands the nodes to the engine's own
+``GLTFWriter``, or to a ``GeneratedTileset``.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from opengl_extrusions import Mesh
+from OpenGLContext.loaders.gltf.writer import EncodedImage, SceneNode, camera_node, write_glb
+from OpenGLContext.scenegraph.appearance import Appearance
+from OpenGLContext.scenegraph.pbrmesh import PBRMesh
+from OpenGLContext.scenegraph.physicalmaterial import PhysicalMaterial
+
+from opengl_towns.materials import Material, MaterialLibrary
+from opengl_towns.views import View
+
+__all__ = ['appearance_for', 'scene_nodes', 'write_scene', 'MaterialCache']
+
+#: Where a cut-out stops drawing a texel, as the plants of the engine's cover system use.
+ALPHA_CUTOFF = 0.45
+
+
+class MaterialCache:
+    """Appearances made once per material, and one image object per file, so the writer embeds each once."""
+
+    def __init__(self, library: MaterialLibrary) -> None:
+        self.library = library
+        self._images: dict[Path, EncodedImage] = {}
+        self._appearances: dict[str, Appearance] = {}
+
+    def image(self, path: Path) -> EncodedImage:
+        if path not in self._images:
+            mime = 'image/png' if path.suffix == '.png' else 'image/jpeg'
+            self._images[path] = EncodedImage(path.read_bytes(), mime_type=mime)
+        return self._images[path]
+
+    def appearance(self, name: str) -> Appearance:
+        if name not in self._appearances:
+            self._appearances[name] = appearance_for(self.library[name], self)
+        return self._appearances[name]
+
+
+def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
+    """The engine's appearance for a kit material."""
+    library = cache.library
+    settings: dict[str, Any] = {'baseColor': material.tint}
+    if material.texture:
+        arm = cache.image(library.map_path(material.texture, 'arm'))
+        settings.update(
+            baseTexture=cache.image(library.colour_path(material)),
+            metallicRoughnessTexture=arm,
+            occlusionTexture=arm,
+            normalTexture=cache.image(library.map_path(material.texture, 'nor_gl')),
+            metallic=material.metallic, roughness=material.roughness)
+    else:
+        settings.update(metallic=material.plain_metallic, roughness=material.plain_roughness)
+    if any(material.emissive):
+        settings['emissiveColor'] = material.emissive
+    appearance_settings: dict[str, Any] = {}
+    if material.mask:
+        appearance_settings.update(alphaMode='MASK', alphaCutoff=ALPHA_CUTOFF)
+    elif material.alpha < 1.0:
+        appearance_settings.update(alphaMode='BLEND')
+    return Appearance(material=PhysicalMaterial(**settings), **appearance_settings)
+
+
+def scene_nodes(mesh: Mesh, cache: MaterialCache) -> list[SceneNode]:
+    """One node for each primitive of ``mesh``, dressed with its material."""
+    nodes = []
+    for primitive in mesh.primitives:
+        name = primitive.extras['material']
+        material = cache.library[name]
+        node = PBRMesh(**primitive.arrays(), solid=not (material.double_sided or material.mask),
+                       appearance=cache.appearance(name))
+        nodes.append(SceneNode(mesh=node, name=name))
+    return nodes
+
+
+def write_scene(mesh: Mesh, library: MaterialLibrary, path: str | Path, *, views: Sequence[View] = (),
+                extra: Sequence[SceneNode] = ()) -> bytes:
+    """Write ``mesh`` as a GLB with the engine's writer; returns the bytes.
+
+    Each of ``views`` becomes a named camera in the file, so a viewer opens the scene where it was
+    authored and ``oglc-view --camera NAME`` stands at the view.
+    """
+    cache = MaterialCache(library)
+    cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
+    return write_glb([*scene_nodes(mesh, cache), *cameras, *extra], path=str(path))

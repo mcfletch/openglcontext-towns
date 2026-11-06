@@ -9,7 +9,8 @@ import numpy as np
 
 from opengl_towns.dressing import blotch, ground_color, litter_pile, puddle
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.glb import Camera, Sun, write_glb
+from opengl_towns.engine import write_scene
+from opengl_towns.views import View as Camera
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.kit import kit_library
 from opengl_towns.meshbuilder import MeshBuilder
@@ -127,8 +128,7 @@ def main() -> None:
         Camera('top', (8.0, 80.0, -11.9), (8.0, 0.0, -12.0), 55.0),
         Camera('aerial_back', (-22.0, 18.0, -50.0), (8.0, 2.0, -14.0), 52.0),
     )
-    sun = Sun(direction=(0.45, -0.55, -0.7), color=(1.0, 0.9, 0.72), lux=4.2)
-    args.out.write_bytes(write_glb(mesh, library, cameras=cameras, sun=sun))
+    write_scene(mesh.mesh(), library, args.out, views=tuple(cameras))
     print('triangles', mesh.triangle_count())
 
 

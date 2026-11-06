@@ -31,6 +31,7 @@ classifiers = [
 dependencies = [
     "numpy>=1.24",
     "pillow>=10.0",
+    "opengl_extrusions",
 ]
 
 [project.optional-dependencies]

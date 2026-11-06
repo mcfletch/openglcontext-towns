@@ -12,7 +12,8 @@ from pathlib import Path
 from opengl_towns.church import build_church
 from opengl_towns.dressing import ground_color, scatter_street
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.glb import Camera, Sun, write_glb
+from opengl_towns.engine import write_scene
+from opengl_towns.views import View as Camera
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.kit import kit_library
 from opengl_towns.meshbuilder import MeshBuilder
@@ -107,8 +108,7 @@ def main() -> None:
         Camera('close', (-6.0, 1.7, 1.6), (-4.5, 3.6, -3.4), 64.0),
         Camera('square', (-2.0, 2.2, 2.4), (3.0, 3.6, -4.0), 62.0),
     )
-    sun = Sun(direction=(0.5, -0.42, -0.62), color=(1.0, 0.86, 0.66), lux=4.2)
-    args.out.write_bytes(write_glb(mesh, library, cameras=cameras, sun=sun))
+    write_scene(mesh.mesh(), library, args.out, views=tuple(cameras))
     print('triangles', mesh.triangle_count(), 'bytes', args.out.stat().st_size)
 
 
