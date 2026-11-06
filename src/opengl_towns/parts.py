@@ -543,8 +543,8 @@ def _hip_roof(frame: Frame, place: Callable[..., Any], tile: str, edge: str, len
 
     quad(tile, (xs1, ye, -zo), (xs0, ye, -zo), (a, H, 0), (length - a, H, 0), cell=cell)
     quad(tile, (xs0, ye, zo), (xs1, ye, zo), (length - a, H, 0), (a, H, 0), cell=cell)
-    tri(tile, (xs0, ye, zo), (xs0, ye, -zo), (a, H, 0))
-    tri(tile, (xs1, ye, -zo), (xs1, ye, zo), (length - a, H, 0))
+    tri(tile, (xs0, ye, -zo), (xs0, ye, zo), (a, H, 0))
+    tri(tile, (xs1, ye, zo), (xs1, ye, -zo), (length - a, H, 0))
     d = thick
     quad(edge, (xs1, ye - d, -zo), (xs0, ye - d, -zo), (xs0, ye, -zo), (xs1, ye, -zo), cell=cell)
     quad(edge, (xs0, ye - d, zo), (xs1, ye - d, zo), (xs1, ye, zo), (xs0, ye, zo), cell=cell)

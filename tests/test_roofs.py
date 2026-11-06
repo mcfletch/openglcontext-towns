@@ -78,3 +78,20 @@ def test_a_gambrel_is_steep_below_and_shallow_above(library) -> None:
     steep = (heights[2] - heights[1]) / (np.linalg.norm(points[2] - points[1]))
     shallow = (heights[mid] - heights[mid - 1]) / (np.linalg.norm(points[mid] - points[mid - 1]))
     assert steep > 2.0 and shallow < 0.6
+
+
+@pytest.mark.parametrize('ridge_axis', ['x', 'z'])
+def test_every_face_of_a_hip_roof_faces_up_and_out(library, ridge_axis: str) -> None:
+    from opengl_towns.frame import Frame
+    from opengl_towns.meshbuilder import MeshBuilder
+    from opengl_towns.parts import gable_roof
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+    gable_roof(frame, tile='roof_tile_red', edge='roof_edge', x0=0.0, x1=8.0, z_back=-5.0, z_front=0.0, y_eave=3.0,
+               ridge_axis=ridge_axis, pitch=30.0, hip=True)
+    arrays = mesh.chunks['roof_tile_red'].arrays()
+    triangles = arrays['positions'][arrays['indices'].reshape(-1, 3)]
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    assert (normals[:, 1] >= 0).all() and (normals[:, 1] > 1e-9).sum() >= 4
+    # the slopes together cover the plan of the roof, less its overhang
+    assert 0.5 * normals[:, 1].sum() >= 8.0 * 5.0
