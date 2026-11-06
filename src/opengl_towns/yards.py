@@ -102,30 +102,34 @@ def _pieces(p: np.ndarray, q: np.ndarray, step: float = 3.0) -> list[tuple[np.nd
 
 def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, float], float], stream: Stream,
           plants: PlantCatalogue | None = None) -> None:
-    """A clipped hedge from ``p`` to ``q``: a dark core of lumps, with the engine's shrubs in front when there are any."""
+    """A clipped hedge from ``p`` to ``q``.
+
+    With the engine's shrubs it is a dark core with a row of shrub cards, dense enough to hide the
+    core; without them it is a row of overlapping lumps of three leaf shades.
+    """
     length = float(np.linalg.norm(q - p))
     if length < 0.5:
         return
     u = (q - p) / length
+    shrubs = plants.species('shrub') if plants else []
+    if shrubs:
+        for k in range(max(1, int(length / 0.3)) + 1):
+            c = p + u * min(k * 0.3, length)
+            pick = stream.child('shrub', k)
+            species = pick.choice(shrubs)
+            off = pick.uniform(-0.12, 0.12)
+            place_plant(frame.mesh, species, float(c[0]) - u[1] * off, float(height(c[0], c[1])), float(c[1]) + u[0] * off, pick,
+                        scale=pick.uniform(0.8, 1.1) * 1.2 / species.height)
+        _box(frame, 'leaf_dark', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.8, 0.45)
+        return
     n = max(2, int(length / 0.45))
-    shades = ('leaf_dark', 'leaf', 'leaf_light')
     for k in range(n + 1):
-        t = k / n
-        c = p + u * (length * t)
-        r = stream.child('r', k).uniform(0.42, 0.58)
+        c = p + u * (length * k / n)
         off = stream.child('o', k).uniform(-0.08, 0.08)
         base = float(height(c[0], c[1]))
-        blob(frame, stream.child('s', k).choice(shades), (c[0] - u[1] * off, base + 0.55 + stream.child('y', k).uniform(0.0, 0.18), c[1] + u[0] * off),
-             r, squash=1.25)
-    shrubs = plants.species('shrub') if plants else []
-    for k in range(int(length / 0.7) + 1 if shrubs else 0):
-        c = p + u * min(k * 0.7, length)
-        pick = stream.child('shrub', k)
-        species = pick.choice(shrubs)
-        place_plant(frame.mesh, species, float(c[0]) - u[1] * 0.15, float(height(c[0], c[1])), float(c[1]) + u[0] * 0.15, pick,
-                    scale=pick.uniform(0.7, 1.0) * 1.1 / species.height)
-    blob(frame, 'leaf_dark', (p[0] + u[0] * length * 0.5, float(height(*(p + u * length * 0.5))) + 0.5, p[1] + u[1] * length * 0.5),
-         0.3, squash=1.0)
+        blob(frame, stream.child('s', k).choice(('leaf_dark', 'leaf', 'leaf_light')),
+             (c[0] - u[1] * off, base + 0.55 + stream.child('y', k).uniform(0.0, 0.18), c[1] + u[0] * off),
+             stream.child('r', k).uniform(0.42, 0.58), squash=1.25)
 
 
 def _quad_up(mesh: MeshBuilder, material: str, pts: list[tuple[float, float, float]], **kw: object) -> None:

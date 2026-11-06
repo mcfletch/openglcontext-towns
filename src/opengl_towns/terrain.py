@@ -87,9 +87,14 @@ class RollingTerrain:
         return h
 
     def water(self, x: Array, z: Array) -> Array:
-        if self.water_level is None:
+        x, z = np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')
+        if self.water_level is None or self.river is None:
             return np.zeros(np.broadcast(x, z).shape, dtype=bool)
-        return self.height(x, z) < self.water_level
+        shape = np.broadcast(x, z).shape
+        pts = np.stack([np.broadcast_to(x, shape).ravel(), np.broadcast_to(z, shape).ravel()], axis=1)
+        # standing water is the river's own channel; a hollow elsewhere stays dry
+        in_channel = (distance_to_polyline(pts, self.river) < self.river_width).reshape(shape)
+        return in_channel & (self.height(x, z) < self.water_level)
 
 
 class GridTerrain:

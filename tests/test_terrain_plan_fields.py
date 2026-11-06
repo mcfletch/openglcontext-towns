@@ -103,3 +103,14 @@ def test_zone_pulls_wealth_toward_its_target() -> None:
     assert fields.wealth(inside).mean() < 0.15
     assert fields.wealth(outside).mean() > fields.wealth(inside).mean()
     assert fields.zone_kind_at(inside)[0] == 'slum'
+
+
+def test_standing_water_is_confined_to_the_river_channel() -> None:
+    river = np.array([[-300.0, 0.0], [300.0, 0.0]])
+    terrain = RollingTerrain(7, relief=3.0, river=river, river_width=20.0)
+    xs = np.linspace(-200, 200, 41)
+    zs = np.linspace(-200, 200, 41)
+    gx, gz = np.meshgrid(xs, zs)
+    wet = terrain.water(gx, gz)
+    assert wet.any()
+    assert np.abs(gz[wet]).max() <= 20.0

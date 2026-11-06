@@ -19,7 +19,8 @@ def test_interior_has_floors_walls_and_furniture(library) -> None:
     mesh = build_interior(spec, library, town.seed)
     mesh.validate()
     names = {p.extras['material'] for p in mesh.primitives}
-    assert {'oak_mid', 'plaster_worn', 'oak_dark'} <= names
+    assert {'oak_mid', 'oak_dark'} <= names
+    assert names & {'plaster_cream', 'plaster_white', 'plaster_ochre'}
     assert sum(len(p.indices) // 3 for p in mesh.primitives) > 300
 
 
@@ -40,3 +41,18 @@ def test_interior_is_repeatable(library) -> None:
     a = build_interior(spec, library, town.seed)
     b = build_interior(spec, library, town.seed)
     assert all(np.array_equal(x.positions, y.positions) for x, y in zip(a.primitives, b.primitives))
+
+
+def test_interior_is_placed_where_the_building_stands(library) -> None:
+    from opengl_towns.meshbuilder import MeshBuilder
+    from opengl_towns.tiles import TownGeometry
+    town = make_town()
+    geometry = TownGeometry(town, library)
+    spec = next(b for b in town.buildings if b.kind == 'house')
+    mesh = MeshBuilder({name: library[name] for name in library._materials}, cell=1.0)
+    geometry.interior(mesh, spec)
+    pos = np.concatenate([p.positions for p in mesh.mesh().primitives])
+    centre = pos[:, [0, 2]].mean(axis=0)
+    assert np.hypot(*(centre - np.array(spec.origin))) < max(spec.house.width, spec.house.depth)
+    base, _ = geometry.floor_level(spec)
+    assert pos[:, 1].min() > base - 0.1

@@ -408,7 +408,7 @@ def _passage(frame: Frame, o: Opening, z_back: float, z_front: float, plaster: s
 
 def _foundation(frame: Frame, stone: str, width: float, depth: float, drop: float, z_front: float, z_back: float) -> None:
     """A stone footing under the whole footprint, down to where the ground is."""
-    frame.box(stone, np.array([-0.06, -drop, z_back - 0.06]), EYE, (width + 0.12, drop + 0.05, z_front - z_back + 0.12))
+    frame.box(stone, np.array([-0.06, -drop, z_back - 0.06]), EYE, (width + 0.12, drop, z_front - z_back + 0.12))
 
 
 def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:

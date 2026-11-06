@@ -8,3 +8,5 @@
 - Styles: english, fantasy, german, breton, italian.
 - `oglc-town export`, `plan` and `save`; plan overlay mesh; interiors for single buildings.
 - The church is centred on its footprint, and yard props stand on the ground under them.
+- `oglc-town view` streams the town through `GeneratedTiles`; `export --interiors` builds rooms; `export --overlay` draws the plan.
+- Shrubs, flowers and maples come from the engine's baked species; grass ground, an apron to the horizon, terraces with retaining walls and steps.

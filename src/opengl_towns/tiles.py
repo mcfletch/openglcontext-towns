@@ -22,6 +22,7 @@ from opengl_towns.fortifications import gatehouse, keep, town_hall, wall_run, wa
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import points_in_polygon
 from opengl_towns.house import build_house, build_massing
+from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
@@ -78,8 +79,8 @@ class TownGeometry:
 
     # -- one building ---------------------------------------------------------
 
-    def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
-        """Build one building into ``mesh`` at ``detail``."""
+    def floor_level(self, spec: BuildingSpec) -> tuple[float, float]:
+        """The height of the building's ground floor, and how far its footing goes down to the ground."""
         h = spec.house
         o = np.array(spec.origin)
         c, s = math.cos(spec.yaw), math.sin(spec.yaw)
@@ -88,10 +89,24 @@ class TownGeometry:
         corners = np.array([o, o + x_axis * h.width, o - z_axis * h.depth, o + x_axis * h.width - z_axis * h.depth])
         heights = self.height(corners[:, 0], corners[:, 1])
         base = float(np.mean(heights[:2]))
-        street_front = spec.plot is not None and spec.plot.kind in ('main', 'street')
-        if street_front:
+        if spec.plot is not None and spec.plot.kind in ('main', 'street'):
             base += FOOTPATH_RISE
-        drop = max(0.0, base - float(heights.min())) + 0.12
+        return base, max(0.0, base - float(heights.min())) + 0.12
+
+    def interior(self, mesh: MeshBuilder, spec: BuildingSpec) -> None:
+        """The rooms of ``spec`` placed where its exterior stands."""
+        base, _ = self.floor_level(spec)
+        c, s = math.cos(spec.yaw), math.sin(spec.yaw)
+        # local x runs along (c, -s) and local z along (s, c) in world (x, z)
+        matrix = np.array([[c, 0.0, s, spec.origin[0]], [0.0, 1.0, 0.0, base], [-s, 0.0, c, spec.origin[1]], [0.0, 0.0, 0.0, 1.0]])
+        for primitive in build_interior(spec, self.library, self.seed).primitives:
+            mesh.add_primitive(primitive.extras['material'], primitive, matrix)
+
+    def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
+        """Build one building into ``mesh`` at ``detail``."""
+        h = spec.house
+        o = np.array(spec.origin)
+        base, drop = self.floor_level(spec)
         from dataclasses import replace
         house = replace(h, foundation=drop)
         stream = Stream(self.seed, 'build', spec.id)
@@ -157,9 +172,14 @@ class TownGeometry:
                 cx, cz = (xs[ix] + xs[ix + 1]) / 2, (zs[iz] + zs[iz + 1]) / 2
                 if x0 < cx < x1 and z0 < cz < z1:
                     continue
-                if self.terrain.water(np.array([cx]), np.array([cz]))[0]:
-                    continue
                 corner = [(ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1)]
+                if self.terrain.water(np.array([cx]), np.array([cz]))[0]:
+                    x, z, w, d = xs[ix], zs[iz], xs[ix + 1] - xs[ix], zs[iz + 1] - zs[iz]
+                    y = self.water_level
+                    mesh.color = None
+                    mesh.quad('water', (x, y, z + d), (x + w, y, z + d), (x + w, y, z), (x, y, z), cell=40.0)
+                    mesh.color = meadow_color(self.seed + 13)
+                    continue
                 # sunk below the fine terrain beside it, which a ridge can lift above a coarse cell
                 a, b, c, d = [np.array([xs[i], heights[j, i] - 0.8, zs[j]]) for i, j in corner]
                 mesh.quad('grass', a, d, c, b, cell=40.0)
@@ -429,7 +449,7 @@ class TownGeometry:
     # -- a region -----------------------------------------------------------------------
 
     def region(self, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels | None = None,
-               *, ground: bool = True, props: bool = True) -> Mesh:
+               *, ground: bool = True, props: bool = True, apron: bool = True) -> Mesh:
         """Everything inside ``bounds``, each building at the detail its distance from the nearest viewer in ``focus`` asks for; ``focus`` is one (x, z) or several."""
         levels = levels or Levels()
         x0, z0, x1, z1 = bounds
@@ -457,7 +477,8 @@ class TownGeometry:
         self.waterfront(mid, bounds, 1)
         if ground:
             self.ground(far, bounds)
-            self.apron(far, bounds)
+            if apron:
+                self.apron(far, bounds)
             self.ways(far, bounds)
         if props:
             self.street_litter(near, bounds, focus, levels)

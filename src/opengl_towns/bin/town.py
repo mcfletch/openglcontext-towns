@@ -58,6 +58,9 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
             d = float(np.linalg.norm(pts[i]))
             clear = all(town.building_at(pts[i][0] + 5.0 * math.cos(a), pts[i][1] + 5.0 * math.sin(a)) is None
                         for a in np.linspace(0.0, 2 * math.pi, 8, endpoint=False))
+            beside_water = any(min(float(np.linalg.norm(pts[i] - a)), float(np.linalg.norm(pts[i] - b))) < 20.0
+                               for a, b, _w in town.streets.bridges)
+            clear = clear and not beside_water
             if clear and 50.0 < d < region * 0.8 and (best is None or abs(d - 72.0) < best[0]):
                 step = -1 if np.linalg.norm(pts[0]) < np.linalg.norm(pts[-1]) else 1
                 best = (abs(d - 72.0), pts, i, step)
@@ -67,6 +70,23 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
         target = pts[max(0, min(len(pts) - 1, i + step * 5))]
         eye_y = h(eye[0], eye[1]) + 1.75
         views.append(View('street', (eye[0], eye_y, eye[1]), (target[0], eye_y + 0.8, target[1])))
+    for a, b, _width in town.streets.bridges[:1]:
+        axis = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
+        mid = (a + b) / 2
+        e = mid + np.array([-axis[1], axis[0]]) * 22.0 - axis * 4.0
+        views.append(View('bridge', (e[0], h(e[0], e[1]) + 11.0, e[1]), (mid[0], h(mid[0], mid[1]) + 1.0, mid[1])))
+    for zone in town.plan.zones:
+        if zone.kind != 'thieves' or town.streets.lines is None:
+            continue
+        centre = np.mean(np.array(zone.polygon, dtype='f8'), axis=0)
+        lanes = [(float(np.linalg.norm(a - centre)), a, b) for block in town.blocks for a, b in block.lanes]
+        if lanes:
+            _, a, b = min(lanes, key=lambda item: item[0])
+            axis = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
+            e = a - axis * 3.0
+            t = b + axis * 6.0
+            views.append(View('alley', (e[0], h(e[0], e[1]) + 1.7, e[1]), (t[0], h(t[0], t[1]) + 2.0, t[1])))
+        break
     for g in [g for g in town.streets.gates if float(np.linalg.norm(g)) < region * 0.95][:1]:
         inward = -g / max(float(np.linalg.norm(g)), 1e-9)
         e = g + inward * 38.0
@@ -79,12 +99,52 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
     return tuple(views)
 
 
+def _add_interiors(town: Town, geometry, mesh, views: tuple[View, ...], count: int):
+    """``mesh`` with the rooms of the ``count`` buildings nearest the street camera, and a camera standing in the nearest."""
+    from opengl_towns.meshbuilder import MeshBuilder
+    from opengl_towns.tiles import _join
+    anchor = next((v for v in views if v.name == 'street'), views[0])
+    ax, az = anchor.eye[0], anchor.eye[2]
+    near = sorted((b for b in town.buildings if b.house.width >= 4.5 and b.kind in ('house', 'inn', 'shop', 'merchant', 'tenement')),
+                  key=lambda b: math.hypot(b.origin[0] - ax, b.origin[1] - az))[:count]
+    if not near:
+        return mesh, ()
+    builder = MeshBuilder({name: geometry.library[name] for name in geometry.library._materials}, cell=1.0)
+    for spec in near:
+        geometry.interior(builder, spec)
+    mesh = _join(mesh, builder.mesh('interiors'))
+    spec = near[0]
+    base, _ = geometry.floor_level(spec)
+    c, s = math.cos(spec.yaw), math.sin(spec.yaw)
+
+    def world(lx: float, ly: float, lz: float) -> tuple[float, float, float]:
+        return (spec.origin[0] + c * lx + s * lz, base + ly, spec.origin[1] - s * lx + c * lz)
+
+    h = spec.house
+    return mesh, (View('inside', world(h.width * 0.5, 1.6, -h.depth * 0.8), world(h.width * 0.5, 1.2, -h.depth * 0.1)),)
+
+
+def _view(town: Town, args: argparse.Namespace) -> int:
+    from opengl_towns.kit import kit_library
+    from opengl_towns.streaming import TownTiles
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.viewer import view_town
+    library = kit_library(args.textures or texture_directory())
+    geometry = TownGeometry(town, library)
+    tiles = TownTiles(geometry, library, cell=args.cell, near=args.near, mid=args.mid)
+    ground = float(geometry.height(0.0, 46.0))
+    size = tuple(int(v) for v in args.size.lower().split('x')) if args.size else None
+    view_town(tiles, start=(0.0, ground + 1.8, 46.0), reach=args.reach, size=size)  # type: ignore[arg-type]
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='oglc-town', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('export', 'plan', 'save'):
+    for name in ('export', 'plan', 'save', 'view'):
         p = sub.add_parser(name)
-        p.add_argument('out', type=Path)
+        p.add_argument('out', type=Path, nargs='?' if name == 'view' else None, default=None,
+                       help='the file to write' if name != 'view' else 'unused')
         p.add_argument('--seed', type=int, default=4)
         p.add_argument('--radius', type=float, default=230.0, help='the town wall radius in metres')
         p.add_argument('--year', type=int, default=1300)
@@ -94,15 +154,24 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
+    view = sub.choices['view']
+    view.add_argument('--near', type=float, default=70.0, help='tiles nearer than this are built in full')
+    view.add_argument('--mid', type=float, default=140.0, help='and nearer than this as a walker sees them; the rest as walls and roofs')
+    view.add_argument('--reach', type=float, default=240.0, help='tiles are made within this many metres of the camera')
+    view.add_argument('--cell', type=float, default=48.0, help='the side of a tile in metres')
+    view.add_argument('--size', default=None, help='window size, e.g. 1280x720')
+    view.add_argument('--textures', type=Path, default=None)
     export = sub.choices['export']
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
     export.add_argument('--mid', type=float, default=95.0, help='and nearer than this at reduced detail; the rest as massing')
     export.add_argument('--overlay', action='store_true', help='draw the plan over the ground: wealth, streets, plots and zones')
+    export.add_argument('--interiors', type=int, default=0, metavar='N',
+                        help='build the rooms of the N buildings nearest the street camera, with a camera inside the nearest')
     export.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
     plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style)
-    river = np.array([[-420.0, 150.0], [-200.0, 105.0], [-40.0, 120.0], [120.0, 80.0], [300.0, 110.0], [450.0, 60.0]]) if args.river else None
+    river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
     if args.thieves:
         from opengl_towns.plan import Zone
         ring = tuple((-args.radius * 0.38 + 55 * math.cos(a), args.radius * 0.3 + 55 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
@@ -117,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
         draw_plan(town, args.out)
         print('%d buildings on %d plots, %.1f s' % (len(town.buildings), len(town.plots), time.time() - started))
         return 0
+    if args.command == 'view':
+        return _view(town, args)
     from opengl_towns.engine import write_scene
     from opengl_towns.kit import kit_library
     from opengl_towns.tiles import Levels, TownGeometry
@@ -127,6 +198,9 @@ def main(argv: list[str] | None = None) -> int:
     views = views_for(town, r)
     focus = [(0.0, 0.0), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
     mesh = geometry.region((-r, -r, r, r), focus, Levels(args.near, args.mid))
+    if args.interiors > 0:
+        mesh, inside = _add_interiors(town, geometry, mesh, views, args.interiors)
+        views = (*views, *inside)
     if args.overlay:
         from opengl_towns.overlay import plan_overlay
         from opengl_towns.tiles import _join

@@ -25,10 +25,6 @@ WALL = 0.2
 UP = np.array([0.0, 1.0, 0.0])
 
 
-def _inner(openings: list[Opening], mapping) -> list[Opening]:
-    return [Opening(*mapping(o), o.kind) if False else Opening(mapping(o)[0], o.t0, mapping(o)[1], o.t1, o.kind) for o in openings]
-
-
 def build_interior(spec: BuildingSpec, library: MaterialLibrary, seed: int) -> Mesh:
     """Every room of the building, in its local frame (the front door's left corner at the origin, front to +z)."""
     house = spec.house
@@ -52,7 +48,7 @@ def build_interior(spec: BuildingSpec, library: MaterialLibrary, seed: int) -> M
     for k in range(len(house.storeys)):
         acc += house.jetty[k] if k < len(house.jetty) else 0.0
         zf.append(acc)
-    inner = 'plaster_worn'
+    inner = stream.child('walls').choice(('plaster_cream', 'plaster_white', 'plaster_ochre'))
     for i, h in enumerate(house.storeys):
         y0 = ys[i]
         front = zf[i]

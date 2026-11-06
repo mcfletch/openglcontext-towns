@@ -26,7 +26,13 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--river` | a river with bridges, wharves, cranes and boats |
 | `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
 | `--overlay` | draw the plan over the ground: wealth, streets, lanes, plots, zones and features |
+| `--interiors N` | build the rooms of the N buildings nearest the street camera, with a camera inside the nearest |
 | `--plan-file F` | read the plan from a JSON file written by `oglc-town save` |
+
+`oglc-town view` walks the town in the engine's window. The town is cut into square tiles
+(`--cell`, 48 m) that `GeneratedTiles` makes as the camera comes within `--reach` metres and drops
+when it leaves; a tile within `--near` metres is built in full, within `--mid` as a walker sees it, and
+beyond as walls and roofs. The same options choose the style, seed, river and relief as for `export`.
 
 `oglc-town plan out.png` draws the plan as a map and `oglc-town save plan.json` writes it as a
 document that can be edited and read back with `--plan-file`.
@@ -40,10 +46,16 @@ document that can be edited and read back with `--plan-file`.
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
 | `landmarks`, `fortifications`, `waterworks`, `alleys`, `interior` | market, walls, wharves and bridges, covered lanes, rooms |
-| `tiles`, `overlay`, `planmap`, `views` | the town as geometry, the plan overlay, the plan map, saved cameras |
+| `plants`, `trees` | the engine's baked shrubs, flowers and maples as mesh geometry |
+| `tiles`, `streaming`, `viewer`, `overlay`, `planmap`, `views` | the town as geometry, as streamed tiles, the window, the plan overlay, the plan map, saved cameras |
 
 Every building, yard and prop draws its random numbers from a stream keyed by its place in the
 plan, so changing one plot changes only that plot.
+
+Shrubs and flowers are the engine's baked cover species, read from `$OPENGL_TOWNS_PLANTS` or
+`~/.cache/opengl_towns/plants` (one folder per group, each holding the `cover.json` and card pictures that
+`oglc-bake-plants` writes). Trees are the four maples of the forest demo, read from `$OPENGL_TOWNS_TREES` or
+the installed `openglcontext_forest_demo` assets. A town built with neither folder uses lumps of foliage.
 
 Textures are Poly Haven CC0 sets, fetched by `opengl-towns-textures all`.
 

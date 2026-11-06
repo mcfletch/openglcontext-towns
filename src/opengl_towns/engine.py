@@ -84,6 +84,19 @@ def scene_nodes(mesh: Mesh, cache: MaterialCache) -> list[SceneNode]:
     return nodes
 
 
+def scene_shapes(mesh: Mesh, cache: MaterialCache) -> list[Any]:
+    """One drawable ``Shape`` for each primitive of ``mesh``, for a scenegraph the engine draws directly."""
+    from OpenGLContext.scenegraph.shape import Shape
+    shapes = []
+    for primitive in mesh.primitives:
+        name = primitive.extras['material']
+        material = cache.library[name]
+        appearance = cache.appearance(name)
+        geometry = PBRMesh(**primitive.arrays(), solid=not (material.double_sided or material.mask), appearance=appearance)
+        shapes.append(Shape(geometry=geometry, appearance=appearance))
+    return shapes
+
+
 def write_scene(mesh: Mesh, library: MaterialLibrary, path: str | Path, *, views: Sequence[View] = (),
                 extra: Sequence[SceneNode] = ()) -> bytes:
     """Write ``mesh`` as a GLB with the engine's writer; returns the bytes.
