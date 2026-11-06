@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opengl_towns"
+# Read from src/opengl_towns/__init__.py: release.yml decides whether to publish
+# by reading `__version__`, and a second copy here could drift from it.
+dynamic = ["version"]
+description = "Procedural medieval towns: streets, plots and buildings as glTF tiles"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Mike C. Fletcher", email = "mcfletch@vrplumber.com" }
+]
+keywords = ["procedural", "city", "town", "medieval", "glTF", "generation", "numpy", "3D"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics :: 3D Modeling",
+]
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+# The tile generator and the oglc-town command run inside OpenGLContext. The
+# layout and geometry code does not import it.
+engine = ["OpenGLContext[gltf]"]
+test = ["pytest"]
+dev = [
+    "opengl_towns[test]",
+    "mypy",
+    "ruff",
+    "tox>=4.0",
+]
+
+[project.scripts]
+oglc-town = "opengl_towns.bin.town:main"
+opengl-towns-textures = "opengl_towns.textures:main"
+
+[project.urls]
+Homepage = "https://github.com/mcfletch/opengl_towns"
+Repository = "https://github.com/mcfletch/opengl_towns"
+
+[tool.setuptools.dynamic]
+version = {attr = "opengl_towns.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+opengl_towns = ["py.typed", "data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+addopts = "-ra --doctest-modules --import-mode=importlib"
+markers = [
+    "serial: measures wall-clock time, so runs without other tests beside it",
+]
+
+[tool.openglcontext-checks]
+select = ["OGC121", "OGC131", "OGC141", "OGC223"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "B", "I", "UP", "SIM", "C4", "PGH003", "PGH004", "PLE0604", "PLE0605",
+          "BLE001", "S110", "S112", "DTZ", "S102", "S301", "S307", "S310"]
+ignore = ["E501", "E741", "UP031", "B905", "SIM108", "SIM102"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = false
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+disallow_incomplete_defs = true
+ignore_missing_imports = true

@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import struct
+
+import numpy as np
+
+from opengl_towns.frame import Frame, Weathering
+from opengl_towns.glb import Camera, write_glb
+from opengl_towns.house import HouseSpec, build_house
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.rng import Stream
+
+
+def make(library, spec: HouseSpec, seed: int = 1) -> MeshBuilder:
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=0.8)
+    stream = Stream(seed, 'house')
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, Weathering(stream.child('age'), age=0.5, height=8.0, size=(5, 8)))
+    with frame.active():
+        build_house(frame, spec, stream)
+    return mesh
+
+
+def digest(mesh: MeshBuilder) -> str:
+    h = hashlib.sha256()
+    for name in sorted(mesh.chunks):
+        arrays = mesh.chunks[name].arrays()
+        for key in sorted(arrays):
+            h.update(arrays[key].tobytes())
+    return h.hexdigest()
+
+
+def test_house_is_deterministic(library) -> None:
+    spec = HouseSpec(shop=True, dormers=1, flowers=True, oriel=0.5)
+    assert digest(make(library, spec)) == digest(make(library, spec))
+
+
+def test_house_changes_with_seed(library) -> None:
+    spec = HouseSpec()
+    assert digest(make(library, spec, 1)) != digest(make(library, spec, 2))
+
+
+def test_house_uses_expected_materials(library) -> None:
+    mesh = make(library, HouseSpec(plaster='plaster_ochre', roof='roof_slate', shutters='shutter_blue'))
+    assert {'plaster_ochre', 'roof_slate', 'oak_dark', 'glass', 'door_oak', 'shutter_blue'} <= set(mesh.chunks)
+
+
+def test_hip_roof_and_stone_house_build(library) -> None:
+    mesh = make(library, HouseSpec(hip=True, stone_storeys=1, ground='stone', awning='awning_red', shop=True))
+    assert mesh.triangle_count() > 500
+
+
+def test_house_fits_within_its_dimensions(library) -> None:
+    spec = HouseSpec(width=5.0, depth=8.0, jetty=(0.0, 0.5, 0.4))
+    mesh = make(library, spec)
+    lo = np.min([c.arrays()['positions'].min(axis=0) for c in mesh.chunks.values()], axis=0)
+    hi = np.max([c.arrays()['positions'].max(axis=0) for c in mesh.chunks.values()], axis=0)
+    assert lo[0] > -2.5 and hi[0] < 7.5
+    assert lo[2] > -9.5 and hi[2] < 3.0
+    assert lo[1] > -0.5
+
+
+def test_glb_roundtrips_its_json(library) -> None:
+    mesh = make(library, HouseSpec())
+    data = write_glb(mesh, library, cameras=(Camera('c', (0, 2, 10), (0, 2, 0)),))
+    magic, version, total = struct.unpack_from('<III', data)
+    assert (magic, version, total) == (0x46546C67, 2, len(data))
+    length, kind = struct.unpack_from('<II', data, 12)
+    document = json.loads(data[20:20 + length])
+    assert document['asset']['version'] == '2.0'
+    assert document['cameras'][0]['name'] == 'c'
+    assert len(document['meshes'][0]['primitives']) == len(mesh.chunks)
+    for accessor in document['accessors']:
+        assert accessor['count'] > 0

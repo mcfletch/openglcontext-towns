@@ -1,0 +1,240 @@
+"""Accumulate triangles per material: quads, polygons and boxes with texture coordinates in metres.
+
+Texture coordinates come from the surface's position along its own axes, divided
+by the material's tile size, so adjacent quads of one wall continue the same
+texture and a wall of any size shows the texture at the same scale as every other.
+A ``warp`` function, given the positions of a primitive, returns them displaced;
+large quads are cut into cells first so a displacement reaches the interior.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from opengl_towns.materials import Material
+
+__all__ = ['MeshBuilder', 'Chunk', 'unit_vector', 'rotation_y']
+
+Vec = np.ndarray
+Warp = Callable[[np.ndarray], np.ndarray]
+ColorFn = Callable[[np.ndarray, Material], np.ndarray]
+
+
+def unit_vector(vector: Sequence[float] | np.ndarray) -> np.ndarray:
+    array = np.asarray(vector, dtype='f8')
+    length = float(np.linalg.norm(array))
+    return array / length if length > 1e-12 else array
+
+
+def rotation_y(angle: float) -> np.ndarray:
+    """A 3x3 rotation about +Y by ``angle`` radians (counter-clockwise seen from above)."""
+    cosine, sine = math.cos(angle), math.sin(angle)
+    return np.array([[cosine, 0.0, sine], [0.0, 1.0, 0.0], [-sine, 0.0, cosine]])
+
+
+@dataclass
+class Chunk:
+    """Vertices and triangles of one material."""
+
+    positions: list[np.ndarray] = field(default_factory=list)
+    normals: list[np.ndarray] = field(default_factory=list)
+    uvs: list[np.ndarray] = field(default_factory=list)
+    tangents: list[np.ndarray] = field(default_factory=list)
+    colors: list[np.ndarray] = field(default_factory=list)
+    indices: list[np.ndarray] = field(default_factory=list)
+    count: int = 0
+
+    def add(self, positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray,
+            tangents: np.ndarray, colors: np.ndarray, indices: np.ndarray) -> None:
+        self.positions.append(positions)
+        self.normals.append(normals)
+        self.uvs.append(uvs)
+        self.tangents.append(tangents)
+        self.colors.append(colors)
+        self.indices.append(indices.astype('u4') + np.uint32(self.count))
+        self.count += len(positions)
+
+    def arrays(self) -> dict[str, np.ndarray]:
+        return {
+            'positions': np.concatenate(self.positions).astype('f4'),
+            'normals': np.concatenate(self.normals).astype('f4'),
+            'uvs': np.concatenate(self.uvs).astype('f4'),
+            'tangents': np.concatenate(self.tangents).astype('f4'),
+            'colors': np.concatenate(self.colors).astype('f4'),
+            'indices': np.concatenate(self.indices).astype('u4'),
+        }
+
+
+class MeshBuilder:
+    """Collects primitives; ``chunks`` maps a material name to its triangles."""
+
+    def __init__(self, materials: dict[str, Material], *, warp: Warp | None = None,
+                 color: ColorFn | None = None, cell: float = 0.75) -> None:
+        self.materials = materials
+        self.chunks: dict[str, Chunk] = {}
+        self.warp = warp
+        self.color = color
+        self.cell = cell
+        #: Added to every texture coordinate, so two buildings of one material do not repeat.
+        self.uv_offset = (0.0, 0.0)
+
+    def triangle_count(self) -> int:
+        return sum(len(i) for chunk in self.chunks.values() for i in chunk.indices) // 3
+
+    # -- primitives ---------------------------------------------------------
+
+    def quad(self, material: str, p0: Vec, p1: Vec, p2: Vec, p3: Vec, *,
+             cell: float | None = None, u_axis: Vec | None = None, v_up: Vec | None = None,
+             offset: tuple[float, float] = (0.0, 0.0), flip_uv: bool = False,
+             color: tuple[float, float, float] | None = None) -> None:
+        """A planar quad p0 p1 p2 p3 counter-clockwise seen from the front.
+
+        p0 is the lower left, p1 the lower right, p3 the upper left. The quad is
+        cut into cells no larger than ``cell`` metres so a warp can bend it.
+        """
+        p0, p1, p2, p3 = (np.asarray(p, dtype='f8') for p in (p0, p1, p2, p3))
+        edge_u = p1 - p0
+        edge_v = p3 - p0
+        normal = unit_vector(np.cross(edge_u, edge_v))
+        cell = cell or self.cell
+        nu = max(1, math.ceil(float(np.linalg.norm(edge_u)) / cell)) if self.warp else 1
+        nv = max(1, math.ceil(float(np.linalg.norm(edge_v)) / cell)) if self.warp else 1
+        s = np.linspace(0.0, 1.0, nu + 1)
+        t = np.linspace(0.0, 1.0, nv + 1)
+        # bilinear surface (p2 may differ from p1 + p3 - p0 for trapezoids)
+        grid = ((1 - s)[:, None, None] * (1 - t)[None, :, None] * p0
+                + s[:, None, None] * (1 - t)[None, :, None] * p1
+                + s[:, None, None] * t[None, :, None] * p2
+                + (1 - s)[:, None, None] * t[None, :, None] * p3)
+        self._emit(material, grid, normal, u_axis, v_up, offset, flip_uv, color)
+
+    def _emit(self, material: str, grid: np.ndarray, normal: np.ndarray,
+              u_axis: Vec | None, v_up: Vec | None, offset: tuple[float, float],
+              flip_uv: bool, color: tuple[float, float, float] | None) -> None:
+        mat = self.materials[material]
+        nu, nv = grid.shape[0] - 1, grid.shape[1] - 1
+        edge_u = grid[-1, 0] - grid[0, 0]
+        edge_v = grid[0, -1] - grid[0, 0]
+        axis_u = unit_vector(u_axis if u_axis is not None else edge_u)
+        if v_up is None:
+            v_up = edge_v - axis_u * float(np.dot(edge_v, axis_u))
+        axis_v = unit_vector(v_up)
+        positions = grid.reshape(-1, 3)
+        u = positions @ axis_u / mat.scale + offset[0] + self.uv_offset[0]
+        v = -(positions @ axis_v) / mat.scale + offset[1] + self.uv_offset[1]
+        uvs = np.stack([v, u] if flip_uv else [u, v], axis=1)
+        if self.warp is not None:
+            positions = self.warp(positions)
+            grid = positions.reshape(grid.shape)
+        if nu * nv > 1:
+            normals = self._grid_normals(grid, normal)
+        else:
+            flat = unit_vector(np.cross(grid[-1, 0] - grid[0, 0], grid[0, -1] - grid[0, 0]))
+            normals = np.tile(flat if np.linalg.norm(flat) else normal, (len(positions), 1))
+        tangent = axis_u - normals * np.sum(normals * axis_u, axis=1, keepdims=True)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+        handed = np.sign(np.sum(np.cross(normals, tangent) * axis_v, axis=1, keepdims=True))
+        handed[handed == 0] = 1.0
+        tangents = np.concatenate([tangent, handed], axis=1)
+        if color is not None:
+            colors = np.tile(np.append(np.asarray(color, dtype='f8'), 1.0), (len(positions), 1))
+        elif self.color is not None:
+            colors = np.concatenate(
+                [self.color(positions, mat), np.ones((len(positions), 1))], axis=1)
+        else:
+            colors = np.ones((len(positions), 4))
+        index = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1)
+        a = index[:-1, :-1].ravel()
+        b = index[1:, :-1].ravel()
+        c = index[1:, 1:].ravel()
+        d = index[:-1, 1:].ravel()
+        triangles = np.stack([a, b, c, a, c, d], axis=1).reshape(-1)
+        self.chunks.setdefault(material, Chunk()).add(
+            positions, normals, uvs, tangents, colors, triangles)
+
+    @staticmethod
+    def _grid_normals(grid: np.ndarray, reference: np.ndarray) -> np.ndarray:
+        du = np.gradient(grid, axis=0)
+        dv = np.gradient(grid, axis=1)
+        normals = np.cross(du, dv).reshape(-1, 3)
+        length = np.linalg.norm(normals, axis=1, keepdims=True)
+        normals = np.where(length > 1e-12, normals / np.maximum(length, 1e-12), reference)
+        flip = np.sum(normals * reference, axis=1, keepdims=True) < 0
+        return np.where(flip, -normals, normals)
+
+    def polygon(self, material: str, points: Sequence[Vec], *, u_axis: Vec | None = None,
+                v_up: Vec | None = None, offset: tuple[float, float] = (0.0, 0.0),
+                color: tuple[float, float, float] | None = None) -> None:
+        """A planar convex polygon as a triangle fan, counter-clockwise seen from the front."""
+        pts = np.asarray(points, dtype='f8')
+        normal = unit_vector(np.cross(pts[1] - pts[0], pts[2] - pts[0]))
+        mat = self.materials[material]
+        axis_u = unit_vector(u_axis if u_axis is not None else pts[1] - pts[0])
+        if v_up is None:
+            v_up = np.cross(normal, axis_u)
+        axis_v = unit_vector(v_up)
+        u = pts @ axis_u / mat.scale + offset[0] + self.uv_offset[0]
+        v = -(pts @ axis_v) / mat.scale + offset[1] + self.uv_offset[1]
+        uvs = np.stack([u, v], axis=1)
+        positions = self.warp(pts) if self.warp is not None else pts
+        flat = unit_vector(np.cross(positions[1] - positions[0], positions[2] - positions[0]))
+        normals = np.tile(flat, (len(pts), 1))
+        tangent = unit_vector(axis_u - flat * float(np.dot(flat, axis_u)))
+        handed = 1.0 if float(np.dot(np.cross(flat, tangent), axis_v)) >= 0 else -1.0
+        tangents = np.tile(np.append(tangent, handed), (len(pts), 1))
+        if color is not None:
+            colors = np.tile(np.append(np.asarray(color, dtype='f8'), 1.0), (len(pts), 1))
+        elif self.color is not None:
+            colors = np.concatenate([self.color(positions, mat), np.ones((len(pts), 1))], axis=1)
+        else:
+            colors = np.ones((len(pts), 4))
+        fan = np.array([[0, i, i + 1] for i in range(1, len(pts) - 1)]).reshape(-1)
+        self.chunks.setdefault(material, Chunk()).add(
+            positions, normals, uvs, tangents, colors, fan)
+
+    def box(self, material: str, origin: Vec, axes: np.ndarray, size: Sequence[float], *,
+            long_axis: int | None = None, cell: float | None = None,
+            faces: str = 'xXyYzZ', color: tuple[float, float, float] | None = None) -> None:
+        """A box with a corner at ``origin`` spanning ``size`` along the rows of ``axes``.
+
+        ``faces`` names the faces to emit: lower case is the face at the minimum
+        of that axis, upper case the maximum. ``long_axis`` is the axis the grain
+        of the material follows; it is that axis on every side face.
+        """
+        origin = np.asarray(origin, dtype='f8')
+        ax = [unit_vector(axes[i]) * size[i] for i in range(3)]
+        mat = self.materials[material]
+        corner = {(i, j, k): origin + i * ax[0] + j * ax[1] + k * ax[2]
+                  for i in (0, 1) for j in (0, 1) for k in (0, 1)}
+
+        def face(code: str, p0: tuple, p1: tuple, p2: tuple, p3: tuple, across: int, along: int) -> None:
+            if code not in faces:
+                return
+            if long_axis is not None and long_axis in (across, along):
+                grain_dir = unit_vector(ax[long_axis])
+                other = unit_vector(ax[across if long_axis == along else along])
+                # keep (u, v) right handed with the face normal
+                if mat.grain == 'v':
+                    u_dir, v_dir = other, grain_dir
+                else:
+                    u_dir, v_dir = grain_dir, other
+                handed = float(np.dot(np.cross(u_dir, v_dir), unit_vector(
+                    np.cross(corner[p1] - corner[p0], corner[p3] - corner[p0]))))
+                if handed < 0:
+                    u_dir = -u_dir
+                self.quad(material, corner[p0], corner[p1], corner[p2], corner[p3],
+                          cell=cell or self.cell, u_axis=u_dir, v_up=v_dir, color=color)
+            else:
+                self.quad(material, corner[p0], corner[p1], corner[p2], corner[p3],
+                          cell=cell or self.cell, color=color)
+
+        # each face: lower-left, lower-right, upper-right, upper-left seen from outside
+        face('x', (0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0), 2, 1)
+        face('X', (1, 0, 1), (1, 0, 0), (1, 1, 0), (1, 1, 1), 2, 1)
+        face('y', (0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), 0, 2)
+        face('Y', (1, 1, 0), (0, 1, 0), (0, 1, 1), (1, 1, 1), 0, 2)
+        face('z', (1, 0, 0), (0, 0, 0), (0, 1, 0), (1, 1, 0), 0, 1)
+        face('Z', (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1), 0, 1)

@@ -1,0 +1,141 @@
+"""A local coordinate frame over a MeshBuilder, and the per-building displacement that ages it."""
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+
+import numpy as np
+
+from opengl_towns.materials import Material
+from opengl_towns.meshbuilder import MeshBuilder, rotation_y
+from opengl_towns.rng import Stream
+
+__all__ = ['Frame', 'Weathering']
+
+
+def stream_phase(weathering: 'Weathering', index: int) -> float:
+    return weathering.waves[index % 3][1] * (1.0 + 0.37 * index)
+
+
+class Weathering:
+    """Lean, sag and wobble applied to every vertex of one building, and the dirt that darkens it.
+
+    All values come from the building's stream, so the same building ages the same way
+    each time. ``age`` is 0 for new work and about 1 for a building that has stood
+    for generations.
+    """
+
+    def __init__(self, stream: Stream, *, age: float, height: float, size: tuple[float, float]) -> None:
+        self.age = age
+        self.height = height
+        self.lean = (stream.normal(0.0, 0.006 + 0.012 * age), stream.normal(0.0, 0.004 + 0.008 * age))
+        self.amplitude = 0.012 + 0.03 * age
+        self.waves = [(stream.uniform(0.6, 2.2), stream.uniform(0, 6.28), stream.uniform(0.6, 2.2),
+                       stream.uniform(0, 6.28)) for _ in range(3)]
+        self.sag = 0.0
+        self.sag_range: tuple[float, float, float, float, int] = (0.0, 1.0, 0.0, 1.0, 0)
+        self.size = size
+        self.dirt = 0.25 + 0.35 * age
+
+    def set_roof(self, sag: float, eave: float, ridge: float, along: tuple[float, float], axis: int) -> None:
+        """Make the ridge dip by ``sag`` metres between ``along`` on local axis ``axis`` (0 x, 2 z)."""
+        self.sag = sag
+        self.sag_range = (eave, ridge, along[0], along[1], axis)
+
+    def displace(self, local: np.ndarray) -> np.ndarray:
+        """The offset of each local point (n, 3)."""
+        x, y, z = local[:, 0], local[:, 1], local[:, 2]
+        d = np.zeros_like(local)
+        d[:, 0] = self.lean[0] * y
+        d[:, 2] = self.lean[1] * y
+        for k, (fa, pa, fb, pb) in enumerate(self.waves):
+            wave = math.sin
+            d[:, k % 3] += self.amplitude * 0.5 * np.sin(fa * (x + z * 0.7) + pa) * np.sin(fb * y + pb) \
+                * (1.0 if k < 2 else 0.5)
+        d[:, 1] += self.amplitude * 0.35 * np.sin(1.3 * x + 0.9 * z + self.waves[0][1])
+        if self.sag:
+            eave, ridge, a0, a1, axis = self.sag_range
+            along = local[:, axis]
+            t = np.clip((along - a0) / max(a1 - a0, 1e-6), 0, 1)
+            lift = np.clip((y - eave) / max(ridge - eave, 1e-6), 0, 1)
+            d[:, 1] -= self.sag * np.sin(math.pi * t) * lift
+        return d
+
+
+class Frame:
+    """A building's local space placed in the world: points, directions and boxes go through its transform."""
+
+    def __init__(self, mesh: MeshBuilder, origin: Sequence[float], yaw: float = 0.0,
+                 weathering: Weathering | None = None) -> None:
+        self.mesh = mesh
+        self.origin = np.asarray(origin, dtype='f8')
+        self.rotation = rotation_y(yaw)
+        self.weathering = weathering
+
+    @contextmanager
+    def active(self) -> Iterator['Frame']:
+        """Install this frame's displacement and dirt on the builder while building."""
+        saved = (self.mesh.warp, self.mesh.color)
+        weathering = self.weathering
+        if weathering is not None:
+            inverse = self.rotation.T
+
+            def warp(points: np.ndarray) -> np.ndarray:
+                local = (points - self.origin) @ inverse.T
+                return points + weathering.displace(local) @ self.rotation.T
+
+            self.mesh.warp = warp
+            dirt = weathering.dirt
+            origin_y = self.origin[1]
+
+            phases = [(stream_phase(weathering, k)) for k in range(6)]
+
+            def color(points: np.ndarray, material: Material) -> np.ndarray:
+                height = points[:, 1] - origin_y
+                x, y, z = points[:, 0], height, points[:, 2]
+                splash = np.exp(-np.maximum(height, 0.0) / 0.7)
+                blotch = (np.sin(0.9 * x + phases[0]) * np.sin(0.7 * z + phases[1])
+                          + 0.6 * np.sin(2.3 * x + 1.7 * y + phases[2]) * np.sin(1.9 * z + phases[3]))
+                blotch = 0.5 + 0.3 * blotch
+                streak = np.sin(5.0 * (x + z) + phases[4]) * np.sin(2.9 * (x - z) + phases[5])
+                base = 1.0 - dirt * 0.8 * splash
+                name = material.name
+                roof = name.startswith(('roof_tile', 'roof_slate', 'thatch'))
+                plaster = name.startswith('plaster')
+                red = green = blue = base * (0.88 + 0.22 * blotch)
+                if roof:
+                    moss = np.clip((blotch - 0.55) * 3.0, 0, 1) * (0.25 + 0.5 * dirt)
+                    patch = 0.85 + 0.3 * np.clip(np.sin(3.1 * x + phases[0]) * np.sin(2.7 * z + phases[3]) + 0.5, 0, 1)
+                    red = red * patch * (1 - 0.30 * moss)
+                    green = green * patch * (1 + 0.04 * moss)
+                    blue = blue * patch * (1 - 0.35 * moss)
+                elif plaster:
+                    drip = 1.0 - 0.10 * np.clip(streak, 0, 1) * np.clip(y / 6.0, 0, 1)
+                    red, green, blue = red * drip, green * drip, blue * drip * (0.97 + 0.05 * blotch)
+                return np.stack([red, green, blue], axis=1)
+
+            self.mesh.color = color
+        try:
+            yield self
+        finally:
+            self.mesh.warp, self.mesh.color = saved
+
+    def point(self, local: Sequence[float]) -> np.ndarray:
+        return self.origin + self.rotation @ np.asarray(local, dtype='f8')
+
+    def direction(self, local: Sequence[float]) -> np.ndarray:
+        return self.rotation @ np.asarray(local, dtype='f8')
+
+    def quad(self, material: str, p0: Sequence[float], p1: Sequence[float], p2: Sequence[float],
+             p3: Sequence[float], **keywords: object) -> None:
+        self.mesh.quad(material, self.point(p0), self.point(p1), self.point(p2), self.point(p3),
+                       **keywords)  # type: ignore[arg-type]
+
+    def polygon(self, material: str, points: Sequence[Sequence[float]], **keywords: object) -> None:
+        self.mesh.polygon(material, [self.point(p) for p in points], **keywords)  # type: ignore[arg-type]
+
+    def box(self, material: str, origin: Sequence[float], axes: np.ndarray, size: Sequence[float],
+            **keywords: object) -> None:
+        self.mesh.box(material, self.point(origin), np.asarray(axes) @ self.rotation.T, size,
+                      **keywords)  # type: ignore[arg-type]
