@@ -179,9 +179,9 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
         q = _nearest(verts, entrance)
         if q is None or np.linalg.norm(q - entrance) < 8.0:
             continue
-        e = grid.nearest_open(entrance)
-        goal = grid.nearest_open(q)
-        route = grid.route(e, goal) if e is not None and goal is not None else None
+        start_cell = grid.nearest_open(entrance)
+        goal_cell = grid.nearest_open(q)
+        route = grid.route(start_cell, goal_cell) if start_cell is not None and goal_cell is not None else None
         if route is not None:
             add('street', route)
 

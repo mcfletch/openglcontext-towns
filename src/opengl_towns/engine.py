@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from opengl_extrusions import Mesh
 from OpenGLContext.loaders.gltf.writer import EncodedImage, SceneNode, camera_node, write_glb
@@ -78,7 +78,7 @@ def scene_nodes(mesh: Mesh, cache: MaterialCache) -> list[SceneNode]:
     for primitive in mesh.primitives:
         name = primitive.extras['material']
         material = cache.library[name]
-        node = PBRMesh(**primitive.arrays(), solid=not (material.double_sided or material.mask),
+        node = PBRMesh(**cast('dict[str, Any]', primitive.arrays()), solid=not (material.double_sided or material.mask),
                        appearance=cache.appearance(name))
         nodes.append(SceneNode(mesh=node, name=name))
     return nodes
@@ -92,7 +92,7 @@ def scene_shapes(mesh: Mesh, cache: MaterialCache) -> list[Any]:
         name = primitive.extras['material']
         material = cache.library[name]
         appearance = cache.appearance(name)
-        geometry = PBRMesh(**primitive.arrays(), solid=not (material.double_sided or material.mask), appearance=appearance)
+        geometry = PBRMesh(**cast('dict[str, Any]', primitive.arrays()), solid=not (material.double_sided or material.mask), appearance=appearance)
         shapes.append(Shape(geometry=geometry, appearance=appearance))
     return shapes
 

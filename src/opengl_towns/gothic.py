@@ -63,7 +63,7 @@ def _facing(frame: Frame, material: str, pts: Sequence[np.ndarray], toward: np.n
     normal = np.cross(b - a, d - a)
     if float(np.dot(normal, toward - a)) < 0:
         a, b, c, d = b, a, d, c
-    frame.quad(material, tuple(a), tuple(b), tuple(c), tuple(d), **kw)  # type: ignore[arg-type]
+    frame.quad(material, a, b, c, d, **kw)
 
 
 def arch_opening(frame: Frame, wall: WallFrame, s0: float, s1: float, t0: float, t_spring: float, *,
@@ -126,20 +126,20 @@ def arch_opening(frame: Frame, wall: WallFrame, s0: float, s1: float, t0: float,
             frame.box(ms, wall.at(s - 0.09, t_spring - 0.04, 0.0), np.stack([wall.right, wall.up, wall.normal]),
                       (0.18, 0.1, 0.18))
     if glass:
-        d = -reveal * 0.55
+        glass_depth = -reveal * 0.55
         outline = [(s0, t0), (s1, t0), *reversed(pts)]
-        frame.polygon(glass, [wall.at(s, t, d) for s, t in outline], u_axis=wall.right, v_up=wall.up)
+        frame.polygon(glass, [wall.at(s, t, glass_depth) for s, t in outline], u_axis=wall.right, v_up=wall.up)
         if mullion:
             mid = (s0 + s1) / 2
-            beam(frame, ms, wall.at(mid, t0, d + 0.03), wall.at(mid, apex - 0.12, d + 0.03), 0.07, 0.08, n)
+            beam(frame, ms, wall.at(mid, t0, glass_depth + 0.03), wall.at(mid, apex - 0.12, glass_depth + 0.03), 0.07, 0.08, n)
             tz = t_spring + (apex - t_spring) * 0.15
-            beam(frame, ms, wall.at(s0, tz, d + 0.03), wall.at(s1, tz, d + 0.03), 0.05, 0.06, n)
+            beam(frame, ms, wall.at(s0, tz, glass_depth + 0.03), wall.at(s1, tz, glass_depth + 0.03), 0.05, 0.06, n)
             ring_r = min((s1 - s0) * 0.17, (apex - t_spring) * 0.22)
             cy = apex - 0.32 - ring_r
             for k in range(8):
                 a0, a1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
-                beam(frame, ms, wall.at(mid + ring_r * math.cos(a0), cy + ring_r * math.sin(a0), d + 0.03),
-                     wall.at(mid + ring_r * math.cos(a1), cy + ring_r * math.sin(a1), d + 0.03), 0.04, 0.05, n)
+                beam(frame, ms, wall.at(mid + ring_r * math.cos(a0), cy + ring_r * math.sin(a0), glass_depth + 0.03),
+                     wall.at(mid + ring_r * math.cos(a1), cy + ring_r * math.sin(a1), glass_depth + 0.03), 0.04, 0.05, n)
     return apex
 
 

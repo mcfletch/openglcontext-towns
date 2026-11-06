@@ -19,7 +19,8 @@ from opengl_towns.materials import Material
 
 __all__ = ['MeshBuilder', 'unit_vector', 'rotation_y']
 
-Vec = np.ndarray
+#: A point or direction: a coordinate sequence or an array.
+Vec = Sequence[float] | np.ndarray
 Warp = Callable[[np.ndarray], np.ndarray]
 ColorFn = Callable[[np.ndarray, Material], np.ndarray]
 
@@ -170,11 +171,11 @@ class MeshBuilder:
             rows = np.broadcast_to(np.linspace(fade[0], fade[1], nv + 1)[None, :], (nu + 1, nv + 1))
             colors[:, 3] = rows.reshape(-1)
         index = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1)
-        a = index[:-1, :-1].ravel()
-        b = index[1:, :-1].ravel()
-        c = index[1:, 1:].ravel()
-        d = index[:-1, 1:].ravel()
-        triangles = np.stack([a, b, c, a, c, d], axis=1).reshape(-1)
+        i00 = index[:-1, :-1].ravel()
+        i10 = index[1:, :-1].ravel()
+        i11 = index[1:, 1:].ravel()
+        i01 = index[:-1, 1:].ravel()
+        triangles = np.stack([i00, i10, i11, i00, i11, i01], axis=1).reshape(-1)
         self.chunks.setdefault(material, _Batch()).add(
             positions, normals, uvs, tangents, colors, triangles)
 

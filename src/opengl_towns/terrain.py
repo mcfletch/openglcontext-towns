@@ -9,9 +9,12 @@ import numpy as np
 from opengl_towns.geometry import distance_to_polyline, points_in_polygon
 from opengl_towns.noise import fractal_noise
 
-__all__ = ['Terrain', 'FlatTerrain', 'RollingTerrain', 'GridTerrain']
+__all__ = ['Ground', 'Terrain', 'FlatTerrain', 'RollingTerrain', 'GridTerrain']
 
 Array = np.ndarray
+
+#: The height of the ground at (x, z): a terrain's own height function, which also takes arrays.
+Ground = Callable[[float | Array, float | Array], float | Array]
 
 
 class Terrain(Protocol):

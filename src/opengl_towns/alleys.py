@@ -37,8 +37,8 @@ def lane_bridge(frame: Frame, centre: np.ndarray, direction: np.ndarray, y: floa
     for k in range(int(length / 0.4) + 1):
         frame.box('oak_mid', origin + d * (0.05 + 0.4 * k) - UP * 0.4, axes, (0.12, 0.15, span), long_axis=2, faces='YzZxX')
     for sgn in (-1, 1):
-        for k in (0.2, 0.8):
-            p = base + d * (length * (k - 0.5)) + axes[2] * sgn * span / 2
+        for frac in (0.2, 0.8):
+            p = base + d * (length * (frac - 0.5)) + axes[2] * sgn * span / 2
             beam(frame, 'oak_dark', p - axes[2] * sgn * 0.0 - UP * 1.1, p - axes[2] * sgn * 0.5 - UP * 0.25, 0.14, 0.14, d)
     # the two long walls of the room (facing along the lane): framed and plastered, one with a window
     for side in (-1, 1):

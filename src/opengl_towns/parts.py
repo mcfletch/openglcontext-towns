@@ -8,13 +8,14 @@ point on it is ``(s, t, d)``: ``s`` along, ``t`` up and ``d`` out.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import unit_vector
+from opengl_towns.meshbuilder import Vec, unit_vector
 from opengl_towns.rng import Stream
 
 __all__ = ['surround', 'WallFrame', 'Opening', 'wall_panel', 'beam', 'prism', 'window', 'door', 'gable_roof',
@@ -41,7 +42,7 @@ class Opening:
 class WallFrame:
     """Wall coordinates over a local frame."""
 
-    def __init__(self, origin: Sequence[float], right: Sequence[float], up: Sequence[float] = (0, 1, 0)) -> None:
+    def __init__(self, origin: Vec, right: Vec, up: Vec = (0, 1, 0)) -> None:
         self.origin = np.asarray(origin, dtype='f8')
         self.right = unit_vector(right)
         self.up = unit_vector(up)
@@ -522,7 +523,7 @@ def gable_roof(frame: Frame, *, tile: str, edge: str, x0: float, x1: float, z_ba
     return {'ridge': H, 'span': span, 'length': length, 'tan': tanp}
 
 
-def _hip_roof(frame: Frame, place, tile: str, edge: str, length: float, span: float, tanp: float,
+def _hip_roof(frame: Frame, place: Callable[..., Any], tile: str, edge: str, length: float, span: float, tanp: float,
               over: float, thick: float, ridge_cap: str | None, cell: float) -> dict[str, float]:
     """A four-sided roof: ridge set back half a span from each end, all slopes at one pitch."""
     half = span / 2
@@ -691,12 +692,12 @@ def arched_doorway(frame: Frame, wall: WallFrame, o: Opening, *, stone: str, ris
         pts_out.append((s, t))
         pts_in.append((centre + (half - 0.22) * math.cos(a), o.t1 + (rise - 0.1) * math.sin(a) ** 0.9))
     for k in range(segments):
-        a = wall.at(pts_in[k][0], pts_in[k][1], 0.0)
-        b = wall.at(pts_in[k + 1][0], pts_in[k + 1][1], 0.0)
-        c = wall.at(pts_out[k + 1][0], pts_out[k + 1][1], 0.0)
-        d = wall.at(pts_out[k][0], pts_out[k][1], 0.0)
+        q0 = wall.at(pts_in[k][0], pts_in[k][1], 0.0)
+        q1 = wall.at(pts_in[k + 1][0], pts_in[k + 1][1], 0.0)
+        q2 = wall.at(pts_out[k + 1][0], pts_out[k + 1][1], 0.0)
+        q3 = wall.at(pts_out[k][0], pts_out[k][1], 0.0)
         thick = n * 0.1
-        frame.quad(stone, tuple(a + thick), tuple(b + thick), tuple(c + thick), tuple(d + thick), cell=1.0)
+        frame.quad(stone, q0 + thick, q1 + thick, q2 + thick, q3 + thick, cell=1.0)
     for s in (o.s0 - 0.22, o.s1):
         frame.box(stone, wall.at(s, 0.0, -0.02), np.stack([wall.right, wall.up, wall.normal]),
                   (0.22, o.t1, 0.12))

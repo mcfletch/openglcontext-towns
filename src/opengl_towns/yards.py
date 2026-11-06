@@ -7,7 +7,6 @@ with a kerb; a junction away from the market may open into a little square with 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 
 import numpy as np
 
@@ -20,6 +19,7 @@ from opengl_towns.parts import EYE, beam
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, blob
 from opengl_towns.rng import Stream
+from opengl_towns.terrain import Ground
 from opengl_towns.trees import TreeCatalogue, place_tree
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
 
@@ -30,12 +30,12 @@ UP = np.array([0.0, 1.0, 0.0])
 FOOTPATH_RISE = 0.16
 
 
-def _lifted(mesh: MeshBuilder, height: Callable[[float, float], float], x: float, z: float, detail: int) -> Frame:
+def _lifted(mesh: MeshBuilder, height: Ground, x: float, z: float, detail: int) -> Frame:
     """A frame at the ground's height under (x, z), for a prop built from world x and z."""
     return Frame(mesh, (0.0, float(height(x, z)), 0.0), 0.0, None, detail=detail)
 
 
-def _tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Callable[[float, float], float], detail: int,
+def _tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Ground, detail: int,
           at: np.ndarray, size: float, stream: Stream) -> None:
     """A tree at ``at``: a maple from the catalogue within walking distance, a lump of foliage otherwise."""
     x, z = float(at[0]), float(at[1])
@@ -48,8 +48,8 @@ def _tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Callable[[floa
 MAX_RAISE = 1.0
 
 
-def _flat(level: float) -> Callable[[float, float], float]:
-    def height(x: float, z: float) -> float:
+def _flat(level: float) -> Ground:
+    def height(x: float | np.ndarray, z: float | np.ndarray) -> float:
         return level
     return height
 
@@ -100,7 +100,7 @@ def _pieces(p: np.ndarray, q: np.ndarray, step: float = 3.0) -> list[tuple[np.nd
     return [(p + (q - p) * (k / n), p + (q - p) * ((k + 1) / n)) for k in range(n)]
 
 
-def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, float], float], stream: Stream,
+def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: Stream,
           plants: PlantCatalogue | None = None) -> None:
     """A clipped hedge from ``p`` to ``q``.
 
@@ -140,7 +140,7 @@ def _quad_up(mesh: MeshBuilder, material: str, pts: list[tuple[float, float, flo
     mesh.quad(material, a, b, c, d, **kw)  # type: ignore[arg-type]
 
 
-def footpath(mesh: MeshBuilder, spec: BuildingSpec, height, width: float = 1.15) -> None:
+def footpath(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, width: float = 1.15) -> None:
     """A raised paved strip along the building's frontage with a kerb on its outer edge."""
     plot = spec.plot
     if plot is None or plot.kind not in ('main', 'street'):
@@ -198,7 +198,7 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
     return None
 
 
-def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed: int,
+def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: int, seed: int,
                plants: PlantCatalogue | None = None, trees: TreeCatalogue | None = None, level: float | None = None) -> None:
     """Fill the ground behind ``spec``'s building with a garden, a work yard, a court or an orchard.
 
@@ -257,17 +257,17 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed:
     for (a0, t0), (a1, t1) in (((0, 0), (0, depth)), ((width, 0), (width, depth)), ((0, depth), (width, depth))):
         p, q = at(a0, t0), at(a1, t1)
         style = 'wall' if wealth > 0.6 else ('fence' if s.child('b', a0, t0).chance(0.5) else 'hedge')
-        for k, (a, b) in enumerate(_pieces(p, q)):
-            mid = (a + b) / 2
-            drop = platform - float(terrain(mid[0], mid[1])) if platform is not None else 0.0
-            if abs(drop) > 0.3:
-                retaining_wall(frame, a, b, float(terrain(mid[0], mid[1])), platform)
+        for k, (pa, pb) in enumerate(_pieces(p, q)):
+            mid = (pa + pb) / 2
+            ground_here = float(terrain(mid[0], mid[1]))
+            if platform is not None and abs(platform - ground_here) > 0.3:
+                retaining_wall(frame, pa, pb, ground_here, platform)
             elif style == 'wall':
-                stone_wall(_lifted(mesh, height, *mid, detail), (a[0], a[1]), (b[0], b[1]), height=1.3, thickness=0.4)
+                stone_wall(_lifted(mesh, height, mid[0], mid[1], detail), (pa[0], pa[1]), (pb[0], pb[1]), height=1.3, thickness=0.4)
             elif style == 'fence':
-                fence(_lifted(mesh, height, *mid, detail), (a[0], a[1]), (b[0], b[1]), stream=s.child('f', a0, t0, k))
+                fence(_lifted(mesh, height, mid[0], mid[1], detail), (pa[0], pa[1]), (pb[0], pb[1]), stream=s.child('f', a0, t0, k))
             else:
-                hedge(frame, a, b, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k), plants)
+                hedge(frame, pa, pb, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k), plants)
         if platform is not None and t0 == depth and a0 == 0:
             mid = (p + q) / 2
             rise = float(terrain(mid[0], mid[1])) - platform
@@ -362,7 +362,7 @@ class _null:
         return None
 
 
-def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height, seed: int, detail: int, *, radius: float = 5.0,
+def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height: Ground, seed: int, detail: int, *, radius: float = 5.0,
                   trees: TreeCatalogue | None = None) -> None:
     """A little square: a paved disc with a kerb, benches round a tree or a well, and a lamp post."""
     s = Stream(seed, 'pocket', int(centre[0]), int(centre[1]))

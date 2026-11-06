@@ -12,7 +12,7 @@ from opengl_extrusions import Mesh
 
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.frame import Frame
-from opengl_towns.house import build_house
+from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, wall_panel
@@ -89,7 +89,7 @@ def build_interior(spec: BuildingSpec, library: MaterialLibrary, seed: int) -> M
     return mesh.mesh('interior')
 
 
-def _furnish(frame: Frame, house, spec: BuildingSpec, storey: int, y0: float, W: float, zb: float, split: float,
+def _furnish(frame: Frame, house: HouseSpec, spec: BuildingSpec, storey: int, y0: float, W: float, zb: float, split: float,
              front: float, s: Stream) -> None:
     axes = EYE
     if storey == 0:

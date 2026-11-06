@@ -14,6 +14,7 @@ from opengl_extrusions import Mesh
 from opengl_towns.geometry import points_in_polygon, resample_polyline
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.terrain import Ground
 from opengl_towns.town import Town
 
 __all__ = ['plan_overlay', 'OVERLAY_LAYERS', 'ZONE_COLOURS']
@@ -27,7 +28,7 @@ ZONE_COLOURS = {
 LIFT = 0.18
 
 
-def _strip(mesh: MeshBuilder, material: str, a: np.ndarray, b: np.ndarray, width: float, height, colour: tuple[float, float, float]) -> None:
+def _strip(mesh: MeshBuilder, material: str, a: np.ndarray, b: np.ndarray, width: float, height: Ground, colour: tuple[float, float, float]) -> None:
     d = b - a
     length = float(np.linalg.norm(d))
     if length < 1e-3:
@@ -42,7 +43,7 @@ def _strip(mesh: MeshBuilder, material: str, a: np.ndarray, b: np.ndarray, width
               np.array([b[0] - n[0], ys[1], b[1] - n[1]]), np.array([b[0] + n[0], ys[1], b[1] + n[1]]), cell=60.0, color=colour)
 
 
-def plan_overlay(town: Town, library: MaterialLibrary, bounds: tuple[float, float, float, float], height,
+def plan_overlay(town: Town, library: MaterialLibrary, bounds: tuple[float, float, float, float], height: Ground,
                  layers: tuple[str, ...] = OVERLAY_LAYERS, cell: float = 6.0) -> Mesh:
     """The overlay mesh for the plan inside ``bounds``; ``height(x, z)`` is the ground."""
     mesh = MeshBuilder({name: library[name] for name in library._materials}, cell=60.0)
@@ -97,7 +98,7 @@ def plan_overlay(town: Town, library: MaterialLibrary, bounds: tuple[float, floa
     return mesh.mesh('overlay')
 
 
-def _cell(mesh: MeshBuilder, material: str, x: float, z: float, size: float, height, colour: tuple[float, float, float], lift: float) -> None:
+def _cell(mesh: MeshBuilder, material: str, x: float, z: float, size: float, height: Ground, colour: tuple[float, float, float], lift: float) -> None:
     pts = [(x - size / 2, z - size / 2), (x + size / 2, z - size / 2), (x + size / 2, z + size / 2), (x - size / 2, z + size / 2)]
     ys = [float(height(px, pz)) + lift for px, pz in pts]
     a, b, c, d = [np.array([px, y, pz]) for (px, pz), y in zip(pts, ys)]

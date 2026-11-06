@@ -182,10 +182,10 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     inward = plot.inward
     out = -inward
     yaw = math.atan2(out[0], out[1])
-    depth = _fit_depth(plot, p1, inward, width, depth)
-    if depth is None:
+    fitted = _fit_depth(plot, p1, inward, width, depth)
+    if fitted is None:
         return None
-    house = replace(house, depth=depth)
+    house = replace(house, depth=fitted)
     spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
 
@@ -207,7 +207,7 @@ def _apply_override(spec: BuildingSpec, patch: dict[str, Any]) -> BuildingSpec:
     if not patch:
         return spec
     names = {f.name for f in dc_fields(HouseSpec)}
-    house_changes = {k: (tuple(v) if isinstance(v, list) else v) for k, v in patch.items() if k in names}
+    house_changes: dict[str, Any] = {k: (tuple(v) if isinstance(v, list) else v) for k, v in patch.items() if k in names}
     house = replace(spec.house, **house_changes)
     if 'scale' in patch:
         house = replace(house, width=house.width * float(patch['scale']), depth=house.depth * float(patch['scale']))

@@ -7,7 +7,7 @@ z-fighting.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import numpy as np
 
@@ -23,7 +23,7 @@ __all__ = ['LIFT', 'ground_color', 'blotch', 'puddle', 'litter_pile', 'stain', '
 LIFT = 0.012
 
 
-def meadow_color(seed: int):
+def meadow_color(seed: int) -> Callable[[np.ndarray, object], np.ndarray]:
     """A colour function for grass: broad light and dark swathes with a dry, yellower tint in places."""
     def color(points: np.ndarray, material: object) -> np.ndarray:
         x, z = points[:, 0], points[:, 2]
@@ -34,7 +34,7 @@ def meadow_color(seed: int):
     return color
 
 
-def ground_color(seed: int, wet: float = 0.5):
+def ground_color(seed: int, wet: float = 0.5) -> Callable[[np.ndarray, object], np.ndarray]:
     """A colour function for ground quads: broad dark patches, wet hollows and a mud tint."""
     def color(points: np.ndarray, material: object) -> np.ndarray:
         x, z = points[:, 0], points[:, 2]

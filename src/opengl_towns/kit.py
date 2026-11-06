@@ -24,7 +24,7 @@ def bake_generated(directory: Path) -> None:
     fx = (x % (size // cells_x)).astype('f4')
     fy = (y % (size // cells_y)).astype('f4')
     cw, ch = size // cells_x, size // cells_y
-    edge = np.minimum.reduce([fx, cw - fx, fy, ch - fy])
+    edge = np.minimum(np.minimum(fx, cw - fx), np.minimum(fy, ch - fy))
     is_lead = edge < lead / 2
     rng = np.random.default_rng(7)
     noise = rng.normal(0, 1, (size // 8, size // 8)).astype('f4')

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -164,7 +165,7 @@ def subdivide(block: Block, fields: Fields, seed: int, max_depth: int = 9) -> li
         if result is None:
             continue
         first, second, chord = result
-        built = []
+        built: list[Any] = []
         for piece in (first, second):
             kinds = _kinds_for(polygon, block.kinds, piece)
             distances = np.array([lane_half if k == 'lane' else 0.0 for k in kinds])

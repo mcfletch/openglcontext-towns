@@ -87,9 +87,9 @@ def gatehouse(frame: Frame, x: float, z: float, base: float, direction: np.ndarr
         arch_opening(g, back, total / 2 - width / 2, total / 2 + width / 2, 0.0, 3.6, stone=DRESSED, sharp=1.1, reveal=0.6, glass=None,
                      mouldings=2)
         for s in (-1, 1):
-            side = WallFrame((s * total / 2 if s > 0 else -total / 2, 0.0, depth / 2 if s > 0 else -depth / 2),
-                             (0, 0, -1 if s > 0 else 1))
-            wall_panel(g, STONE, side, depth, height, [], reveal=0.1)
+            end_wall = WallFrame((s * total / 2 if s > 0 else -total / 2, 0.0, depth / 2 if s > 0 else -depth / 2),
+                                 (0, 0, -1 if s > 0 else 1))
+            wall_panel(g, STONE, end_wall, depth, height, [], reveal=0.1)
         # battlements, and a roof of two cones over the flanking blocks
         for cx in (-(width / 2 + 1.8), width / 2 + 1.8):
             g.box(DRESSED, np.array([cx - 1.8, height - 0.3, -depth / 2 - 0.2]), EYE, (3.6, 0.35, depth + 0.4))
@@ -217,10 +217,12 @@ def town_hall(frame: Frame, stream: Stream, *, width: float = 17.0, depth: float
     from opengl_towns.parts import window
     for o in wins:
         window(frame, fw, o, stream.child('w', int(o.s0)), frame_mat='oak_dark', glass='glass', shutter_mat='shutter_blue', shutters='open')
-    for tag, o_pt, right, length in (('B', (width, arcade_h, -depth), (-1, 0, 0), width), ('R', (width, arcade_h, j), (0, 0, -1), depth + j),
-                                     ('L', (0, arcade_h, -depth), (0, 0, 1), depth + j)):
-        w = WallFrame(o_pt, right)
-        timber_frame(frame, w, length, hall_h, [], stream.child(tag), timber='oak_dark', plaster='plaster_cream', style='panel')
+    sides: list[tuple[str, tuple[float, float, float], tuple[float, float, float], float]] = [
+        ('B', (width, arcade_h, -depth), (-1, 0, 0), width), ('R', (width, arcade_h, j), (0, 0, -1), depth + j),
+        ('L', (0, arcade_h, -depth), (0, 0, 1), depth + j)]
+    for tag, side_origin, side_right, length in sides:
+        side_wall = WallFrame(side_origin, side_right)
+        timber_frame(frame, side_wall, length, hall_h, [], stream.child(tag), timber='oak_dark', plaster='plaster_cream', style='panel')
     roof = gable_roof(frame, tile='roof_tile_brown', edge='roof_edge', x0=0.0, x1=width, z_back=-depth, z_front=j, y_eave=top,
                       ridge_axis='x', pitch=45, eave_over=0.7, gable_over=0.4, ridge_cap='roof_tile_brown_ridge', cell=0.6)
     # bell turret on the ridge

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 import numpy as np
 
 from opengl_towns.materials import Material
-from opengl_towns.meshbuilder import MeshBuilder, rotation_y
+from opengl_towns.meshbuilder import MeshBuilder, Vec, rotation_y
 from opengl_towns.rng import Stream
 
 __all__ = ['Frame', 'Weathering']
@@ -65,7 +65,7 @@ class Weathering:
 class Frame:
     """A building's local space placed in the world: points, directions and boxes go through its transform."""
 
-    def __init__(self, mesh: MeshBuilder, origin: Sequence[float], yaw: float = 0.0,
+    def __init__(self, mesh: MeshBuilder, origin: Vec, yaw: float = 0.0,
                  weathering: Weathering | None = None, detail: int = 0) -> None:
         self.mesh = mesh
         self.origin = np.asarray(origin, dtype='f8')
@@ -143,21 +143,21 @@ class Frame:
         finally:
             self.mesh.warp, self.mesh.color = saved
 
-    def point(self, local: Sequence[float]) -> np.ndarray:
+    def point(self, local: Vec) -> np.ndarray:
         return self.origin + self.rotation @ np.asarray(local, dtype='f8')
 
-    def direction(self, local: Sequence[float]) -> np.ndarray:
+    def direction(self, local: Vec) -> np.ndarray:
         return self.rotation @ np.asarray(local, dtype='f8')
 
-    def quad(self, material: str, p0: Sequence[float], p1: Sequence[float], p2: Sequence[float],
-             p3: Sequence[float], **keywords: object) -> None:
+    def quad(self, material: str, p0: Vec, p1: Vec, p2: Vec,
+             p3: Vec, **keywords: object) -> None:
         self.mesh.quad(material, self.point(p0), self.point(p1), self.point(p2), self.point(p3),
                        **keywords)  # type: ignore[arg-type]
 
-    def polygon(self, material: str, points: Sequence[Sequence[float]], **keywords: object) -> None:
+    def polygon(self, material: str, points: Sequence[Vec], **keywords: object) -> None:
         self.mesh.polygon(material, [self.point(p) for p in points], **keywords)  # type: ignore[arg-type]
 
-    def box(self, material: str, origin: Sequence[float], axes: np.ndarray, size: Sequence[float],
+    def box(self, material: str, origin: Vec, axes: np.ndarray, size: Sequence[float],
             **keywords: object) -> None:
         self.mesh.box(material, self.point(origin), np.asarray(axes) @ self.rotation.T, size,
                       **keywords)  # type: ignore[arg-type]

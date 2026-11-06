@@ -136,10 +136,10 @@ def build_graph(polylines: list[tuple[np.ndarray, str]], snap: float = 0.4) -> R
     for i, (p, q, kind) in enumerate(segs):
         ts = sorted({0.0, 1.0, *cuts[i]})
         ids = [node(p + (q - p) * t) for t in ts]
-        for u, v in zip(ids[:-1], ids[1:]):
-            if u == v:
+        for n0, n1 in zip(ids[:-1], ids[1:]):
+            if n0 == n1:
                 continue
-            key = (u, v) if (u, v) in graph.edges else (v, u) if (v, u) in graph.edges else (u, v)
+            key = (n0, n1) if (n0, n1) in graph.edges else (n1, n0) if (n1, n0) in graph.edges else (n0, n1)
             old = graph.edges.get(key)
             if old is None or RANK[kind] > RANK[old]:
                 graph.edges[key] = kind

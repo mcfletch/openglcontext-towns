@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import functools
 import math
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -33,6 +34,9 @@ class TownViewer:
     #: Metres the camera walks toward ``target`` each frame, so a bounded run crosses tiles as they stream in.
     tour: float = 0.0
     platform: Any
+    renderingForCapture: bool
+    getViewPort: Callable[[], tuple[int, int]]
+    triggerRedraw: Callable[[int], None]
 
     def OnInit(self) -> None:  # pragma: no cover - needs a window
         from OpenGLContext.scenegraph.generatedtiles import GeneratedTiles

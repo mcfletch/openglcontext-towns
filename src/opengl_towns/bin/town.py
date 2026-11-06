@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from opengl_extrusions import Mesh
 
 from opengl_towns.church import church_origin
 from opengl_towns.files import write_text
@@ -23,6 +24,7 @@ from opengl_towns.geometry import point_in_polygon
 from opengl_towns.plan import Feature, TownPlan, World
 from opengl_towns.terrain import RollingTerrain
 from opengl_towns.textures import texture_directory
+from opengl_towns.tiles import TownGeometry
 from opengl_towns.town import Town
 from opengl_towns.views import View
 
@@ -123,7 +125,7 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
     return tuple(views)
 
 
-def _add_interiors(town: Town, geometry, mesh, views: tuple[View, ...], count: int):
+def _add_interiors(town: Town, geometry: TownGeometry, mesh: Mesh, views: tuple[View, ...], count: int) -> tuple[Mesh, tuple[View, ...]]:
     """``mesh`` with the rooms of the ``count`` buildings nearest the street camera, and a camera standing in the nearest."""
     from opengl_towns.meshbuilder import MeshBuilder
     from opengl_towns.tiles import _join
@@ -254,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         mesh = _join(mesh, plan_overlay(town, library, bounds, lambda x, z: float(geometry.height(x, z)) + 0.15))
     write_scene(mesh, library, args.out, views=views)
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
-        args.out, sum(len(p.indices) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,
+        args.out, sum(len(p.indices if p.indices is not None else p.positions) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,
         time.time() - started, ', '.join(v.name for v in views)))
     return 0
 

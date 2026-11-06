@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -116,7 +117,7 @@ def market_cross(frame: Frame, x: float, y: float, z: float) -> None:
     frame.box('stone_blocks', np.array([x - 0.35, y + 4.35, z - 0.1]), EYE, (0.7, 0.18, 0.2))
 
 
-def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, float], angle: float, height,
+def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, float], angle: float, height: Callable[[float, float], float],
                   stream: Stream) -> None:
     """A square with a cross at its middle and stalls packed in back-to-back rows with narrow aisles."""
     cx, cz = centre

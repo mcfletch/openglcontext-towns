@@ -253,7 +253,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                        sash='left' if wsx.chance(spec.open_windows * 0.7) else 'closed')
                 if flat:
                     surround(frame, sw, o, trim)
-        bw = WallFrame((W, y0, zb), (-1, 0, 0))
+        back_wall = WallFrame((W, y0, zb), (-1, 0, 0))
         bwins = [Opening(W * 0.5 - 0.4, h * 0.38, W * 0.5 + 0.4, h * 0.38 + min(1.0, h * 0.4))] if i > 0 else []
         if i == 0 and arch_o is not None:
             bwins = [Opening(W - arch_o.s1, 0.0, W - arch_o.s0, arch_o.t1, 'arch_way')]
@@ -261,17 +261,17 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         if frame.openings is not None:
             frame.openings.append(('B', i, list(bwins)))
         if flat:
-            wall_panel(frame, wall_mat, bw, W, h, bwins, reveal=0.2)
+            wall_panel(frame, wall_mat, back_wall, W, h, bwins, reveal=0.2)
         else:
-            timber_frame(frame, bw, W, h, bwins, stream.child('fb', i), timber=timber, plaster=plaster,
+            timber_frame(frame, back_wall, W, h, bwins, stream.child('fb', i), timber=timber, plaster=plaster,
                          style=wall_style, foot=spec.plinth if i == 0 else 0.0)
             if i == 0 and spec.plinth > 0:
-                _plinth(frame, stone, bw, W, spec.plinth, [])
+                _plinth(frame, stone, back_wall, W, spec.plinth, [])
         for o in bwins:
             if o.kind == 'arch_way':
-                _archway_front(frame, bw, o, timber, stone)
+                _archway_front(frame, back_wall, o, timber, stone)
                 continue
-            window(frame, bw, o, stream.child('wb', i), frame_mat=timber, glass=glass)
+            window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=glass)
         # ---- overhang of this storey over the one below
         if i > 0 and zf[i] > zf[i - 1] + 1e-3:
             brackets = [0.0, W] if W < 6 else [0.0, W / 2, W]
@@ -294,9 +294,9 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             ivy_patch(frame, (g0, 0.0, zf[0] + 0.0), (1, 0, 0), g1 - g0, top_ivy, (0, 0, 1), ivy_stream.child('p'))
     pot_stream = stream.child('pots')
     if full and pot_stream.chance(spec.pots):
-        door_o = next((o for o in _front_openings if o.kind == 'door'), None)
-        if door_o is not None:
-            px = door_o.s1 + 0.55 if door_o.s1 + 0.7 < W else door_o.s0 - 0.55
+        pot_door = next((o for o in _front_openings if o.kind == 'door'), None)
+        if pot_door is not None:
+            px = pot_door.s1 + 0.55 if pot_door.s1 + 0.7 < W else pot_door.s0 - 0.55
             hanging_pot(frame, (px, 2.35, zf[0]), (0, 0, 1), pot_stream)
     # ---- roof
     top = ys[-1]

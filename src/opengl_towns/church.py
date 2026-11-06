@@ -109,19 +109,19 @@ def _spire(frame: Frame, y0: float, radius: float, height: float, stream: Stream
         for face in range(4):
             phi = face * math.pi / 2 + (math.pi / 4 if tier else 0.0)
             apothem = radius * math.cos(math.pi / 8) * (1 - frac)
-            r = np.array([math.cos(phi), 0.0, math.sin(phi)])
+            radial = np.array([math.cos(phi), 0.0, math.sin(phi)])
             t = np.array([math.sin(phi), 0.0, -math.cos(phi)])
-            axes = np.stack([t, UP, r])
-            base = np.array([0.0, y0 + height * frac, 0.0]) + r * (apothem - 0.12)
+            axes = np.stack([t, UP, radial])
+            base = np.array([0.0, y0 + height * frac, 0.0]) + radial * (apothem - 0.12)
             w = 0.5 - 0.1 * tier
             frame.box(STONE, base - t * w / 2, axes, (w, 0.75, 0.42))
-            frame.box('plain_dark', base - t * (w * 0.3) + UP * 0.12 + r * 0.42, axes, (w * 0.6, 0.45, 0.02))
+            frame.box('plain_dark', base - t * (w * 0.3) + UP * 0.12 + radial * 0.42, axes, (w * 0.6, 0.45, 0.02))
             # a little gable over the lucarne
-            ridge = base + UP * 1.1 + r * 0.22
+            ridge = base + UP * 1.1 + radial * 0.22
             apex = ridge
-            lo_a = base - t * (w / 2 + 0.05) + UP * 0.75 + r * 0.46
-            lo_b = base + t * (w / 2 + 0.05) + UP * 0.75 + r * 0.46
-            back = base + UP * 0.75 - r * 0.0
+            lo_a = base - t * (w / 2 + 0.05) + UP * 0.75 + radial * 0.46
+            lo_b = base + t * (w / 2 + 0.05) + UP * 0.75 + radial * 0.46
+            back = base + UP * 0.75 - radial * 0.0
             frame.polygon(material, [tuple(lo_a), tuple(lo_b), tuple(apex)])
             frame.polygon(material, [tuple(back - t * (w / 2 + 0.05)), tuple(lo_a), tuple(apex)][::-1])
             frame.polygon(material, [tuple(lo_b), tuple(back + t * (w / 2 + 0.05)), tuple(apex)][::-1])

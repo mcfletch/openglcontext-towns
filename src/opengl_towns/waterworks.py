@@ -103,8 +103,8 @@ def boat(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream,
                 p11 = base + u * l1 + n * side * w1 * (0.35 + 0.65 * f1) + UP * (0.6 * f1 + lift1 - 0.2)
                 quad = (p00, p10, p11, p01) if side > 0 else (p10, p00, p01, p11)
                 frame.quad('oak_weathered', *[tuple(p) for p in quad], cell=3.0)
-    for k in (-0.25, 0.0, 0.25):
-        beam(frame, 'oak_dark', base + u * k * length - n * 0.9 + UP * 0.35, base + u * k * length + n * 0.9 + UP * 0.35, 0.22, 0.05, UP)
+    for frac in (-0.25, 0.0, 0.25):
+        beam(frame, 'oak_dark', base + u * frac * length - n * 0.9 + UP * 0.35, base + u * frac * length + n * 0.9 + UP * 0.35, 0.22, 0.05, UP)
     frame.quad('oak_dark', tuple(base - u * length * 0.42 - n * 0.6 + UP * 0.12), tuple(base + u * length * 0.42 - n * 0.6 + UP * 0.12),
                tuple(base + u * length * 0.42 + n * 0.6 + UP * 0.12), tuple(base - u * length * 0.42 + n * 0.6 + UP * 0.12), cell=3.0)
     if stream.chance(0.6):
