@@ -5,18 +5,16 @@ import argparse
 import math
 from pathlib import Path
 
-import numpy as np
-
 from opengl_towns.dressing import blotch, ground_color, litter_pile, puddle
-from opengl_towns.frame import Frame, Weathering
 from opengl_towns.engine import write_scene
-from opengl_towns.views import View as Camera
+from opengl_towns.frame import Frame, Weathering
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.kit import kit_library
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.outbuildings import ShedSpec, StableSpec, build_shed, build_stable, gallery, outside_stair
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
+from opengl_towns.views import View as Camera
 from opengl_towns.yard import cart, fence, haystack, hitching_rail, tree, trough, well, woodpile
 
 
@@ -77,7 +75,7 @@ def main() -> None:
     haystack(f, -2.8, -28.0, 1.5, 2.6, y.child('rick2'))
     woodpile(f, -7.8, -27.5, 2.4, 1.2, math.pi / 2, y.child('wood'))
     hitching_rail(f, (3.0, -22.2), (12.0, -22.2))
-    for k, p in enumerate(((1.5, -9.5), (2.5, -9.7), (14.5, -9.4))):
+    for p in ((1.5, -9.5), (2.5, -9.7), (14.5, -9.4)):
         barrel(f, (p[0], 0.0, p[1]), 0.33, 0.85)
     crate(f, (5.5, 0.0, -9.5))
     crate(f, (5.5, 0.55, -9.45), (0.5, 0.4, 0.45))

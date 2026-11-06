@@ -66,9 +66,6 @@ opengl_towns = ["py.typed", "data/*.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
 addopts = "-ra --doctest-modules --import-mode=importlib"
-markers = [
-    "serial: measures wall-clock time, so runs without other tests beside it",
-]
 
 [tool.openglcontext-checks]
 select = ["OGC121", "OGC131", "OGC141", "OGC223"]

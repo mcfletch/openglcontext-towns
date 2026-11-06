@@ -11,14 +11,13 @@ from pathlib import Path
 
 from opengl_towns.church import build_church
 from opengl_towns.dressing import ground_color, scatter_street
-from opengl_towns.frame import Frame, Weathering
 from opengl_towns.engine import write_scene
-from opengl_towns.views import View as Camera
+from opengl_towns.frame import Frame, Weathering
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.kit import kit_library
 from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
+from opengl_towns.views import View as Camera
 
 
 def H(**kw: object) -> HouseSpec:
