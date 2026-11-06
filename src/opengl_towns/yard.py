@@ -50,6 +50,10 @@ def stone_wall(frame: Frame, a: Sequence[float], b: Sequence[float], *, height: 
     axes = np.stack([u, UP, n])
     frame.box(stone, a3 - n * thickness / 2, axes, (length, height, thickness), long_axis=None)
     frame.box('stone_dark', a3 - n * (thickness / 2 + 0.04) + UP * height, axes, (length, 0.14, thickness + 0.08))
+    # a pier with a capstone at the start of each run
+    pier = thickness + 0.25
+    frame.box(stone, a3 - n * pier / 2 - u * pier / 2, axes, (pier, height + 0.3, pier), long_axis=None)
+    frame.box('stone_dark', a3 - n * (pier / 2 + 0.05) - u * (pier / 2 + 0.05) + UP * (height + 0.3), axes, (pier + 0.1, 0.12, pier + 0.1))
 
 
 def well(frame: Frame, x: float, z: float, stream: Stream) -> None:

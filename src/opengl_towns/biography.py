@@ -186,6 +186,14 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     if fitted is None:
         return None
     house = replace(house, depth=fitted)
+    wing_chance = {'merchant': 0.7, 'inn': 0.5, 'house': 0.45, 'shop': 0.4, 'tenement': 0.2}.get(kind, 0.0)
+    if fitted >= 6.0 and width >= 5.2 and s.child('wing').chance(wing_chance):
+        wing_depth = s.child('wing', 'd').uniform(3.0, 4.6)
+        room = _fit_depth(plot, p1, inward, width, fitted + wing_depth)
+        if room is not None and room >= fitted + wing_depth - 0.01:
+            house = replace(house, wing=s.child('wing', 'w').uniform(0.38, 0.58), wing_side=1 if s.child('wing', 's').chance(0.5) else -1,
+                            wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
+                            back_door=False)
     spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
 

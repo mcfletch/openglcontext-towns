@@ -1,0 +1,136 @@
+"""Yard structures, roof-line details and rear wings."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from opengl_towns.frame import Frame
+from opengl_towns.house import HouseSpec, build_house, build_massing
+from opengl_towns.lived import TRADES, colonnade, kitchen, ladder, wall_gate, washing_line, workshop
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.rng import Stream
+
+from .test_town import small_plan
+
+
+def frame_for(library, detail: int = 0) -> tuple[MeshBuilder, Frame]:
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    return mesh, Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
+
+
+def extent(mesh: MeshBuilder) -> np.ndarray:
+    return np.concatenate([p.positions for p in mesh.mesh().primitives])
+
+
+def test_colonnade_runs_along_its_length_and_back_by_its_depth(library) -> None:
+    mesh, frame = frame_for(library)
+    colonnade(frame, 8.0, 2.4, Stream(1, 'c'))
+    pos = extent(mesh)
+    assert pos[:, 0].min() > -0.6 and pos[:, 0].max() < 8.6
+    assert pos[:, 2].min() > -2.9 and pos[:, 2].max() < 0.6
+    assert 2.5 < pos[:, 1].max() < 4.5
+
+
+def test_kitchen_has_an_oven_chimney_and_a_roof(library) -> None:
+    mesh, frame = frame_for(library)
+    kitchen(frame, Stream(2, 'k'))
+    pos = extent(mesh)
+    assert pos[:, 1].max() > 3.9
+    assert {'roof_planks', 'iron', 'stone_rubble'} <= {p.extras['material'] for p in mesh.mesh().primitives}
+
+
+@pytest.mark.parametrize('trade', TRADES)
+def test_every_trade_builds_a_workshop_within_its_bay(library, trade: str) -> None:
+    mesh, frame = frame_for(library)
+    workshop(frame, trade, Stream(3, trade))
+    pos = extent(mesh)
+    assert len(pos) > 200
+    assert pos[:, 2].min() > -3.5 and pos[:, 2].max() < 1.5
+
+
+def test_washing_line_hangs_cloths_below_the_line(library) -> None:
+    mesh, frame = frame_for(library)
+    washing_line(frame, 5.0, Stream(4, 'w'), height=1.9)
+    pos = extent(mesh)
+    assert pos[:, 1].max() < 2.1 and pos[:, 1].min() >= 0.0
+    assert len({p.extras['material'] for p in mesh.mesh().primitives}) >= 2
+
+
+def test_ladder_leans_against_the_wall_behind_it(library) -> None:
+    mesh, frame = frame_for(library)
+    ladder(frame, height=3.0, lean=0.9)
+    pos = extent(mesh)
+    assert pos[:, 1].max() == pytest.approx(3.0, abs=0.1)
+    assert pos[:, 2].max() > 0.8 and pos[:, 2].min() < 0.1
+
+
+def test_wall_gate_is_a_door_between_piers(library) -> None:
+    mesh, frame = frame_for(library)
+    wall_gate(frame)
+    assert 'door_oak' in {p.extras['material'] for p in mesh.mesh().primitives}
+
+
+def test_houses_have_gutters_and_a_downpipe(library) -> None:
+    mesh, frame = frame_for(library)
+    build_house(frame, HouseSpec(), Stream(1, 'h'))
+    iron = [p for p in mesh.mesh().primitives if p.extras['material'] == 'iron']
+    assert iron and sum(len(p.positions) for p in iron) > 100
+
+
+def test_a_wing_extends_the_house_back_and_is_lower(library) -> None:
+    plain = HouseSpec(width=7.0, depth=7.0, storeys=(2.7, 2.4))
+    winged = replace(plain, wing=0.5, wing_side=1, wing_depth=4.0, wing_storeys=1, back_door=False)
+    mesh_a, frame_a = frame_for(library)
+    mesh_b, frame_b = frame_for(library)
+    build_house(frame_a, plain, Stream(1, 'h'))
+    build_house(frame_b, winged, Stream(1, 'h'))
+    a, b = extent(mesh_a), extent(mesh_b)
+    assert b[:, 2].min() < a[:, 2].min() - 3.0
+    assert b[:, 1].max() <= a[:, 1].max() + 0.6
+    far_a, far_b = frame_for(library, 2)[0], frame_for(library, 2)[0]
+    build_massing(Frame(far_b, (0.0, 0.0, 0.0), 0.0, None, detail=2), winged, Stream(1, 'm'))
+    build_massing(Frame(far_a, (0.0, 0.0, 0.0), 0.0, None, detail=2), plain, Stream(1, 'm'))
+    assert extent(far_b)[:, 2].min() < extent(far_a)[:, 2].min() - 3.0
+
+
+def test_some_town_buildings_have_wings_that_fit_their_plots() -> None:
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    town = Town(small_plan(), RollingTerrain(3, relief=4.0))
+    winged = [b for b in town.buildings if b.house.wing > 0.0]
+    assert len(winged) > 10
+    for b in winged[:20]:
+        assert b.house.wing_depth > 1.5 and b.house.depth + b.house.wing_depth <= b.plot.depth + 0.5
+
+
+def test_yard_kind_is_repeatable_and_covers_the_new_yards() -> None:
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    from opengl_towns.yards import yard_kind
+    town = Town(small_plan(), RollingTerrain(3, relief=4.0))
+    kinds = {yard_kind(b, town.seed) for b in town.buildings}
+    assert {'kitchen', 'garden'} <= kinds and kinds & {'works', 'colonnade'}
+    assert [yard_kind(b, town.seed) for b in town.buildings[:30]] == [yard_kind(b, town.seed) for b in town.buildings[:30]]
+
+
+def test_ground_has_no_holes_at_a_river_and_ways_keep_off_the_water(library) -> None:
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+    river = np.array([[-300.0, 40.0], [300.0, 40.0]])
+    terrain = RollingTerrain(7, relief=3.0, river=river, river_width=40.0)
+    town = Town(small_plan(), terrain)
+    geometry = TownGeometry(town, library)
+    bounds = (-40.0, 0.0, 40.0, 80.0)
+    ground = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
+    geometry.ground(ground, bounds)
+    cells = sum(len(p.indices) // 6 for p in ground.mesh().primitives)
+    assert cells >= (80 // 4) * (80 // 4)  # one quad for every four-metre cell, wet or dry
+    ways = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
+    geometry.ways(ways, bounds)
+    pos = extent(ways)
+    if len(pos):
+        centres = pos[:, [0, 2]]
+        assert not terrain.water(centres[:, 0], centres[:, 1]).any()

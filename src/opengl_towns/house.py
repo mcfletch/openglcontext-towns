@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 import numpy as np
@@ -28,6 +28,7 @@ from opengl_towns.parts import (
     window,
 )
 from opengl_towns.rng import Stream
+from opengl_towns.roofline import quoins, roofline
 
 __all__ = ['HouseSpec', 'build_house']
 
@@ -86,6 +87,14 @@ class HouseSpec:
     foundation: float = 0.0
     eave_overhang: float = 0.5
     rear: bool = True
+    #: A lower wing running back from one end of the rear wall: its width as a fraction of the house's, the end
+    #: it stands at (-1 left, 1 right), how far it runs back and how many storeys it has. 0 for none.
+    wing: float = 0.0
+    wing_side: int = 1
+    wing_depth: float = 0.0
+    wing_storeys: int = 1
+    #: A door and steps in the back wall.
+    back_door: bool = True
     notes: dict[str, str] = field(default_factory=dict)
 
 
@@ -254,7 +263,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 if flat:
                     surround(frame, sw, o, trim)
         back_wall = WallFrame((W, y0, zb), (-1, 0, 0))
-        bwins = [Opening(W * 0.5 - 0.4, h * 0.38, W * 0.5 + 0.4, h * 0.38 + min(1.0, h * 0.4))] if i > 0 else []
+        bwins = _back_openings(spec, i, W, h)
         if i == 0 and arch_o is not None:
             bwins = [Opening(W - arch_o.s1, 0.0, W - arch_o.s0, arch_o.t1, 'arch_way')]
             _passage(frame, arch_o, zb, zf[0], plaster, timber, stone_ground)
@@ -271,7 +280,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             if o.kind == 'arch_way':
                 _archway_front(frame, back_wall, o, timber, stone)
                 continue
-            window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=glass)
+            if o.kind == 'door':
+                door(frame, back_wall, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step', canopy=None)
+                continue
+            window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=glass, shutter_mat=shutter,
+                   shutters='open' if shutter and stream.child('bs', i, int(o.s0 * 10)).chance(0.4) else 'none')
         # ---- overhang of this storey over the one below
         if i > 0 and zf[i] > zf[i - 1] + 1e-3:
             brackets = [0.0, W] if W < 6 else [0.0, W / 2, W]
@@ -315,6 +328,13 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         gable_infill(frame, plaster=plaster, timber=timber, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_eave=top,
                      ridge_axis=spec.ridge_axis, pitch=spec.pitch, front=front, stream=stream.child('gable', int(front)),
                      framed=True)
+    # ---- gutters, downpipe, cornice and quoins
+    flat_front = spec.facade != 'timber'
+    roofline(frame, width=W, z_back=zb, z_front=ztop, top=top, over=spec.eave_overhang,
+             gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang, pitch=spec.pitch, ridge_axis=spec.ridge_axis,
+             flat=flat_front, trim=spec.trim, stream=stream.child('roofline'))
+    if flat_front:
+        quoins(frame, width=W, z_fronts=list(zf), ys=ys)
     # ---- chimney
     ridge_y = top + roof['ridge']
     if spec.chimney == 'side':
@@ -353,7 +373,55 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         barrel(frame, (x, 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
     if spec.sign and frame.detail == 0:
         _hanging_sign(frame, W, ys[1] - 0.35, zf[0], stream.child('sign'))
+    if spec.wing > 0.0 and spec.wing_depth > 1.5:
+        _build_wing(frame, spec, stream.child('wing'), zb, massing=False)
     return {'ridge': ridge_y, 'eave': top}
+
+
+def _wing_span(spec: HouseSpec) -> tuple[float, float]:
+    """The stretch of the rear wall, along x, that the wing stands against."""
+    width = spec.width * spec.wing
+    return (0.0, width) if spec.wing_side < 0 else (spec.width - width, spec.width)
+
+
+def _back_openings(spec: HouseSpec, storey: int, width: float, height: float) -> list[Opening]:
+    """The windows and the door of the rear wall, measured along the wall from its right-hand end (x = width), clear of any wing."""
+    covered = (0.0, 0.0)
+    if spec.wing > 0.0 and spec.wing_depth > 1.5:
+        lo, hi = _wing_span(spec)
+        covered = (width - hi - 0.3, width - lo + 0.3)
+    count = max(1, int(width / 2.6))
+    out: list[Opening] = []
+    door_slot = count // 2 if (storey == 0 and spec.back_door) else -1
+    for k in range(count):
+        c = width * (k + 0.5) / count
+        if covered[0] < c + 0.7 and c - 0.7 < covered[1]:
+            continue
+        if k == door_slot:
+            out.append(Opening(c - 0.5, 0.0, c + 0.5, 2.0, 'door'))
+        else:
+            t0 = 0.95 if storey == 0 else height * 0.36
+            out.append(Opening(c - 0.4, t0, c + 0.4, t0 + min(1.05, height * 0.42)))
+    return out
+
+
+def _wing_spec(spec: HouseSpec) -> HouseSpec:
+    storeys = spec.storeys[:max(1, min(spec.wing_storeys, len(spec.storeys) - 1 if len(spec.storeys) > 1 else 1))]
+    return replace(spec, width=spec.width * spec.wing, depth=spec.wing_depth, storeys=storeys, jetty=(0.0,) * len(storeys),
+                   ridge_axis='z', chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0,
+                   oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=spec.foundation + 0.2, pots=0.0,
+                   ivy=min(spec.ivy, 0.2), hip=False, back_door=True, style=spec.style[:len(storeys)])
+
+
+def _build_wing(frame: Frame, spec: HouseSpec, stream: Stream, z_back: float, *, massing: bool) -> None:
+    """The wing against the rear wall, built in the main house's frame and displaced with it."""
+    lo, _ = _wing_span(spec)
+    wing_frame = Frame(frame.mesh, frame.point((lo, 0.0, z_back)), 0.0, None, detail=frame.detail)
+    wing_frame.rotation = frame.rotation
+    if massing:
+        build_massing(wing_frame, _wing_spec(spec), stream)
+    else:
+        build_house(wing_frame, _wing_spec(spec), stream)
 
 
 def _shop_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, shutter: str | None) -> None:
@@ -510,11 +578,15 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     jet = sum(spec.jetty)
     zb = -D
     plaster = spec.plaster
+    if spec.facade == 'timber' and plaster.startswith('plaster_') and 'timber_far_' + plaster[8:] in frame.mesh.materials:
+        plaster = 'timber_far_' + plaster[8:]
     corners = [(0.0, zf), (W, zf), (W, zb), (0.0, zb)]
     # four walls, the front standing out at the jetty
     for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
         frame.quad(plaster, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
     _massing_windows(frame, W, zf, zb, ys)
+    if spec.wing > 0.0 and spec.wing_depth > 1.5:
+        _build_wing(frame, spec, stream, zb, massing=True)
     roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
                       z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
                       eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,

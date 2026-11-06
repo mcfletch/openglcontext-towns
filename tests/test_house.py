@@ -88,7 +88,7 @@ def test_massing_walls_face_outward_and_the_house_is_far_cheaper(library) -> Non
     stream = Stream(1, 'm')
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
     build_massing(frame, spec, stream)
-    arrays = mesh.chunks[spec.plaster].arrays()
+    arrays = mesh.chunks['timber_far_' + spec.plaster[8:]].arrays()
     positions, indices = arrays['positions'], arrays['indices'].reshape(-1, 3)
     centre = np.array([2.5, 3.5, -4.0])
     for tri in indices:

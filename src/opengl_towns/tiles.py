@@ -31,7 +31,7 @@ from opengl_towns.plants import PlantCatalogue
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
-from opengl_towns.waterworks import boat, bridge, wharf
+from opengl_towns.waterworks import barge, boat, bridge, wharf
 from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, pocket_square
 
 __all__ = ['TownGeometry', 'Levels']
@@ -147,8 +147,6 @@ class TownGeometry:
         bare = (nearest < BARE_BESIDE_WAYS).reshape(inside.shape)
         for iz in range(len(zs) - 1):
             for ix in range(len(xs) - 1):
-                if self.terrain.water(np.array([xs[ix] + cell / 2]), np.array([zs[iz] + cell / 2]))[0]:
-                    continue
                 town_side = bool(inside[iz, ix]) and bool(bare[iz, ix])
                 mesh.color = ground_color(self.seed + 11, 0.8) if town_side else meadow_color(self.seed + 13)
                 corner = [(ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1)]
@@ -180,7 +178,6 @@ class TownGeometry:
                     mesh.color = None
                     mesh.quad('water', (x, y, z + d), (x + w, y, z + d), (x + w, y, z), (x, y, z), cell=40.0)
                     mesh.color = meadow_color(self.seed + 13)
-                    continue
                 # sunk below the fine terrain beside it, which a ridge can lift above a coarse cell
                 a, b, c, d = [np.array([xs[i], heights[j, i] - 0.8, zs[j]]) for i, j in corner]
                 mesh.quad('grass', a, d, c, b, cell=40.0)
@@ -213,7 +210,9 @@ class TownGeometry:
             for k in range(len(dense) - 1):
                 if not (x0 - pad <= dense[k, 0] <= x1 + pad and z0 - pad <= dense[k, 1] <= z1 + pad):
                     continue
-                if self.terrain.water(np.array([dense[k, 0]]), np.array([dense[k, 1]]))[0]:
+                wet_corners = self.terrain.water(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0], dense[k, 0]]),
+                                                 np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1], dense[k, 1]]))
+                if bool(np.any(wet_corners)):
                     continue
                 hl = self.height(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0]]),
                                  np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1]])) + 0.012
@@ -390,6 +389,35 @@ class TownGeometry:
                     else:
                         lane_bridge(frame, p, direction[k], y + 3.0, s.child('br'))
 
+    def river_traffic(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Barges and boats at anchor or under way on the wider reaches of a river."""
+        river = getattr(self.terrain, 'river', None)
+        if river is None:
+            return
+        x0, z0, x1, z1 = bounds
+        step = 26.0
+        xs = np.arange(math.floor(x0 / step) * step, x1, step)
+        zs = np.arange(math.floor(z0 / step) * step, z1, step)
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+        level = self.water_level
+        for z in zs:
+            for x in xs:
+                s = Stream(self.seed, 'traffic', int(x), int(z))
+                px, pz = x + s.uniform(0, step), z + s.uniform(0, step)
+                if not (x0 <= px < x1 and z0 <= pz < z1) or _distance(focus, px, pz) > levels.mid + 80.0 or s.uniform() > 0.35:
+                    continue
+                if not (self.terrain.water(np.array([px - 6, px + 6, px, px]), np.array([pz, pz, pz - 6, pz + 6])).all()):
+                    continue
+                # head along the river: the direction of the nearest piece of its polyline
+                d = np.array(river[1:] - river[:-1], dtype='f8')
+                mids = (river[1:] + river[:-1]) / 2
+                k = int(np.argmin(np.linalg.norm(mids - np.array([px, pz]), axis=1)))
+                yaw = math.atan2(d[k][1], d[k][0]) + s.uniform(-0.15, 0.15) + (math.pi if s.chance(0.5) else 0.0)
+                if s.chance(0.45):
+                    barge(frame, px, level - 0.1, pz, yaw, s.child('b'), length=s.uniform(12.0, 20.0))
+                else:
+                    boat(frame, px, level - 0.1, pz, yaw, s.child('r'), length=s.uniform(4.5, 7.0))
+
     def festoons(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
         """Bunting across the streets near the market, on feast-day lines from one front to the other."""
         x0, z0, x1, z1 = bounds
@@ -480,6 +508,7 @@ class TownGeometry:
         self.wall(mid, bounds, 1)
         self.squares(mid, bounds, focus, levels)
         self.festoons(mid, bounds, focus, levels)
+        self.river_traffic(mid, bounds, focus, levels)
         self.alleys(mid, bounds, focus, levels)
         self.water(far, bounds)
         self.bridges(mid, bounds)
@@ -496,18 +525,27 @@ class TownGeometry:
             merged = _join(merged, other.mesh())
         return merged
 
+    def _on_bridge(self, p: np.ndarray) -> bool:
+        """Whether (x, z) lies on a bridge deck or within three metres of its ends."""
+        for a, b, width in self.town.streets.bridges:
+            ab = b - a
+            t = float(np.clip(np.dot(p - a, ab) / max(float(np.dot(ab, ab)), 1e-9), 0.0, 1.0))
+            if float(np.linalg.norm(a + ab * t - p)) < width / 2 + 3.0:
+                return True
+        return False
+
     def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus,
                       levels: Levels) -> None:
         """Mud, puddles and litter along the ways near the viewer."""
-        from opengl_towns.dressing import scatter_street
         x0, z0, x1, z1 = bounds
-        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
         saved = mesh.color
         mesh.color = None
         for ident, kind, pts in self.town.streets.lines:
             dense = _resample(pts, 9.0)
             for k, p in enumerate(dense):
                 if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.near:
+                    continue
+                if bool(self.terrain.water(np.array([p[0]]), np.array([p[1]]))[0]) or self._on_bridge(p):
                     continue
                 s = Stream(self.seed, 'litter', ident, k)
                 width = WAY_WIDTH.get(kind, 5.0)
@@ -521,7 +559,6 @@ class TownGeometry:
                     puddle(mesh, p[0] + s.uniform(-1.5, 1.5), p[1] + s.uniform(-1.5, 1.5), float(self.height(p[0], p[1])) + 0.012,
                            s.uniform(0.4, 1.0), s.child('pud'))
         mesh.color = saved
-        del scatter_street, frame
 
 
 def _distance(focus: Focus, x: float, z: float) -> float:

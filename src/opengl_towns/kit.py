@@ -57,6 +57,10 @@ def kit_library(textures: Path) -> MaterialLibrary:
     for tone in ('white', 'cream', 'ochre', 'pink', 'sage', 'terracotta', 'grey', 'worn'):
         source = 'worn_plaster_wall' if tone == 'worn' else 'grey_plaster' if tone == 'grey' else 'white_plaster_rough_01'
         add('plaster_' + tone, source, scale=2.2)
+    far_tints = {'white': (1.0, 1.0, 1.0), 'cream': (1.0, 0.96, 0.82), 'ochre': (1.0, 0.82, 0.5), 'pink': (1.0, 0.82, 0.78),
+                 'sage': (0.8, 0.92, 0.75), 'terracotta': (0.95, 0.66, 0.5), 'grey': (0.8, 0.82, 0.85), 'worn': (0.9, 0.88, 0.8)}
+    for tone, tint in far_tints.items():
+        library.add(Material('timber_far_' + tone, texture='beam_wall_01', tint=tint, scale=2.5, metallic=0.0))
     for tone, source, scale in (('red', 'clay_roof_tiles_02', 1.3), ('orange', 'clay_roof_tiles_03', 1.3),
                                 ('brown', 'clay_roof_tiles', 1.4)):
         add('roof_tile_' + tone, source, scale=scale)
@@ -112,6 +116,7 @@ def kit_library(textures: Path) -> MaterialLibrary:
     library.add(Material('mud', texture='brown_mud', diffuse='dirt_dark', scale=1.6, tint=(1.0, 0.92, 0.82)))
     library.add(Material('stain', tint=(0.07, 0.055, 0.04), plain_roughness=1.0, alpha=0.999))
     library.add(Material('hedge_core', texture='leafy_grass', diffuse='grass', tint=(0.32, 0.46, 0.26), scale=0.8))
+    library.add(Material('sail', texture='white_plaster_rough_01', diffuse='plaster_white', tint=(0.92, 0.88, 0.78), double_sided=True, scale=2.0))
     library.add(Material('cobble_wet', texture='cobblestone_floor_01', diffuse='cobble_warm', tint=(0.55, 0.57, 0.62), scale=1.0,
                          roughness=0.35))
     library.add(Material('puddle', tint=(0.07, 0.09, 0.10), plain_roughness=0.03, plain_metallic=0.0))

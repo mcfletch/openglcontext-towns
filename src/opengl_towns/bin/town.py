@@ -216,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--parishes', type=int, default=0, help='add this many smaller parish churches around the town')
         p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
+        p.add_argument('--river-width', type=float, default=20.0, help='the river\'s width in metres; the Thames at London is about 250')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
     view = sub.choices['view']
     view.add_argument('--near', type=float, default=70.0, help='tiles nearer than this are built in full')
@@ -246,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         from opengl_towns.plan import Zone
         ring = tuple((-args.radius * 0.38 + 55 * math.cos(a), args.radius * 0.3 + 55 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
         plan = plan.with_zone(Zone('thieves-quarter', 'thieves', ring))
-    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=20.0))
+    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width))
     started = time.time()
     if args.command == 'save':
         write_text(args.out, plan.to_json())

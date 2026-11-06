@@ -7,23 +7,25 @@ with a kerb; a junction away from the market may open into a little square with 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import point_in_polygon
+from opengl_towns.lived import TRADES, colonnade, kitchen, ladder, wall_gate, washing_line, workshop
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.outbuildings import ShedSpec, build_shed
 from opengl_towns.parts import EYE, beam
 from opengl_towns.plants import PlantCatalogue, place_plant
-from opengl_towns.props import barrel, blob
+from opengl_towns.props import barrel, blob, crate
 from opengl_towns.rng import Stream
 from opengl_towns.terrain import Ground
 from opengl_towns.trees import TreeCatalogue, place_tree
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
 
-__all__ = ['footpath', 'dress_yard', 'pocket_square', 'FOOTPATH_RISE']
+__all__ = ['footpath', 'dress_yard', 'yard_kind', 'pocket_square', 'FOOTPATH_RISE']
 
 UP = np.array([0.0, 1.0, 0.0])
 #: How far a street footpath stands above the street, metres.
@@ -98,6 +100,57 @@ def _pieces(p: np.ndarray, q: np.ndarray, step: float = 3.0) -> list[tuple[np.nd
     """``p`` to ``q`` cut into runs no longer than ``step``, so each can stand at the ground under it."""
     n = max(1, int(math.ceil(float(np.linalg.norm(q - p)) / step)))
     return [(p + (q - p) * (k / n), p + (q - p) * ((k + 1) / n)) for k in range(n)]
+
+
+def _span_frame(mesh: MeshBuilder, height: Ground, start: np.ndarray, along: np.ndarray, inward: np.ndarray, length: float,
+                detail: int) -> Frame:
+    """A frame whose local x runs along ``along`` for ``length`` metres from ``start`` (x, z) and whose +z looks toward the house."""
+    yaw = math.atan2(-inward[0], -inward[1])
+    x_axis = np.array([math.cos(yaw), -math.sin(yaw)])
+    origin = start if float(np.dot(x_axis, along)) >= 0 else start + along * length
+    return Frame(mesh, (float(origin[0]), float(height(origin[0], origin[1])), float(origin[1])), yaw, None, detail=detail)
+
+
+def _built_yard(mesh: MeshBuilder, height: Ground, detail: int, s: Stream, choice: str, spec: BuildingSpec, at: Callable[[float, float], np.ndarray],
+                ground: Callable[..., None], along: np.ndarray, inward: np.ndarray, width: float, depth: float, wealth: float) -> None:
+    """A court with a colonnade, a kitchen yard or a trade workshop yard."""
+    if choice == 'colonnade':
+        ground('flagstone', 0.0, width, 0.0, depth, 0.02)
+        length = max(3.0, width * 0.9)
+        reach = min(2.5, depth * 0.45)
+        base = _span_frame(mesh, height, at(width * 0.05, depth - reach), along, inward, length, detail)
+        colonnade(base, length, reach, s.child('col'), stone=wealth > 0.55)
+        p = at(width * 0.5, depth * 0.4)
+        if width > 4.0:
+            well(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], s.child('wl'))
+    elif choice == 'kitchen':
+        ground('yard_mud', 0.0, width, 0.0, depth)
+        w = min(3.4, width * 0.6)
+        kitchen(_span_frame(mesh, height, at(width * 0.08, depth - 2.7), along, inward, w, detail), s.child('kit'), width=w)
+        ground('flagstone', 0.05 * width, 0.05 * width + w, depth - 2.7, depth, 0.02)
+    else:
+        ground('yard_mud', 0.0, width, 0.0, depth)
+        w = min(4.2, width * 0.8)
+        trade = s.child('trade').choice(TRADES)
+        workshop(_span_frame(mesh, height, at(width * 0.1, depth - 3.0), along, inward, w, detail), trade, s.child('shop'), width=w)
+        ground('flagstone', 0.1 * width, 0.1 * width + w, depth - 3.0, depth, 0.02)
+        for k in range(2):
+            q = at(width * s.child('c', k).uniform(0.2, 0.8), depth * 0.3)
+            crate(Frame(mesh, (float(q[0]), float(height(q[0], q[1])), float(q[1])), 0.0, None, detail=detail), (0.0, 0.0, 0.0))
+
+
+def _lived_in(mesh: MeshBuilder, height: Ground, spec: BuildingSpec, s: Stream, at: Callable[[float, float], np.ndarray], along: np.ndarray, inward: np.ndarray,
+              width: float, depth: float, choice: str) -> None:
+    """A washing line, a ladder against the back wall: the small signs of people living there."""
+    if choice in ('garden', 'kitchen', 'workyard') and width > 4.0 and s.child('wash').chance(0.5):
+        length = min(width - 1.5, 5.0)
+        base = _span_frame(mesh, height, at(0.75, depth * 0.45), along, inward, length, 0)
+        washing_line(base, length, s.child('line'))
+    if s.child('ladder').chance(0.3):
+        a = width * s.child('ladder').uniform(0.15, 0.85)
+        p = at(a, -0.62)
+        yaw = math.atan2(inward[0], inward[1])
+        ladder(Frame(mesh, (float(p[0]), float(height(p[0], p[1])), float(p[1])), yaw, None, detail=0), height=spec.house.storeys[0] + 1.0)
 
 
 def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: Stream,
@@ -181,7 +234,7 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
     p0, p1 = plot.front
     along = (p1 - p0) / max(plot.width, 1e-6)
     inward = plot.inward
-    start = h.depth + 0.6
+    start = h.depth + (h.wing_depth if h.wing > 0.0 else 0.0) + 0.6
     depth = plot.depth - start - 0.2
     width = plot.width - 0.6
     if depth < 2.6 or width < 2.2:
@@ -196,6 +249,21 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
         if depth < 2.4:
             return None
     return None
+
+
+def yard_kind(spec: BuildingSpec, seed: int) -> str:
+    """What the yard behind ``spec``'s building is: ``garden``, ``kitchen``, ``workyard``, ``orchard``, ``court``, ``colonnade`` or ``works``."""
+    s = Stream(seed, 'yard', spec.id)
+    kind = spec.kind
+    if kind in ('merchant', 'inn'):
+        choice = s.choice(('colonnade', 'court', 'garden', 'kitchen'), (3.0, 2.0, 1.5, 1.2))
+    elif kind == 'shop' or spec.house.shop:
+        choice = s.choice(('works', 'workyard', 'garden', 'kitchen'), (4.0, 1.5, 1.0, 0.8))
+    elif kind in ('hovel', 'tenement'):
+        choice = s.choice(('workyard', 'kitchen', 'garden', 'orchard'), (2.5, 1.5, 2.0, 0.6))
+    else:
+        choice = s.choice(('garden', 'kitchen', 'workyard', 'orchard', 'court'), (3.0, 1.6, 1.2, 1.0, 0.8))
+    return choice
 
 
 def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: int, seed: int,
@@ -214,15 +282,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
     assert plot is not None
     s = Stream(seed, 'yard', spec.id)
     wealth = plot.wealth
-    kind = spec.kind
-    if kind in ('merchant', 'inn'):
-        choice = s.choice(('court', 'garden', 'court'), (3.0, 2.0, 1.0))
-    elif kind == 'shop' or spec.house.shop:
-        choice = s.choice(('workyard', 'garden', 'court'), (3.0, 1.5, 0.7))
-    elif kind in ('hovel', 'tenement'):
-        choice = s.choice(('workyard', 'garden', 'orchard'), (2.5, 2.0, 0.6))
-    else:
-        choice = s.choice(('garden', 'workyard', 'orchard', 'court'), (3.0, 1.5, 1.0, 0.8))
+    choice = yard_kind(spec, seed)
 
     def at(a: float, t: float) -> np.ndarray:
         return origin + along * a + inward * t
@@ -268,6 +328,14 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
                 fence(_lifted(mesh, height, mid[0], mid[1], detail), (pa[0], pa[1]), (pb[0], pb[1]), stream=s.child('f', a0, t0, k))
             else:
                 hedge(frame, pa, pb, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k), plants)
+        if style == 'wall' and t0 == depth and a0 == 0 and detail == 0 and wealth > 0.6:
+            centre = (p + q) / 2 - inward * 0.22
+            face = np.array([-inward[0], -inward[1]])
+            gate_frame = Frame(mesh, (float(centre[0]), float(height(centre[0], centre[1])), float(centre[1])),
+                               math.atan2(face[0], face[1]), None, detail=detail)
+            x_axis = np.array([math.cos(math.atan2(face[0], face[1])), -math.sin(math.atan2(face[0], face[1]))])
+            gate_frame.origin = gate_frame.origin + np.array([-x_axis[0], 0.0, -x_axis[1]]) * 0.65
+            wall_gate(gate_frame)
         if platform is not None and t0 == depth and a0 == 0:
             mid = (p + q) / 2
             rise = float(terrain(mid[0], mid[1])) - platform
@@ -275,6 +343,8 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
                 steps(frame, mid, -along, inward, platform, float(terrain(mid[0], mid[1])), s.child('steps'))
     flowers = plants.species('flower') if plants else []
     shrubs = plants.species('shrub') if plants else []
+    if detail == 0:
+        _lived_in(mesh, height, spec, s, at, along, inward, width, depth, choice)
     if choice == 'garden':
         ground('grass', 0.0, width, 0.0, depth)
         rows = max(2, int(width / 1.3))
@@ -333,6 +403,8 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
                 from opengl_towns.parts import prism
                 prism(frame, 'clay_pot', (q[0], y_at(0, 0), q[1]), 0.18, 0.4, sides=8, radius_top=0.22)
                 blob(frame, 'leaf', (q[0], y_at(0, 0) + 0.55, q[1]), 0.25, squash=1.1)
+    elif choice in ('colonnade', 'kitchen', 'works'):
+        _built_yard(mesh, height, detail, s, choice, spec, at, ground, along, inward, width, depth, wealth)
     else:  # orchard
         ground('grass', 0.0, width, 0.0, depth)
         for k in range(max(1, int(width / 3.2))):

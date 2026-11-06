@@ -12,3 +12,5 @@
 - Shrubs, flowers and maples come from the engine's baked species; grass ground, an apron to the horizon, terraces with retaining walls and steps.
 - Wet cobbles, windows on distant houses, maples at walking detail, `view --camera/--eye/--look/--tour`.
 - Houses along long bridges; `--parishes N`; churches sized by their footprint; `export --shot`.
+- Lived-in detail: gutters, downpipes, water butts, cornices, quoins, rear wings, back doors; colonnaded courts, outdoor kitchens, trade workshops, garden walls with gates, washing lines, ladders.
+- Ground continuous across a river; roads and litter keep off the water; barges and boats on wide rivers; `--river-width`.

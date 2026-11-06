@@ -162,6 +162,27 @@ def boat(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream,
             barrel(frame, tuple(base + u * (k - 1) * 0.9 + UP * 0.1), 0.3, 0.75)
 
 
+def barge(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream, *, length: float = 16.0) -> None:
+    """A river barge: a long clinker hull with a deckhouse, a mast and a square linen sail."""
+    boat(frame, x, y, z, yaw, stream, length=length)
+    c, s = math.cos(yaw), math.sin(yaw)
+    u = np.array([c, 0.0, -s])
+    n = np.array([s, 0.0, c])
+    base = np.array([x, y, z])
+    mast_at = base + u * length * 0.12
+    height = length * 0.8
+    beam(frame, 'oak_dark', mast_at, mast_at + UP * height, 0.16, 0.16, n)
+    yard = mast_at + UP * height * 0.88
+    beam(frame, 'oak_dark', yard - n * length * 0.22, yard + n * length * 0.22, 0.1, 0.1, UP)
+    corners = [yard - n * length * 0.22, yard + n * length * 0.22, mast_at + n * length * 0.2 + UP * height * 0.3,
+               mast_at - n * length * 0.2 + UP * height * 0.3]
+    for order in (corners, corners[::-1]):
+        frame.quad('sail', *[tuple(p) for p in order], cell=3.0)
+    cabin = base - u * length * 0.28
+    frame.box('oak_mid', cabin - n * 0.8 + UP * 0.2, np.stack([u, UP, n]), (length * 0.18, 1.3, 1.6), cell=3.0)
+    frame.box('roof_planks', cabin - n * 0.9 + UP * 1.5 - u * 0.1, np.stack([u, UP, n]), (length * 0.18 + 0.2, 0.12, 1.8), cell=3.0)
+
+
 def wharf(frame: Frame, shore: np.ndarray, out: np.ndarray, y_deck: float, water: float, stream: Stream, *,
           length: float = 18.0, reach: float = 3.4, crane_at: float | None = 0.5) -> None:
     """A timber quay along the bank at ``shore`` (x, z), reaching ``out`` (a unit vector over the water)."""

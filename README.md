@@ -50,6 +50,7 @@ document that can be edited and read back with `--plan-file`.
 | `plan`, `fields`, `routing`, `streets`, `graph`, `blocks`, `plots`, `biography`, `town` | the plan and its stages |
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
+| `roofline`, `lived` | gutters, downpipes, cornices and quoins; colonnades, outdoor kitchens, trade workshops, washing lines and ladders |
 | `landmarks`, `fortifications`, `waterworks`, `alleys`, `interior` | market, walls, wharves and bridges, covered lanes, rooms |
 | `plants`, `trees` | the engine's baked shrubs, flowers and maples as mesh geometry |
 | `tiles`, `streaming`, `viewer`, `overlay`, `planmap`, `views` | the town as geometry, as streamed tiles, the window, the plan overlay, the plan map, saved cameras |
