@@ -33,7 +33,9 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 `oglc-town view` walks the town in the engine's window. The town is cut into square tiles
 (`--cell`, 48 m) that `GeneratedTiles` makes as the camera comes within `--reach` metres and drops
 when it leaves; a tile within `--near` metres is built in full, within `--mid` as a walker sees it, and
-beyond as walls and roofs. The same options choose the style, seed, river and relief as for `export`.
+beyond as walls and roofs. The same options choose the style, seed, river and relief as for `export`. `--camera NAME` starts at one of
+the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and `--look X,Z` place the camera, and
+`--tour M` walks it M metres a frame toward the look point.
 
 `oglc-town plan out.png` draws the plan as a map and `oglc-town save plan.json` writes it as a
 document that can be edited and read back with `--plan-file`.

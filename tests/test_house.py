@@ -121,3 +121,12 @@ def test_outside_stair_climbs_to_a_door_on_the_first_floor(library) -> None:
 
     # the landing and its parapet stand a metre out from the front wall, which the plain house's wall does not
     assert front(mesh) > front(plain) + 0.8
+
+
+def test_massing_has_panes_and_a_door(library) -> None:
+    from opengl_towns.house import build_massing
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=30.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
+    build_massing(frame, HouseSpec(width=8.0, depth=6.0, storeys=[2.7, 2.5]), Stream(1, 'm'))
+    names = {p.extras['material'] for p in mesh.mesh().primitives}
+    assert {'glass', 'door_oak'} <= names

@@ -26,6 +26,7 @@ from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.noise import fractal_noise
 from opengl_towns.plants import PlantCatalogue
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
@@ -216,7 +217,9 @@ class TownGeometry:
                     continue
                 hl = self.height(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0]]),
                                  np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1]])) + 0.012
-                mesh.quad(material, np.array([right[k, 0], hl[2], right[k, 1]]), np.array([left[k, 0], hl[0], left[k, 1]]),
+                # stretches of cobbles that the rain has left wet and glossy
+                wet = material.startswith('cobble') and float(fractal_noise(self.seed + 31, dense[k, 0], dense[k, 1], 14.0, 2)) > 0.6
+                mesh.quad('cobble_wet' if wet else material, np.array([right[k, 0], hl[2], right[k, 1]]), np.array([left[k, 0], hl[0], left[k, 1]]),
                           np.array([left[k + 1, 0], hl[1], left[k + 1, 1]]), np.array([right[k + 1, 0], hl[3], right[k + 1, 1]]),
                           cell=40.0, u_axis=np.array([direction[k, 1], 0.0, -direction[k, 0]]),
                           v_up=np.array([direction[k, 0], 0.0, direction[k, 1]]))
@@ -467,8 +470,11 @@ class TownGeometry:
                 self.building(mid, spec, 1)
             else:
                 self.building(far, spec, 2)
-        for builder, detail in ((near, 0), (mid, 1), (far, 2)):
-            self.landmarks(builder, bounds, detail)
+        # landmarks are built once, at the detail of the region's middle
+        middle = ((x0 + x1) / 2, (z0 + z1) / 2)
+        reach = _distance(focus, *middle) - math.hypot(x1 - x0, z1 - z0) / 2
+        detail = 0 if reach < levels.near else 1 if reach < levels.mid else 2
+        self.landmarks({0: near, 1: mid, 2: far}[detail], bounds, detail)
         self.wall(mid, bounds, 1)
         self.squares(mid, bounds, focus, levels)
         self.festoons(mid, bounds, focus, levels)

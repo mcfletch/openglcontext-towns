@@ -19,6 +19,7 @@ import numpy as np
 
 from opengl_towns.church import church_origin
 from opengl_towns.files import write_text
+from opengl_towns.geometry import point_in_polygon
 from opengl_towns.plan import Feature, TownPlan, World
 from opengl_towns.terrain import RollingTerrain
 from opengl_towns.textures import texture_directory
@@ -36,6 +37,12 @@ def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: s
             .with_feature(Feature('church', 'church', church_at, size=(14.0, 34.0), angle=1.57, name='St Mary')))
 
 
+def _open_ground(town: Town, point: np.ndarray, reserved: list[np.ndarray], radius: float) -> bool:
+    """Whether no building or reserved footprint lies within ``radius`` metres of ``point``."""
+    probes = [point] + [point + radius * np.array([math.cos(a), math.sin(a)]) for a in np.linspace(0.0, 2 * math.pi, 8, endpoint=False)]
+    return all(town.building_at(p[0], p[1]) is None and not any(point_in_polygon(p, r) for r in reserved) for p in probes)
+
+
 def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0)) -> tuple[View, ...]:
     """Cameras placed from the plan: over the town, in the market, along a main street, before the church."""
     h = lambda x, z: float(town.terrain.height(np.array(x), np.array(z)))  # noqa: E731
@@ -50,6 +57,7 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
                           (mx + 4.0, h(mx, mz) + 3.5, mz - hz)))
         views.append(View('stalls', (mx + hx * 0.7, h(mx + hx * 0.7, mz) + 1.7, mz + 1.0),
                           (mx - hx, h(mx, mz) + 2.2, mz - 3.0)))
+    reserved = town.reserved_polygons()
     # a main street: stand on its centreline about 70 m from the market and look along it toward the square
     best = None
     for _i, kind, pts in town.streets.lines:
@@ -57,8 +65,7 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
             continue
         for i in range(2, len(pts) - 2):
             d = float(np.linalg.norm(pts[i]))
-            clear = all(town.building_at(pts[i][0] + 5.0 * math.cos(a), pts[i][1] + 5.0 * math.sin(a)) is None
-                        for a in np.linspace(0.0, 2 * math.pi, 8, endpoint=False))
+            clear = _open_ground(town, pts[i], reserved, 5.0)
             beside_water = any(min(float(np.linalg.norm(pts[i] - a)), float(np.linalg.norm(pts[i] - b))) < 20.0
                                for a, b, _w in town.streets.bridges)
             clear = clear and not beside_water
@@ -97,8 +104,10 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
     for f in town.plan.of_kind('church', 'cathedral'):
         fx, fz = church_origin(f.position, f.angle)
         front = np.array([math.sin(f.angle), math.cos(f.angle)])
-        e = np.array([fx, fz]) + front * 32.0 + np.array([-front[1], front[0]]) * 6.0
-        views.append(View('church', (e[0], h(e[0], e[1]) + 1.8, e[1]), (fx, h(fx, fz) + 11.0, fz)))
+        side = np.array([-front[1], front[0]])
+        candidates = [np.array([fx, fz]) + front * d + side * o for d in (32.0, 38.0, 26.0, 44.0) for o in (6.0, -6.0, 12.0, -12.0, 0.0)]
+        e = next((c for c in candidates if _open_ground(town, c, reserved, 6.0)), candidates[0])
+        views.append(View('church', (e[0], h(e[0], e[1]) + 9.0, e[1]), (fx, h(fx, fz) + 12.0, fz)))
     return tuple(views)
 
 
@@ -135,9 +144,23 @@ def _view(town: Town, args: argparse.Namespace) -> int:
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library)
     tiles = TownTiles(geometry, library, cell=args.cell, near=args.near, mid=args.mid)
-    ground = float(geometry.height(0.0, 46.0))
+    def point(text: str | None, default: tuple[float, float, float]) -> tuple[float, float, float]:
+        if text is None:
+            return default
+        values = [float(v) for v in text.split(',')]
+        x, z = (values[0], values[1]) if len(values) == 2 else (values[0], values[2])
+        height = 1.8 if len(values) == 2 else values[1]
+        return (x, float(geometry.height(x, z)) + height, z)
+
+    start = point(args.eye, (0.0, float(geometry.height(0.0, 46.0)) + 1.8, 46.0))
+    target = point(args.look, (0.0, start[1], 0.0)) if args.look else None
+    if args.camera:
+        named = {v.name: v for v in views_for(town, 105.0)}
+        if args.camera not in named:
+            raise SystemExit('no camera %r; the plan has %s' % (args.camera, ', '.join(named)))
+        start, target = tuple(named[args.camera].eye), tuple(named[args.camera].target)  # type: ignore[assignment]
     size = tuple(int(v) for v in args.size.lower().split('x')) if args.size else None
-    view_town(tiles, start=(0.0, ground + 1.8, 46.0), reach=args.reach, size=size)  # type: ignore[arg-type]
+    view_town(tiles, start=start, reach=args.reach, size=size, target=target, tour=args.tour)  # type: ignore[arg-type]
     return 0
 
 
@@ -162,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
     view.add_argument('--mid', type=float, default=140.0, help='and nearer than this as a walker sees them; the rest as walls and roofs')
     view.add_argument('--reach', type=float, default=240.0, help='tiles are made within this many metres of the camera')
     view.add_argument('--cell', type=float, default=48.0, help='the side of a tile in metres')
+    view.add_argument('--eye', default=None, help="where to stand: 'X,Z' in metres, or 'X,H,Z' with a height above the ground")
+    view.add_argument('--look', default=None, help="the point to look at, 'X,Z' or 'X,H,Z'")
+    view.add_argument('--camera', default=None, help='start at a named camera of the plan: market, stalls, street, bridge, alley, church, gate')
+    view.add_argument('--tour', type=float, default=0.0, help='walk toward the look point this many metres a frame')
     view.add_argument('--size', default=None, help='window size, e.g. 1280x720')
     view.add_argument('--textures', type=Path, default=None)
     export = sub.choices['export']

@@ -5,7 +5,9 @@ import functools
 import math
 from typing import Any
 
+import numpy as np
 from OpenGLContext import renderoptions, testingcontext
+from OpenGLContext.move.followcam import look_at_orientation
 from OpenGLContext.scenegraph.background import Background
 from OpenGLContext.scenegraph.light import DirectionalLight
 from OpenGLContext.scenegraph.scenegraph import SceneGraph
@@ -26,6 +28,10 @@ class TownViewer:
     tiles: TownTiles
     reach: float = 220.0
     start: tuple[float, float, float] = (0.0, 2.0, 40.0)
+    #: Where the camera looks at the start, or None to look the way the platform does.
+    target: tuple[float, float, float] | None = None
+    #: Metres the camera walks toward ``target`` each frame, so a bounded run crosses tiles as they stream in.
+    tour: float = 0.0
     platform: Any
 
     def OnInit(self) -> None:  # pragma: no cover - needs a window
@@ -39,14 +45,31 @@ class TownViewer:
             DirectionalLight(direction=(-0.45, -0.8, -0.4), intensity=1.25, color=(1.0, 0.95, 0.82)),
             self.streamed,
         ])
-        self.platform.position = self.start
+        self.platform.setPosition(self.start)
+        if self.target is not None:
+            self.platform.setOrientation(look_at_orientation(self.start, self.target))
         if self.renderingForCapture:
             # a bounded run draws its frames at once, so make the first view's tiles before it starts
             for _ in range(12):
                 self.streamed.prime(self.start, 700, timeout=120.0)
+            drawn = len(self.streamed.children)
+            wanted = len(self.streamed.tileset.root.children)
+            print('streamed %d of %d tiles' % (drawn, wanted), flush=True)
+
+    def _walk(self) -> None:  # pragma: no cover - needs a window
+        """Step the camera ``tour`` metres toward the target, level."""
+        here = np.array(self.platform.position[:3], dtype='f8')
+        there = np.array(self.target, dtype='f8')
+        step = there - here
+        step[1] = 0.0
+        distance = float(np.linalg.norm(step))
+        if distance > self.tour:
+            self.platform.setPosition(tuple(here + step / distance * self.tour))
 
     def Render(self, mode: Any = 0) -> Any:  # pragma: no cover - needs a window
-        self.streamed.update_for_camera(tuple(self.platform.position), self.getViewPort()[1] or 700)
+        if self.tour and self.target is not None:
+            self._walk()
+        self.streamed.update_for_camera(tuple(self.platform.position[:3]), self.getViewPort()[1] or 700)
         result = super().Render(mode)  # type: ignore[misc]  # the interactive context's own Render
         if self.streamed.runtime.pending_uploads or not self.streamed.children:
             self.triggerRedraw(1)
@@ -64,10 +87,12 @@ def viewer_context() -> Any:
     return TownContext
 
 
-def view_town(tiles: TownTiles, *, start: tuple[float, float, float], reach: float, size: tuple[int, int] | None = None) -> Any:
+def view_town(tiles: TownTiles, *, start: tuple[float, float, float], reach: float, size: tuple[int, int] | None = None,
+              target: tuple[float, float, float] | None = None, tour: float = 0.0) -> Any:
     """Open a window on the town and run until it is closed."""
     for name, value in DEFAULTS.items():
         renderoptions.default_env(name, value)
     context = viewer_context()
     context.tiles, context.start, context.reach = tiles, start, reach
+    context.target, context.tour = target, tour
     return context.ContextMainLoop(size=size) if size else context.ContextMainLoop()

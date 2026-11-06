@@ -481,6 +481,24 @@ def _foundation(frame: Frame, stone: str, width: float, depth: float, drop: floa
     frame.box(stone, np.array([-0.06, -drop, z_back - 0.06]), EYE, (width + 0.12, drop, z_front - z_back + 0.12))
 
 
+def _massing_windows(frame: Frame, width: float, z_front: float, z_back: float, ys: list[float]) -> None:
+    """Dark panes on the front and back walls, and a door in the front, so a far house is not a blank box."""
+    count = max(1, int(width / 2.3))
+    for storey in range(len(ys) - 1):
+        y0 = ys[storey] + (0.9 if storey == 0 else 0.8)
+        y1 = min(y0 + 1.2, ys[storey + 1] - 0.3)
+        for k in range(count):
+            x = width * (k + 0.5) / count
+            if storey == 0 and k == 0:
+                frame.quad('door_oak', (x - 0.5, 0.0, z_front + 0.03), (x + 0.5, 0.0, z_front + 0.03),
+                           (x + 0.5, 2.0, z_front + 0.03), (x - 0.5, 2.0, z_front + 0.03), cell=2.0)
+                continue
+            frame.quad('glass', (x - 0.45, y0, z_front + 0.03), (x + 0.45, y0, z_front + 0.03),
+                       (x + 0.45, y1, z_front + 0.03), (x - 0.45, y1, z_front + 0.03), cell=2.0)
+            frame.quad('glass', (x + 0.45, y0, z_back - 0.03), (x - 0.45, y0, z_back - 0.03),
+                       (x - 0.45, y1, z_back - 0.03), (x + 0.45, y1, z_back - 0.03), cell=2.0)
+
+
 def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:
     """A building as walls and a roof only, for the far distance."""
     W, D = spec.width, spec.depth
@@ -496,6 +514,7 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     # four walls, the front standing out at the jetty
     for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
         frame.quad(plaster, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
+    _massing_windows(frame, W, zf, zb, ys)
     roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
                       z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
                       eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,

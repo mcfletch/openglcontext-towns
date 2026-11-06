@@ -37,9 +37,9 @@ def _lifted(mesh: MeshBuilder, height: Callable[[float, float], float], x: float
 
 def _tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Callable[[float, float], float], detail: int,
           at: np.ndarray, size: float, stream: Stream) -> None:
-    """A tree at ``at``: a maple from the catalogue near the viewer, a lump of foliage otherwise."""
+    """A tree at ``at``: a maple from the catalogue within walking distance, a lump of foliage otherwise."""
     x, z = float(at[0]), float(at[1])
-    if trees and detail == 0:
+    if trees and detail <= 1:
         place_tree(mesh, trees, stream.integer(0, len(trees)), x, float(height(x, z)), z, stream.uniform(0, math.tau), size * 1.15)
     else:
         tree(_lifted(mesh, height, x, z, detail), x, z, size, stream)
@@ -120,7 +120,7 @@ def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, f
             off = pick.uniform(-0.12, 0.12)
             place_plant(frame.mesh, species, float(c[0]) - u[1] * off, float(height(c[0], c[1])), float(c[1]) + u[0] * off, pick,
                         scale=pick.uniform(0.8, 1.1) * 1.2 / species.height)
-        _box(frame, 'leaf_dark', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.8, 0.45)
+        _box(frame, 'hedge_core', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.8, 0.45)
         return
     n = max(2, int(length / 0.45))
     for k in range(n + 1):

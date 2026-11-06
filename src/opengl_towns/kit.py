@@ -111,6 +111,9 @@ def kit_library(textures: Path) -> MaterialLibrary:
     library.add(Material('yard_mud', texture='brown_mud_leaves_01', diffuse='mud_leaves', scale=2.2))
     library.add(Material('mud', texture='brown_mud', diffuse='dirt_dark', scale=1.6, tint=(1.0, 0.92, 0.82)))
     library.add(Material('stain', tint=(0.07, 0.055, 0.04), plain_roughness=1.0, alpha=0.999))
+    library.add(Material('hedge_core', texture='leafy_grass', diffuse='grass', tint=(0.32, 0.46, 0.26), scale=0.8))
+    library.add(Material('cobble_wet', texture='cobblestone_floor_01', diffuse='cobble_warm', tint=(0.55, 0.57, 0.62), scale=1.0,
+                         roughness=0.35))
     library.add(Material('puddle', tint=(0.07, 0.09, 0.10), plain_roughness=0.03, plain_metallic=0.0))
     library.add(Material('hay', tint=(0.46, 0.36, 0.14), plain_roughness=1.0))
     library.add(Material('sack', tint=(0.30, 0.24, 0.16), plain_roughness=1.0))
