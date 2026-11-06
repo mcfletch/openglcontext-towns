@@ -158,3 +158,24 @@ def test_features_in_the_river_are_moved_to_dry_ground() -> None:
     moved = on_land(plan, terrain)
     assert not terrain.water(*_footprint_points(moved.features[0], 0.0).T).any()
     assert moved.features[0].position != plan.features[0].position
+
+
+def test_dusk_lights_some_windows_and_day_lights_none(library) -> None:
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    dusk = Town(small_plan().with_world(mood='dusk'), RollingTerrain(3, relief=4.0))
+    day = Town(small_plan(), RollingTerrain(3, relief=4.0))
+    assert all(b.house.lit == 0.0 for b in day.buildings)
+    assert all(b.house.lit > 0.0 for b in dusk.buildings)
+    mesh, frame = frame_for(library)
+    build_house(frame, HouseSpec(lit=1.0), Stream(1, 'h'))
+    assert 'glass_lit' in {p.extras['material'] for p in mesh.mesh().primitives}
+    assert library['glass_lit'].emissive != (0.0, 0.0, 0.0)
+
+
+def test_irregularity_scales_lean_and_wobble() -> None:
+    from opengl_towns.frame import Weathering
+    square = Weathering(Stream(1, 'w'), age=0.5, height=8.0, size=(5, 8), irregularity=1.0)
+    crooked = Weathering(Stream(1, 'w'), age=0.5, height=8.0, size=(5, 8), irregularity=2.5)
+    assert crooked.amplitude == pytest.approx(2.5 * square.amplitude)
+    assert abs(crooked.lean[0]) == pytest.approx(2.5 * abs(square.lean[0]))

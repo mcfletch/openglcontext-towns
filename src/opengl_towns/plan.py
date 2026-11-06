@@ -36,6 +36,8 @@ class World:
     radius: float = 240.0
     walls: bool = True
     density: float = 1.0
+    #: The hour the town is drawn at: ``day``, ``dusk`` or ``night``. Dusk and night light some windows.
+    mood: str = 'day'
 
 
 @dataclass(frozen=True)

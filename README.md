@@ -26,6 +26,7 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--river` | a river drawn with the engine's water surface, with bridges, wharves, cranes, boats and barges; a long bridge carries a row of houses on each side |
 | `--parishes N` | N smaller parish churches on a ring between the market and the wall |
 | `--shot NAME=X,H,Z/X,H,Z` | an extra camera, eye and look point with heights above the ground; repeatable |
+| `--mood day\|dusk\|night` | the hour: dusk and night light windows, and set the light, the sky and the fog in `view` |
 | `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
 | `--overlay` | draw the plan over the ground: wealth, streets, lanes, plots, zones and features |
 | `--centre` | the middle of the exported region: `X,Z` in metres or `gate` for the main gate; the cameras that fall in it are kept |

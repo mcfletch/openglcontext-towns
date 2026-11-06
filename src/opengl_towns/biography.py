@@ -36,11 +36,11 @@ STYLES: dict[str, dict[str, Any]] = {
                 'plaster': _PLASTER, 'shutters': _SHUTTERS, 'jetty': 1.0, 'stone': 'stone_warm', 'ext_stair': 0.0,
                 'thatch': True, 'dormers': 0.6, 'ridge_z': 0.75},
     'fantasy': {'facade': (('timber', 0.72), ('plaster', 0.12), ('stone', 0.16)),
-                'tiles': (('roof_tile_orange', 3.0), ('roof_tile_red', 2.0), ('roof_slate', 2.0)), 'pitch': (40, 52),
+                'tiles': (('roof_tile_orange', 3.0), ('roof_tile_red', 2.0), ('roof_slate', 2.0)), 'pitch': (54, 66),
                 'plaster': (('plaster_white', 5.0), ('plaster_cream', 2.0), ('plaster_pink', 0.4), ('plaster_sage', 0.4)),
                 'timber': (('oak_red', 3.0), ('oak_mid', 2.0), ('oak_dark', 1.0)),
                 'shutters': (('shutter_green', 2.0), ('shutter_blue', 1.5), ('shutter_red', 1.5), ('shutter_brown', 1.5), (None, 1.0)),
-                'jetty': 0.9, 'stone': 'stone_warm', 'ext_stair': 0.15, 'thatch': True, 'dormers': 0.6, 'ridge_z': 0.6,
+                'jetty': 1.3, 'stone': 'stone_warm', 'ext_stair': 0.15, 'thatch': True, 'dormers': 0.7, 'ridge_z': 0.6,
                 'balcony': 0.25, 'stone_ground': 0.4},
     'german': {'facade': (('plaster', 0.55), ('timber', 0.33), ('stone', 0.12)),
                'tiles': (('roof_tile_brown', 3.0), ('roof_tile_red', 3.0), ('roof_slate', 1.0)), 'pitch': (50, 58),
@@ -170,6 +170,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         arch=0.5 if kind == 'inn' else None,
         balcony=(s.child('bal').uniform(0.55, 0.9) if storeys_n >= 2 and width > 6.0 and kind != 'hovel' and s.child('bal2').chance(style.get('balcony', 0.06)) else None),
         plinth=s.child('plinth').uniform(0.35, 0.65),
+        lit={'day': 0.0, 'dusk': 0.4, 'night': 0.55}.get(plan.world.mood, 0.0),
         hip=(ridge == 'x' and not thatched and kind != 'hovel' and s.child('hip').chance(0.3 if kind in ('merchant', 'inn') else 0.16)))
     if kind == 'inn':
         house = replace(house, storeys=house.storeys[:3] if len(house.storeys) >= 3 else house.storeys, door_x=0.05)

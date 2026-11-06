@@ -106,6 +106,8 @@ def kit_library(textures: Path) -> MaterialLibrary:
     library.add(Material('sign_board', texture='old_planks_02', diffuse='oak_mid', scale=0.7))
     library.add(Material('glass', texture='leaded_glass', diffuse='leaded_glass', scale=0.45,
                          roughness=1.0, metallic=1.0))
+    library.add(Material('glass_lit', texture='leaded_glass', diffuse='leaded_glass', scale=0.45, roughness=1.0, metallic=1.0,
+                         tint=(1.0, 0.85, 0.55), emissive=(1.0, 0.58, 0.2)))
     library.add(Material('iron', tint=(0.07, 0.07, 0.08), plain_roughness=0.55, plain_metallic=0.85))
     library.add(Material('plain_dark', tint=(0.025, 0.02, 0.018), plain_roughness=1.0))
     library.add(Material('clay_pot', tint=(0.55, 0.28, 0.2), plain_roughness=0.9))

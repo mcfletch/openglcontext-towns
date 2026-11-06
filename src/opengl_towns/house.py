@@ -96,6 +96,8 @@ class HouseSpec:
     wing_storeys: int = 1
     #: A door and steps in the back wall.
     back_door: bool = True
+    #: The share of windows with a light behind them, as the hour of the town makes it.
+    lit: float = 0.0
     notes: dict[str, str] = field(default_factory=dict)
 
 
@@ -220,7 +222,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 greenery = None
                 if (spec.flowers and i == 1) or ws.chance(spec.window_boxes * (1.3 if i > 0 else 0.6)):
                     greenery = ws.choice(('flowers', 'herbs', 'trailing'), (3.0, 1.0, 1.5))
-                window(frame, fw, o, ws, frame_mat=timber, glass=glass, shutter_mat=shutter,
+                window(frame, fw, o, ws, frame_mat=timber, glass=_pane(spec, ws), shutter_mat=shutter,
                        shutters='open' if shutter else 'none', reveal=frame_reveal,
                        flower_box=timber if greenery else None, greenery=greenery,
                        shutter_offset=0.015 if flat else FRAMED_SHUTTER, sash=sash)
@@ -257,7 +259,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                     _plinth(frame, stone, sw, side_len, spec.plinth, [])
             for o in wins:
                 wsx = stream.child('ws' + tag, i)
-                window(frame, sw, o, wsx, frame_mat=timber, glass=glass, shutter_mat=shutter,
+                window(frame, sw, o, wsx, frame_mat=timber, glass=_pane(spec, wsx), shutter_mat=shutter,
                        shutters='open' if shutter else 'none',
                        shutter_offset=0.015 if flat else FRAMED_SHUTTER,
                        sash='left' if wsx.chance(spec.open_windows * 0.7) else 'closed')
@@ -284,7 +286,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             if o.kind == 'door':
                 door(frame, back_wall, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step', canopy=None)
                 continue
-            window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=glass, shutter_mat=shutter,
+            window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=_pane(spec, stream.child('wb', i, int(o.s0 * 7))), shutter_mat=shutter,
                    shutters='open' if shutter and stream.child('bs', i, int(o.s0 * 10)).chance(0.4) else 'none')
         # ---- overhang of this storey over the one below
         if i > 0 and zf[i] > zf[i - 1] + 1e-3:
@@ -377,6 +379,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream.child('wing'), zb, massing=False)
     return {'ridge': ridge_y, 'eave': top}
+
+
+def _pane(spec: HouseSpec, stream: Stream) -> str:
+    """The glass of a window: lit from inside for the share of windows the hour of the town asks for."""
+    return 'glass_lit' if spec.lit > 0.0 and stream.child('lit').chance(spec.lit) else 'glass'
 
 
 def _wing_spans(spec: HouseSpec) -> list[tuple[float, float]]:

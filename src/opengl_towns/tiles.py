@@ -41,6 +41,9 @@ WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
 
 
+#: How crooked a style's buildings stand: the lean and wobble that old timber settles into.
+IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'italian': 1.2}
+
 #: The width of a bridge with houses on it: a 5 m roadway and houses up to 4.7 m deep on each side, with a little to spare.
 BRIDGE_HOUSE_WIDTH = 15.0
 
@@ -117,7 +120,8 @@ class TownGeometry:
         house = replace(h, foundation=drop)
         stream = Stream(self.seed, 'build', spec.id)
         size = (house.width, house.depth)
-        weathering = Weathering(stream.child('age'), age=spec.wear, height=sum(house.storeys), size=size) if detail < 2 else None
+        weathering = (Weathering(stream.child('age'), age=spec.wear, height=sum(house.storeys), size=size,
+                                 irregularity=IRREGULARITY.get(self.town.plan.world.style, 1.4)) if detail < 2 else None)
         frame = Frame(mesh, (float(o[0]), base, float(o[1])), spec.yaw, weathering, detail=detail)
         mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
         if detail >= 2:

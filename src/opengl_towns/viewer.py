@@ -17,6 +17,18 @@ from opengl_towns.streaming import TownTiles
 
 __all__ = ['view_town']
 
+#: What the light, the sky and the air are at each hour of the town.
+MOODS: dict[str, dict[str, Any]] = {
+    'day': {'direction': (-0.45, -0.8, -0.4), 'light': (1.0, 0.95, 0.82), 'intensity': 1.25, 'ambient': 0.3, 'fog': None,
+            'sky': [[0.24, 0.44, 0.78], [0.52, 0.70, 0.94], [0.82, 0.90, 0.98]], 'ground': [[0.40, 0.44, 0.36], [0.55, 0.55, 0.48]]},
+    'dusk': {'direction': (-0.8, -0.3, -0.5), 'light': (1.0, 0.62, 0.34), 'intensity': 1.35, 'ambient': 0.3,
+             'fog': ((0.52, 0.42, 0.46), 420.0),
+             'sky': [[0.12, 0.16, 0.30], [0.55, 0.38, 0.40], [0.95, 0.62, 0.38]], 'ground': [[0.2, 0.18, 0.2], [0.35, 0.28, 0.28]]},
+    'night': {'direction': (0.3, -0.55, 0.5), 'light': (0.42, 0.52, 0.85), 'intensity': 0.55, 'ambient': 0.1,
+              'fog': ((0.07, 0.09, 0.15), 300.0),
+              'sky': [[0.02, 0.03, 0.08], [0.06, 0.09, 0.18], [0.14, 0.18, 0.28]], 'ground': [[0.05, 0.06, 0.08], [0.08, 0.1, 0.14]]},
+}
+
 DEFAULTS = {'OPENGLCONTEXT_RENDERER': 'pbr', 'OPENGLCONTEXT_IBL': 'off', 'OPENGLCONTEXT_BACKEND': 'glfw'}
 
 
@@ -27,6 +39,7 @@ class TownViewer:
     """
 
     tiles: TownTiles
+    mood: str = 'day'
     reach: float = 220.0
     start: tuple[float, float, float] = (0.0, 2.0, 40.0)
     #: Where the camera looks at the start, or None to look the way the platform does.
@@ -40,15 +53,19 @@ class TownViewer:
 
     def OnInit(self) -> None:  # pragma: no cover - needs a window
         from OpenGLContext.scenegraph.generatedtiles import GeneratedTiles
-        self.gltf_scene_ambient = 0.3
         self.streamed = GeneratedTiles(self.tiles, reach=self.reach, fovy=math.radians(50.0), workers=2,
                                        memory_budget=1024 * 1024 * 1024)
-        self.sg = SceneGraph(children=[
-            Background(skyColor=[[0.24, 0.44, 0.78], [0.52, 0.70, 0.94], [0.82, 0.90, 0.98]], skyAngle=[1.2, 1.5708],
-                       groundColor=[[0.40, 0.44, 0.36], [0.55, 0.55, 0.48]], groundAngle=[1.5708]),
-            DirectionalLight(direction=(-0.45, -0.8, -0.4), intensity=1.25, color=(1.0, 0.95, 0.82)),
+        mood = MOODS.get(self.mood, MOODS['day'])
+        from OpenGLContext.scenegraph.fog import Fog
+        children: list[Any] = [
+            Background(skyColor=mood['sky'], skyAngle=[1.2, 1.5708], groundColor=mood['ground'], groundAngle=[1.5708]),
+            DirectionalLight(direction=mood['direction'], intensity=mood['intensity'], color=mood['light']),
             self.streamed,
-        ])
+        ]
+        if mood['fog'] is not None:
+            children.insert(0, Fog(color=mood['fog'][0], fogType='EXPONENTIAL', visibilityRange=mood['fog'][1]))
+        self.gltf_scene_ambient = mood['ambient']
+        self.sg = SceneGraph(children=children)
         self.platform.setPosition(self.start)
         if self.target is not None:
             self.platform.setOrientation(look_at_orientation(self.start, self.target))
@@ -92,11 +109,11 @@ def viewer_context() -> Any:
 
 
 def view_town(tiles: TownTiles, *, start: tuple[float, float, float], reach: float, size: tuple[int, int] | None = None,
-              target: tuple[float, float, float] | None = None, tour: float = 0.0) -> Any:
+              target: tuple[float, float, float] | None = None, tour: float = 0.0, mood: str = 'day') -> Any:
     """Open a window on the town and run until it is closed."""
     for name, value in DEFAULTS.items():
         renderoptions.default_env(name, value)
     context = viewer_context()
     context.tiles, context.start, context.reach = tiles, start, reach
-    context.target, context.tour = target, tour
+    context.target, context.tour, context.mood = target, tour, mood
     return context.ContextMainLoop(size=size) if size else context.ContextMainLoop()

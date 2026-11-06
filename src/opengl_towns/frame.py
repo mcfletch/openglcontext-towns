@@ -26,11 +26,13 @@ class Weathering:
     for generations.
     """
 
-    def __init__(self, stream: Stream, *, age: float, height: float, size: tuple[float, float]) -> None:
+    def __init__(self, stream: Stream, *, age: float, height: float, size: tuple[float, float], irregularity: float = 1.0) -> None:
         self.age = age
         self.height = height
-        self.lean = (stream.normal(0.0, 0.006 + 0.012 * age), stream.normal(0.0, 0.004 + 0.008 * age))
-        self.amplitude = 0.012 + 0.03 * age
+        #: Scales the lean and the wobble: 1 is square work, 2 is the crooked, settled look of an old town.
+        self.irregularity = irregularity
+        self.lean = (stream.normal(0.0, (0.006 + 0.012 * age) * irregularity), stream.normal(0.0, (0.004 + 0.008 * age) * irregularity))
+        self.amplitude = (0.012 + 0.03 * age) * irregularity
         self.waves = [(stream.uniform(0.6, 2.2), stream.uniform(0, 6.28), stream.uniform(0.6, 2.2),
                        stream.uniform(0, 6.28)) for _ in range(3)]
         self.sag = 0.0
