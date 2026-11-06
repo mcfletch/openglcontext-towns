@@ -10,7 +10,7 @@ from opengl_towns.gothic import arch_opening, arch_rect
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
 
-__all__ = ['wall_run', 'wall_tower', 'gatehouse', 'keep', 'town_hall']
+__all__ = ['wall_run', 'wall_tower', 'gatehouse', 'clock_gate', 'keep', 'town_hall']
 
 UP = np.array([0.0, 1.0, 0.0])
 STONE = 'stone_warm'
@@ -110,6 +110,54 @@ class _null:
 
     def __exit__(self, *exc: object) -> None:
         return None
+
+
+def clock_gate(frame: Frame, x: float, z: float, base: float, direction: np.ndarray, stream: Stream, *,
+               width: float = 4.6, size: float = 8.4, stone_height: float = 11.0, height: float = 19.0) -> None:
+    """A gate under a square tower: a stone storey pierced by a pointed arch, a plastered storey with windows and
+    a clock on each face, and a steep tiled hip roof with a small turret at each corner.
+
+    ``direction`` is the way the road runs through it (in x, z).
+    """
+    d = np.asarray(direction, dtype='f8')
+    d = d / np.linalg.norm(d)
+    g = Frame(frame.mesh, (x, base, z), math.atan2(-d[0], -d[1]), frame.weathering, detail=frame.detail)
+    half = size / 2
+    with g.active() if g.weathering is not None else _null():
+        arch = arch_rect(half - width / 2, half + width / 2, 0.0, 3.8, 1.1)
+        # four walls: the two the road passes through have the arch, the others are plain
+        for k, (origin, right) in enumerate((((-half, 0.0, half), (1, 0, 0)), ((half, 0.0, half), (0, 0, -1)),
+                                              ((half, 0.0, -half), (-1, 0, 0)), ((-half, 0.0, -half), (0, 0, 1)))):
+            lower = WallFrame(origin, right)
+            wall_panel(g, STONE, lower, size, stone_height, [arch] if k in (0, 2) else [], reveal=0.5)
+            if k in (0, 2):
+                arch_opening(g, lower, arch.s0, arch.s1, 0.0, 3.8, stone=DRESSED, sharp=1.1, reveal=0.6, glass=None, mouldings=3,
+                             hood=k == 0)
+            upper = WallFrame((origin[0], origin[1] + stone_height, origin[2]), right)
+            stage = height - stone_height
+            slit = [Opening(size / 2 - 0.6, stage * 0.25, size / 2 + 0.6, stage * 0.25 + 1.5)] if k in (1, 3) else []
+            wall_panel(g, 'plaster_cream', upper, size, stage, slit, reveal=0.25)
+            c = size / 2
+            if k in (0, 2):
+                pts = [upper.at(c + 1.1 * math.cos(2 * math.pi * j / 28), stage * 0.55 + 1.1 * math.sin(2 * math.pi * j / 28), 0.05)
+                       for j in range(28)]
+                g.polygon('clock_face', [tuple(p) for p in pts], u_axis=upper.right, v_up=upper.up)
+                for j in range(28):
+                    a0, a1 = 2 * math.pi * j / 28, 2 * math.pi * (j + 1) / 28
+                    beam(g, 'gold', upper.at(c + 1.1 * math.cos(a0), stage * 0.55 + 1.1 * math.sin(a0), 0.06),
+                         upper.at(c + 1.1 * math.cos(a1), stage * 0.55 + 1.1 * math.sin(a1), 0.06), 0.1, 0.07, upper.normal)
+        # a string course of dressed stone where the stages meet, and a vaulted passage with a cobbled floor
+        g.box(DRESSED, np.array([-half - 0.15, stone_height - 0.15, -half - 0.15]), EYE, (size + 0.3, 0.3, size + 0.3))
+        for sx in (-1, 1):
+            w = WallFrame((sx * width / 2 if sx > 0 else -width / 2, 0.0, half if sx > 0 else -half), (0, 0, -1 if sx > 0 else 1))
+            wall_panel(g, STONE, w, size, 3.8, [], reveal=0.1)
+        g.quad('oak_dark', (-width / 2, 3.8, -half), (width / 2, 3.8, -half), (width / 2, 3.8, half), (-width / 2, 3.8, half), cell=2.0)
+        roof = gable_roof(g, tile='roof_tile_red', edge='oak_dark', x0=-half, x1=half, z_back=-half, z_front=half, y_eave=height,
+                          ridge_axis='x', pitch=62, eave_over=0.7, gable_over=0.7, thick=0.14, ridge_cap=None, cell=1.2, hip=True)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                prism(g, 'roof_tile_red', (sx * (half + 0.2), height - 3.2, sz * (half + 0.2)), 0.9, 4.2, sides=6, radius_top=0.05)
+    del roof, stream
 
 
 def keep(frame: Frame, stream: Stream, *, size: float = 13.0, height: float = 22.0) -> None:

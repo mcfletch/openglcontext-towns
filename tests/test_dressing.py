@@ -140,3 +140,14 @@ def test_steps_climb_between_terrace_and_ground(library) -> None:
     pos = positions(mesh)
     assert pos[:, 1].max() <= 0.01 and pos[:, 1].min() < -1.4
     assert pos[:, 2].min() > -0.01 and 2.6 < pos[:, 2].max() < 2.8  # eight treads of 0.34 m run out from the wall
+
+
+def test_clock_gate_stands_over_the_road(library) -> None:
+    from opengl_towns.fortifications import clock_gate
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    clock_gate(frame, 10.0, 20.0, 0.0, np.array([0.0, -1.0]), Stream(1, 'g'), size=8.4, height=19.0)
+    pos = positions(mesh)
+    assert np.abs(pos[:, [0, 2]] - np.array([10.0, 20.0])).max() < 8.4 / 2 + 1.5
+    assert 19.0 < pos[:, 1].max() < 28.0
+    assert 'clock_face' in {p.extras['material'] for p in mesh.mesh().primitives}

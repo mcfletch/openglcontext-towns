@@ -18,7 +18,7 @@ from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.church import build_church, church_origin
 from opengl_towns.dressing import blotch, ground_color, meadow_color, puddle
-from opengl_towns.fortifications import gatehouse, keep, town_hall, wall_run, wall_tower
+from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import points_in_polygon
 from opengl_towns.house import build_house, build_massing
@@ -440,11 +440,12 @@ class TownGeometry:
                     wall_run(frame, pa, pb, float(self.height(pa[0], pa[1])), float(self.height(pb[0], pb[1])))
                 if i % 3 == 0:
                     wall_tower(frame, a[0], a[1], ha)
-            for g in gates:
+            for gate_index, g in enumerate(gates):
                 if x0 <= g[0] <= x1 and z0 <= g[1] <= z1:
                     inward = np.array(self.town.plan.world.centre) - g
                     inward /= max(float(np.linalg.norm(inward)), 1e-9)
-                    gatehouse(frame, g[0], g[1], float(self.height(g[0], g[1])), inward, Stream(self.seed, 'gate', int(g[0]), int(g[1])))
+                    build = clock_gate if gate_index == 0 else gatehouse
+                    build(frame, g[0], g[1], float(self.height(g[0], g[1])), inward, Stream(self.seed, 'gate', int(g[0]), int(g[1])))
 
     # -- a region -----------------------------------------------------------------------
 

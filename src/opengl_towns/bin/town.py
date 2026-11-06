@@ -36,10 +36,11 @@ def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: s
             .with_feature(Feature('church', 'church', church_at, size=(14.0, 34.0), angle=1.57, name='St Mary')))
 
 
-def views_for(town: Town, region: float) -> tuple[View, ...]:
+def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0)) -> tuple[View, ...]:
     """Cameras placed from the plan: over the town, in the market, along a main street, before the church."""
     h = lambda x, z: float(town.terrain.height(np.array(x), np.array(z)))  # noqa: E731
-    views = [View('aerial', (-region * 1.25, region * 0.95, region * 1.25), (0.0, 0.0, 0.0))]
+    cx, cz = centre
+    views = [View('aerial', (cx - region * 1.25, region * 0.95, cz + region * 1.25), (cx, 0.0, cz))]
     market = town.plan.of_kind('market')
     if market:
         m = market[0]
@@ -78,8 +79,8 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
     for zone in town.plan.zones:
         if zone.kind != 'thieves' or town.streets.lines is None:
             continue
-        centre = np.mean(np.array(zone.polygon, dtype='f8'), axis=0)
-        lanes = [(float(np.linalg.norm(a - centre)), a, b) for block in town.blocks for a, b in block.lanes]
+        zone_centre = np.mean(np.array(zone.polygon, dtype='f8'), axis=0)
+        lanes = [(float(np.linalg.norm(a - zone_centre)), a, b) for block in town.blocks for a, b in block.lanes]
         if lanes:
             _, a, b = min(lanes, key=lambda item: item[0])
             axis = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
@@ -87,10 +88,12 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
             t = b + axis * 6.0
             views.append(View('alley', (e[0], h(e[0], e[1]) + 1.7, e[1]), (t[0], h(t[0], t[1]) + 2.0, t[1])))
         break
-    for g in [g for g in town.streets.gates if float(np.linalg.norm(g)) < region * 0.95][:1]:
+    for g in [g for g in town.streets.gates[:1] if float(np.linalg.norm(g - np.array(centre))) < region * 0.95][:1]:
         inward = -g / max(float(np.linalg.norm(g)), 1e-9)
         e = g + inward * 38.0
-        views.append(View('gate', (e[0], h(e[0], e[1]) + 1.8, e[1]), (g[0], h(g[0], g[1]) + 5.0, g[1])))
+        views.append(View('gate', (e[0], h(e[0], e[1]) + 1.8, e[1]), (g[0], h(g[0], g[1]) + 7.0, g[1])))
+        o = g - inward * 34.0
+        views.append(View('gate_out', (o[0], h(o[0], o[1]) + 1.8, o[1]), (g[0], h(g[0], g[1]) + 7.0, g[1])))
     for f in town.plan.of_kind('church', 'cathedral'):
         fx, fz = church_origin(f.position, f.angle)
         front = np.array([math.sin(f.angle), math.cos(f.angle)])
@@ -165,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
     export.add_argument('--mid', type=float, default=95.0, help='and nearer than this at reduced detail; the rest as massing')
+    export.add_argument('--centre', default='0,0', help="the middle of the region: 'X,Z' in metres, or 'gate' for the main gate")
     export.add_argument('--overlay', action='store_true', help='draw the plan over the ground: wealth, streets, plots and zones')
     export.add_argument('--interiors', type=int, default=0, metavar='N',
                         help='build the rooms of the N buildings nearest the street camera, with a camera inside the nearest')
@@ -194,17 +198,21 @@ def main(argv: list[str] | None = None) -> int:
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library)
     r = args.region
-    # the market and every camera stand where buildings are built in full
-    views = views_for(town, r)
-    focus = [(0.0, 0.0), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
-    mesh = geometry.region((-r, -r, r, r), focus, Levels(args.near, args.mid))
+    cx, cz = (tuple(float(v) for v in town.streets.gates[0]) if args.centre == 'gate'
+              else tuple(float(v) for v in args.centre.split(',')))
+    bounds = (cx - r, cz - r, cx + r, cz + r)
+    # the market and every camera standing in the region are built in full
+    views = tuple(v for v in views_for(town, r, (cx, cz)) if v.name == 'aerial'
+                  or (bounds[0] < v.eye[0] < bounds[2] and bounds[1] < v.eye[2] < bounds[3]))
+    focus = [(cx, cz), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
+    mesh = geometry.region(bounds, focus, Levels(args.near, args.mid))
     if args.interiors > 0:
         mesh, inside = _add_interiors(town, geometry, mesh, views, args.interiors)
         views = (*views, *inside)
     if args.overlay:
         from opengl_towns.overlay import plan_overlay
         from opengl_towns.tiles import _join
-        mesh = _join(mesh, plan_overlay(town, library, (-r, -r, r, r), lambda x, z: float(geometry.height(x, z)) + 0.15))
+        mesh = _join(mesh, plan_overlay(town, library, bounds, lambda x, z: float(geometry.height(x, z)) + 0.15))
     write_scene(mesh, library, args.out, views=views)
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
         args.out, sum(len(p.indices) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,

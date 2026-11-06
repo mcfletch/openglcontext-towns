@@ -109,3 +109,15 @@ def test_lower_detail_is_cheaper_and_still_a_house(library) -> None:
             build_house(frame, spec, stream)
         counts.append(mesh.triangle_count())
     assert counts[1] < counts[0] * 0.7
+
+
+def test_outside_stair_climbs_to_a_door_on_the_first_floor(library) -> None:
+    from dataclasses import replace
+    spec = replace(HouseSpec(width=9.0, depth=7.0, storeys=[2.7, 2.5]), ext_stair=True, door_x=0.1)
+    mesh = make(library, spec)
+    plain = make(library, replace(spec, ext_stair=False))
+    def front(m: MeshBuilder) -> float:
+        return float(np.concatenate([p.positions for p in m.mesh().primitives])[:, 2].max())
+
+    # the landing and its parapet stand a metre out from the front wall, which the plain house's wall does not
+    assert front(mesh) > front(plain) + 0.8

@@ -1,7 +1,9 @@
 """A timber-framed or stone town house assembled from the kit."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
 
@@ -124,6 +126,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         _foundation(frame, stone, W, D, spec.foundation, zf[0], zb)
     shutter = spec.shutters
     glass = 'glass'
+    stair: Stair | None = None
     for i in range(n_storeys):
         y0, h = ys[i], spec.storeys[i]
         z_front = zf[i]
@@ -145,6 +148,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             oriel_o = Opening(os0, h * 0.28, os0 + ow, h * 0.28 + 1.15, 'oriel')
             openings = [o for o in openings if not o.overlaps(oriel_o.s0, 0, oriel_o.s1, 9, 0.25)]
             openings.append(oriel_o)
+        if i == 1 and stair is not None:
+            upper_door = Opening(stair.door, 0.0, stair.door + DOOR_WIDTH, 2.05, 'door')
+            openings = [o for o in openings if not o.overlaps(upper_door.s0, 0, upper_door.s1, 9, 0.35)]
+            openings.append(upper_door)
         arch_o: Opening | None = None
         if i == 0 and spec.arch is not None:
             aw = spec.arch_width
@@ -166,6 +173,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 if shop_o.s1 - shop_o.s0 > 0.8:
                     openings.append(shop_o)
             openings.append(door_o)
+            if spec.ext_stair and frame.detail == 0 and n_storeys > 1:
+                stair = _plan_stair(W, door_o, ys[1])
+                if stair is not None:
+                    lo, hi = _reach(stair, W)
+                    openings = [o for o in openings if o is door_o or o.s1 < lo or o.s0 > hi]
             _front_openings = openings
         if flat:
             wall_panel(frame, wall_mat, fw, W, h, openings, reveal=0.2, door_reveal=0.38)
@@ -210,7 +222,9 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 if o.kind != 'shop':
                     beam(frame, timber, fw.at(o.s0 - 0.1, o.t1 + 0.08, 0.0), fw.at(o.s1 + 0.1, o.t1 + 0.08, 0.0),
                          0.16, 0.2, fw.normal)
-        if i == 1 and spec.balcony is not None and frame.detail == 0:
+        if i == 1 and stair is not None:
+            _outside_stair(frame, stair, z_front, ys[1], W)
+        if i == 1 and spec.balcony is not None and frame.detail == 0 and stair is None:
             bw = max(2.4, W * spec.balcony)
             bx = (W - bw) / 2
             balcony(frame, fw, bx, bx + bw, 0.0)
@@ -404,6 +418,62 @@ def _passage(frame: Frame, o: Opening, z_back: float, z_front: float, plaster: s
         k += 0.7
     frame.quad('cobble_warm', (o.s0, 0.01, z_front), (o.s1, 0.01, z_front), (o.s1, 0.01, z_back), (o.s0, 0.01, z_back),
                cell=4.0)
+
+
+class Stair(NamedTuple):
+    """An outside stair: where its door is along the wall, the end it climbs from and how many steps it has."""
+
+    door: float
+    from_right: bool
+    steps: int
+
+
+STAIR_RISE = 0.18
+STAIR_TREAD = 0.27
+STAIR_DEPTH = 1.05
+DOOR_WIDTH = 1.0
+
+
+def _plan_stair(width: float, ground_door: Opening, floor: float) -> Stair | None:
+    """Where an outside stair to the first floor goes, or None when the wall is too short to hold it beside the ground door.
+
+    The stair climbs along the front wall from the end of the wall away from the ground door, so it never crosses it.
+    """
+    steps = int(math.ceil(floor / STAIR_RISE))
+    run = steps * STAIR_TREAD
+    from_right = ground_door.s0 < width / 2
+    if from_right:
+        door_s0 = width - DOOR_WIDTH - 0.4
+        if door_s0 - 0.2 - run < ground_door.s1 + 0.4:
+            return None
+    else:
+        door_s0 = 0.4
+        if door_s0 + DOOR_WIDTH + 0.2 + run > ground_door.s0 - 0.4:
+            return None
+    return Stair(door_s0, from_right, steps)
+
+
+def _reach(stair: Stair, width: float) -> tuple[float, float]:
+    """The stretch of front wall a stair covers, along the wall."""
+    run = stair.steps * STAIR_TREAD
+    if stair.from_right:
+        return stair.door - 0.2 - run, width
+    return 0.0, stair.door + DOOR_WIDTH + 0.2 + run
+
+
+def _outside_stair(frame: Frame, stair: Stair, z_front: float, floor: float, width: float) -> None:
+    """The stone stair and landing against the front wall that :func:`_stair_door` made a door for."""
+    s0, steps = stair.door, stair.steps
+    landing_a, landing_b = (s0 - 0.2, width - 0.05) if stair.from_right else (0.05, s0 + DOOR_WIDTH + 0.2)
+    frame.box('stone_blocks', np.array([landing_a, -0.3, z_front]), EYE, (landing_b - landing_a, floor + 0.3, STAIR_DEPTH + 0.15))
+    frame.box('stone_step', np.array([landing_a, floor - 0.04, z_front]), EYE, (landing_b - landing_a, 0.06, STAIR_DEPTH + 0.2))
+    for k in range(steps - 1):
+        top = (k + 1) * floor / steps
+        x0 = landing_a - (steps - k) * STAIR_TREAD if stair.from_right else landing_b + (steps - k - 1) * STAIR_TREAD
+        frame.box('stone_blocks', np.array([x0, -0.3, z_front]), EYE, (STAIR_TREAD, top + 0.3, STAIR_DEPTH))
+        frame.box('stone_step', np.array([x0, top - 0.04, z_front]), EYE, (STAIR_TREAD + 0.02, 0.05, STAIR_DEPTH + 0.06))
+    # a low parapet along the outer edge of the landing
+    frame.box('stone_blocks', np.array([landing_a, floor, z_front + STAIR_DEPTH + 0.1]), EYE, (landing_b - landing_a, 0.9, 0.2))
 
 
 def _foundation(frame: Frame, stone: str, width: float, depth: float, drop: float, z_front: float, z_back: float) -> None:

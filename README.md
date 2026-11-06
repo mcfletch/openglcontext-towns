@@ -26,6 +26,7 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--river` | a river with bridges, wharves, cranes and boats |
 | `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
 | `--overlay` | draw the plan over the ground: wealth, streets, lanes, plots, zones and features |
+| `--centre` | the middle of the exported region: `X,Z` in metres or `gate` for the main gate; the cameras that fall in it are kept |
 | `--interiors N` | build the rooms of the N buildings nearest the street camera, with a camera inside the nearest |
 | `--plan-file F` | read the plan from a JSON file written by `oglc-town save` |
 
