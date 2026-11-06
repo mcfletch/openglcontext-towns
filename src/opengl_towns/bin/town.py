@@ -43,6 +43,16 @@ def _open_ground(town: Town, point: np.ndarray, reserved: list[np.ndarray], radi
     return all(town.building_at(p[0], p[1]) is None and not any(point_in_polygon(p, r) for r in reserved) for p in probes)
 
 
+def _sees(town: Town, eye: np.ndarray, target: np.ndarray, stop: float = 9.0) -> bool:
+    """Whether no building stands on the line from ``eye`` to within ``stop`` metres of ``target``."""
+    length = float(np.linalg.norm(target - eye))
+    for t in np.arange(2.0, max(length - stop, 2.0), 2.0):
+        p = eye + (target - eye) * (t / length)
+        if town.building_at(p[0], p[1]) is not None:
+            return False
+    return True
+
+
 def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0)) -> tuple[View, ...]:
     """Cameras placed from the plan: over the town, in the market, along a main street, before the church."""
     h = lambda x, z: float(town.terrain.height(np.array(x), np.array(z)))  # noqa: E731
@@ -104,10 +114,12 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
     for f in town.plan.of_kind('church', 'cathedral'):
         fx, fz = church_origin(f.position, f.angle)
         front = np.array([math.sin(f.angle), math.cos(f.angle)])
-        side = np.array([-front[1], front[0]])
-        candidates = [np.array([fx, fz]) + front * d + side * o for d in (32.0, 38.0, 26.0, 44.0) for o in (6.0, -6.0, 12.0, -12.0, 0.0)]
-        e = next((c for c in candidates if _open_ground(town, c, reserved, 6.0)), candidates[0])
-        views.append(View('church', (e[0], h(e[0], e[1]) + 9.0, e[1]), (fx, h(fx, fz) + 12.0, fz)))
+        tower = np.array([fx, fz])
+        ring = [tower + front * d * math.cos(t) + np.array([-front[1], front[0]]) * d * math.sin(t)
+                for d in (30.0, 38.0, 46.0) for t in np.linspace(-1.2, 1.2, 13)]
+        e = next((c for c in sorted(ring, key=lambda c: abs(float(np.dot(c - tower, front)) - 30.0))
+                  if _open_ground(town, c, reserved, 4.0) and _sees(town, c, tower)), ring[0])
+        views.append(View('church', (e[0], h(e[0], e[1]) + 1.8, e[1]), (fx, h(fx, fz) + 11.0, fz)))
     return tuple(views)
 
 

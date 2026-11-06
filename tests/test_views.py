@@ -1,0 +1,29 @@
+"""The cameras the plan names stand in open ground with something to look at."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from opengl_towns.bin.town import sample_plan, views_for
+from opengl_towns.terrain import RollingTerrain
+from opengl_towns.town import Town
+
+
+@pytest.fixture(scope='module')
+def town() -> Town:
+    return Town(sample_plan(4, 230.0, 1300, 'english'), RollingTerrain(104, relief=6.0))
+
+
+def test_the_church_camera_sees_the_tower_over_open_ground(town: Town) -> None:
+    from opengl_towns.bin.town import _sees
+    view = next(v for v in views_for(town, 105.0) if v.name == 'church')
+    eye = np.array([view.eye[0], view.eye[2]])
+    target = np.array([view.target[0], view.target[2]])
+    assert town.building_at(eye[0], eye[1]) is None
+    assert _sees(town, eye, target)
+
+
+def test_every_named_camera_is_above_the_ground(town: Town) -> None:
+    for view in views_for(town, 105.0):
+        ground = float(town.terrain.height(np.array(view.eye[0]), np.array(view.eye[2])))
+        assert view.eye[1] > ground + 1.0, view.name
