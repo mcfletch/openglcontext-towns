@@ -27,7 +27,7 @@ from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.noise import fractal_noise
-from opengl_towns.plants import PlantCatalogue
+from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
@@ -40,6 +40,9 @@ __all__ = ['TownGeometry', 'Levels']
 WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
 
+
+#: The width of a bridge with houses on it: a 5 m roadway and houses up to 4.7 m deep on each side, with a little to spare.
+BRIDGE_HOUSE_WIDTH = 15.0
 
 #: Ground within this many metres of a street or lane is trodden earth; the rest is grass.
 BARE_BESIDE_WAYS = 6.5
@@ -66,6 +69,8 @@ class TownGeometry:
         #: The engine's baked shrubs and flowers; their materials join the library before it is copied below.
         self.plants = plants if plants is not None else PlantCatalogue(library)
         self.trees = trees if trees is not None else TreeCatalogue(library)
+        #: Water drawn as flat cells in the mesh. A river is left to the engine's water ribbon (see ``engine.river_mesh``).
+        self._flat_water = getattr(town.terrain, 'river', None) is None
         self.terrain = town.terrain
         self.seed = town.seed
         self._materials = {name: library[name] for name in library._materials}
@@ -154,6 +159,39 @@ class TownGeometry:
                 mesh.quad('yard_mud' if town_side else 'grass', a, d, c, b, cell=40.0)
         mesh.color = saved
 
+    def ground_cover(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels,
+                     cell: float = 4.0) -> None:
+        """Flowers and shrubs scattered on the town's open grass near the viewer, away from the ways and the buildings."""
+        flowers, shrubs = self.plants.species('flower'), self.plants.species('shrub')
+        if not flowers:
+            return
+        x0, z0, x1, z1 = bounds
+        ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in self.town.streets.lines if kind != 'edge']
+                              + [np.array(lane) for block in self.town.blocks for lane in block.lanes])
+        for iz in range(math.floor(z0 / cell), math.ceil(z1 / cell)):
+            for ix in range(math.floor(x0 / cell), math.ceil(x1 / cell)):
+                cx, cz = (ix + 0.5) * cell, (iz + 0.5) * cell
+                if _distance(focus, cx, cz) > levels.near + 25.0:
+                    continue
+                s = Stream(self.seed, 'cover', ix, iz)
+                if s.uniform() < 0.35:
+                    continue
+                for k in range(3):
+                    p = s.child('p', k)
+                    x, z = cx + p.uniform(-cell / 2, cell / 2), cz + p.uniform(-cell / 2, cell / 2)
+                    if not (x0 <= x < x1 and z0 <= z < z1):
+                        continue
+                    if float(np.min(np.hypot(ways[:, 0] - x, ways[:, 1] - z))) < BARE_BESIDE_WAYS:
+                        continue
+                    if self.town.building_at(x, z) is not None or bool(self.terrain.water(np.array([x]), np.array([z]))[0]):
+                        continue
+                    if not points_in_polygon(np.array([[x, z]]), self.town.streets.boundary)[0]:
+                        continue
+                    big = shrubs and p.uniform() < 0.08
+                    species = p.choice(shrubs) if big else p.choice(flowers)
+                    scale = p.uniform(0.7, 1.0) * 0.9 / species.height if big else p.uniform(1.8, 3.2)
+                    place_plant(mesh, species, x, float(self.height(x, z)), z, p, scale=scale, cards=2)
+
     def apron(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], reach: float = 700.0, cell: float = 20.0) -> None:
         """Coarse grass from ``bounds`` out to ``reach`` metres beyond it, so the ground meets the horizon."""
         x0, z0, x1, z1 = bounds
@@ -172,7 +210,7 @@ class TownGeometry:
                 if x0 < cx < x1 and z0 < cz < z1:
                     continue
                 corner = [(ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1)]
-                if self.terrain.water(np.array([cx]), np.array([cz]))[0]:
+                if self._flat_water and self.terrain.water(np.array([cx]), np.array([cz]))[0]:
                     x, z, w, d = xs[ix], zs[iz], xs[ix + 1] - xs[ix], zs[iz + 1] - zs[iz]
                     y = self.water_level
                     mesh.color = None
@@ -252,8 +290,10 @@ class TownGeometry:
                 if not (x0 <= mid[0] <= x1 and z0 <= mid[1] <= z1):
                     continue
                 deck = max(float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))) + 0.35
-                bridge(frame, a, b, deck, deck, width + 1.2, self.water_level, Stream(self.seed, 'bridge', k),
-                       houses=float(np.linalg.norm(b - a)) > 20.0 and self.town.plan.world.year < 1500)
+                houses = float(np.linalg.norm(b - a)) > 20.0 and self.town.plan.world.year < 1500
+                # a bridge that carries houses is wide enough to hold them: a roadway and a house depth to each side
+                deck_width = max(width + 1.2, BRIDGE_HOUSE_WIDTH) if houses else width + 1.2
+                bridge(frame, a, b, deck, deck, deck_width, self.water_level, Stream(self.seed, 'bridge', k), houses=houses)
 
     def waterfront(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """Wharves with cranes, stacked goods and moored boats where the bank is inside the wall."""
@@ -509,8 +549,11 @@ class TownGeometry:
         self.squares(mid, bounds, focus, levels)
         self.festoons(mid, bounds, focus, levels)
         self.river_traffic(mid, bounds, focus, levels)
+        if ground and props:
+            self.ground_cover(mid, bounds, focus, levels)
         self.alleys(mid, bounds, focus, levels)
-        self.water(far, bounds)
+        if self._flat_water:
+            self.water(far, bounds)
         self.bridges(mid, bounds)
         self.waterfront(mid, bounds, 1)
         if ground:

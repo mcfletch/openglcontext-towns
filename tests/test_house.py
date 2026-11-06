@@ -88,8 +88,9 @@ def test_massing_walls_face_outward_and_the_house_is_far_cheaper(library) -> Non
     stream = Stream(1, 'm')
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
     build_massing(frame, spec, stream)
-    arrays = mesh.chunks['timber_far_' + spec.plaster[8:]].arrays()
-    positions, indices = arrays['positions'], arrays['indices'].reshape(-1, 3)
+    arrays = [mesh.chunks[name].arrays() for name in ('facade_' + spec.plaster[8:], 'wall_' + spec.plaster[8:])]
+    positions = np.concatenate([a['positions'] for a in arrays])
+    indices = np.concatenate([a['indices'].reshape(-1, 3) + (0 if k == 0 else len(arrays[0]['positions'])) for k, a in enumerate(arrays)])
     centre = np.array([2.5, 3.5, -4.0])
     for tri in indices:
         a, b, c = positions[tri]
@@ -123,10 +124,10 @@ def test_outside_stair_climbs_to_a_door_on_the_first_floor(library) -> None:
     assert front(mesh) > front(plain) + 0.8
 
 
-def test_massing_has_panes_and_a_door(library) -> None:
+def test_massing_is_painted_with_windows_and_has_a_door(library) -> None:
     from opengl_towns.house import build_massing
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=30.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
     build_massing(frame, HouseSpec(width=8.0, depth=6.0, storeys=[2.7, 2.5]), Stream(1, 'm'))
     names = {p.extras['material'] for p in mesh.mesh().primitives}
-    assert {'glass', 'door_oak'} <= names
+    assert {'door_oak'} <= names and any(n.startswith('facade_') for n in names) and any(n.startswith('wall_') for n in names)

@@ -28,9 +28,14 @@ def meadow_color(seed: int) -> Callable[[np.ndarray, object], np.ndarray]:
     def color(points: np.ndarray, material: object) -> np.ndarray:
         x, z = points[:, 0], points[:, 2]
         swathe = fractal_noise(seed, x, z, 23.0, 3)
-        dry = np.clip(fractal_noise(seed + 3, x, z, 40.0, 2) * 1.8 - 0.8, 0, 1)
-        shade = 0.7 + 0.5 * swathe
-        return np.stack([np.clip(shade * (1 + 0.25 * dry), 0, 1), np.clip(shade, 0, 1), np.clip(shade * (1 - 0.3 * dry), 0, 1)], axis=1)
+        broad = fractal_noise(seed + 1, x, z, 110.0, 2)
+        dry = np.clip(fractal_noise(seed + 3, x, z, 40.0, 2) * 2.4 - 0.9, 0, 1)
+        lush = np.clip(fractal_noise(seed + 7, x, z, 17.0, 2) * 2.2 - 1.0, 0, 1)
+        shade = 0.55 + 0.45 * swathe + 0.25 * broad
+        r = shade * (1 + 0.38 * dry - 0.12 * lush)
+        g = shade * (1 + 0.08 * lush)
+        b = shade * (1 - 0.45 * dry - 0.1 * lush)
+        return np.stack([np.clip(r, 0, 1), np.clip(g, 0, 1), np.clip(b, 0, 1)], axis=1)
     return color
 
 

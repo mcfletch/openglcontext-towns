@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 from OpenGLContext.loaders.tiles3d.boundingvolume import SphereBV
 
-from opengl_towns.engine import MaterialCache, scene_shapes
+from opengl_towns.engine import MaterialCache, river_mesh, scene_shapes
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.tiles import Levels, TownGeometry
@@ -85,6 +85,11 @@ class TownTiles:
             mesh = self.geometry.region(bounds, centre, levels, ground=True, props=band == FULL, apron=False)
         with self._lock:
             nodes = scene_shapes(mesh, self._cache)
+            # one ribbon for the whole river rides with the apron tile, so no two tiles draw the same water
+            river = river_mesh(self.geometry.terrain, self._water_bounds(key)) if key == self.APRON else None
+            if river is not None:
+                from OpenGLContext.scenegraph.shape import Shape
+                nodes.append(Shape(geometry=river, appearance=river.appearance))
         from OpenGLContext.scenegraph.group import Group
         positions = [p.positions for p in mesh.primitives if len(p.positions)]
         nbytes = sum(a.nbytes * 3 for a in positions)
@@ -107,6 +112,15 @@ class TownTiles:
                 band = previous
         self._band[(ix, iz)] = band
         return band
+
+    def _water_bounds(self, key: Any) -> tuple[float, float, float, float]:
+        """The stretch of ground a tile's river surface has to cover."""
+        if key == self.APRON:
+            e = self.extent + 700.0
+            return (-e, -e, e, e)
+        ix, iz, _ = key
+        c = self.cell
+        return (ix * c, iz * c, (ix + 1) * c, (iz + 1) * c)
 
     def _apron(self):
         builder = MeshBuilder(self.geometry._materials, cell=40.0)

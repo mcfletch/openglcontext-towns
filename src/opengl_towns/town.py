@@ -6,6 +6,8 @@ come out identical, since each draws only from a stream seeded by its own id.
 """
 from __future__ import annotations
 
+import math
+from dataclasses import replace
 from functools import cached_property
 
 import numpy as np
@@ -14,20 +16,53 @@ from opengl_towns.biography import BuildingSpec, _apply_override, derive_buildin
 from opengl_towns.blocks import Block, blocks_from_faces, subdivide
 from opengl_towns.fields import Fields
 from opengl_towns.graph import RoadGraph, build_graph
-from opengl_towns.plan import TownPlan
+from opengl_towns.plan import Feature, TownPlan
 from opengl_towns.plots import Plot, plots_for_block
 from opengl_towns.streets import StreetNetwork, generate_streets
 from opengl_towns.terrain import FlatTerrain, Terrain
 
-__all__ = ['Town']
+__all__ = ['Town', 'on_land']
+
+
+def _footprint_points(feature: Feature, margin: float) -> np.ndarray:
+    """The corners, edge midpoints and centre of a feature's footprint, grown by ``margin`` metres."""
+    half = np.array(feature.size) / 2 + margin
+    c, s = math.cos(feature.angle), math.sin(feature.angle)
+    local = [(a * half[0], b * half[1]) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+    return np.array([(feature.position[0] + x * c - z * s, feature.position[1] + x * s + z * c) for x, z in local])
+
+
+def on_land(plan: TownPlan, terrain: Terrain, margin: float = 6.0) -> TownPlan:
+    """``plan`` with every feature that stands partly in water moved to the nearest dry ground.
+
+    A feature is looked for at growing distances round its place, over sixteen directions, until its whole footprint
+    and ``margin`` metres around it are dry; it stays where it is when nothing within 150 m is dry.
+    """
+    for feature in plan.features:
+        pts = _footprint_points(feature, margin)
+        if not terrain.water(pts[:, 0], pts[:, 1]).any():
+            continue
+        found = None
+        for radius in np.arange(6.0, 150.0, 6.0):
+            for a in np.linspace(0.0, 2 * math.pi, 16, endpoint=False):
+                moved = replace(feature, position=(feature.position[0] + radius * math.cos(a), feature.position[1] + radius * math.sin(a)))
+                probe = _footprint_points(moved, margin)
+                if not terrain.water(probe[:, 0], probe[:, 1]).any():
+                    found = moved
+                    break
+            if found is not None:
+                break
+        if found is not None:
+            plan = plan.with_feature(found)
+    return plan
 
 
 class Town:
     """The generated town for a plan on a terrain."""
 
     def __init__(self, plan: TownPlan, terrain: Terrain | None = None) -> None:
-        self.plan = plan
         self.terrain: Terrain = terrain if terrain is not None else FlatTerrain()
+        self.plan = on_land(plan, self.terrain)
         self.seed = plan.world.seed
         self.fields = Fields(plan)
 

@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from opengl_towns.facades import BAY
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
     EYE,
@@ -88,7 +89,7 @@ class HouseSpec:
     eave_overhang: float = 0.5
     rear: bool = True
     #: A lower wing running back from one end of the rear wall: its width as a fraction of the house's, the end
-    #: it stands at (-1 left, 1 right), how far it runs back and how many storeys it has. 0 for none.
+    #: it stands at (-1 left, 1 right, 0 both ends, round a court), how far it runs back and how many storeys it has. 0 for none.
     wing: float = 0.0
     wing_side: int = 1
     wing_depth: float = 0.0
@@ -378,24 +379,22 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     return {'ridge': ridge_y, 'eave': top}
 
 
-def _wing_span(spec: HouseSpec) -> tuple[float, float]:
-    """The stretch of the rear wall, along x, that the wing stands against."""
+def _wing_spans(spec: HouseSpec) -> list[tuple[float, float]]:
+    """The stretches of the rear wall, along x, that wings stand against: one end, or both for a house round a court."""
     width = spec.width * spec.wing
-    return (0.0, width) if spec.wing_side < 0 else (spec.width - width, spec.width)
+    left, right = (0.0, width), (spec.width - width, spec.width)
+    return [left, right] if spec.wing_side == 0 else [left] if spec.wing_side < 0 else [right]
 
 
 def _back_openings(spec: HouseSpec, storey: int, width: float, height: float) -> list[Opening]:
     """The windows and the door of the rear wall, measured along the wall from its right-hand end (x = width), clear of any wing."""
-    covered = (0.0, 0.0)
-    if spec.wing > 0.0 and spec.wing_depth > 1.5:
-        lo, hi = _wing_span(spec)
-        covered = (width - hi - 0.3, width - lo + 0.3)
+    spans = [(width - hi - 0.3, width - lo + 0.3) for lo, hi in _wing_spans(spec)] if spec.wing > 0.0 and spec.wing_depth > 1.5 else []
     count = max(1, int(width / 2.6))
     out: list[Opening] = []
     door_slot = count // 2 if (storey == 0 and spec.back_door) else -1
     for k in range(count):
         c = width * (k + 0.5) / count
-        if covered[0] < c + 0.7 and c - 0.7 < covered[1]:
+        if any(a < c + 0.7 and c - 0.7 < b for a, b in spans):
             continue
         if k == door_slot:
             out.append(Opening(c - 0.5, 0.0, c + 0.5, 2.0, 'door'))
@@ -415,13 +414,13 @@ def _wing_spec(spec: HouseSpec) -> HouseSpec:
 
 def _build_wing(frame: Frame, spec: HouseSpec, stream: Stream, z_back: float, *, massing: bool) -> None:
     """The wing against the rear wall, built in the main house's frame and displaced with it."""
-    lo, _ = _wing_span(spec)
-    wing_frame = Frame(frame.mesh, frame.point((lo, 0.0, z_back)), 0.0, None, detail=frame.detail)
-    wing_frame.rotation = frame.rotation
-    if massing:
-        build_massing(wing_frame, _wing_spec(spec), stream)
-    else:
-        build_house(wing_frame, _wing_spec(spec), stream)
+    for k, (lo, _hi) in enumerate(_wing_spans(spec)):
+        wing_frame = Frame(frame.mesh, frame.point((lo, 0.0, z_back)), 0.0, None, detail=frame.detail)
+        wing_frame.rotation = frame.rotation
+        if massing:
+            build_massing(wing_frame, _wing_spec(spec), stream.child('w', k))
+        else:
+            build_house(wing_frame, _wing_spec(spec), stream.child('w', k))
 
 
 def _shop_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, shutter: str | None) -> None:
@@ -568,27 +567,64 @@ def _massing_windows(frame: Frame, width: float, z_front: float, z_back: float, 
 
 
 def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:
-    """A building as walls and a roof only, for the far distance."""
+    """A building as walls and a roof only, for the far distance.
+
+    A timber or plaster house is painted: each storey of each wall is one quad carrying the facade bays of
+    :mod:`opengl_towns.facades` (posts, rails, windows and shutters), the front standing out at its jetties.
+    """
     W, D = spec.width, spec.depth
     ys = [0.0]
     for height in spec.storeys:
         ys.append(ys[-1] + height)
     top = ys[-1]
     zf = 0.0
-    jet = sum(spec.jetty)
+    zfs = [0.0]
+    for k in range(len(spec.storeys)):
+        zfs.append(zfs[-1] + (spec.jetty[k] if k < len(spec.jetty) else 0.0))
+    jet = zfs[len(spec.storeys)]
     zb = -D
     plaster = spec.plaster
-    if spec.facade == 'timber' and plaster.startswith('plaster_') and 'timber_far_' + plaster[8:] in frame.mesh.materials:
-        plaster = 'timber_far_' + plaster[8:]
-    corners = [(0.0, zf), (W, zf), (W, zb), (0.0, zb)]
-    # four walls, the front standing out at the jetty
-    for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
-        frame.quad(plaster, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
-    _massing_windows(frame, W, zf, zb, ys)
+    tone = plaster[8:] if plaster.startswith('plaster_') else ''
+    painted = spec.facade != 'stone' and 'facade_' + tone in frame.mesh.materials
+    if painted:
+        bays = max(1, round(W / BAY))
+        for i in range(len(spec.storeys)):
+            y0, y1 = ys[i], ys[i + 1]
+            z = zfs[i + 1]
+            # front and back, with the windows; the sides carry the same bays without them
+            frame.quad('facade_' + tone, (0.0, y0, z), (W, y0, z), (W, y1, z), (0.0, y1, z), cell=30.0,
+                       uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
+            frame.quad('facade_' + tone, (W, y0, zb), (0.0, y0, zb), (0.0, y1, zb), (W, y1, zb), cell=30.0,
+                       uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
+            side_bays = float(max(1, round((z - zb) / BAY)))
+            frame.quad('wall_' + tone, (W, y0, z), (W, y0, zb), (W, y1, zb), (W, y1, z), cell=30.0,
+                       uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
+            frame.quad('wall_' + tone, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0,
+                       uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
+            if i > 0 and zfs[i + 1] > zfs[i] + 1e-3:
+                frame.quad('oak_dark', (0.0, y0, zfs[i + 1]), (W, y0, zfs[i + 1]), (W, y0, zfs[i]), (0.0, y0, zfs[i]), cell=4.0)
+        frame.quad('door_oak', (0.1 + 0.5 * W / bays - 0.5, 0.0, zfs[1] + 0.03), (0.1 + 0.5 * W / bays + 0.5, 0.0, zfs[1] + 0.03),
+                   (0.1 + 0.5 * W / bays + 0.5, 2.05, zfs[1] + 0.03), (0.1 + 0.5 * W / bays - 0.5, 2.05, zfs[1] + 0.03), cell=2.0)
+    else:
+        corners = [(0.0, zf), (W, zf), (W, zb), (0.0, zb)]
+        for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
+            frame.quad(plaster, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
+        _massing_windows(frame, W, zf, zb, ys)
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream, zb, massing=True)
     roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
                       z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
                       eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,
                       ridge_cap=None, cell=30.0, hip=spec.hip)
+    if not spec.hip:
+        # the triangular end walls under the gables, so a far roof is not open at its ends
+        for front in (True, False):
+            gable_infill(frame, plaster=plaster, timber=spec.timber, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_eave=top,
+                         ridge_axis=spec.ridge_axis, pitch=spec.pitch, front=front, stream=stream.child('gable', int(front)),
+                         framed=False)
+    if spec.chimney != 'none':
+        side = spec.chimney == 'side'
+        cx = (W + 0.2 if stream.child('chim').chance(0.5) else -1.0) if side else W * 0.3
+        base = 0.0 if side else top
+        frame.box('stone_warm', (cx, base, zb + D * 0.45), np.eye(3), (0.8, top + roof['ridge'] + 0.9 - base, 1.1), cell=30.0)
     return {'ridge': top + roof['ridge'], 'eave': top}

@@ -7,7 +7,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.gothic import arch_opening, arch_rect
-from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_roof, prism, wall_panel
+from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_infill, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
 
 __all__ = ['wall_run', 'wall_tower', 'gatehouse', 'clock_gate', 'keep', 'town_hall']
@@ -225,6 +225,9 @@ def town_hall(frame: Frame, stream: Stream, *, width: float = 17.0, depth: float
         timber_frame(frame, side_wall, length, hall_h, [], stream.child(tag), timber='oak_dark', plaster='plaster_cream', style='panel')
     roof = gable_roof(frame, tile='roof_tile_brown', edge='roof_edge', x0=0.0, x1=width, z_back=-depth, z_front=j, y_eave=top,
                       ridge_axis='x', pitch=45, eave_over=0.7, gable_over=0.4, ridge_cap='roof_tile_brown_ridge', cell=0.6)
+    for facing in (True, False):
+        gable_infill(frame, plaster='plaster_cream', timber='oak_dark', x0=0.0, x1=width, z_back=-depth, z_front=j, y_eave=top,
+                     ridge_axis='x', pitch=45, front=facing, stream=stream.child('hall-gable', int(facing)), framed=True)
     # bell turret on the ridge
     cx, cz = width / 2, -depth / 2 + j / 2
     ridge = top + roof['ridge']

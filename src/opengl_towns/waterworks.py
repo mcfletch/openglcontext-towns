@@ -84,7 +84,7 @@ def bridge_houses(frame: Frame, a: np.ndarray, b: np.ndarray, deck: float, width
             floors = s.integer(2, 4)
             spec = HouseSpec(width=w, depth=depth, storeys=(2.5, 2.3, 2.2)[:floors], jetty=(0.0, 0.45, 0.3)[:floors],
                              ridge_axis='z', pitch=52.0, plaster=s.choice(plasters), roof=s.choice(('roof_tile_red', 'roof_tile_brown')),
-                             style=('panel', 'panel', 'close')[:floors], shutters=None, window_boxes=0.0, chimney='side', dormers=0,
+                             style=('panel', 'panel', 'close')[:floors], shutters=None, window_boxes=0.0, chimney='ridge', dormers=0,
                              ground='plaster', facade='timber', rear=False, plinth=0.0)
             centre = a + u * (t + w / 2)
             origin = centre + side * sgn * roadway / 2 - x_axis * w / 2

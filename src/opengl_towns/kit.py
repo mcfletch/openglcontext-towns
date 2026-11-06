@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from opengl_towns.facades import BAY, TONES, bake_facades
 from opengl_towns.materials import Material, MaterialLibrary
 
 __all__ = ['kit_library', 'bake_generated']
@@ -57,10 +58,10 @@ def kit_library(textures: Path) -> MaterialLibrary:
     for tone in ('white', 'cream', 'ochre', 'pink', 'sage', 'terracotta', 'grey', 'worn'):
         source = 'worn_plaster_wall' if tone == 'worn' else 'grey_plaster' if tone == 'grey' else 'white_plaster_rough_01'
         add('plaster_' + tone, source, scale=2.2)
-    far_tints = {'white': (1.0, 1.0, 1.0), 'cream': (1.0, 0.96, 0.82), 'ochre': (1.0, 0.82, 0.5), 'pink': (1.0, 0.82, 0.78),
-                 'sage': (0.8, 0.92, 0.75), 'terracotta': (0.95, 0.66, 0.5), 'grey': (0.8, 0.82, 0.85), 'worn': (0.9, 0.88, 0.8)}
-    for tone, tint in far_tints.items():
-        library.add(Material('timber_far_' + tone, texture='beam_wall_01', tint=tint, scale=2.5, metallic=0.0))
+    bake_facades(textures)
+    for tone in TONES:
+        for prefix in ('facade', 'wall'):
+            library.add(Material('%s_%s' % (prefix, tone), texture='%s_%s' % (prefix, tone), scale=BAY, metallic=0.0, roughness=0.9))
     for tone, source, scale in (('red', 'clay_roof_tiles_02', 1.3), ('orange', 'clay_roof_tiles_03', 1.3),
                                 ('brown', 'clay_roof_tiles', 1.4)):
         add('roof_tile_' + tone, source, scale=scale)

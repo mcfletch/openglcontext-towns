@@ -23,7 +23,7 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--style` | `english`, `fantasy`, `german`, `breton` or `italian` |
 | `--year` | the town's age, which sets how much has been built and rebuilt |
 | `--relief M` | how hilly the ground is, in metres |
-| `--river` | a river with bridges, wharves, cranes and boats; a long bridge carries a row of houses on each side |
+| `--river` | a river drawn with the engine's water surface, with bridges, wharves, cranes, boats and barges; a long bridge carries a row of houses on each side |
 | `--parishes N` | N smaller parish churches on a ring between the market and the wall |
 | `--shot NAME=X,H,Z/X,H,Z` | an extra camera, eye and look point with heights above the ground; repeatable |
 | `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
@@ -50,6 +50,7 @@ document that can be edited and read back with `--plan-file`.
 | `plan`, `fields`, `routing`, `streets`, `graph`, `blocks`, `plots`, `biography`, `town` | the plan and its stages |
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
+| `facades`, `rivers` | painted facade bays for distant houses; a river's course and width for the engine's water ribbon |
 | `roofline`, `lived` | gutters, downpipes, cornices and quoins; colonnades, outdoor kitchens, trade workshops, washing lines and ladders |
 | `landmarks`, `fortifications`, `waterworks`, `alleys`, `interior` | market, walls, wharves and bridges, covered lanes, rooms |
 | `plants`, `trees` | the engine's baked shrubs, flowers and maples as mesh geometry |

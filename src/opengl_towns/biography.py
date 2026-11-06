@@ -170,7 +170,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         arch=0.5 if kind == 'inn' else None,
         balcony=(s.child('bal').uniform(0.55, 0.9) if storeys_n >= 2 and width > 6.0 and kind != 'hovel' and s.child('bal2').chance(style.get('balcony', 0.06)) else None),
         plinth=s.child('plinth').uniform(0.35, 0.65),
-        hip=(kind in ('merchant', 'inn') and ridge == 'x' and s.child('hip').chance(0.12)))
+        hip=(ridge == 'x' and not thatched and kind != 'hovel' and s.child('hip').chance(0.3 if kind in ('merchant', 'inn') else 0.16)))
     if kind == 'inn':
         house = replace(house, storeys=house.storeys[:3] if len(house.storeys) >= 3 else house.storeys, door_x=0.05)
     # --- age: how long it has stood, from the town's year and where in the town it is
@@ -191,7 +191,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         wing_depth = s.child('wing', 'd').uniform(3.0, 4.6)
         room = _fit_depth(plot, p1, inward, width, fitted + wing_depth)
         if room is not None and room >= fitted + wing_depth - 0.01:
-            house = replace(house, wing=s.child('wing', 'w').uniform(0.38, 0.58), wing_side=1 if s.child('wing', 's').chance(0.5) else -1,
+            house = replace(house, wing=s.child('wing', 'w').uniform(0.38, 0.58), wing_side=(0 if (kind == 'merchant' and width >= 7.0 and s.child('wing', 'u').chance(0.5)) else 1 if s.child('wing', 's').chance(0.5) else -1),
                             wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
                             back_door=False)
     spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)

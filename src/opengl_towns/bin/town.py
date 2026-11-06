@@ -259,7 +259,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == 'view':
         return _view(town, args)
-    from opengl_towns.engine import write_scene
+    from OpenGLContext.loaders.gltf.writer import SceneNode
+
+    from opengl_towns.engine import river_mesh, write_scene
     from opengl_towns.kit import kit_library
     from opengl_towns.tiles import Levels, TownGeometry
     library = kit_library(args.textures or texture_directory())
@@ -281,7 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         from opengl_towns.overlay import plan_overlay
         from opengl_towns.tiles import _join
         mesh = _join(mesh, plan_overlay(town, library, bounds, lambda x, z: float(geometry.height(x, z)) + 0.15))
-    write_scene(mesh, library, args.out, views=views)
+    water = river_mesh(town.terrain, (bounds[0] - 700, bounds[1] - 700, bounds[2] + 700, bounds[3] + 700))
+    write_scene(mesh, library, args.out, views=views, extra=[SceneNode(mesh=water, name='river')] if water is not None else ())
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
         args.out, sum(len(p.indices if p.indices is not None else p.positions) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,
         time.time() - started, ', '.join(v.name for v in views)))

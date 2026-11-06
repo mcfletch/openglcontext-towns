@@ -297,6 +297,9 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
     gable_roof(frame, tile=roof, edge='oak_dark', x0=px, x1=px + pd, z_back=porch_z - pw / 2, z_front=porch_z + pw / 2,
                y_eave=ph, ridge_axis='x', pitch=48, eave_over=0.3, gable_over=0.25, thick=0.1,
                ridge_cap='roof_slate_ridge', cell=0.5)
+    for front in (True, False):
+        gable_infill(frame, plaster=RUBBLE, timber='oak_dark', x0=px, x1=px + pd, z_back=porch_z - pw / 2, z_front=porch_z + pw / 2,
+                     y_eave=ph, ridge_axis='x', pitch=48, front=front, stream=stream.child('porch', int(front)), framed=False)
     # --- nave and chancel roofs
     gable_roof(frame, tile=roof, edge='oak_dark', x0=-nave_w / 2, x1=nave_w / 2, z_back=z_e, z_front=z_w, y_eave=nave_h,
                ridge_axis='z', pitch=47, eave_over=0.45, gable_over=0.25, thick=0.14, ridge_cap='roof_slate_ridge', cell=0.7)

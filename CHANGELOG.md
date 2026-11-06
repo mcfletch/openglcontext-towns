@@ -14,3 +14,6 @@
 - Houses along long bridges; `--parishes N`; churches sized by their footprint; `export --shot`.
 - Lived-in detail: gutters, downpipes, water butts, cornices, quoins, rear wings, back doors; colonnaded courts, outdoor kitchens, trade workshops, garden walls with gates, washing lines, ladders.
 - Ground continuous across a river; roads and litter keep off the water; barges and boats on wide rivers; `--river-width`.
+- Distant houses painted with timber-framed facade bays, windows, doors and chimneys; courtyard houses with a wing at each end; more hipped roofs.
+- Rivers drawn with the engine's `water_ribbon`; features that stand in water are moved to dry ground; bridges carrying houses are wide enough to hold them; grass colour varies more and flowers grow on open grass.
+- Gable ends closed on far houses, church porches and town halls.

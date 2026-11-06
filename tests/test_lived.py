@@ -134,3 +134,27 @@ def test_ground_has_no_holes_at_a_river_and_ways_keep_off_the_water(library) -> 
     if len(pos):
         centres = pos[:, [0, 2]]
         assert not terrain.water(centres[:, 0], centres[:, 1]).any()
+
+
+@pytest.mark.parametrize('axis', ['x', 'z'])
+def test_massing_closes_the_gable_ends(library, axis: str) -> None:
+    spec = HouseSpec(width=6.0, depth=8.0, storeys=(2.7, 2.4), ridge_axis=axis, hip=False)
+    closed = frame_for(library, 2)[0]
+    build_massing(Frame(closed, (0.0, 0.0, 0.0), 0.0, None, detail=2), spec, Stream(1, 'm'))
+    top = 2.7 + 2.4
+    # wall material reaches above the eaves, up into the gable triangles
+    walls = [p for p in closed.mesh().primitives if p.extras['material'].startswith('plaster_')]
+    assert walls and max(float(p.positions[:, 1].max()) for p in walls) > top + 1.0
+
+
+def test_features_in_the_river_are_moved_to_dry_ground() -> None:
+    from opengl_towns.plan import Feature, TownPlan, World
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import _footprint_points, on_land
+    river = np.array([[-300.0, 0.0], [300.0, 0.0]])
+    terrain = RollingTerrain(7, relief=2.0, river=river, river_width=60.0)
+    plan = TownPlan(world=World(seed=1, radius=140.0)).with_feature(Feature('church', 'church', (10.0, 0.0), size=(14.0, 34.0)))
+    assert terrain.water(*_footprint_points(plan.features[0], 0.0).T).any()
+    moved = on_land(plan, terrain)
+    assert not terrain.water(*_footprint_points(moved.features[0], 0.0).T).any()
+    assert moved.features[0].position != plan.features[0].position

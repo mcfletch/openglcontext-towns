@@ -97,6 +97,23 @@ def scene_shapes(mesh: Mesh, cache: MaterialCache) -> list[Any]:
     return shapes
 
 
+def river_mesh(terrain: object, bounds: tuple[float, float, float, float]) -> PBRMesh | None:
+    """The engine's moving river surface over ``bounds``, or None for terrain with no river.
+
+    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the ``FLOWING`` style, meshed
+    flat with the wave left to the card, drawn with the engine's water material: reflective, transparent over a bed
+    that the ground draws, and moving.
+    """
+    from OpenGLContext.scenegraph.water import FLOWING, water_ribbon
+
+    from opengl_towns.rivers import river_course
+    course = river_course(terrain, bounds)
+    if course is None:
+        return None
+    points, widths = course
+    return water_ribbon(points, widths, FLOWING, on_gpu=True)
+
+
 def write_scene(mesh: Mesh, library: MaterialLibrary, path: str | Path, *, views: Sequence[View] = (),
                 extra: Sequence[SceneNode] = ()) -> bytes:
     """Write ``mesh`` as a GLB with the engine's writer; returns the bytes.

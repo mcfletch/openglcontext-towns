@@ -1,0 +1,78 @@
+"""Painted facades for houses seen from far off: one bay of timber-framed wall per image, with or without its window."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+__all__ = ['TONES', 'BAY', 'bake_facades']
+
+#: The metres of wall one image covers across and up: one bay of one storey.
+BAY = 2.6
+
+#: Plaster colours, by the tone name the houses use.
+TONES: dict[str, tuple[int, int, int]] = {
+    'white': (226, 222, 210), 'cream': (222, 205, 160), 'ochre': (214, 168, 92), 'pink': (214, 170, 150),
+    'sage': (170, 186, 146), 'terracotta': (200, 128, 98), 'grey': (178, 178, 176), 'worn': (196, 186, 164),
+}
+SIZE = 256
+BEAM = (58, 36, 26)
+
+
+def _plaster(colour: tuple[int, int, int], seed: int) -> Image.Image:
+    rng = np.random.default_rng(seed)
+    noise = rng.normal(0.0, 1.0, (SIZE // 4, SIZE // 4))
+    layer = np.asarray(Image.fromarray(((noise - np.min(noise)) / float(np.max(noise) - np.min(noise)) * 255).astype('u1')).resize((SIZE, SIZE), Image.Resampling.BICUBIC), dtype='f4') / 255.0
+    base = np.array(colour, dtype='f4')[None, None, :] * (0.88 + 0.22 * layer[..., None])
+    return Image.fromarray(np.clip(base, 0, 255).astype('u1'))
+
+
+def draw_bay(colour: tuple[int, int, int], *, window: bool, seed: int) -> Image.Image:
+    """A timber-framed bay: posts at the sides, a rail at the foot and head, a brace, and a shuttered window if ``window``."""
+    image = _plaster(colour, seed)
+    d = ImageDraw.Draw(image)
+    post, rail = 18, 20
+    d.rectangle([0, 0, post, SIZE], fill=BEAM)
+    d.rectangle([SIZE - post, 0, SIZE, SIZE], fill=BEAM)
+    d.rectangle([0, 0, SIZE, rail], fill=BEAM)
+    d.rectangle([0, SIZE - rail, SIZE, SIZE], fill=BEAM)
+    if window:
+        wx0, wx1, wy0, wy1 = 88, 168, 92, 186
+        for x0, x1 in ((wx0 - 34, wx0 - 4), (wx1 + 4, wx1 + 34)):
+            d.rectangle([x0, wy0 - 4, x1, wy1 + 4], fill=(70, 96, 70))
+            for y in range(wy0, wy1, 9):
+                d.line([x0 + 3, y, x1 - 3, y], fill=(50, 74, 52), width=1)
+        d.rectangle([wx0 - 6, wy0 - 6, wx1 + 6, wy1 + 6], fill=(236, 232, 220))
+        d.rectangle([wx0, wy0, wx1, wy1], fill=(34, 52, 62))
+        d.line([wx0, (wy0 + wy1) // 2, wx1, (wy0 + wy1) // 2], fill=(210, 206, 196), width=3)
+        d.line([(wx0 + wx1) // 2, wy0, (wx0 + wx1) // 2, wy1], fill=(210, 206, 196), width=3)
+        d.rectangle([wx0 - 10, wy1 + 6, wx1 + 10, wy1 + 14], fill=BEAM)
+        # a flower box now and then
+        if seed % 3 == 0:
+            d.rectangle([wx0 - 8, wy1 + 14, wx1 + 8, wy1 + 26], fill=(88, 56, 36))
+            for x in range(wx0 - 4, wx1 + 6, 10):
+                d.ellipse([x, wy1 + 8, x + 12, wy1 + 20], fill=(70, 120, 60))
+                d.ellipse([x + 2, wy1 + 6, x + 8, wy1 + 12], fill=(220, 90, 90))
+    else:
+        d.line([post, SIZE - rail, SIZE - post, rail], fill=BEAM, width=14)
+        d.line([post, rail, SIZE - post, SIZE - rail], fill=BEAM, width=14)
+    # grime running down from the head rail
+    grime = Image.new('L', (SIZE, SIZE), 0)
+    gd = ImageDraw.Draw(grime)
+    for x in range(post + 6, SIZE - post, 22):
+        gd.rectangle([x, rail, x + 5, rail + 30 + (x * 7) % 50], fill=70)
+    shade = grime.filter(ImageFilter.GaussianBlur(5))
+    return Image.composite(Image.new('RGB', (SIZE, SIZE), (40, 34, 26)), image, shade)
+
+
+def bake_facades(directory: Path) -> None:
+    """Write ``facade_<tone>_diff.png`` (a bay with a window) and ``wall_<tone>_diff.png`` (a bay without) for each tone."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for k, (tone, colour) in enumerate(TONES.items()):
+        for prefix, window in (('facade', True), ('wall', False)):
+            target = directory / ('%s_%s_diff.png' % (prefix, tone))
+            if not target.exists():
+                partial = target.with_suffix('.part')
+                draw_bay(colour, window=window, seed=k * 3 + (1 if window else 2)).save(partial, format='PNG')
+                partial.replace(target)
