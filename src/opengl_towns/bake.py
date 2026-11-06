@@ -15,13 +15,13 @@ import contextlib
 import json
 import math
 import os
-import shutil
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from OpenGLContext import atomicfiles
 
 from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_nodes
 from opengl_towns.materials import MaterialLibrary
@@ -69,9 +69,7 @@ class SharedTextures(MaterialCache):
             self.directory.mkdir(parents=True, exist_ok=True)
             target = self.directory / path.name
             if not target.exists():
-                partial = target.with_suffix(target.suffix + '.part')
-                shutil.copyfile(path, partial)
-                partial.replace(target)
+                atomicfiles.copy_file(str(path), str(target))
             with _working_in(self.directory.parent):
                 self._urls[path] = ImageTexture(url=['textures/' + path.name])
         return self._urls[path]
@@ -216,7 +214,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     partial.write_text(json.dumps(document, indent=1))
     partial.replace(path)
     if plan_json is not None:
-        (directory / 'plan.json').write_text(plan_json)
+        atomicfiles.write_text(str(directory / 'plan.json'), plan_json)
     total = sum(f.stat().st_size for f in directory.rglob('*') if f.is_file()) / 1e6
     return Baked(Path(path), count, len(kept), total)
 
