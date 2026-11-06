@@ -69,6 +69,13 @@ The tileset names the camera a viewer opens at (`asset.extras.camera`, an eye an
 about 70 m from the market, else in the market, at eye height above the graded road, so the walk starts in the town. `--eye` and
 `--look-at` on `oglc-view` open elsewhere.
 
+`bake` also writes `tileset-day.json`, `tileset-dusk.json` and `tileset-night.json`: the same tiles under a root document with that hour's
+sky, light and haze in `asset.extras.environment` (`opengl_towns.moods`); `tileset.json` is the one for `--mood`. Open one with
+`oglc-view samples/tiles-fantasy/tileset-night.json`. The sky, light and haze are the hour's; lit windows and wet paving are
+in the tiles of the `--mood` they were baked at.
+
+`oglc-view` opens the dataset at the camera the root names (`asset.extras.camera`).
+
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
 

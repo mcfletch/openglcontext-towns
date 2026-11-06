@@ -207,7 +207,8 @@ def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
         ground = float(geometry.height(start.eye[0], start.eye[2])) + 1.75
         camera = ((start.eye[0], ground, start.eye[2]), (start.target[0], ground, start.target[2]))
     baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
-                      plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid, camera=camera)
+                      plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid, camera=camera,
+                      mood=plan.world.mood)
     print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen it with: oglc-view %s' % (
         baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, baked.tileset))
     return 0

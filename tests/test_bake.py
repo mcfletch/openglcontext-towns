@@ -135,7 +135,7 @@ def test_a_cell_is_drawn_from_distant_to_walking_to_full_as_the_camera_nears(bak
 
 def test_a_baked_tileset_says_its_units_are_metres(baked) -> None:
     _, result = baked
-    assert json.loads(result.tileset.read_text())['asset']['extras'] == {'unit': 'metre'}
+    assert json.loads(result.tileset.read_text())['asset']['extras']['unit'] == 'metre'
 
 
 def test_the_walk_demo_script_describes_itself() -> None:
@@ -174,4 +174,17 @@ def test_a_baked_tileset_carries_the_camera_it_opens_at(library, tmp_path) -> No
     tiles = TownTiles(geometry, library, cell=48.0)
     result = bake_town(tiles, library, tmp_path, extent=40.0, camera=((1.0, 2.5, 30.0), (1.0, 2.5, 10.0)))
     extras = json.loads(result.tileset.read_text())['asset']['extras']
-    assert extras == {'unit': 'metre', 'camera': {'eye': [1.0, 2.5, 30.0], 'target': [1.0, 2.5, 10.0]}}
+    assert extras['unit'] == 'metre' and extras['camera'] == {'eye': [1.0, 2.5, 30.0], 'target': [1.0, 2.5, 10.0]}
+
+
+def test_a_baked_town_has_a_root_document_for_each_hour(baked) -> None:
+    out, result = baked
+    day = json.loads(result.tileset.read_text())
+    for hour in ('day', 'dusk', 'night'):
+        document = json.loads((out / ('tileset-%s.json' % hour)).read_text())
+        environment = document['asset']['extras']['environment']
+        assert set(environment) >= {'sky', 'ground', 'light'}
+        assert document['root'] == day['root']                       # the same tiles
+    dusk, night = (json.loads((out / ('tileset-%s.json' % h)).read_text())['asset']['extras']['environment'] for h in ('dusk', 'night'))
+    assert dusk != night and 'fog' in night and 'fog' not in json.loads((out / 'tileset-day.json').read_text())['asset']['extras']['environment']
+    assert day['asset']['extras']['environment'] == json.loads((out / 'tileset-day.json').read_text())['asset']['extras']['environment']

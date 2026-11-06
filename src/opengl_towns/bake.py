@@ -25,6 +25,7 @@ from OpenGLContext import atomicfiles
 
 from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_nodes, with_still_cloth
 from opengl_towns.materials import MaterialLibrary
+from opengl_towns.moods import MOODS, environment
 from opengl_towns.streaming import TownTiles
 
 #: A position in metres.
@@ -116,7 +117,7 @@ def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, e
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,
               progress: Callable[[str], None] | None = None, plan_json: str | None = None, simulate_cloth: bool = False,
-              near: float = 25.0, mid: float = 60.0, camera: tuple[Point, Point] | None = None) -> Baked:
+              near: float = 25.0, mid: float = 60.0, camera: tuple[Point, Point] | None = None, mood: str = 'day') -> Baked:
     """Write the town as a 3D Tiles dataset in ``directory`` and return what was written.
 
     ``extent`` is how far from the origin, metres, cells are made; it defaults to the town's wall radius with a margin. A viewer draws
@@ -126,16 +127,18 @@ def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, ex
     written as the draped sheets they are authored as; with ``simulate_cloth`` they carry the hook that makes the engine step each
     as a soft body, which costs the physics service a frame's time for every awning in view. ``camera`` is the eye and the point looked at, in
     metres, that a viewer opens the dataset at (``asset.extras.camera``); without it the viewer opens over the middle of the dataset.
+    ``tileset.json`` opens at ``mood``'s hour, and ``tileset-day.json``, ``tileset-dusk.json`` and ``tileset-night.json`` are the same tiles at
+    each hour (``asset.extras.environment``: the sky, the light and the haze).
     """
     directory = directory.resolve()
     (directory / 'tiles').mkdir(parents=True, exist_ok=True)
     with _working_in(directory / 'tiles'):
-        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid), camera)
+        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid), camera, mood)
 
 
 def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: float | None,
           progress: Callable[[str], None] | None, plan_json: str | None, simulate_cloth: bool,
-          errors: tuple[float, float, float], camera: tuple[Point, Point] | None = None) -> Baked:
+          errors: tuple[float, float, float], camera: tuple[Point, Point] | None = None, mood: str = 'day') -> Baked:
     from OpenGLContext_editor.bake.bounds import BoundingBox
     from OpenGLContext_editor.bake.tileset import REFINE_ADD, REFINE_REPLACE, BakedTile, write_tileset
 
@@ -218,10 +221,12 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
         extras['camera'] = {'eye': [float(v) for v in camera[0]], 'target': [float(v) for v in camera[1]]}
     path = write_tileset(root, str(directory))
     document = json.loads(Path(path).read_text())
-    document['asset']['extras'] = extras
-    partial = Path(path).with_suffix('.part')
-    partial.write_text(json.dumps(document, indent=1))
-    partial.replace(path)
+    for hour in MOODS:
+        document['asset']['extras'] = {**extras, 'environment': environment(hour)}
+        text = json.dumps(document, indent=1)
+        atomicfiles.write_text(str(Path(path).with_name('tileset-%s.json' % hour)), text)
+        if hour == mood:
+            atomicfiles.write_text(path, text)
     if plan_json is not None:
         atomicfiles.write_text(str(directory / 'plan.json'), plan_json)
     total = sum(f.stat().st_size for f in directory.rglob('*') if f.is_file()) / 1e6
