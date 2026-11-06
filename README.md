@@ -31,6 +31,7 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--overlay` | draw the plan over the ground: wealth, streets, lanes, plots, zones and features |
 | `--centre` | the middle of the exported region: `X,Z` in metres or `gate` for the main gate; the cameras that fall in it are kept |
 | `--interiors N` | build the rooms of the N buildings nearest the street camera, with a camera inside the nearest |
+| `--no-cache` | build every part afresh instead of reading built parts from the component cache |
 | `--plan-file F` | read the plan from a JSON file written by `oglc-town save` |
 
 `oglc-town view` walks the town in the engine's window. The town is cut into square tiles
@@ -39,6 +40,21 @@ when it leaves; a tile within `--near` metres is built in full, within `--mid` a
 beyond as walls and roofs. The same options choose the style, seed, river and relief as for `export`. `--camera NAME` starts at one of
 the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and `--look X,Z` place the camera, and
 `--tour M` walks it M metres a frame toward the look point.
+
+## Repeated parts
+
+Ordinary houses (hovels, tenements, houses and shops) are drawn from a few designs: houses of one kind, width and height
+are copies of one of `designs` patterns (`World.designs`, 6 by default; 0 gives every house its own), and neighbours on
+one frontage take different patterns. A town of 1,500 buildings is about 270 designs. Landmarks, inns and merchants'
+houses are one-offs.
+
+Each design, and each stall, barrel, leaf clump, lamp post and planter, is built once in its own frame and placed by one
+array transform wherever it stands (`ComponentCache`, `Frame.part`, `MeshBuilder.place`). Built parts are kept in
+`$OPENGL_TOWNS_COMPONENTS` or `~/.cache/opengl_towns/components`, in a folder named for a digest of the generator's source
+and a file named for a digest of the part's description, so a run after the first reads what the first built, and a change
+to the generator never reads back what an older one made. Folders of older digests are not removed. A building's
+description is its house, its age and its style; the stream that seeds its weathering and its texture offsets comes from
+that description, so two buildings with one description are the same mesh. `oglc-town view --no-cache` builds everything again.
 
 `oglc-town plan out.png` draws the plan as a map and `oglc-town save plan.json` writes it as a
 document that can be edited and read back with `--plan-file`.
@@ -51,6 +67,7 @@ document that can be edited and read back with `--plan-file`.
 | `plan`, `fields`, `routing`, `streets`, `graph`, `blocks`, `plots`, `biography`, `town` | the plan and its stages |
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
+| `components` | built parts kept in memory and on disk, placed by transform; ordinary houses drawn from a few designs (`biography.pool_designs`) |
 | `scenery` | lamp posts, planters, fountains, rocks, ruins, plank walkways and stone embankments |
 | `cloth`, `groundtex` | cloth sheets for the engine's soft bodies (awnings, valances); the ground painted block by block from the ways, buildings and noise |
 | `roofs` | roofs grown from an outline: a plane per edge, the lowest wins; gable, hip, half-hip and gambrel |

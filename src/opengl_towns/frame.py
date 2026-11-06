@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Hashable, Iterator, Sequence
 from contextlib import contextmanager
 
 import numpy as np
 
+from opengl_towns.components import Component
 from opengl_towns.materials import Material
 from opengl_towns.meshbuilder import MeshBuilder, Vec, rotation_y
 from opengl_towns.rng import Stream
@@ -72,6 +73,7 @@ class Frame:
         self.mesh = mesh
         self.origin = np.asarray(origin, dtype='f8')
         self.rotation = rotation_y(yaw)
+        self.yaw = yaw
         self.weathering = weathering
         #: 0 builds everything, 1 leaves out what cannot be seen from fifty metres (greenery, stains,
         #: patches, litter, sash and shutter detail), 2 is massing: walls and a roof.
@@ -147,6 +149,31 @@ class Frame:
 
     def point(self, local: Vec) -> np.ndarray:
         return self.origin + self.rotation @ np.asarray(local, dtype='f8')
+
+    def cached(self, key: Hashable, build: Callable[[Frame], None]) -> Component | None:
+        """The component ``key`` names, built by ``build`` on its first request; None where the mesh keeps no component cache."""
+        cache = self.mesh.components
+        return None if cache is None else cache.get(key, build, detail=self.detail)
+
+    def place(self, component: Component, position: Vec = (0.0, 0.0, 0.0), yaw: float = 0.0, scale: float = 1.0) -> None:
+        """Add ``component`` with its origin at the local ``position``, turned ``yaw`` radians and enlarged by ``scale``."""
+        turn = rotation_y(self.yaw + yaw)
+        matrix = np.eye(4)
+        matrix[:3, :3] = turn * scale
+        matrix[:3, 3] = self.point(position)
+        self.mesh.place(component, matrix)
+
+    def part(self, key: Hashable, build: Callable[[Frame], None], position: Vec = (0.0, 0.0, 0.0), yaw: float = 0.0) -> None:
+        """A part drawn by ``build`` in a frame at its own origin, facing +z, placed at the local ``position`` turned ``yaw``.
+
+        Where the mesh keeps a component cache the part is built once for ``key`` and every call places that build; otherwise it is
+        built in place each time.
+        """
+        component = self.cached(key, build)
+        if component is not None:
+            self.place(component, position, yaw)
+        else:
+            build(Frame(self.mesh, self.point(position), self.yaw + yaw, None, detail=self.detail))
 
     def direction(self, local: Vec) -> np.ndarray:
         return self.rotation @ np.asarray(local, dtype='f8')

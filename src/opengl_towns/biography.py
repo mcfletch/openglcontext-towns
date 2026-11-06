@@ -286,3 +286,53 @@ def vary_neighbours(specs: list[BuildingSpec], seed: int, style_name: str = 'eng
                 changes['shutters'] = s.child('sh2').choice(choices)
         out.append(replace(spec, house=replace(h, **changes)) if changes else spec)
     return out
+
+
+#: The kinds of building that are drawn from shared designs; landmarks, inns and merchants' houses each stand alone.
+INFILL = ('hovel', 'tenement', 'house', 'shop')
+
+
+def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[BuildingSpec]:
+    """Have ordinary houses share designs: houses of one kind, width and height are copies of one of ``designs`` patterns.
+
+    A design is the first house (by plot id) of its group, made as wide and deep as the narrowest and shallowest house of the
+    group so it fits every plot, and a wing only where every house in the group has one. ``specs`` come in frontage order; a
+    house takes the next pattern when the one before it on the same run of frontage has the pattern it would have taken, so
+    neighbours differ. Placement, plot and orientation stay each house's own.
+    """
+    if designs <= 0:
+        return specs
+    keys: dict[str, tuple[tuple[str, int, int, bool], int]] = {}
+    last_by_run: dict[tuple[str, str], tuple[tuple[str, int, int, bool], int]] = {}
+    for spec in specs:
+        if spec.kind not in INFILL or spec.plot is None:
+            continue
+        h = spec.house
+        group = (spec.kind, round(h.width), len(h.storeys), h.roof.startswith('thatch'))
+        pattern = Stream(seed, 'pattern', spec.id).integer(0, designs - 1)
+        run = (spec.plot.block, spec.plot.kind)
+        if last_by_run.get(run) == (group, pattern):
+            pattern = (pattern + 1) % designs
+        last_by_run[run] = (group, pattern)
+        keys[spec.id] = (group, pattern)
+    members: dict[tuple[tuple[str, int, int, bool], int], list[BuildingSpec]] = {}
+    for spec in specs:
+        if spec.id in keys:
+            members.setdefault(keys[spec.id], []).append(spec)
+    made: dict[tuple[tuple[str, int, int, bool], int], tuple[BuildingSpec, HouseSpec]] = {}
+    for key, group_specs in members.items():
+        lead = min(group_specs, key=lambda b: b.id)
+        width = min(b.house.width for b in group_specs)
+        depth = min(b.house.depth for b in group_specs)
+        house = replace(lead.house, width=width, depth=depth)
+        if any(b.house.wing <= 0.0 for b in group_specs):
+            house = replace(house, wing=0.0, wing_depth=0.0, back_door=True)
+        made[key] = (lead, house)
+    out = []
+    for spec in specs:
+        if spec.id not in keys:
+            out.append(spec)
+            continue
+        lead, house = made[keys[spec.id]]
+        out.append(replace(spec, house=house, years=lead.years, wear=lead.wear))
+    return out

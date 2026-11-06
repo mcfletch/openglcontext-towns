@@ -16,9 +16,11 @@ from typing import Any
 import numpy as np
 from opengl_extrusions import Mesh, Primitive
 
+from opengl_towns.cloth import transform_sheet
 from opengl_towns.materials import Material
 
 __all__ = ['MeshBuilder', 'unit_vector', 'rotation_y']
+
 
 #: A point or direction: a coordinate sequence or an array.
 Vec = Sequence[float] | np.ndarray
@@ -75,7 +77,7 @@ class MeshBuilder:
     """Collects primitives; ``chunks`` maps a material name to its triangles."""
 
     def __init__(self, materials: dict[str, Material], *, warp: Warp | None = None,
-                 color: ColorFn | None = None, cell: float = 0.75) -> None:
+                 color: ColorFn | None = None, cell: float = 0.75, components: Any = None) -> None:
         self.materials = materials
         self.chunks: dict[str, _Batch] = {}
         self.warp = warp
@@ -85,6 +87,8 @@ class MeshBuilder:
         self.uv_offset = (0.0, 0.0)
         #: Cloth, kept apart from the triangles because the engine simulates it as soft bodies of its own.
         self.cloths: list[Any] = []
+        #: Parts built once and placed many times (:class:`~opengl_towns.components.ComponentCache`), or None to build each in place.
+        self.components: Any = components
 
     def triangle_count(self) -> int:
         return sum(len(i) for chunk in self.chunks.values() for i in chunk.indices) // 3
@@ -212,6 +216,29 @@ class MeshBuilder:
             primitive.positions.astype('f8'), a.get('NORMAL', zeros).astype('f8'),
             a.get('TEXCOORD_0', np.zeros((count, 2), dtype='f4')).astype('f8'), tangents.astype('f8'),
             colors.astype('f8'), indices)
+
+    def place(self, component: Any, matrix: np.ndarray) -> None:
+        """Add a built component, its vertices carried by the 4x4 ``matrix`` (a turn and a move, with at most a uniform scale).
+
+        The builder's ``warp`` bends the placed vertices and its ``color`` tints them, as for anything built in place.
+        """
+        rotation = np.asarray(matrix, dtype='f8')[:3, :3]
+        scale = float(np.cbrt(abs(np.linalg.det(rotation))))
+        turn = rotation / scale
+        shift = np.asarray(matrix, dtype='f8')[:3, 3]
+        for name, part in component.arrays.items():
+            positions = part['positions'].astype('f8') @ rotation.T + shift
+            if self.warp is not None:
+                positions = self.warp(positions)
+            normals = part['normals'].astype('f8') @ turn.T
+            tangents = np.concatenate([part['tangents'][:, :3].astype('f8') @ turn.T, part['tangents'][:, 3:].astype('f8')], axis=1)
+            colors = part['colors'].astype('f8')
+            if self.color is not None:
+                colors = colors * np.concatenate([self.color(positions, self.materials[name]), np.ones((len(positions), 1))], axis=1)
+            self.chunks.setdefault(name, _Batch()).add(positions, normals, part['uvs'].astype('f8') + np.asarray(self.uv_offset),
+                                                       tangents, colors, part['indices'])
+        for sheet in component.cloths:
+            self.cloths.append(transform_sheet(sheet, np.asarray(matrix, dtype='f8')))
 
     def mesh(self, name: str = 'town') -> Mesh:
         """Everything built so far as an ``opengl_extrusions`` mesh: a primitive for each material.

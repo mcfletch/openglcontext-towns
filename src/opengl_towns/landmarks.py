@@ -33,8 +33,18 @@ def market_stall(frame: Frame, x: float, y: float, z: float, yaw: float, stream:
     """A timber market stall: posts, rails, a cloth roof, a plank counter on trestles and goods heaped on it.
 
     The stall's front faces +z in its own frame (turned by ``yaw``); ``left_post`` is false where the stall
-    beside it already stands a post on that line.
+    beside it already stands a post on that line. Stalls are built from a few patterns: one of four goods and awning
+    colours for each width, and ``stream`` says which.
     """
+    variant = stream.child('variant').integer(0, 3)
+    width = round(width, 1)
+    frame.part(('stall', width, round(depth, 1), left_post, variant),
+               lambda f: _market_stall(f, Stream(5, 'stall', width, round(depth, 1), left_post, variant), width, depth, left_post),
+               (x, y, z), yaw)
+
+
+def _market_stall(frame: Frame, stream: Stream, width: float, depth: float, left_post: bool) -> None:
+    x = y = z = yaw = 0.0
     c, s = math.cos(yaw), math.sin(yaw)
     u = np.array([c, 0.0, -s])
     n = np.array([s, 0.0, c])
@@ -141,7 +151,7 @@ def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, 
             end = size[0] / 2 - margin
             k = 0
             while a < end - 1.6:
-                w = stream.child('w', r, side, k).uniform(2.4, 3.5)
+                w = round(stream.child('w', r, side, k).uniform(2.4, 3.5) / 0.3) * 0.3
                 if a + w > end:
                     break
                 px = a + w / 2

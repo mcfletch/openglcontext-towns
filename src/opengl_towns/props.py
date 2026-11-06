@@ -15,7 +15,12 @@ __all__ = ['blob', 'barrel', 'crate', 'lantern', 'awning', 'flower_box', 'bracke
 
 
 def blob(frame: Frame, material: str, center: Sequence[float], radius: float, *, squash: float = 1.0) -> None:
-    """A rough sphere: an eight-sided, three-ring lump."""
+    """A rough sphere: an eight-sided, three-ring lump. Its radius is taken in steps of two centimetres so lumps share a build."""
+    radius = max(0.02, round(radius / 0.02) * 0.02)
+    frame.part(('blob', material, round(radius, 3), round(squash, 3)), lambda f: _blob(f, material, (0.0, 0.0, 0.0), radius, squash), center)
+
+
+def _blob(frame: Frame, material: str, center: Sequence[float], radius: float, squash: float) -> None:
     cx, cy, cz = center
     rings = [(-0.9, 0.45), (-0.35, 0.92), (0.35, 0.92), (0.9, 0.45)]
     sides = 7
@@ -35,6 +40,12 @@ def blob(frame: Frame, material: str, center: Sequence[float], radius: float, *,
 
 def barrel(frame: Frame, center: Sequence[float], radius: float = 0.32, height: float = 0.85, *,
            wood: str = 'oak_mid', iron: str = 'iron') -> None:
+    """A banded barrel standing on ``center``."""
+    frame.part(('barrel', round(radius, 3), round(height, 3), wood, iron),
+               lambda f: _barrel(f, (0.0, 0.0, 0.0), radius, height, wood, iron), center)
+
+
+def _barrel(frame: Frame, center: Sequence[float], radius: float, height: float, wood: str, iron: str) -> None:
     cx, cy, cz = center
     levels = [(0.0, 0.88), (0.3, 0.98), (0.5, 1.0), (0.7, 0.98), (1.0, 0.88)]
     for (y0, r0), (y1, r1) in zip(levels, levels[1:]):

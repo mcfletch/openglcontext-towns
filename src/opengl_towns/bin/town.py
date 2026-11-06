@@ -19,6 +19,7 @@ import numpy as np
 from opengl_extrusions import Mesh
 
 from opengl_towns.church import church_origin, church_proportions
+from opengl_towns.components import component_directory
 from opengl_towns.files import write_text
 from opengl_towns.geometry import point_in_polygon
 from opengl_towns.plan import Feature, TownPlan, World
@@ -178,7 +179,7 @@ def _view(town: Town, args: argparse.Namespace) -> int:
     from opengl_towns.tiles import TownGeometry
     from opengl_towns.viewer import view_town
     library = kit_library(args.textures or texture_directory())
-    geometry = TownGeometry(town, library)
+    geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
     tiles = TownTiles(geometry, library, cell=args.cell, near=args.near, mid=args.mid)
     def point(text: str | None, default: tuple[float, float, float]) -> tuple[float, float, float]:
         if text is None:
@@ -230,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     view.add_argument('--tour', type=float, default=0.0, help='walk toward the look point this many metres a frame')
     view.add_argument('--size', default=None, help='window size, e.g. 1280x720')
     view.add_argument('--textures', type=Path, default=None)
+    view.add_argument('--no-cache', action='store_true',
+                    help='build every part afresh instead of keeping built parts in $OPENGL_TOWNS_COMPONENTS or ~/.cache/opengl_towns/components')
     export = sub.choices['export']
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
@@ -241,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--interiors', type=int, default=0, metavar='N',
                         help='build the rooms of the N buildings nearest the street camera, with a camera inside the nearest')
     export.add_argument('--textures', type=Path, default=None)
+    export.add_argument('--no-cache', action='store_true',
+                    help='build every part afresh instead of keeping built parts in $OPENGL_TOWNS_COMPONENTS or ~/.cache/opengl_towns/components')
     args = parser.parse_args(argv)
     plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style, args.parishes)
     river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
@@ -267,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     from opengl_towns.kit import kit_library
     from opengl_towns.tiles import Levels, TownGeometry
     library = kit_library(args.textures or texture_directory())
-    geometry = TownGeometry(town, library)
+    geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
     r = args.region
     cx, cz = (tuple(float(v) for v in town.streets.gates[0]) if args.centre == 'gate'
               else tuple(float(v) for v in args.centre.split(',')))

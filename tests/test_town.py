@@ -135,3 +135,47 @@ def test_each_style_builds_its_own_kind_of_town(style: str) -> None:
         assert 'plaster' in facades and not any(r.startswith('thatch') for r in roofs)
     if style == 'english':
         assert 'timber' in facades
+
+
+def test_building_at_finds_what_a_scan_of_every_plot_finds(town: Town) -> None:
+    from opengl_towns.geometry import point_in_polygon
+    rng = np.random.default_rng(5)
+    for x, z in rng.uniform(-120.0, 120.0, size=(400, 2)):
+        scanned = next((b for b in town.buildings if b.plot is not None and point_in_polygon((x, z), b.plot.polygon)), None)
+        found = town.building_at(float(x), float(z))
+        assert (found.id if found else None) == (scanned.id if scanned else None)
+
+
+def test_ordinary_houses_share_designs_and_fit_their_plots() -> None:
+    from dataclasses import replace as replaced
+
+    from opengl_towns.components import fingerprint
+    from opengl_towns.town import Town as T
+    pooled = T(small_plan(designs=4), RollingTerrain(3, relief=5.0))
+    single = T(small_plan(designs=0), RollingTerrain(3, relief=5.0))
+    unique = {fingerprint(replaced(b.house, notes={}), round(b.wear, 3)) for b in pooled.buildings}
+    alone = {fingerprint(replaced(b.house, notes={}), round(b.wear, 3)) for b in single.buildings}
+    assert len(pooled.buildings) == len(single.buildings)
+    assert len(unique) < len(alone) * 0.5
+    original = {b.id: b for b in single.buildings}
+    for b in pooled.buildings:
+        assert b.house.width <= original[b.id].house.width + 1e-9 and b.house.depth <= original[b.id].house.depth + 1e-9
+
+
+def test_neighbouring_houses_of_one_kind_take_different_designs() -> None:
+    from dataclasses import replace as replaced
+
+    from opengl_towns.components import fingerprint
+    from opengl_towns.town import Town as T
+    town = T(small_plan(designs=3), RollingTerrain(3, relief=5.0))
+    same = total = 0
+    last: dict[tuple[str, str], str] = {}
+    for b in town.buildings:
+        if b.plot is None or b.kind not in ('house', 'tenement', 'shop', 'hovel'):
+            continue
+        name = fingerprint(replaced(b.house, notes={}), round(b.wear, 3))
+        run = (b.plot.block, b.plot.kind)
+        total += 1
+        same += last.get(run) == name
+        last[run] = name
+    assert total > 20 and same <= total * 0.1

@@ -18,8 +18,14 @@ EYE = np.eye(3)
 
 def lamp_post(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream, *, height: float = 3.3) -> None:
     """An iron-banded timber post with a curled bracket and a glowing lantern, its arm reaching toward ``yaw``."""
-    out = np.array([math.sin(yaw), 0.0, math.cos(yaw)])
-    base = np.array([x, y, z])
+    del stream
+    height = round(height, 2)
+    frame.part(('lamp_post', height), lambda f: _lamp_post(f, height), (x, y, z), yaw)
+
+
+def _lamp_post(frame: Frame, height: float) -> None:
+    out = np.array([0.0, 0.0, 1.0])
+    base = np.zeros(3)
     beam(frame, 'oak_dark', base, base + UP * height, 0.15, 0.15, np.array([1.0, 0.0, 0.0]))
     frame.box('stone_dark', base - np.array([0.16, 0.0, 0.16]), EYE, (0.32, 0.3, 0.32))
     for h in (0.9, height - 0.5):
@@ -33,14 +39,19 @@ def lamp_post(frame: Frame, x: float, y: float, z: float, yaw: float, stream: St
         for dz in (-0.11, 0.11):
             beam(frame, 'iron', lantern + np.array([dx, 0.0, dz]), lantern + np.array([dx, 0.34, dz]), 0.025, 0.025, UP)
     prism(frame, 'iron', tuple(lantern + UP * 0.34), 0.17, 0.16, sides=4, radius_top=0.02)
-    del stream
 
 
 def planter(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream, *, length: float = 1.0) -> None:
-    """A timber box of soil, greenery and flowers."""
-    c, s = math.cos(yaw), math.sin(yaw)
-    u = np.array([c, 0.0, -s])
-    n = np.array([s, 0.0, c])
+    """A timber box of soil, greenery and flowers. Eight plantings are built, and a planter is one of them."""
+    variant = stream.integer(0, 7)
+    length = round(length, 1)
+    frame.part(('planter', length, variant), lambda f: _planter(f, length, Stream(11, 'planter', length, variant)), (x, y, z), yaw)
+
+
+def _planter(frame: Frame, length: float, stream: Stream) -> None:
+    u = np.array([1.0, 0.0, 0.0])
+    n = np.array([0.0, 0.0, 1.0])
+    x = y = z = 0.0
     axes = np.stack([u, UP, n])
     base = np.array([x, y, z]) - u * length / 2 - n * 0.2
     frame.box('oak_mid', base, axes, (length, 0.42, 0.4), long_axis=0)

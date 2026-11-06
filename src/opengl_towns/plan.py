@@ -38,6 +38,9 @@ class World:
     density: float = 1.0
     #: The hour the town is drawn at: ``day``, ``dusk`` or ``night``. Dusk and night light some windows.
     mood: str = 'day'
+    #: How many designs each kind and size of ordinary house is drawn from, so that most of a town's houses are repeats built
+    #: once (see ``biography.pool_designs``). 0 gives every house a design of its own.
+    designs: int = 6
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,13 @@ from functools import cached_property
 
 import numpy as np
 
-from opengl_towns.biography import BuildingSpec, _apply_override, derive_building, vary_neighbours
+from opengl_towns.biography import (
+    BuildingSpec,
+    _apply_override,
+    derive_building,
+    pool_designs,
+    vary_neighbours,
+)
 from opengl_towns.blocks import Block, blocks_from_faces, subdivide
 from opengl_towns.fields import Fields
 from opengl_towns.graph import RoadGraph, build_graph
@@ -143,17 +149,36 @@ class Town:
             building = derive_building(plot, self.plan, self.seed, with_override=False)
             if building is not None:
                 base.append(building)
-        varied = vary_neighbours(base, self.seed, self.plan.world.style)
+        varied = pool_designs(vary_neighbours(base, self.seed, self.plan.world.style), self.seed, self.plan.world.designs)
         standing = {p.id for p in self.plots}
         return [_apply_override(b, self.plan.override_for(b.id)) for b in varied if b.id in standing]
 
     def building(self, building_id: str) -> BuildingSpec | None:
         return next((b for b in self.buildings if b.id == building_id), None)
 
+    #: The side of a cell of the index ``building_at`` looks in, metres.
+    _INDEX_CELL = 16.0
+
+    @cached_property
+    def _building_index(self) -> dict[tuple[int, int], list[tuple[BuildingSpec, np.ndarray, tuple[float, float, float, float]]]]:
+        """Each grid cell to the buildings whose plot may reach it, in building order, with the plot's outline and bounds."""
+        from opengl_towns.geometry import polygon_bounds
+        cell = self._INDEX_CELL
+        index: dict[tuple[int, int], list[tuple[BuildingSpec, np.ndarray, tuple[float, float, float, float]]]] = {}
+        for b in self.buildings:
+            if b.plot is None:
+                continue
+            box = polygon_bounds(b.plot.polygon)
+            for ix in range(math.floor(box[0] / cell), math.floor(box[2] / cell) + 1):
+                for iz in range(math.floor(box[1] / cell), math.floor(box[3] / cell) + 1):
+                    index.setdefault((ix, iz), []).append((b, b.plot.polygon, box))
+        return index
+
     def building_at(self, x: float, z: float) -> BuildingSpec | None:
         """The building whose plot holds the point."""
         from opengl_towns.geometry import point_in_polygon
-        for b in self.buildings:
-            if b.plot is not None and point_in_polygon((x, z), b.plot.polygon):
+        cell = self._INDEX_CELL
+        for b, polygon, box in self._building_index.get((math.floor(x / cell), math.floor(z / cell)), ()):
+            if box[0] <= x <= box[2] and box[1] <= z <= box[3] and point_in_polygon((x, z), polygon):
                 return b
         return None

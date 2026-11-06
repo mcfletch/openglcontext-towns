@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-__all__ = ['ClothSheet', 'awning_sheet', 'hanging_sheet']
+__all__ = ['ClothSheet', 'awning_sheet', 'hanging_sheet', 'transform_sheet']
 
 
 @dataclass
@@ -39,6 +39,15 @@ class ClothSheet:
             np.add.at(normals, tri[:, k], face)
         length = np.linalg.norm(normals, axis=1, keepdims=True)
         return np.where(length > 1e-12, normals / np.maximum(length, 1e-12), np.array([0.0, 1.0, 0.0]))
+
+
+def transform_sheet(sheet: ClothSheet, matrix: np.ndarray) -> ClothSheet:
+    """``sheet`` carried by the 4x4 ``matrix``: its vertices turned, scaled and moved, its wind turned with it."""
+    rotation = matrix[:3, :3]
+    turn = rotation / float(np.cbrt(abs(np.linalg.det(rotation))))
+    wind = tuple(float(v) for v in turn @ np.asarray(sheet.wind, dtype='f8'))
+    return ClothSheet(sheet.material, (sheet.positions.astype('f8') @ rotation.T + matrix[:3, 3]).astype('f4'), sheet.uvs, sheet.indices,
+                      list(sheet.pinned), sheet.mass, (wind[0], wind[1], wind[2]), dict(sheet.extras))
 
 
 def _grid(columns: int, rows: int) -> np.ndarray:

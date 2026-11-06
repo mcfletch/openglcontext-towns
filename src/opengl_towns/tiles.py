@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import cast
 
 import numpy as np
@@ -18,6 +19,7 @@ from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.church import build_church, church_origin, church_proportions
 from opengl_towns.cloth import ClothSheet
+from opengl_towns.components import ComponentCache, fingerprint
 from opengl_towns.dressing import blotch, ground_color, meadow_color, puddle
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
@@ -27,7 +29,7 @@ from opengl_towns.house import build_house, build_massing
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import Material, MaterialLibrary
-from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.meshbuilder import MeshBuilder, rotation_y
 from opengl_towns.noise import fractal_noise
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, crate
@@ -69,11 +71,15 @@ class Levels:
     mid: float = 190.0
 
 
+#: The cell a building's quads are cut to at each detail, so a placed building bends as one built in place does.
+CELLS = (1.0, 4.0, 40.0)
+
+
 class TownGeometry:
     """Builds the geometry of a town, by region."""
 
     def __init__(self, town: Town, library: MaterialLibrary, plants: PlantCatalogue | None = None,
-                 trees: TreeCatalogue | None = None) -> None:
+                 trees: TreeCatalogue | None = None, component_directory: Path | None = None) -> None:
         self.town = town
         self.library = library
         #: The engine's baked shrubs and flowers; their materials join the library before it is copied below.
@@ -87,6 +93,9 @@ class TownGeometry:
         self.terrain = town.terrain
         self.seed = town.seed
         self._materials = {name: library[name] for name in library._materials}
+        #: Parts built once and placed wherever they stand: buildings, stalls, barrels, leaf clumps, lamp posts, planters. With a
+        #: ``component_directory`` they are kept on disk, so a second run reads them instead of building them.
+        self.components = ComponentCache(self._materials, component_directory)
         # make the stages once, before any worker thread asks
         _ = town.buildings, town.streets, town.blocks
 
@@ -94,7 +103,7 @@ class TownGeometry:
         return self.terrain.height(np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8'))
 
     def _builder(self, cell: float) -> MeshBuilder:
-        return MeshBuilder(self._materials, cell=cell)
+        return MeshBuilder(self._materials, cell=cell, components=self.components)
 
     # -- one building ---------------------------------------------------------
 
@@ -122,23 +131,38 @@ class TownGeometry:
             mesh.add_primitive(primitive.extras['material'], primitive, matrix)
 
     def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
-        """Build one building into ``mesh`` at ``detail``."""
+        """Build one building into ``mesh`` at ``detail``.
+
+        The building is made in its own frame, once for each distinct description (its house, its age, its style, the detail), and
+        placed where it stands; the footpath and the yard, which follow the ground, are made in place.
+        """
         h = spec.house
         o = np.array(spec.origin)
         base, drop = self.floor_level(spec)
-        from dataclasses import replace
-        house = replace(h, foundation=drop)
-        stream = Stream(self.seed, 'build', spec.id)
+        house = replace(h, foundation=math.ceil(drop / 0.25) * 0.25)
+        irregularity = IRREGULARITY.get(self.town.plan.world.style, 1.4)
+        wear = round(spec.wear, 3)
+        identity = fingerprint(house, wear, irregularity)
         size = (house.width, house.depth)
-        weathering = (Weathering(stream.child('age'), age=spec.wear, height=sum(house.storeys), size=size,
-                                 irregularity=IRREGULARITY.get(self.town.plan.world.style, 1.4)) if detail < 2 else None)
-        frame = Frame(mesh, (float(o[0]), base, float(o[1])), spec.yaw, weathering, detail=detail)
-        mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
-        if detail >= 2:
-            build_massing(frame, house, stream)
-        elif weathering is not None:
-            with frame.active():
-                build_house(frame, house, stream)
+
+        def make(frame: Frame) -> None:
+            stream = Stream(self.seed, 'build', identity)
+            weathering = (Weathering(stream.child('age'), age=wear, height=sum(house.storeys), size=size, irregularity=irregularity)
+                          if detail < 2 else None)
+            local = Frame(frame.mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=detail)
+            frame.mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
+            if detail >= 2:
+                build_massing(local, house, stream)
+            elif weathering is not None:
+                with local.active():
+                    build_house(local, house, stream)
+            frame.mesh.uv_offset = (0.0, 0.0)
+
+        component = self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
+        matrix = np.eye(4)
+        matrix[:3, :3] = rotation_y(spec.yaw)
+        matrix[:3, 3] = (float(o[0]), base, float(o[1]))
+        mesh.place(component, matrix)
         if detail < 2:
             footpath(mesh, spec, self.height)
             dress_yard(mesh, spec, self.height, detail, self.seed, self.plants, self.trees, base)
@@ -201,8 +225,7 @@ class TownGeometry:
         if not flowers:
             return
         x0, z0, x1, z1 = bounds
-        ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in self.town.streets.lines if kind != 'edge']
-                              + [np.array(lane) for block in self.town.blocks for lane in block.lanes])
+        ways = self._ways
         for iz in range(math.floor(z0 / cell), math.ceil(z1 / cell)):
             for ix in range(math.floor(x0 / cell), math.ceil(x1 / cell)):
                 cx, cz = (ix + 0.5) * cell, (iz + 0.5) * cell
@@ -452,6 +475,8 @@ class TownGeometry:
         lines += [pts for _i, kind, pts in self.town.streets.lines if kind == 'lane']
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
         for n, line in enumerate(lines):
+            if line[:, 0].max() < x0 or line[:, 0].min() >= x1 or line[:, 1].max() < z0 or line[:, 1].min() >= z1:
+                continue
             dense = _resample(line, 5.5)
             if len(dense) < 3:
                 continue
