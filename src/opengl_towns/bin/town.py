@@ -119,12 +119,17 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
         house = building.house
         for label, wanted in (('civic', house.civic), ('arcade', house.arcade), ('smithy', house.trade == 'smithy'), ('bakery', house.trade == 'bakery'),
                               ('tavern', house.trade == 'tavern'), ('crosswing', house.cross_wing > 0.0), ('porch', house.porch)):
-            if not wanted or label in seen or float(np.linalg.norm(np.array(building.origin) - np.array(centre))) > region * 0.95:
+            if not wanted or label in seen or float(np.linalg.norm(np.array(building.origin) - np.array(centre))) > region * 1.3:
                 continue
             seen.add(label)
             c, sn = math.cos(building.yaw), math.sin(building.yaw)
             front = np.array(building.origin) + np.array([c, -sn]) * house.width / 2
-            eye = front + np.array([sn, c]) * 9.0
+            outward = np.array([sn, c])
+            eye = front + outward * 9.0
+            for reach in (9.0, 11.0, 13.0, 15.0, 18.0, 22.0):
+                eye = front + outward * reach
+                if town.building_at(float(eye[0]), float(eye[1])) is None:
+                    break
             views.append(View(label, (eye[0], h(eye[0], eye[1]) + 1.7, eye[1]), (front[0], h(front[0], front[1]) + 4.0, front[1])))
     for a, b, _width in town.streets.bridges[:1]:
         axis = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
