@@ -5,7 +5,8 @@ distance to the buildings with every prop on them, and a tile is drawn in place 
 want the finer one (``REPLACE`` refinement). Cells are grouped in a quadtree so a viewer culls whole districts at once. The
 ground beyond the town, and the river, are one more tile drawn throughout.
 
-Every tile names its pictures by relative path in ``textures/``, written once, so a tile holds geometry and not a copy of the kit.
+Every tile names its pictures by relative path in ``tiles/textures/``, written once, so a tile holds geometry and not a copy of the kit.
+The pictures lie below the tiles because the engine's loader reads a tile's pictures only from the tile's own folder and beneath it.
 Parts that repeat are built once (:mod:`opengl_towns.components`) before they are written into any tile.
 """
 from __future__ import annotations
@@ -66,8 +67,8 @@ class SharedTextures(MaterialCache):
                 partial = target.with_suffix(target.suffix + '.part')
                 shutil.copyfile(path, partial)
                 partial.replace(target)
-            with _working_in(self.directory.parent / 'tiles'):
-                self._urls[path] = ImageTexture(url=['../textures/' + path.name])
+            with _working_in(self.directory.parent):
+                self._urls[path] = ImageTexture(url=['textures/' + path.name])
         return self._urls[path]
 
 
@@ -122,7 +123,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     from OpenGLContext_editor.bake.tileset import REFINE_ADD, REFINE_REPLACE, BakedTile, write_tileset
     say = progress or (lambda text: None)
     directory.mkdir(parents=True, exist_ok=True)
-    textures = SharedTextures(library, directory / 'textures')
+    textures = SharedTextures(library, directory / 'tiles' / 'textures')
     reach = extent if extent is not None else tiles.extent
     c = tiles.cell
     chains: list[tuple[tuple[int, int], BakedTile]] = []

@@ -54,7 +54,7 @@ written out as a script, for reading and changing.
     oglc-view samples/tiles-fantasy/tileset.json
 
 `oglc-town bake DIR` writes the town as a 3D Tiles 1.1 dataset: `tileset.json`, a `tiles/` folder with one `.glb` per tile
-and a `textures/` folder the tiles name their pictures in by relative path, so a tile holds geometry only. The ground is cut
+and a `tiles/textures/` folder the tiles name their pictures in by relative path, so a tile holds geometry only. The ground is cut
 into `--cell` metre squares out to `--extent` metres from the origin. Each cell is three tiles over the same ground, walls and
 roofs for a distance, then walking detail, then everything including props, each drawn in place of the one before as the
 camera nears (`REPLACE` refinement, geometric errors 28, 8 and 0 m). Cells are grouped in a quadtree. The country beyond the town and

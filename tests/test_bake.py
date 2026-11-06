@@ -130,3 +130,13 @@ def test_the_walk_demo_script_describes_itself() -> None:
     script = Path(__file__).resolve().parent.parent / 'demos' / 'walk_town.py'
     done = subprocess.run([sys.executable, str(script), '--help'], capture_output=True, text=True, check=True)  # noqa: S603 the project's own script
     assert '--style' in done.stdout and '--fly' in done.stdout
+
+
+def test_the_engine_loads_a_tile_and_finds_every_picture(baked, caplog) -> None:
+    from OpenGLContext.viewer.source import load_gltf_source
+    out, _ = baked
+    tile = next(out.glob('tiles/*_full.glb'))
+    with caplog.at_level('WARNING'):
+        scene = load_gltf_source(str(tile))
+    assert scene.group is not None
+    assert 'failed to decode' not in caplog.text and 'leads out' not in caplog.text
