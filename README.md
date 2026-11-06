@@ -55,10 +55,14 @@ written out as a script, for reading and changing.
 
 `oglc-town bake DIR` writes the town as a 3D Tiles 1.1 dataset: `tileset.json`, a `tiles/` folder with one `.glb` per tile
 and a `tiles/textures/` folder the tiles name their pictures in by relative path, so a tile holds geometry only. The ground is cut
-into `--cell` metre squares out to `--extent` metres from the origin. Each cell is three tiles over the same ground, walls and
-roofs for a distance, then walking detail, then everything including props, each drawn in place of the one before as the
-camera nears (`REPLACE` refinement, geometric errors 28, 8 and 0 m). Cells are grouped in a quadtree. The country beyond the town and
-the river are one more tile. A full-detail cell is about 11 MB. The baker needs the `openglcontext-editor` package.
+into `--cell` metre squares out to `--extent` metres from the origin and the cells are grouped in a quadtree: a cell is a tile of its
+full detail, each 2 by 2 group of cells is a tile of the walking detail of all four, each 4 by 4 group a tile of walls and roofs,
+and each tile is drawn in place of the tiles under it until the camera is within `--mid` metres (groups of four) or `--near`
+metres (cells), at the viewer's screen-space error of 16 pixels. The distant tiles are out of the shadow maps. Materials that differ
+only in colour are written as one primitive with the colour in the vertex colours, because a viewer pays for each primitive it
+draws (`opengl_towns.consolidate`). The country beyond the town and the river are one more tile. Awnings are the draped sheets;
+`--simulate-cloth` tags them for the engine to step as soft bodies, which costs the physics service a frame's time for every awning in
+view. The baker needs the `openglcontext-editor` package.
 
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
@@ -73,6 +77,17 @@ unless a building stands at the edge. The ground mesh is sunk 0.22 m under a roa
 lies over a way is not built, and its plot is left as open ground. A dusk or night town has wet cobbles on every street.
 Along open ground beside a street there are low walls, hedges and fences in runs with gaps for gates; unbuilt plots grow brambles or
 hold a ruin or a few boulders, and trees stand in the verge.
+
+## Kinds of building
+
+A plot's frontage, wealth and nearness to the market choose what stands on it: hovels, tenements and houses, shops, merchants'
+houses, inns, and halls of stone with steps, a pediment and on some a clock cupola. A house may have a rear wing, a cross wing at
+the frontage with the main block set back beside it (an L in plan), a gable bay, a turret, a porch over the door, or an arcade of
+round arches on columns across the ground floor with the upper floors carried over a covered walk. Shops and some houses carry a
+trade: a bakery, butcher, chandler, potter, draper, smithy (a glowing forge behind an open front, an anvil and a quench barrel
+outside) or tavern (a bush sign, a table and benches, barrels), each with its own sign on an iron arm and goods on the footpath.
+`opengl_towns.compose` builds a building from its volumes and `biography.footprints` lists them, so clearance from roads, overlap
+tests and the walker's colliders follow the plan the walls make.
 
 ## Repeated parts
 

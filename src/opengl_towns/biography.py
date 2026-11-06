@@ -489,7 +489,7 @@ def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stre
         house = replace(house, chimney='side')
     if kind == 'civic':
         n = storeys_n
-        house = replace(house, facade='stone', ground='stone', stone_storeys=n, roof='roof_slate', roof_edge='roof_edge', roof_thick=0.11,
+        house = replace(house, facade='stone', ground='stone', stone_storeys=n, roof='roof_slate' if plan.world.style != 'italian' else house.roof, roof_edge='roof_edge', roof_thick=0.11,
                         ridge_axis='x', hip=True, roof_kind='gable', pitch=min(house.pitch, 38.0), shutters=None, ivy=0.02, pots=0.0,
                         window_boxes=0.0, flowers=False, open_windows=0.0, front_gable=0.34, front_gable_at=0.5, turret=0, oriel=None,
                         balcony=None, arch=None, door_x=0.5 - 0.5 / max(house.width, 4.0), chimney='ridge', dormers=0, civic=True,
