@@ -93,7 +93,9 @@ water) is cut back to the last place it meets another way, and a way that meets 
 Buildings are fitted to the lots the blocks give them. A lot too narrow to build on joins its neighbour, a plot that runs into
 those either side at a corner is narrowed from that end, and a building that would stand over a road or another building loses its
 wings, then stands back from the frontage, then is made narrower on either side, and is left out only when the narrowest version
-would still overlap. A plot with no building is a garden, an orchard or a work yard, fenced on its sides and back and along the
+would still overlap. A block with less than a fifth of its ground built on and at least 260 square metres is a public square (`Town.squares`): paved to a kerb,
+with a well, a fountain or a tree in the middle, benches, a lamp and, where there is room, a few market stalls (`yards.block_square`).
+A plot with no building is a garden, an orchard or a work yard, fenced on its sides and back and along the
 street with a gate; a few are left as ruins or scrub. Behind a house the yard is fenced, with a paved or earth strip where it is
 shallow.
 

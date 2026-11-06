@@ -24,7 +24,7 @@ from opengl_towns.compose import build_building
 from opengl_towns.dressing import ground_color, meadow_color
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.geometry import point_in_polygon, points_in_polygon
+from opengl_towns.geometry import centroid, point_in_polygon, points_in_polygon
 from opengl_towns.groundtex import BLOCK, GroundPainter
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
@@ -40,6 +40,7 @@ from opengl_towns.trees import TreeCatalogue
 from opengl_towns.waterworks import barge, boat, bridge, wharf
 from opengl_towns.yards import (
     FOOTPATH_RISE,
+    block_square,
     dress_lot,
     dress_yard,
     footpath,
@@ -911,9 +912,14 @@ class TownGeometry:
         x0, z0, x1, z1 = bounds
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
         built = {b.id for b in self.town.buildings}
+        squares = {block.id for block in self.town.squares}
+        for block in self.town.squares:
+            m = centroid(block.polygon)
+            if x0 <= m[0] < x1 and z0 <= m[1] < z1 and _distance(focus, m[0], m[1]) <= levels.mid:
+                block_square(mesh, block.polygon, self.height, self.seed, 0 if _distance(focus, m[0], m[1]) < levels.near else 1, trees=self.trees)
         for plot in self.town.plots:
             c = plot.centre
-            if plot.id in built or not (x0 <= c[0] < x1 and z0 <= c[1] < z1) or _distance(focus, c[0], c[1]) > levels.mid:
+            if plot.id in built or plot.block in squares or not (x0 <= c[0] < x1 and z0 <= c[1] < z1) or _distance(focus, c[0], c[1]) > levels.mid:
                 continue
             if self._on_road(c[0], c[1]):
                 continue

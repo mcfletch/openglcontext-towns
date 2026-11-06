@@ -126,6 +126,29 @@ class Town:
             keep.append(plot)
         return keep
 
+    #: A block is a square when it is at least this large, metres squared, and less than ``SQUARE_BUILT`` of it has a building.
+    SQUARE_AREA = 260.0
+    SQUARE_BUILT = 0.2
+
+    @cached_property
+    def squares(self) -> list[Block]:
+        """The blocks that ground and its neighbours left with little or nothing built: public squares and small markets."""
+        built: dict[str, float] = {}
+        for b in self.buildings:
+            if b.plot is not None:
+                built[b.plot.block] = built.get(b.plot.block, 0.0) + b.house.width * b.house.depth
+        reserved = self.reserved_polygons()
+        from opengl_towns.geometry import centroid, point_in_polygon
+        found = []
+        for block in self.blocks:
+            if block.area < self.SQUARE_AREA or built.get(block.id, 0.0) > self.SQUARE_BUILT * block.area:
+                continue
+            middle = centroid(block.polygon)
+            if any(point_in_polygon(middle, r) for r in reserved) or bool(self.terrain.water(np.array([middle[0]]), np.array([middle[1]]))[0]):
+                continue
+            found.append(block)
+        return found
+
     def reserved_polygons(self) -> list[np.ndarray]:
         """Ground held empty or for a landmark: the plan's reservations, and each feature's footprint."""
         from opengl_towns.geometry import ensure_ccw

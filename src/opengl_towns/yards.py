@@ -470,6 +470,48 @@ class _null:
         return None
 
 
+def block_square(mesh: MeshBuilder, polygon: np.ndarray, height: Ground, seed: int, detail: int, *,
+                 trees: TreeCatalogue | None = None) -> None:
+    """A block left open: its ground paved with a kerb round it, a well, fountain or tree in the middle, benches and a lamp, and where
+    there is room a few market stalls along one side.
+    """
+    from opengl_towns.geometry import centroid, inset_polygon
+    from opengl_towns.landmarks import market_stall
+    s = Stream(seed, 'square', int(round(float(centroid(polygon)[0]) * 2)), int(round(float(centroid(polygon)[1]) * 2)))
+    inner = inset_polygon(polygon, 0.35)
+    outline = polygon if inner is None else inner
+    middle = centroid(outline)
+    heights = [float(height(p[0], p[1])) for p in outline]
+    y = max(heights) + 0.06
+    saved = mesh.warp, mesh.color
+    mesh.warp = None
+    mesh.color = None
+    try:
+        mesh.polygon('flagstone', [np.array([p[0], y, p[1]]) for p in outline[::-1]], u_axis=np.array([1.0, 0, 0]), v_up=np.array([0, 0, -1.0]))
+        for a, b in zip(outline, np.roll(outline, -1, axis=0)):
+            mesh.quad('stone_dark', np.array([b[0], y, b[1]]), np.array([a[0], y, a[1]]), np.array([a[0], y - 0.4, a[1]]),
+                      np.array([b[0], y - 0.4, b[1]]), cell=10.0)
+    finally:
+        mesh.warp, mesh.color = saved
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
+    pick = s.child('centre').choice(('well', 'fountain', 'tree'), (3.0, 3.0, 2.0))
+    if pick == 'tree':
+        plant_tree(mesh, trees, lambda x, z: y, detail, middle, 7.0 + 2.0 * s.uniform(), s.child('tree'))
+    elif pick == 'fountain':
+        fountain(frame, float(middle[0]), y, float(middle[1]), s.child('fountain'), radius=1.8)
+    else:
+        well(Frame(mesh, (float(middle[0]), y, float(middle[1])), 0.0, None, detail=detail), 0.0, 0.0, s.child('well'))
+    lo, hi = outline.min(axis=0), outline.max(axis=0)
+    if min(hi - lo) > 11.0 and detail == 0:
+        for k in range(s.child('stalls').integer(2, 4)):
+            at = np.array([lo[0] + 2.5 + 3.4 * k, lo[1] + 1.6])
+            if point_in_polygon(at, outline) and point_in_polygon(at + np.array([3.0, 1.9]), outline):
+                market_stall(frame, float(at[0]), y, float(at[1]), 0.0, s.child('stall', k))
+    lamp = outline[0] + (middle - outline[0]) * 0.12
+    beam(frame, 'iron', np.array([lamp[0], y, lamp[1]]), np.array([lamp[0], y + 3.2, lamp[1]]), 0.1, 0.1, np.array([1.0, 0, 0]))
+    frame.box('lamp', np.array([lamp[0] - 0.14, y + 3.2, lamp[1] - 0.14]), EYE, (0.28, 0.4, 0.28))
+
+
 def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height: Ground, seed: int, detail: int, *, radius: float = 5.0,
                   trees: TreeCatalogue | None = None) -> None:
     """A little square: a paved disc with a kerb, benches round a tree, a fountain or a well, and a lamp post."""

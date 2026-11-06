@@ -119,3 +119,27 @@ def test_a_river_has_a_street_along_each_bank_and_no_street_ends_in_the_water() 
             assert not terrain.water(pts[:, 0], pts[:, 1]).any()
         for _i, _k, pts in town.streets.lines:
             assert not terrain.water(pts[[0, -1], 0], pts[[0, -1], 1]).any(), style
+
+
+def test_a_block_with_little_built_on_it_is_a_square() -> None:
+    town = town_of('fantasy', seed=4)
+    assert town.squares
+    built: dict[str, float] = {}
+    for b in town.buildings:
+        if b.plot is not None:
+            built[b.plot.block] = built.get(b.plot.block, 0.0) + b.house.width * b.house.depth
+    for block in town.squares:
+        assert block.area >= town.SQUARE_AREA and built.get(block.id, 0.0) <= town.SQUARE_BUILT * block.area
+    assert all(block.id not in {b.plot.block for b in town.buildings if b.plot is not None and b.house.width * b.house.depth > 0.2 * block.area}
+               for block in town.squares)
+
+
+def test_a_square_is_paved_to_a_kerb_with_something_in_the_middle(library) -> None:
+    from opengl_towns.yards import block_square
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    outline = np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 15.0], [0.0, 15.0]])
+    block_square(mesh, outline, lambda x, z: 0.0, 1, 0)
+    assert {'flagstone', 'stone_dark'} <= set(mesh.chunks)
+    paving = mesh.chunks['flagstone'].arrays()['positions']
+    assert paving[:, 0].min() >= 0.0 and paving[:, 0].max() <= 20.0 and np.allclose(paving[:, 1], paving[0, 1])
+    assert mesh.triangle_count() > 80                                          # the middle, benches and a lamp as well
