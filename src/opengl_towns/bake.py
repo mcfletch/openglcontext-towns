@@ -31,6 +31,9 @@ from opengl_towns.streaming import TownTiles
 #: A position in metres.
 Point = tuple[float, float, float]
 
+#: The resident tile memory a viewer is asked for, MiB (``asset.extras.memory``): the full-detail tiles around a walker are 10 to 25 MB each.
+RESIDENT_MEGABYTES = 1536
+
 __all__ = ['bake_town', 'Baked', 'band_errors']
 
 #: What a viewer's screen-space error is measured in: a tile is replaced by its children once ``error * VIEW_SCALE / distance`` exceeds
@@ -216,7 +219,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     whole = BoundingBox.joined([districts.bounds, apron.bounds])
     assert whole is not None
     root = BakedTile(whole, districts.geometric_error + 100.0, [], [apron, districts], refine=REFINE_ADD)
-    extras: dict[str, Any] = {'unit': 'metre'}
+    extras: dict[str, Any] = {'unit': 'metre', 'memory': RESIDENT_MEGABYTES}
     if camera is not None:
         extras['camera'] = {'eye': [float(v) for v in camera[0]], 'target': [float(v) for v in camera[1]]}
     path = write_tileset(root, str(directory))

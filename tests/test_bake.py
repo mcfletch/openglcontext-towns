@@ -188,3 +188,9 @@ def test_a_baked_town_has_a_root_document_for_each_hour(baked) -> None:
     dusk, night = (json.loads((out / ('tileset-%s.json' % h)).read_text())['asset']['extras']['environment'] for h in ('dusk', 'night'))
     assert dusk != night and 'fog' in night and 'fog' not in json.loads((out / 'tileset-day.json').read_text())['asset']['extras']['environment']
     assert day['asset']['extras']['environment'] == json.loads((out / 'tileset-day.json').read_text())['asset']['extras']['environment']
+
+
+def test_a_baked_tileset_asks_for_the_memory_its_tiles_need(baked) -> None:
+    from opengl_towns.bake import RESIDENT_MEGABYTES
+    _, result = baked
+    assert json.loads(result.tileset.read_text())['asset']['extras']['memory'] == RESIDENT_MEGABYTES >= 1024
