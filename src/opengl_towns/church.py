@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
+from dataclasses import replace
 
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.gothic import arch_rect, gothic_doorway, lancet_window
-from opengl_towns.parts import EYE, WallFrame, beam, gable_infill, gable_roof, prism, wall_panel
+from opengl_towns.gothic import arch_rect, facing, gothic_doorway, lancet_window
+from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_infill, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
 
 __all__ = ['build_church']
@@ -15,6 +17,18 @@ __all__ = ['build_church']
 STONE = 'stone_blocks'
 RUBBLE = 'stone_warm'
 UP = np.array([0.0, 1.0, 0.0])
+#: What the inside of a wall is faced with, and how thick the walls are, metres.
+INNER = 'plaster_white'
+THICKNESS = 0.5
+
+
+def _wall(frame: Frame, material: str, wall: WallFrame, width: float, height: float, openings: Sequence[Opening] = (),
+          reveal: float = 0.12) -> None:
+    """A wall faced on both sides: ``wall_panel`` outside, and the same openings in a plastered face inside."""
+    wall_panel(frame, material, wall, width, height, openings, reveal=reveal)
+    back = WallFrame(wall.at(width, 0.0, -THICKNESS), -wall.right, wall.up)
+    wall_panel(frame, INNER, back, width, height, [replace(o, s0=width - o.s1, s1=width - o.s0) for o in openings],
+               reveal=reveal)
 
 
 def _axes(wall: WallFrame) -> np.ndarray:
@@ -149,7 +163,7 @@ def _tower(frame: Frame, stream: Stream, t: float, h: float, roof: str) -> None:
             ops0 = [door, win]
         else:
             ops0 = [arch_rect(mid - 0.3, mid + 0.3, 3.0, 4.2, 1.5)]
-        wall_panel(frame, STONE, wall, t, levels[0][1], ops0, reveal=0.4)
+        _wall(frame, STONE, wall, t, levels[0][1], ops0, reveal=0.4)
         if tag == 'F':
             gothic_doorway(frame, wall, mid, 2.0, 2.55, stone=STONE, sharp=1.15, reveal=0.55)
             lancet_window(frame, wall, mid, 1.9, 4.6, 6.3, sharp=1.45, reveal=0.4, mouldings=2)
@@ -164,18 +178,18 @@ def _tower(frame: Frame, stream: Stream, t: float, h: float, roof: str) -> None:
         y1a, y1b = levels[1]
         wall1 = WallFrame(wall.at(0, y1a, 0), wall.right, wall.up)
         if tag in ('F', 'R'):
-            wall_panel(frame, STONE, wall1, t, y1b - y1a, [], reveal=0.3)
+            _wall(frame, STONE, wall1, t, y1b - y1a, [], reveal=0.3)
             _clock(frame, wall1, mid, (y1b - y1a) * 0.5, 1.15)
         else:
             op = arch_rect(mid - 0.22, mid + 0.22, 1.4, 2.4, 1.6)
-            wall_panel(frame, STONE, wall1, t, y1b - y1a, [op], reveal=0.3)
+            _wall(frame, STONE, wall1, t, y1b - y1a, [op], reveal=0.3)
             lancet_window(frame, wall1, mid, 0.44, 1.4, 2.4, sharp=1.6, reveal=0.3, mouldings=1)
         # level 2: the belfry, two louvred lights on every face
         y2a, y2b = levels[2]
         wall2 = WallFrame(wall.at(0, y2a, 0), wall.right, wall.up)
         lights = [mid - 0.85, mid + 0.85]
         ops2 = [arch_rect(c - 0.5, c + 0.5, 1.0, 3.2, 1.45) for c in lights]
-        wall_panel(frame, STONE, wall2, t, y2b - y2a, ops2, reveal=0.45)
+        _wall(frame, STONE, wall2, t, y2b - y2a, ops2, reveal=0.45)
         for c in lights:
             lancet_window(frame, wall2, c, 1.0, 1.0, 3.2, sharp=1.45, reveal=0.45, louvres=True, mouldings=2)
         # corbel table under the parapet, and a gargoyle at the middle of the face
@@ -210,15 +224,37 @@ def _tower(frame: Frame, stream: Stream, t: float, h: float, roof: str) -> None:
 
 def _lean_roof(frame: Frame, x0: float, x1: float, z0: float, z1: float, y_wall: float, y_eave: float, outward: int,
                roof: str) -> None:
-    """A single-slope aisle roof: ``y_wall`` at the nave wall (side ``-outward``) falling to ``y_eave`` outside."""
-    over = 0.4
+    """A single-slope aisle roof: ``y_wall`` at the nave wall (side ``-outward``) falling to ``y_eave`` outside.
+
+    The roof is a slab with a soffit, a fascia along the eave and a board across each end, so it is seen from below as well.
+    """
+    over, drop = 0.4, 0.14
     xa, xb = x0, x1
     xe = xb + outward * over
     ye = y_eave - over * (y_wall - y_eave) / abs(x1 - x0)
-    if outward > 0:
-        frame.quad(roof, (xe, ye, z1 + over), (xe, ye, z0 - over), (xa, y_wall, z0 - over), (xa, y_wall, z1 + over), cell=0.5)
-    else:
-        frame.quad(roof, (xe, ye, z0 - over), (xe, ye, z1 + over), (xa, y_wall, z1 + over), (xa, y_wall, z0 - over), cell=0.5)
+    za, zb = z0 - over, z1 + over
+    above = np.array([(xa + xe) / 2, y_wall + 5.0, (za + zb) / 2])
+    below = np.array([(xa + xe) / 2, ye - 5.0, (za + zb) / 2])
+    facing(frame, roof, [np.array([xe, ye, zb]), np.array([xe, ye, za]), np.array([xa, y_wall, za]), np.array([xa, y_wall, zb])], above, cell=0.5)
+    facing(frame, 'oak_dark', [np.array([xe, ye - drop, zb]), np.array([xe, ye - drop, za]), np.array([xa, y_wall - drop, za]),
+                               np.array([xa, y_wall - drop, zb])], below, cell=1.0)
+    facing(frame, 'oak_dark', [np.array([xe, ye - drop, za]), np.array([xe, ye - drop, zb]), np.array([xe, ye, zb]), np.array([xe, ye, za])],
+           np.array([xe + outward * 5.0, ye, (za + zb) / 2]), cell=1.0)
+    for z, sign in ((za, -1.0), (zb, 1.0)):
+        facing(frame, 'oak_dark', [np.array([xe, ye - drop, z]), np.array([xa, y_wall - drop, z]), np.array([xa, y_wall, z]), np.array([xe, ye, z])],
+               np.array([(xa + xe) / 2, ye, z + sign * 5.0]), cell=1.0)
+
+
+def _paving(frame: Frame, half_width: float, z_east: float, z_west: float, margin: float = 2.4) -> None:
+    """A flagstone floor under a church and a paved walk ``margin`` metres wide round it, on a low plinth.
+
+    ``half_width`` is half the width across the aisles, and ``z_east`` and ``z_west`` the ends of the building along z.
+    """
+    x0, x1 = -half_width - margin, half_width + margin
+    z0, z1 = z_east - margin, z_west + margin
+    top = 0.1
+    frame.box('flagstone', np.array([x0, -1.2, z0]), np.eye(3), (x1 - x0, 1.2 + top, z1 - z0), cell=2.0, faces='xXyYzZ')
+    frame.box('stone_dark', np.array([x0 - 0.1, -1.2, z0 - 0.1]), np.eye(3), (x1 - x0 + 0.2, 1.2 + top - 0.02, z1 - z0 + 0.2), cell=2.0, faces='xXzZ')
 
 
 def church_proportions(size: tuple[float, float]) -> tuple[float, float]:
@@ -257,7 +293,7 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
         pitch = length / bays
         centres = [pitch * (k + 0.5) for k in range(bays)]
         ops = [arch_rect(c - 0.5, c + 0.5, 5.9, 6.7, 1.5) for c in centres]
-        wall_panel(frame, RUBBLE, wall, length, nave_h, ops, reveal=0.4)
+        _wall(frame, RUBBLE, wall, length, nave_h, ops, reveal=0.4)
         for c in centres:
             lancet_window(frame, wall, c, 1.0, 5.9, 6.7, sharp=1.5, reveal=0.4, mouldings=1)
         for k in range(bays + 1):
@@ -270,7 +306,7 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
         pitch = nave_l / bays
         centres = [pitch * (k + 0.5) for k in range(bays)]
         ops = [arch_rect(c - 0.65, c + 0.65, 1.0, 2.9, 1.3) for c in centres]
-        wall_panel(frame, RUBBLE, outer, nave_l, aisle_h, ops, reveal=0.45)
+        _wall(frame, RUBBLE, outer, nave_l, aisle_h, ops, reveal=0.45)
         for c in centres:
             lancet_window(frame, outer, c, 1.3, 1.0, 2.9, sharp=1.3, reveal=0.45, mouldings=2)
         for k in range(bays + 1):
@@ -281,7 +317,7 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
             fw = WallFrame((half, 0, z_w), (1, 0, 0))
         else:
             fw = WallFrame((-half - aisle_w, 0, z_w), (1, 0, 0))
-        wall_panel(frame, RUBBLE, fw, aisle_w, aisle_h, [arch_rect(aisle_w / 2 - 0.45, aisle_w / 2 + 0.45, 1.2, 2.8, 1.35)],
+        _wall(frame, RUBBLE, fw, aisle_w, aisle_h, [arch_rect(aisle_w / 2 - 0.45, aisle_w / 2 + 0.45, 1.2, 2.8, 1.35)],
                    reveal=0.4)
         lancet_window(frame, fw, aisle_w / 2, 0.9, 1.2, 2.8, sharp=1.35, reveal=0.4, mouldings=1)
     # --- the porch on the south aisle
@@ -290,10 +326,10 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
     pw, pd, ph = 3.2, 2.8, 3.6
     pf = WallFrame((px + pd, 0, porch_z + pw / 2), (0, 0, -1))
     ops = [arch_rect(pw / 2 - 0.9, pw / 2 + 0.9, 0.0, 2.2, 1.2)]
-    wall_panel(frame, RUBBLE, pf, pw, ph, ops, reveal=0.4)
+    _wall(frame, RUBBLE, pf, pw, ph, ops, reveal=0.4)
     gothic_doorway(frame, pf, pw / 2, 1.8, 2.2, sharp=1.2, reveal=0.5)
     for o_pt, right in (((px, 0, porch_z + pw / 2), (1, 0, 0)), ((px + pd, 0, porch_z - pw / 2), (-1, 0, 0))):
-        wall_panel(frame, RUBBLE, WallFrame(o_pt, right), pd, ph, [], reveal=0.3)
+        _wall(frame, RUBBLE, WallFrame(o_pt, right), pd, ph, [], reveal=0.3)
     gable_roof(frame, tile=roof, edge='oak_dark', x0=px, x1=px + pd, z_back=porch_z - pw / 2, z_front=porch_z + pw / 2,
                y_eave=ph, ridge_axis='x', pitch=48, eave_over=0.3, gable_over=0.25, thick=0.1,
                ridge_cap='roof_slate_ridge', cell=0.5)
@@ -303,6 +339,11 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
     # --- nave and chancel roofs
     gable_roof(frame, tile=roof, edge='oak_dark', x0=-nave_w / 2, x1=nave_w / 2, z_back=z_e, z_front=z_w, y_eave=nave_h,
                ridge_axis='z', pitch=47, eave_over=0.45, gable_over=0.25, thick=0.14, ridge_cap='roof_slate_ridge', cell=0.7)
+    # --- the east wall of the nave, above and beside the chancel, and of each aisle
+    _wall(frame, RUBBLE, WallFrame((nave_w / 2, 0, z_e), (-1, 0, 0)), nave_w, nave_h, [], reveal=0.3)
+    for side in (-1, 1):
+        start = nave_w / 2 + aisle_w if side > 0 else -nave_w / 2
+        _wall(frame, RUBBLE, WallFrame((start, 0, z_e), (-1, 0, 0)), aisle_w, aisle_h, [], reveal=0.3)
     # --- chancel
     cw = WallFrame((ch_w / 2, 0, z_e), (0, 0, -1))
     ccw = WallFrame((-ch_w / 2, 0, z_ce), (0, 0, 1))
@@ -311,14 +352,14 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
     for wall in (cw, ccw):
         centres = [pitch * (k + 0.5) for k in range(bays)]
         ops = [arch_rect(c - 0.55, c + 0.55, 1.4, 3.3, 1.35) for c in centres]
-        wall_panel(frame, RUBBLE, wall, ch_l, ch_h, ops, reveal=0.4)
+        _wall(frame, RUBBLE, wall, ch_l, ch_h, ops, reveal=0.4)
         for c in centres:
             lancet_window(frame, wall, c, 1.1, 1.4, 3.3, sharp=1.35, reveal=0.4, mouldings=1)
         for k in range(bays + 1):
             _buttress(frame, wall, min(max(pitch * k, 0.3), ch_l - 0.3), ch_h - 0.6, stages=2)
     east = WallFrame((ch_w / 2, 0, z_ce), (-1, 0, 0))
     east_ops = [arch_rect(ch_w / 2 - 1.0, ch_w / 2 + 1.0, 1.6, 3.8, 1.5)]
-    wall_panel(frame, RUBBLE, east, ch_w, ch_h, east_ops, reveal=0.5)
+    _wall(frame, RUBBLE, east, ch_w, ch_h, east_ops, reveal=0.5)
     lancet_window(frame, east, ch_w / 2, 2.0, 1.6, 3.8, sharp=1.5, reveal=0.5, mouldings=3)
     gable_roof(frame, tile=roof, edge='oak_dark', x0=-ch_w / 2, x1=ch_w / 2, z_back=z_ce, z_front=z_e, y_eave=ch_h,
                ridge_axis='z', pitch=47, eave_over=0.4, gable_over=0.25, thick=0.12, ridge_cap='roof_slate_ridge', cell=0.6)
@@ -327,6 +368,7 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
                  ridge_axis='z', pitch=47, front=False, stream=stream.child('ce'), framed=False)
     gable_infill(frame, plaster=RUBBLE, timber='oak_dark', x0=-nave_w / 2, x1=nave_w / 2, z_back=z_e, z_front=z_w,
                  y_eave=nave_h, ridge_axis='z', pitch=47, front=False, stream=stream.child('ne'), framed=False)
+    _paving(frame, half + aisle_w, z_ce, half)
     weathering = frame.weathering
     if weathering is not None:
         weathering.set_roof(0.0, nave_h, nave_h + 4.5, (z_e, z_w), 2)
