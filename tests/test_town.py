@@ -203,3 +203,14 @@ def test_a_building_that_meets_an_earlier_one_loses_its_wing_then_depth_then_its
     assert [b.id for b in out] == ['a', 'b']
     assert out[1].house.wing == 0.0 or out[1].house.depth <= 8.0
     assert len(footprints(base)) == 1
+
+
+def test_no_roof_rises_higher_than_a_storey_and_a_half(town: Town) -> None:
+    import math as m
+
+    from opengl_towns.biography import MAX_ROOF_RISE, MIN_PITCH
+    for b in town.buildings:
+        h = b.house
+        span = h.depth if h.ridge_axis == 'x' else h.width
+        rise = span / 2 * m.tan(m.radians(h.pitch))
+        assert rise <= MAX_ROOF_RISE + 0.05 or h.pitch <= MIN_PITCH + 0.01, (b.id, round(rise, 2))

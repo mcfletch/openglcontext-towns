@@ -72,18 +72,22 @@ class TownTiles:
         ix, iz, _ = key
         return SphereBV(((ix + 0.5) * self.cell, 0.0, (iz + 0.5) * self.cell), self.cell * 0.72 + 30.0)
 
-    def generate(self, key: Any) -> tuple[Any, int]:
-        """The tile's nodes, built on a worker thread."""
+    def build(self, key: Any) -> tuple[Any, list[Any]]:
+        """The tile's mesh and its cloth sheets: the tile ``(ix, iz, band)``, or the apron's."""
         cloths: list[Any] = []
         if key == self.APRON:
-            mesh = self._apron()
-        else:
-            ix, iz, band = key
-            c = self.cell
-            bounds = (ix * c, iz * c, (ix + 1) * c, (iz + 1) * c)
-            centre = ((ix + 0.5) * c, (iz + 0.5) * c)
-            levels = (Levels(1.0e9, 1.0e9), Levels(-1.0, 1.0e9), Levels(-1.0, -1.0))[band]
-            mesh = self.geometry.region(bounds, centre, levels, ground=True, props=band == FULL, apron=False, cloths=cloths)
+            return self._apron(), cloths
+        ix, iz, band = key
+        c = self.cell
+        bounds = (ix * c, iz * c, (ix + 1) * c, (iz + 1) * c)
+        centre = ((ix + 0.5) * c, (iz + 0.5) * c)
+        levels = (Levels(1.0e9, 1.0e9), Levels(-1.0, 1.0e9), Levels(-1.0, -1.0))[band]
+        mesh = self.geometry.region(bounds, centre, levels, ground=True, props=band == FULL, apron=False, cloths=cloths)
+        return mesh, cloths
+
+    def generate(self, key: Any) -> tuple[Any, int]:
+        """The tile's nodes, built on a worker thread."""
+        mesh, cloths = self.build(key)
         with self._lock:
             nodes = scene_shapes(mesh, self._cache)
             nodes.extend(cloth_shapes(cloths, self._cache))

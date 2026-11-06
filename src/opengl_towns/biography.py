@@ -188,6 +188,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     if fitted is None:
         return None
     house = replace(house, depth=fitted)
+    house = replace(house, pitch=_capped_pitch(house))
     if house.ridge_axis == 'x' and not house.hip and not thatched and kind != 'hovel':
         shape = s.child('rkind').uniform()
         if shape < 0.14:
@@ -209,6 +210,20 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
                             back_door=False)
     spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
+
+
+#: The tallest a roof rises above its walls, metres: a deep house gets a shallower pitch rather than a roof two storeys high.
+MAX_ROOF_RISE = 4.2
+MIN_PITCH = 28.0
+
+
+def _capped_pitch(house: HouseSpec) -> float:
+    """The house's pitch, lowered where the span it covers would lift the ridge above :data:`MAX_ROOF_RISE`."""
+    span = house.depth if house.ridge_axis == 'x' else house.width
+    rise = span / 2.0 * math.tan(math.radians(house.pitch))
+    if rise <= MAX_ROOF_RISE:
+        return house.pitch
+    return max(MIN_PITCH, math.degrees(math.atan(MAX_ROOF_RISE / (span / 2.0))))
 
 
 def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float) -> float | None:
@@ -333,7 +348,7 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
             house = replace(house, wing=0.0, wing_depth=0.0, back_door=True)
         else:
             house = replace(house, wing=min(b.house.wing for b in group_specs), wing_depth=min(b.house.wing_depth for b in group_specs))
-        made[key] = (lead, house)
+        made[key] = (lead, replace(house, pitch=_capped_pitch(house)))
     out = []
     for spec in specs:
         if spec.id not in keys:

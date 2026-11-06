@@ -49,6 +49,8 @@ def plant_tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Ground, d
 
 
 MAX_RAISE = 1.0
+#: The widest a hedge's shrub card may be, metres, so a hedge stays on its line.
+HEDGE_WIDTH = 1.3
 
 
 def _flat(level: float) -> Ground:
@@ -173,7 +175,7 @@ def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: St
             species = pick.choice(shrubs)
             off = pick.uniform(-0.12, 0.12)
             place_plant(frame.mesh, species, float(c[0]) - u[1] * off, float(height(c[0], c[1])), float(c[1]) + u[0] * off, pick,
-                        scale=pick.uniform(0.8, 1.1) * 1.2 / species.height)
+                        scale=min(pick.uniform(0.8, 1.1) * 1.2 / species.height, HEDGE_WIDTH / (species.height * species.aspect)))
         _box(frame, 'hedge_core', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.8, 0.45)
         return
     n = max(2, int(length / 0.45))

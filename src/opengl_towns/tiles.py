@@ -20,7 +20,7 @@ from opengl_towns.biography import BuildingSpec, footprints
 from opengl_towns.church import build_church, church_origin, church_proportions
 from opengl_towns.cloth import ClothSheet
 from opengl_towns.components import ComponentCache, fingerprint
-from opengl_towns.dressing import ground_color, meadow_color, puddle
+from opengl_towns.dressing import ground_color, meadow_color
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import point_in_polygon, points_in_polygon
@@ -60,7 +60,7 @@ IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'i
 BRIDGE_HOUSE_WIDTH = 15.0
 
 #: Ground within this many metres of a street or lane is trodden earth; the rest is grass.
-BARE_BESIDE_WAYS = 6.5
+BARE_BESIDE_WAYS = 3.5
 
 #: Where the viewer is: one (x, z), or several for a path or a set of cameras.
 Focus = tuple[float, float] | Sequence[tuple[float, float]]
@@ -91,12 +91,16 @@ class TownGeometry:
         #: Water drawn as flat cells in the mesh. A river is left to the engine's water ribbon (see ``engine.river_mesh``).
         self._reserved: list[np.ndarray] | None = None
         self._flat_water = getattr(town.terrain, 'river', None) is None
+        halves = [WAY_WIDTH.get(kind, 5.0) / 2 for _i, kind, pts in town.streets.lines if kind != 'edge' for _ in _resample(pts, 3.0)]
+        halves += [WAY_WIDTH['lane'] / 2 for block in town.blocks for lane in block.lanes for _ in _resample(np.array(lane), 3.0)]
+        #: How wide each of ``_ways``' points' road is, from its middle to its edge.
+        self._way_halves = np.array(halves)
         self._ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in town.streets.lines if kind != 'edge']
-                                    + [np.array(lane) for block in town.blocks for lane in block.lanes])
+                                    + [_resample(np.array(lane), 3.0) for block in town.blocks for lane in block.lanes])
         lines = [(kind, pts) for _i, kind, pts in town.streets.lines if kind != 'edge']
         lines += [('lane', np.array([a, b])) for block in town.blocks for a, b in block.lanes]
         #: Each road's level, and the ground made to follow it.
-        self.grading = RoadGrading(town.terrain.height, town.terrain.water, lines, WAY_WIDTH)
+        self.grading = RoadGrading(town.terrain.height, town.terrain.water, lines, WAY_WIDTH, pads=self._pads())
         self.painter = GroundPainter(library.textures, town.seed, self._ways, self._built_mask)
         self.terrain = town.terrain
         self.seed = town.seed
@@ -179,6 +183,18 @@ class TownGeometry:
 
     # -- ground and ways ---------------------------------------------------------
 
+    def _pads(self) -> list[np.ndarray]:
+        """The outlines of the squares the ground is made flat under: the market, with a margin for its kerb."""
+        pads = []
+        for f in self.town.plan.features:
+            if f.kind != 'market':
+                continue
+            half = np.array(f.size) / 2 + 0.5
+            c, s = math.cos(f.angle), math.sin(f.angle)
+            corners = np.array([[-half[0], -half[1]], [half[0], -half[1]], [half[0], half[1]], [-half[0], half[1]]])
+            pads.append(corners @ np.array([[c, s], [-s, c]]) + np.array(f.position))
+        return pads
+
     def _reserved_at(self, x: float, z: float) -> bool:
         """Whether the point is on ground the plan keeps for a landmark, the market or an open reserve, where nothing is planted."""
         if self._reserved is None:
@@ -260,7 +276,7 @@ class TownGeometry:
                     x, z = cx + p.uniform(-cell / 2, cell / 2), cz + p.uniform(-cell / 2, cell / 2)
                     if not (x0 <= x < x1 and z0 <= z < z1):
                         continue
-                    if float(np.min(np.hypot(ways[:, 0] - x, ways[:, 1] - z))) < BARE_BESIDE_WAYS:
+                    if float(np.min(np.hypot(ways[:, 0] - x, ways[:, 1] - z) - self._way_halves)) < BARE_BESIDE_WAYS:
                         continue
                     if self.town.building_at(x, z) is not None or bool(self.terrain.water(np.array([x]), np.array([z]))[0]) or self._reserved_at(x, z) or self._on_road(x, z):
                         continue
@@ -334,6 +350,8 @@ class TownGeometry:
                     continue
                 if np.isnan(profile.level[a]) or np.isnan(profile.level[b]):
                     continue
+                if profile.covered is not None and bool(profile.covered[a]) and bool(profile.covered[b]):
+                    continue
                 self._road_piece(mesh, profile, int(a), int(b), material, crown)
         mesh.color = saved
 
@@ -370,13 +388,14 @@ class TownGeometry:
             # a wall holding the ground back where it stands above the road, unless a building stands at the edge
             probe = near[i][[0, 2]] + outward3[[0, 2]] * 0.4
             top_a = float(self.terrain.height(np.array([probe[0]]), np.array([probe[1]]))[0]) + 0.05
-            if top_a - near[i][1] < 0.3:
-                continue
             beyond = near[i][[0, 2]] + outward3[[0, 2]] * 1.2
             if self.town.building_at(beyond[0], beyond[1]) is not None:
                 continue
             probe_b = far[i][[0, 2]] + outward3[[0, 2]] * 0.4
             top_b = float(self.terrain.height(np.array([probe_b[0]]), np.array([probe_b[1]]))[0]) + 0.05
+            if max(top_a - near[i][1], top_b - far[i][1]) < 0.3:
+                continue
+            top_a, top_b = max(top_a, near[i][1] + 0.05), max(top_b, far[i][1] + 0.05)
             low = np.array([0.0, 0.2, 0.0])
             _face(mesh, 'stone_warm', near[i] - low, np.array([near[i][0], top_a, near[i][2]]),
                   far[i] - low, np.array([far[i][0], top_b, far[i][2]]), -outward3)
@@ -568,29 +587,34 @@ class TownGeometry:
                 continue
             if pts[:, 0].max() < x0 or pts[:, 0].min() >= x1 or pts[:, 1].max() < z0 or pts[:, 1].min() >= z1:
                 continue
-            dense = _resample(pts, 3.0)
+            dense = _resample(pts, 1.5)
             tangent = np.gradient(dense, axis=0)
             tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
             normals = np.stack([-tangent[:, 1], tangent[:, 0]], axis=1)
             for side in (-1.0, 1.0):
-                edge = dense + normals * side * (WAY_WIDTH.get(kind, 5.0) / 2 + 1.6)
+                edge = dense + normals * side * (WAY_WIDTH.get(kind, 5.0) / 2 + 2.0)
                 valid = []
                 for q in edge:
                     valid.append(x0 <= q[0] < x1 and z0 <= q[1] < z1 and _distance(focus, q[0], q[1]) <= levels.near + 20.0
                                  and self.town.building_at(q[0], q[1]) is None and not self._reserved_at(q[0], q[1])
-                                 and not self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0] and not self._on_bridge(q))
+                                 and not self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0] and not self._on_bridge(q)
+                                 and not self._on_road(q[0], q[1]))
+                for k in range(1, len(edge)):
+                    middle = (edge[k - 1] + edge[k]) / 2
+                    if valid[k] and (self._on_road(middle[0], middle[1]) or self._on_road(edge[k][0] + normals[k][0] * side * 1.0, edge[k][1] + normals[k][1] * side * 1.0)):
+                        valid[k] = False
                 k = 0
                 while k < len(edge) - 1:
                     if not (valid[k] and valid[k + 1]):
                         k += 1
                         continue
                     end = k
-                    while end + 1 < len(edge) and valid[end + 1] and end - k < 4:
+                    while end + 1 < len(edge) and valid[end + 1] and end - k < 8:
                         end += 1
                     s = Stream(self.seed, 'verge', ident, int(side), k)
                     style = s.choice(('wall', 'hedge', 'fence', 'none'), (3.0, 3.0, 2.0, 1.5))
-                    if style != 'none' and end > k:
-                        a, b = edge[k], edge[end]
+                    if style != 'none' and end - k >= 3:
+                        a, b = edge[k + 1], edge[end - 1]
                         frame = _lifted(mesh, self.height, a[0], a[1], 0)
                         if style == 'wall':
                             stone_wall(frame, (a[0], a[1]), (b[0], b[1]), height=0.95, thickness=0.4)
@@ -756,8 +780,6 @@ class TownGeometry:
             if apron:
                 self.apron(far, bounds)
             self.ways(far, bounds)
-        if props:
-            self.street_litter(near, bounds, focus, levels)
         if cloths is not None:
             cloths.extend(c for builder in (near, mid, far) for c in builder.cloths)
         merged = near.mesh('near')
@@ -934,25 +956,6 @@ class TownGeometry:
                 if i % 6 == 3 and side > 0:
                     toward = -normals[i] * side
                     steps(frame, mid, np.array([direction[i][0], direction[i][1]]), toward, top, level + 0.05, Stream(self.seed, 'bankstep', i))
-        mesh.color = saved
-
-    def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus,
-                      levels: Levels) -> None:
-        """Puddles along the ways near the viewer."""
-        x0, z0, x1, z1 = bounds
-        saved = mesh.color
-        mesh.color = None
-        for ident, kind, pts in self.town.streets.lines:
-            dense = _resample(pts, 9.0)
-            for k, p in enumerate(dense):
-                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.near:
-                    continue
-                if bool(self.terrain.water(np.array([p[0]]), np.array([p[1]]))[0]) or self._on_bridge(p):
-                    continue
-                s = Stream(self.seed, 'litter', ident, k)
-                if s.chance(0.25):
-                    puddle(mesh, p[0] + s.uniform(-1.5, 1.5), p[1] + s.uniform(-1.5, 1.5), float(self.height(p[0], p[1])) + CROWN.get(kind, 0.07) + 0.012,
-                           s.uniform(0.4, 1.0), s.child('pud'))
         mesh.color = saved
 
 

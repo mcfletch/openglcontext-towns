@@ -85,3 +85,76 @@ def test_no_building_in_a_town_stands_over_a_way(library) -> None:
             if line[:, 0].max() < samples[:, 0].min() - 8 or line[:, 0].min() > samples[:, 0].max() + 8:
                 continue
             assert float(distance_to_polyline(samples, line).min()) >= half - 0.4 - 1e-6, b.id
+
+
+def test_a_flat_pad_cuts_the_ground_to_one_level_and_sinks_the_mesh_under_it() -> None:
+    outline = np.array([[-10.0, -8.0], [10.0, -8.0], [10.0, 8.0], [-10.0, 8.0]])
+    g = RoadGrading(slope, dry, [], WAY_WIDTH, pads=[outline])
+    level = g.pads[0][1]
+    for x, z in ((0.0, 0.0), (8.0, 6.0), (-9.0, -7.0)):
+        assert abs(float(slope(np.array(x), np.array(z))) + float(g.delta(np.array(x), np.array(z))) - level) < 0.02
+        assert float(g.sink(np.array(x), np.array(z))) > 0.99
+    assert abs(float(g.delta(np.array(0.0), np.array(30.0)))) < 1e-9
+
+
+def test_the_market_floor_is_flat_and_the_ground_under_it_is_below(library) -> None:
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+    geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=8.0)), library)
+    corners = [(-14.0, -10.0), (14.0, -10.0), (14.0, 10.0), (-14.0, 10.0), (0.0, 0.0)]
+    heights = [float(geometry.height(np.array(x), np.array(z))) for x, z in corners]
+    assert max(heights) - min(heights) < 0.03
+    sunk = float(geometry.height(np.array(0.0), np.array(0.0))) - 0.03 - 0.22 * float(geometry.grading.sink(np.array(0.0), np.array(0.0)))
+    assert sunk < min(heights) - 0.2
+
+
+def test_where_a_way_runs_into_a_wider_one_the_wider_draws_the_crossing_and_the_levels_meet() -> None:
+    ground = lambda x, z: 0.05 * np.asarray(x, dtype='f8') + 0.0 * np.asarray(z, dtype='f8')  # noqa: E731 a plain slope along x
+    main = ('main', np.array([[-40.0, 0.0], [40.0, 0.0]]))
+    side = ('street', np.array([[0.0, -40.0], [0.0, 40.0]]))
+    g = RoadGrading(ground, dry, [side, main], WAY_WIDTH)
+    by_kind = {p.kind: p for p in g.profiles}
+    narrow, wide = by_kind['street'], by_kind['main']
+    assert wide.covered is not None and not wide.covered.any()
+    assert narrow.covered is not None and narrow.covered.any()
+    inside = np.hypot(narrow.centre[:, 0], narrow.centre[:, 1] - 0.0) <= WAY_WIDTH['main'] / 2
+    assert bool(narrow.covered[inside].all())
+    assert bool(narrow.covered[~(np.abs(narrow.centre[:, 1]) <= WAY_WIDTH['main'] / 2 + 0.1)].sum() == 0)
+    at_join = int(np.argmin(np.abs(narrow.centre[:, 1])))
+    assert abs(float(narrow.level[at_join]) - float(wide.level[np.argmin(np.abs(wide.centre[:, 0]))])) < 0.02
+
+
+def test_a_verge_run_is_never_laid_across_another_street(library) -> None:
+    from opengl_towns.tiles import Levels
+    geometry = _geometry_for_roads(library)
+    mesh = geometry._builder(1.0)
+    geometry.verge_boundaries(mesh, (-120.0, -120.0, 120.0, 120.0), (0.0, 0.0), Levels(200.0, 300.0))
+    points = np.concatenate([p.positions for p in mesh.mesh().primitives])
+    sink = geometry.grading.sink(points[:, 0], points[:, 2])
+    assert float((sink > 0.5).mean()) < 0.01
+
+
+def _geometry_for_roads(library):
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+    return TownGeometry(Town(small_plan(), RollingTerrain(3, relief=5.0)), library)
+
+
+def test_building_colliders_cover_each_footprint_and_stay_close_to_it() -> None:
+    from opengl_towns.biography import footprints
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    from opengl_towns.walk import building_colliders
+    town = Town(small_plan(), RollingTerrain(3, relief=5.0))
+    positions, radii = building_colliders(town)
+    assert len(positions) >= len(town.buildings) and len(positions) == len(radii)
+    spec = town.buildings[0]
+    shape = footprints(spec)[0]
+    centre = shape.mean(axis=0)
+    inside = np.hypot(positions[:, 0] - centre[0], positions[:, 2] - centre[1])
+    assert float(inside.min()) < max(np.linalg.norm(shape[1] - shape[0]), np.linalg.norm(shape[3] - shape[0])) / 2
+    for corner in shape:
+        reach = np.hypot(positions[:, 0] - corner[0], positions[:, 2] - corner[1]) - radii
+        assert float(reach.min()) < 0.21 * min(np.linalg.norm(shape[1] - shape[0]), np.linalg.norm(shape[3] - shape[0])) + 0.05

@@ -8,6 +8,7 @@ import numpy as np
 
 from opengl_towns.cloth import awning_sheet, hanging_sheet
 from opengl_towns.frame import Frame
+from opengl_towns.leafcards import CLUMPS
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
@@ -15,9 +16,35 @@ __all__ = ['blob', 'barrel', 'crate', 'lantern', 'awning', 'flower_box', 'bracke
 
 
 def blob(frame: Frame, material: str, center: Sequence[float], radius: float, *, squash: float = 1.0) -> None:
-    """A rough sphere: an eight-sided, three-ring lump. Its radius is taken in steps of two centimetres so lumps share a build."""
+    """A lump of something: a clump of foliage cards for leaves, ivy and flowers, a rough sphere otherwise.
+
+    Its radius is taken in steps of two centimetres so lumps share a build.
+    """
     radius = max(0.02, round(radius / 0.02) * 0.02)
+    if material in CLUMPS:
+        turn = int(abs(center[0] * 12.9898 + center[2] * 78.233) * 7.0) % 4
+        frame.part(('clump', material, round(radius, 3), round(squash, 3), turn),
+                   lambda f: _clump(f, material, radius, squash, turn * math.pi / 12.0), center)
+        return
     frame.part(('blob', material, round(radius, 3), round(squash, 3)), lambda f: _blob(f, material, (0.0, 0.0, 0.0), radius, squash), center)
+
+
+def _clump(frame: Frame, name: str, radius: float, squash: float, turn: float) -> None:
+    """Foliage cards crossing at the middle: three upright, and one laid flat across the top."""
+    material = 'clump_' + name
+    half_w, half_h = radius * 1.05, radius * squash * 1.1
+    flat = half_w * 0.7
+    for k in range(3):
+        a = turn + k * math.pi / 3.0
+        dx, dz = math.cos(a) * half_w, math.sin(a) * half_w
+        frame.quad(material, (-dx, -half_h, -dz), (dx, -half_h, dz), (dx, half_h, dz), (-dx, half_h, -dz), cell=10.0,
+                   uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=(0.0, 1.0, 0.0))
+    top = half_h * 0.55
+    c, s = math.cos(turn), math.sin(turn)
+    corners = [(-flat * c + flat * s, -flat * s - flat * c), (flat * c + flat * s, flat * s - flat * c),
+               (flat * c - flat * s, flat * s + flat * c), (-flat * c - flat * s, -flat * s + flat * c)]
+    frame.quad(material, *[(x, top, z) for x, z in corners], cell=10.0,
+               uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=(0.0, 1.0, 0.0))
 
 
 def _blob(frame: Frame, material: str, center: Sequence[float], radius: float, squash: float) -> None:
@@ -136,15 +163,20 @@ def hanging_pot(frame: Frame, base: Sequence[float], direction: Sequence[float],
 
 def ivy_patch(frame: Frame, origin: Sequence[float] | np.ndarray, right: Sequence[float] | np.ndarray, width: float, height: float,
               normal: Sequence[float] | np.ndarray, stream: Stream, *, density: float = 1.0) -> None:
-    """Ivy over a stretch of wall: flattened clumps of leaf, thickest at the foot and thinning upward."""
+    """Ivy over a stretch of wall: leaf cards lying against it in overlapping layers, thickest at the foot and thinning upward."""
     o = np.asarray(origin, dtype='f8')
     r = np.asarray(right, dtype='f8')
     n = np.asarray(normal, dtype='f8')
+    up = np.array([0.0, 1.0, 0.0])
     count = int(width * height * 5 * density)
-    for _ in range(count):
+    for k in range(count):
         s = stream.uniform(0.0, width)
-        # more clumps near the bottom: a squared random puts the weight low
+        # more cards near the bottom: a squared random puts the weight low
         t = height * stream.uniform() ** 1.8
-        radius = stream.uniform(0.12, 0.26) * (1.1 - 0.5 * t / height)
-        p = o + r * s + np.array([0.0, t, 0.0]) + n * 0.07
-        blob(frame, 'ivy' if stream.chance(0.6) else 'ivy_light', tuple(p), radius, squash=0.7)
+        size = stream.uniform(0.28, 0.5) * (1.1 - 0.5 * t / height)
+        material = 'clump_ivy' if stream.chance(0.6) else 'clump_ivy_light'
+        a = stream.uniform(-0.5, 0.5)
+        u, v = r * math.cos(a) * size / 2, (up * math.cos(a) + r * math.sin(a)) * size / 2
+        c = o + r * s + up * t + n * (0.03 + 0.012 * (k % 5))
+        frame.quad(material, tuple(c - u - v), tuple(c + u - v), tuple(c + u + v), tuple(c - u + v), cell=10.0,
+                   uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=tuple(n * 0.5 + up * 0.5))

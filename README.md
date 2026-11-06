@@ -41,6 +41,21 @@ beyond as walls and roofs. The same options choose the style, seed, river and re
 the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and `--look X,Z` place the camera, and
 `--tour M` walks it M metres a frame toward the look point.
 
+## A town as 3D Tiles
+
+    oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130
+    oglc-view samples/tiles-fantasy/tileset.json
+
+`oglc-town bake DIR` writes the town as a 3D Tiles 1.1 dataset: `tileset.json`, a `tiles/` folder with one `.glb` per tile
+and a `textures/` folder the tiles name their pictures in by relative path, so a tile holds geometry only. The ground is cut
+into `--cell` metre squares out to `--extent` metres from the origin. Each cell is three tiles over the same ground, walls and
+roofs for a distance, then walking detail, then everything including props, each drawn in place of the one before as the
+camera nears (`REPLACE` refinement, geometric errors 28, 8 and 0 m). Cells are grouped in a quadtree. The country beyond the town and
+the river are one more tile. A full-detail cell is about 11 MB. The baker needs the `openglcontext-editor` package.
+
+`oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
+small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
+
 ## Roads
 
 A road is crowned at the middle and edged with a stone gutter and kerb on each side. Each way has a level along it taken
@@ -79,6 +94,7 @@ document that can be edited and read back with `--plan-file`.
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
 | `roads` | road levels along each way, the ground cut or filled to them, and the sink that keeps the ground mesh under the surface |
+| `bake`, `cover`, `walk`, `leafcards` | the town as a 3D Tiles dataset; grass over open ground; building colliders for walking; foliage card pictures |
 | `components` | built parts kept in memory and on disk, placed by transform; ordinary houses drawn from a few designs (`biography.pool_designs`) |
 | `scenery` | lamp posts, planters, fountains, rocks, ruins, plank walkways and stone embankments |
 | `cloth`, `groundtex` | cloth sheets for the engine's soft bodies (awnings, valances); the ground painted block by block from the ways, buildings and noise |

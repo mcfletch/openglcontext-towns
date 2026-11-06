@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from opengl_towns.geometry import distance_to_polyline, points_in_polygon
+
 __all__ = ['RoadGrading', 'RoadProfile', 'level_across', 'SINK', 'WAY_WIDTH']
 
 #: The width of the paved way, metres, by kind of way.
@@ -30,6 +32,10 @@ WALL_SHOULDER = 0.6
 SURFACE_EDGE = 0.8
 #: How far the ground mesh is sunk under a road's surface, metres.
 SINK = 0.22
+#: How far short of a wider way a way's level is drawn to the wider way's, metres.
+JOIN = 6.0
+#: How far the ground blends into a flat area's level beyond its outline, metres.
+PAD_SHOULDER = 4.0
 
 
 def level_across(left: np.ndarray, right: np.ndarray) -> np.ndarray:
@@ -49,6 +55,8 @@ class RoadProfile:
     level: np.ndarray
     half: float
     spacing: float
+    #: Which samples lie inside the corridor of a wider way (or an earlier way of the same width): the surface is drawn once, by that way.
+    covered: np.ndarray | None = None
 
 
 def _resample(points: np.ndarray, spacing: float) -> np.ndarray:
@@ -74,16 +82,57 @@ class RoadGrading:
     CELL = 1.0
 
     def __init__(self, ground: Heights, wet: Callable[[np.ndarray, np.ndarray], np.ndarray], ways: Sequence[tuple[str, np.ndarray]],
-                 widths: dict[str, float], *, spacing: float = 1.5) -> None:
+                 widths: dict[str, float], *, spacing: float = 1.5, pads: Sequence[np.ndarray] = ()) -> None:
         self.ground = ground
+        #: Flat areas (a market, a square): an outline (n, 2) and the level the ground is cut or filled to, the mean of the
+        #: terrain over the outline and its middle.
+        self.pads: list[tuple[np.ndarray, float]] = []
+        for outline in pads:
+            outline = np.asarray(outline, dtype='f8')
+            sample = np.concatenate([outline, outline.mean(axis=0, keepdims=True)])
+            self.pads.append((outline, float(np.mean(ground(sample[:, 0], sample[:, 1])))))
         self.spacing = spacing
         self.profiles: list[RoadProfile] = []
         for kind, points in ways:
             profile = self._profile(kind, np.asarray(points, dtype='f8'), widths.get(kind, 5.0), wet)
             if profile is not None:
                 self.profiles.append(profile)
+        self._join_ways()
         self._blocks: dict[tuple[int, int], np.ndarray] = {}
         self._lock = threading.Lock()
+
+    def _join_ways(self) -> None:
+        """Where a way runs into another, take the other's level there and let the other draw the crossing.
+
+        The way ranks below any wider way, and any earlier one of its own width. Its samples inside the other's corridor are
+        marked ``covered`` and its level is drawn to the other's across ``JOIN`` metres short of it, so the two surfaces meet
+        at one height instead of lying across each other.
+        """
+        order = sorted(range(len(self.profiles)), key=lambda i: (-self.profiles[i].half, i))
+        for rank, i in enumerate(order):
+            mine = self.profiles[i]
+            covered = np.zeros(len(mine.centre), dtype=bool)
+            level = mine.level.copy()
+            for j in order[:rank]:
+                other = self.profiles[j]
+                if (other.centre[:, 0].max() < mine.centre[:, 0].min() - other.half - JOIN or other.centre[:, 0].min() > mine.centre[:, 0].max() + other.half + JOIN
+                        or other.centre[:, 1].max() < mine.centre[:, 1].min() - other.half - JOIN or other.centre[:, 1].min() > mine.centre[:, 1].max() + other.half + JOIN):
+                    continue
+                ok = ~np.isnan(other.level)
+                if not bool(ok.any()):
+                    continue
+                dx = mine.centre[:, None, 0] - other.centre[None, ok, 0]
+                dz = mine.centre[:, None, 1] - other.centre[None, ok, 1]
+                dist = np.hypot(dx, dz)
+                nearest = np.argmin(dist, axis=1)
+                d = dist[np.arange(len(dist)), nearest]
+                theirs = other.level[ok][nearest]
+                inside = d <= other.half + 0.1
+                covered |= inside
+                blend = np.clip(1.0 - (d - other.half) / JOIN, 0.0, 1.0)
+                level = np.where((blend > 0.0) & ~np.isnan(level), level * (1.0 - blend) + theirs * blend, level)
+            mine.level = level
+            mine.covered = covered
 
     # -- the levels ------------------------------------------------------------
 
@@ -187,6 +236,19 @@ class RoadGrading:
                 raster = np.where(better, weight * (level - terrain), raster)
                 best = np.where(better, d, best)
             covered = np.clip(1.0 - (best - profile.half) / SURFACE_EDGE, 0.0, 1.0)
+            under = np.maximum(under, covered * covered * (3.0 - 2.0 * covered))
+        for outline, level in self.pads:
+            if outline[:, 0].max() < gx[0] - PAD_SHOULDER or outline[:, 0].min() > gx[-1] + PAD_SHOULDER \
+                    or outline[:, 1].max() < gz[0] - PAD_SHOULDER or outline[:, 1].min() > gz[-1] + PAD_SHOULDER:
+                continue
+            if terrain is None:
+                terrain = self.ground(flat_x, flat_z)
+            inside = points_in_polygon(np.stack([flat_x, flat_z], axis=1), outline)
+            edge = distance_to_polyline(np.stack([flat_x, flat_z], axis=1), np.vstack([outline, outline[:1]]))
+            weight = np.where(inside, 1.0, np.clip(1.0 - edge / PAD_SHOULDER, 0.0, 1.0))
+            weight = weight * weight * (3.0 - 2.0 * weight)
+            raster = np.where(weight > 0.0, weight * (level - terrain), raster)
+            covered = np.where(inside, 1.0, np.clip(1.0 - edge / SURFACE_EDGE, 0.0, 1.0))
             under = np.maximum(under, covered * covered * (3.0 - 2.0 * covered))
         result = np.stack([raster.reshape(n, n), under.reshape(n, n)])
         with self._lock:

@@ -22,6 +22,7 @@
 - Trees stand in the verge of streets; unbuilt plots grow brambles; `spikes/cloth_check.py` and `spikes/cloth_town.py` report how many awnings the engine simulates (all 574 in a streamed market district).
 - Repeated parts: ordinary houses share designs (`World.designs`); buildings, stalls, barrels, leaf clumps, lamp posts and planters are built once and placed (`ComponentCache`), kept on disk between runs; `building_at` uses a grid. A market tile builds in 1.6 s warm and 5 s cold where it took 15 s.
 - Roads: crowned, with stone gutters and kerbs, graded to a level along each way with retaining walls on the upper side (`RoadGrading`); the ground is sunk under the road surface; walls, hedges and fences along open verges; streets are wet at dusk and night and dry by day; buildings over a way, or inside another, are not built; gable bays stand clear of the main eaves; lane bridges and plank walks end on walls.
+- `oglc-town bake`: the town as a 3D Tiles dataset with shared textures; `view` walks on the ground, stopped by buildings, with the forest demo's grass over open ground; window boxes, planters and ivy are foliage cards, not spheres; roofs rise at most 4.2 m.
 - `--mood dusk|night`: lit windows, and a light, sky and fog for the streamed viewer; crookedness by style; steeper fantasy roofs.
 - `roofs`: roofs grown from an outline; half-hip and gambrel houses.
 - Awnings are cloth sheets pinned where tied, written with the `cloth` hook and made `Cloth` nodes in streamed tiles; the engine simulates them.

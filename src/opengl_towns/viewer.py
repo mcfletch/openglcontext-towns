@@ -46,10 +46,16 @@ class TownViewer:
     target: tuple[float, float, float] | None = None
     #: Metres the camera walks toward ``target`` each frame, so a bounded run crosses tiles as they stream in.
     tour: float = 0.0
+    #: Whether grass and small flowers are drawn over open ground, from the forest demo's baked cover.
+    grass: bool = True
+    #: Whether the camera walks on the ground and is stopped by buildings (the engine's terrain walker) or flies.
+    walk: bool = True
+    eye_height = 1.7
+    cover: Any = None
     platform: Any
     renderingForCapture: bool
     getViewPort: Callable[[], tuple[int, int]]
-    triggerRedraw: Callable[[int], None]
+    triggerRedraw: Any
 
     def OnInit(self) -> None:  # pragma: no cover - needs a window
         from OpenGLContext.scenegraph.generatedtiles import GeneratedTiles
@@ -62,6 +68,10 @@ class TownViewer:
             DirectionalLight(direction=mood['direction'], intensity=mood['intensity'], color=mood['light']),
             self.streamed,
         ]
+        from opengl_towns.cover import grass_cover
+        self.cover = grass_cover(self.tiles.geometry) if self.grass else None
+        if self.cover is not None:
+            children.append(self.cover)
         if mood['fog'] is not None:
             children.insert(0, Fog(color=mood['fog'][0], fogType='EXPONENTIAL', visibilityRange=mood['fog'][1]))
         self.gltf_scene_ambient = mood['ambient']
@@ -69,6 +79,13 @@ class TownViewer:
         self.platform.setPosition(self.start)
         if self.target is not None:
             self.platform.setOrientation(look_at_orientation(self.start, self.target))
+        if self.walk:
+            from opengl_towns.cover import TownGround
+            from opengl_towns.walk import building_colliders
+            positions, radii = building_colliders(self.tiles.geometry.town)
+            self.init_walk(TownGround(self.tiles.geometry), collider_pos=positions, collider_radius=radii)  # type: ignore[attr-defined]
+            self.setupPhysics(enable=True)  # type: ignore[attr-defined]
+            self.standAvatarOnTerrain((self.start[0], self.start[2]))  # type: ignore[attr-defined]
         if self.renderingForCapture:
             # a bounded run draws its frames at once, so make the first view's tiles before it starts
             for _ in range(12):
@@ -91,6 +108,8 @@ class TownViewer:
         if self.tour and self.target is not None:
             self._walk()
         self.streamed.update_for_camera(tuple(self.platform.position[:3]), self.getViewPort()[1] or 700)
+        if self.cover is not None:
+            self.cover.update(tuple(self.platform.position[:3]))
         result = super().Render(mode)  # type: ignore[misc]  # the interactive context's own Render
         if self.streamed.runtime.pending_uploads or not self.streamed.children:
             self.triggerRedraw(1)
@@ -98,22 +117,31 @@ class TownViewer:
 
 
 @functools.cache
-def viewer_context() -> Any:
-    """The viewer over whichever interactive context the environment names."""
+def viewer_context(walk: bool = True) -> Any:
+    """The viewer over whichever interactive context the environment names, walking the ground or flying."""
     base: Any = testingcontext.getInteractive()
+    if walk:
+        from OpenGLContext.move.terrainwalk import TerrainWalkMixin
 
-    class TownContext(TownViewer, base):
+        class WalkingContext(TownViewer, TerrainWalkMixin, base):
+            pass
+
+        return WalkingContext
+
+    class FlyingContext(TownViewer, base):
         pass
 
-    return TownContext
+    return FlyingContext
 
 
 def view_town(tiles: TownTiles, *, start: tuple[float, float, float], reach: float, size: tuple[int, int] | None = None,
-              target: tuple[float, float, float] | None = None, tour: float = 0.0, mood: str = 'day') -> Any:
+              target: tuple[float, float, float] | None = None, tour: float = 0.0, mood: str = 'day', walk: bool = True,
+              grass: bool = True) -> Any:
     """Open a window on the town and run until it is closed."""
     for name, value in DEFAULTS.items():
         renderoptions.default_env(name, value)
-    context = viewer_context()
+    context = viewer_context(walk)
     context.tiles, context.start, context.reach = tiles, start, reach
     context.target, context.tour, context.mood = target, tour, mood
+    context.walk, context.grass = walk, grass
     return context.ContextMainLoop(size=size) if size else context.ContextMainLoop()

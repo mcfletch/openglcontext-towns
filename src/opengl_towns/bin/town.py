@@ -173,6 +173,23 @@ def _add_interiors(town: Town, geometry: TownGeometry, mesh: Mesh, views: tuple[
     return mesh, (View('inside', world(h.width * 0.5, 1.6, -h.depth * 0.8), world(h.width * 0.5, 1.2, -h.depth * 0.1)),)
 
 
+def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
+    from opengl_towns.bake import bake_town
+    from opengl_towns.kit import kit_library
+    from opengl_towns.streaming import TownTiles
+    from opengl_towns.tiles import TownGeometry
+    started = time.time()
+    library = kit_library(args.textures or texture_directory())
+    geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
+    tiles = TownTiles(geometry, library, cell=args.cell)
+    out = Path(args.out)
+    baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
+                      plan_json=plan.to_json())
+    print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen it with: oglc-view %s' % (
+        baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, baked.tileset))
+    return 0
+
+
 def _view(town: Town, args: argparse.Namespace) -> int:
     from opengl_towns.kit import kit_library
     from opengl_towns.streaming import TownTiles
@@ -197,14 +214,14 @@ def _view(town: Town, args: argparse.Namespace) -> int:
             raise SystemExit('no camera %r; the plan has %s' % (args.camera, ', '.join(named)))
         start, target = tuple(named[args.camera].eye), tuple(named[args.camera].target)  # type: ignore[assignment]
     size = tuple(int(v) for v in args.size.lower().split('x')) if args.size else None
-    view_town(tiles, start=start, reach=args.reach, size=size, target=target, tour=args.tour, mood=args.mood)  # type: ignore[arg-type]
+    view_town(tiles, start=start, reach=args.reach, size=size, target=target, tour=args.tour, mood=args.mood, walk=not args.fly, grass=not args.no_grass)  # type: ignore[arg-type]
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='oglc-town', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('export', 'plan', 'save', 'view'):
+    for name in ('export', 'plan', 'save', 'view', 'bake'):
         p = sub.add_parser(name)
         p.add_argument('out', type=Path, nargs='?' if name == 'view' else None, default=None,
                        help='the file to write' if name != 'view' else 'unused')
@@ -231,8 +248,16 @@ def main(argv: list[str] | None = None) -> int:
     view.add_argument('--tour', type=float, default=0.0, help='walk toward the look point this many metres a frame')
     view.add_argument('--size', default=None, help='window size, e.g. 1280x720')
     view.add_argument('--textures', type=Path, default=None)
+    view.add_argument('--fly', action='store_true', help='fly the camera freely instead of walking on the ground')
+    view.add_argument('--no-grass', action='store_true', help='leave out the grass and flowers drawn over open ground')
     view.add_argument('--no-cache', action='store_true',
                     help='build every part afresh instead of keeping built parts in $OPENGL_TOWNS_COMPONENTS or ~/.cache/opengl_towns/components')
+    bake = sub.choices['bake']
+    bake.add_argument('--cell', type=float, default=48.0, help='the side of a tile in metres')
+    bake.add_argument('--extent', type=float, default=None, help='bake cells this far from the origin; default the wall radius and a margin')
+    bake.add_argument('--textures', type=Path, default=None)
+    bake.add_argument('--no-cache', action='store_true', help='build every part afresh instead of reading built parts from the component cache')
+    bake.add_argument('--verbose', action='store_true', help='say each cell as it is written')
     export = sub.choices['export']
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
@@ -266,6 +291,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == 'view':
         return _view(town, args)
+    if args.command == 'bake':
+        return _bake(town, plan, args)
     from OpenGLContext.loaders.gltf.writer import SceneNode
 
     from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, write_scene
