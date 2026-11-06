@@ -94,28 +94,30 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     if width < 2.6:
         return None
     # --- what it is
-    if width >= 9.5 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
+    if width >= 9.0 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
         kind = 'inn'
-    elif w < 0.13:
+    elif width >= 8.8 and on_street and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
+        kind = 'civic'
+    elif w < 0.10:
         kind = 'hovel'
-    elif w < 0.30:
+    elif w < 0.20:
         kind = 'tenement'
-    elif w >= 0.62 or width > 8.5:
+    elif w >= 0.55 or width > 8.5:
         kind = 'merchant'
-    elif on_street and c > 0.34 and s.child('shop').chance(0.5 + 0.4 * c):
+    elif (on_street and c > 0.18 and s.child('shop').chance(0.4 + 0.45 * c)) or (plot.kind == 'lane' and c > 0.3 and s.child('shop').chance(0.22)):
         kind = 'shop'
     else:
         kind = 'house'
     # --- how big
-    storeys_n = {'hovel': 1, 'tenement': 2, 'house': 2, 'shop': 2, 'merchant': 3, 'inn': 3}[kind]
+    storeys_n = {'hovel': 1, 'tenement': 2, 'house': 2, 'shop': 2, 'merchant': 3, 'inn': 3, 'civic': 3}[kind]
     if kind in ('tenement', 'house', 'shop') and (c > 0.45 or width < 4.6) and s.child('up').chance(0.55):
         storeys_n += 1
     if kind == 'merchant' and s.child('up').chance(0.3):
         storeys_n += 1
     if kind == 'hovel' and s.child('loft').chance(0.3):
         storeys_n = 2
-    ground = s.child('g').uniform(2.7, 3.1) + (0.3 if kind in ('shop', 'inn', 'merchant') else 0.0)
-    heights = (ground if kind != 'hovel' else 2.2,) + tuple(s.child('h', k).uniform(2.25, 2.6) for k in range(1, storeys_n))
+    ground = s.child('g').uniform(2.7, 3.1) + (0.3 if kind in ('shop', 'inn', 'merchant') else 0.7 if kind == 'civic' else 0.0)
+    heights = (ground if kind != 'hovel' else 2.2,) + tuple(s.child('h', k).uniform(2.25, 2.6) + (0.6 if kind == 'civic' else 0.0) for k in range(1, storeys_n))
     heights = heights[:storeys_n] if len(heights) >= storeys_n else heights + (2.1,) * (storeys_n - len(heights))
     jetty = [0.0]
     for k in range(1, storeys_n):
@@ -208,6 +210,12 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
             house = replace(house, wing=s.child('wing', 'w').uniform(0.38, 0.58), wing_side=(0 if (kind == 'merchant' and width >= 7.0 and s.child('wing', 'u').chance(0.5)) else 1 if s.child('wing', 's').chance(0.5) else -1),
                             wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
                             back_door=False)
+    house = _specialise(house, kind, plot, plan, s, c, w, storeys_n)
+    cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0)
+    if (plot.kind != 'wall' and fitted >= 7.0 and width >= 6.0 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
+            and s.child('xwing').chance(cross_chance)):
+        house = replace(house, cross_wing=s.child('xwing', 'w').uniform(0.34, 0.46), cross_wing_side=1 if s.child('xwing', 's').chance(0.5) else -1,
+                        cross_wing_proj=s.child('xwing', 'p').uniform(1.6, 2.8), balcony=None, oriel=None)
     spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
 
@@ -325,7 +333,8 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
             continue
         h = spec.house
         group = (spec.kind, round(h.width), len(h.storeys), h.roof.startswith('thatch'), h.ridge_axis, h.hip, h.roof_kind,
-                 h.wing_side if h.wing > 0.0 else 9, h.front_gable > 0.0, h.turret)
+                 h.wing_side if h.wing > 0.0 else 9, h.front_gable > 0.0, h.turret, h.trade, h.arcade, h.porch,
+                 h.cross_wing_side if h.cross_wing > 0.0 else 9)
         pattern = Stream(seed, 'pattern', spec.id).integer(0, designs - 1)
         run = (spec.plot.block, spec.plot.kind)
         if last_by_run.get(run) == (group, pattern):
@@ -360,24 +369,31 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
 
 
 def footprints(spec: BuildingSpec) -> list[np.ndarray]:
-    """The ground a building occupies as (4, 2) corner arrays, with its jetties, eaves and rear wings: the main block, then each wing."""
+    """The ground a building occupies as (4, 2) corner arrays, with its jetties and rear wings: the main block, then each wing, then a
+    cross wing at the frontage.
+    """
     h = spec.house
     origin = np.array(spec.origin)
     c, s = math.cos(spec.yaw), math.sin(spec.yaw)
     x_axis, z_axis = np.array([c, -s]), np.array([s, c])
     front = sum(h.jetty)
-    margin = 0.0
 
     def rect(x0: float, x1: float, z0: float, z1: float) -> np.ndarray:
         return np.array([origin + x_axis * x0 + z_axis * z1, origin + x_axis * x1 + z_axis * z1,
                          origin + x_axis * x1 + z_axis * z0, origin + x_axis * x0 + z_axis * z0])
 
-    out = [rect(-margin, h.width + margin, -h.depth - margin, front)]
+    crossed = h.cross_wing > 0.0 and h.cross_wing_proj >= 0.8
+    set_back = h.cross_wing_proj if crossed else 0.0
+    out = [rect(0.0, h.width, -h.depth - 0.0, front - set_back)]
     if h.wing > 0.0 and h.wing_depth > 0.0:
         wide = h.width * h.wing
-        sides = ((-margin, wide + margin), (h.width - wide - margin, h.width + margin))
+        sides = ((0.0, wide), (h.width - wide, h.width))
         chosen = sides if h.wing_side == 0 else (sides[1],) if h.wing_side > 0 else (sides[0],)
-        out.extend(rect(x0, x1, -h.depth - h.wing_depth - margin, -h.depth) for x0, x1 in chosen)
+        out.extend(rect(x0, x1, -h.depth - h.wing_depth, -h.depth) for x0, x1 in chosen)
+    if crossed:
+        wide = max(3.2, h.width * h.cross_wing)
+        x0, x1 = (0.0, wide) if h.cross_wing_side < 0 else (h.width - wide, h.width)
+        out.append(rect(x0, x1, -h.depth, front))
     return out
 
 
@@ -435,8 +451,8 @@ def clear_of_roads(specs: list[BuildingSpec], roads: Sequence[tuple[float, np.nd
     from opengl_towns.geometry import distance_to_polyline
     out = []
     for spec in specs:
-        shape = footprints(spec)[0]
-        samples = np.concatenate([shape, shape.mean(axis=0, keepdims=True), (shape + np.roll(shape, -1, axis=0)) / 2.0])
+        samples = np.concatenate([np.concatenate([shape, shape.mean(axis=0, keepdims=True), (shape + np.roll(shape, -1, axis=0)) / 2.0])
+                                  for shape in footprints(spec)])
         low, high = samples.min(axis=0), samples.max(axis=0)
         blocked = False
         for half, line in roads:
@@ -450,3 +466,42 @@ def clear_of_roads(specs: list[BuildingSpec], roads: Sequence[tuple[float, np.nd
         if not blocked:
             out.append(spec)
     return out
+
+
+#: A shop's trade, by weight; the smithy and the potter are for the edges of town, the baker and the draper for the middle.
+SHOP_TRADES = (('bakery', 3.0), ('butcher', 2.0), ('chandler', 1.5), ('potter', 1.0), ('draper', 1.5), ('smithy', 1.2))
+
+
+def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stream, c: float, w: float, storeys_n: int) -> HouseSpec:
+    """The features that give a kind of building its look: a civic hall's stone and steps, an arcade, a trade's front, a porch."""
+    on_street = plot.kind in ('main', 'street')
+    trade = ''
+    if kind == 'shop':
+        table = [(name, weight * (0.35 if (name == 'smithy' and c > 0.5) or (name == 'draper' and c < 0.3) else 1.0)) for name, weight in SHOP_TRADES]
+        trade = s.child('trade').choice([t[0] for t in table], [t[1] for t in table])
+    elif kind == 'inn' or kind in ('house', 'tenement') and on_street and s.child('ale').chance(0.05):
+        trade = 'tavern'
+    if trade:
+        house = replace(house, trade=trade)
+    if trade == 'smithy':
+        house = replace(house, chimney='side', ground='stone', stone_storeys=max(house.stone_storeys, 1))
+    if trade == 'bakery':
+        house = replace(house, chimney='side')
+    if kind == 'civic':
+        n = storeys_n
+        house = replace(house, facade='stone', ground='stone', stone_storeys=n, roof='roof_slate', roof_edge='roof_edge', roof_thick=0.11,
+                        ridge_axis='x', hip=True, roof_kind='gable', pitch=min(house.pitch, 38.0), shutters=None, ivy=0.02, pots=0.0,
+                        window_boxes=0.0, flowers=False, open_windows=0.0, front_gable=0.34, front_gable_at=0.5, turret=0, oriel=None,
+                        balcony=None, arch=None, door_x=0.5 - 0.5 / max(house.width, 4.0), chimney='ridge', dormers=0, civic=True,
+                        clock=s.child('clock').chance(0.55), style=('panel',) * n, lanterns=2, barrels=0, awning=None, shop=False,
+                        sign=False, wing=0.0, wing_depth=0.0, back_door=True, ext_stair=False, plinth=0.0)
+    arcade_chance = {'civic': 0.55, 'merchant': 0.3, 'inn': 0.2}.get(kind, 0.0)
+    if on_street and house.width >= 7.5 and len(house.storeys) >= 2 and not house.ext_stair and s.child('arcade').chance(arcade_chance):
+        jetty = (-2.4, 2.4, *([0.0] * (len(house.jetty) - 2)))
+        storeys = (max(house.storeys[0], 3.5), *house.storeys[1:])
+        house = replace(house, arcade=True, jetty=jetty[:len(house.jetty)], storeys=storeys, arch=None, entrance=True, shop=False, sign=False,
+                        awning=None, oriel=None, balcony=None)
+    if (kind in ('house', 'merchant', 'tenement') and on_street and not house.arcade and not house.shop and not trade
+            and house.width >= 4.6 and s.child('porch').chance(0.22)):
+        house = replace(house, porch=True)
+    return house

@@ -59,8 +59,10 @@ def plots_for_block(block: Block, fields: Fields, seed: int) -> list[Plot]:
         age = float(fields.age(probe[None, :])[0])
         centrality = float(fields.centrality(probe[None, :])[0])
         kind = block.kinds[i]
-        target = 3.4 + 7.6 * wealth ** 1.25
-        target *= {'main': 1.12, 'street': 1.0, 'lane': 0.78, 'wall': 0.9}[kind]
+        target = 4.8 + 7.2 * wealth ** 1.1
+        target *= {'main': 1.15, 'street': 1.05, 'lane': 0.9, 'wall': 0.95}[kind]
+        if kind in ('main', 'street'):
+            target *= 1.0 + 0.6 * centrality ** 1.5
         count = max(1, round(length / target))
         stream = Stream(seed, 'plots', block.id, i)
         cuts = [0.0] + [length * (k + stream.child('cut', k).uniform(-0.22, 0.22)) / count for k in range(1, count)] + [length]

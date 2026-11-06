@@ -1,0 +1,133 @@
+"""Buildings composed of several volumes, and the kinds and trades that give streets their variety."""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+
+from opengl_towns.biography import BuildingSpec, footprints
+from opengl_towns.compose import build_building
+from opengl_towns.frame import Frame
+from opengl_towns.house import HouseSpec
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.rng import Stream
+
+
+def frame_for(library, detail: int = 1) -> tuple[MeshBuilder, Frame]:
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    return mesh, Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
+
+
+def corner_house(**changes) -> HouseSpec:
+    base = HouseSpec(width=9.0, depth=9.0, storeys=(2.8, 2.4), jetty=(0.0, 0.0), cross_wing=0.4, cross_wing_side=1, cross_wing_proj=2.0)
+    return replace(base, **changes)
+
+
+def test_a_cross_wing_makes_the_plan_an_l_with_the_wing_at_the_frontage(library) -> None:
+    spec = BuildingSpec('x', 'house', corner_house(), (0.0, 0.0), 0.0, 40.0, 0.3)
+    shapes = footprints(spec)
+    assert len(shapes) == 2
+    main, wing = shapes
+    # the plan faces +z at yaw 0 with x_axis (1, 0): the main block is set back and the wing stands at the front line
+    assert abs(float(main[:, 1].max()) - 0.0) < 1e-6 or abs(float(main[:, 1].max()) - -2.0) < 1e-6
+    assert float(wing[:, 1].max()) > float(main[:, 1].max()) + 1.5
+    assert float(wing[:, 0].max()) >= float(main[:, 0].max()) - 0.1
+
+
+def test_the_main_block_stands_back_beside_a_wing_that_reaches_the_front(library) -> None:
+    mesh, frame = frame_for(library)
+    build_building(frame, corner_house(), Stream(1, 'b'), massing=True)
+    pts = np.concatenate([p.positions for p in mesh.mesh().primitives])
+    wing_width = 9.0 * 0.4
+    reaching = pts[pts[:, 2] > -0.3]
+    assert reaching[:, 0].min() > 9.0 - wing_width - 0.6
+    set_back = pts[(pts[:, 2] > -2.5) & (pts[:, 2] < -1.5)]
+    assert set_back[:, 0].min() < 1.0
+
+
+def test_a_cross_wing_adds_a_volume_with_a_roof_of_its_own(library) -> None:
+    from opengl_towns.compose import main_block_spec
+    alone_mesh, alone_frame = frame_for(library, 2)
+    alone = build_building(alone_frame, main_block_spec(corner_house()), Stream(1, 'b'), massing=True)
+    mesh, frame = frame_for(library, 2)
+    composed = build_building(frame, corner_house(), Stream(1, 'b'), massing=True)
+    assert mesh.triangle_count() > alone_mesh.triangle_count() + 20
+    assert composed['ridge'] >= alone['ridge'] - 0.01
+
+
+def test_towns_have_cross_wing_houses_that_stay_inside_their_plots() -> None:
+    from opengl_towns.bin.town import sample_plan
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    town = Town(sample_plan(4, 230.0, 1300, 'fantasy'), RollingTerrain(104, relief=8.0))
+    crossed = [b for b in town.buildings if b.house.cross_wing > 0.0]
+    assert len(crossed) >= 10
+    for b in crossed:
+        assert b.house.cross_wing_proj >= 1.0 and b.house.depth - b.house.cross_wing_proj >= 4.0
+
+
+def names(mesh: MeshBuilder) -> set[str]:
+    return {p.extras['material'] for p in mesh.mesh().primitives}
+
+
+def stone_house(**changes) -> HouseSpec:
+    return corner_house(cross_wing=0.0, cross_wing_proj=0.0, **changes)
+
+
+def test_an_arcade_stands_on_columns_across_the_front_with_the_upper_floors_over_it(library) -> None:
+    mesh, frame = frame_for(library)
+    spec = stone_house(width=11.0, depth=10.0, storeys=(3.6, 3.0), jetty=(-2.4, 2.4), arcade=True)
+    build_building(frame, spec, Stream(1, 'a'))
+    pts = np.concatenate([p.positions for p in mesh.mesh().primitives if p.extras['material'] == 'stone_blocks'])
+    near_front = pts[(pts[:, 2] > -0.9) & (pts[:, 2] < 0.2) & (pts[:, 1] < 1.0)]
+    clusters = np.unique(np.round(near_front[:, 0] / 0.9))
+    assert len(clusters) >= 4
+    assert pts[:, 1].max() > 3.0
+
+
+def test_a_civic_hall_has_steps_before_its_door_and_a_clock_when_it_has_one(library) -> None:
+    plain = stone_house(width=12.0, depth=10.0, storeys=(3.6, 3.2), jetty=(0.0, 0.0), civic=True, facade='stone', hip=True, door_x=0.46, clock=False)
+    clocked = replace(plain, clock=True)
+    a_mesh, a_frame = frame_for(library)
+    build_building(a_frame, plain, Stream(1, 'c'))
+    b_mesh, b_frame = frame_for(library)
+    build_building(b_frame, clocked, Stream(1, 'c'))
+    assert 'clock_face' not in names(a_mesh) and 'clock_face' in names(b_mesh)
+    steps = np.concatenate([p.positions for p in a_mesh.mesh().primitives if p.extras['material'] == 'stone_blocks'])
+    assert float(steps[:, 2].max()) > 0.9
+
+
+def test_each_trade_leaves_its_mark_on_the_front(library) -> None:
+    marks = {'bakery': 'loaf', 'smithy': 'forge_glow', 'butcher': 'meat', 'chandler': 'trim_white', 'potter': 'clay_pot'}
+    for trade, material in marks.items():
+        mesh, frame = frame_for(library)
+        build_building(frame, stone_house(width=6.0, depth=8.0, storeys=(2.9, 2.5), jetty=(0.0, 0.4), shop=True, trade=trade, door_x=0.15), Stream(1, trade))
+        assert material in names(mesh), trade
+    cloth_mesh, cloth_frame = frame_for(library)
+    build_building(cloth_frame, stone_house(width=6.0, depth=8.0, storeys=(2.9, 2.5), jetty=(0.0, 0.4), shop=True, trade='draper', door_x=0.15), Stream(1, 'draper'))
+    assert names(cloth_mesh) & {'awning_red', 'awning_blue', 'awning_green', 'curtain'}
+    plain_mesh, plain_frame = frame_for(library)
+    build_building(plain_frame, stone_house(width=6.0, depth=8.0, storeys=(2.9, 2.5), jetty=(0.0, 0.4), shop=True, door_x=0.15), Stream(1, 'none'))
+    assert 'loaf' not in names(plain_mesh) and 'forge_glow' not in names(plain_mesh)
+
+
+def test_a_porch_adds_posts_and_a_roof_over_the_door(library) -> None:
+    base = stone_house(width=6.4, depth=8.0, storeys=(2.9, 2.5), jetty=(0.0, 0.4), door_x=0.4)
+    plain_mesh, plain_frame = frame_for(library)
+    build_building(plain_frame, base, Stream(1, 'p'))
+    mesh, frame = frame_for(library)
+    build_building(frame, replace(base, porch=True), Stream(1, 'p'))
+    assert mesh.triangle_count() > plain_mesh.triangle_count() + 20
+
+
+def test_towns_have_arcades_civic_halls_porches_and_several_trades() -> None:
+    from opengl_towns.bin.town import sample_plan
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    town = Town(sample_plan(4, 230.0, 1300, 'fantasy'), RollingTerrain(104, relief=8.0))
+    houses = [b.house for b in town.buildings]
+    assert sum(h.arcade for h in houses) >= 2
+    assert sum(h.civic for h in houses) >= 1
+    assert sum(h.porch for h in houses) >= 3
+    assert len({h.trade for h in houses if h.trade}) >= 4
+    assert any(b.kind == 'merchant' for b in town.buildings)
