@@ -210,7 +210,7 @@ def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, ope
             vertical(o.s0 - member * 0.5 - 0.02, o.t0 - 0.1, o.t1 + 0.1, member)
             vertical(o.s1 + member * 0.5 + 0.02, o.t0 - 0.1, o.t1 + 0.1, member)
     # braces: diagonals in panels clear of openings
-    verts = sorted(set([post, *xs, width - post]))
+    verts = sorted({post, *xs, width - post})
     bands = [(foot + sill_h, rail - member / 2), (rail + member / 2, height - plate_h)]
     for bi, (b0, b1) in enumerate(bands):
         for i, (sa, sb) in enumerate(zip(verts, verts[1:])):
@@ -597,7 +597,6 @@ def gable_infill(frame: Frame, *, plaster: str, timber: str, x0: float, x1: floa
         if window_o is None or abs(s) > 0.3:
             beam(frame, timber, np.array(pt(s, 0.1)) + off, np.array(pt(s, top - 0.12)) + off, 0.11, 0.12, outward)
     mid = H * 0.5
-    sm = (half - mid / tanp) * 0.0
     beam(frame, timber, np.array(pt(-(half - 0.5 * half) + 0.0, mid)) + off, np.array(pt(half * 0.5, mid)) + off,
          0.12, 0.13, outward)
     for sgn in (-1, 1):
@@ -711,3 +710,30 @@ def surround(frame: Frame, wall: WallFrame, o: Opening, material: str, *, width:
     frame.box(material, wall.at(o.s1, o.t0 - 0.06, 0.0), axes, (w, o.t1 - o.t0 + 0.06 + w, depth))
     frame.box(material, wall.at(o.s0 - w - 0.05, o.t1, 0.0), axes, (o.s1 - o.s0 + 2 * w + 0.1, w * 1.1, depth + 0.03))
     frame.box(material, wall.at(o.s0 - w - 0.04, o.t0 - 0.12, 0.0), axes, (o.s1 - o.s0 + 2 * w + 0.08, 0.07, depth + 0.07))
+
+
+def balcony(frame: Frame, wall: WallFrame, s0: float, s1: float, t: float, depth: float = 1.25, *, arches: bool = True) -> None:
+    """An open timber balcony along a wall at height ``t``: a deck on brackets, a balustrade, and an arcade of posts."""
+    axes = np.stack([wall.right, wall.up, wall.normal])
+    w = s1 - s0
+    frame.box('oak_dark', wall.at(s0, t - 0.2, 0.0), axes, (w, 0.2, depth), long_axis=0)
+    for k in range(int(w / 0.45) + 1):
+        frame.box('oak_mid', wall.at(s0 + 0.45 * k - 0.03, t - 0.3, 0.0), axes, (0.08, 0.1, depth - 0.1), long_axis=2, faces='yzZxX')
+    posts = max(2, round(w / 1.8) + 1)
+    for k in range(posts):
+        s = s0 + (w - 0.2) * k / (posts - 1) + 0.1
+        beam(frame, 'oak_dark', wall.at(s, t, depth - 0.1), wall.at(s, t + 2.1, depth - 0.1), 0.14, 0.14, wall.right)
+        beam(frame, 'oak_dark', wall.at(s, t - 0.9, 0.05), wall.at(s, t - 0.2, depth - 0.1), 0.1, 0.1, wall.right)
+    beam(frame, 'oak_dark', wall.at(s0, t + 1.0, depth - 0.1), wall.at(s1, t + 1.0, depth - 0.1), 0.1, 0.14, wall.up)
+    for k in range(int(w / 0.2) + 1):
+        s = s0 + 0.2 * k
+        beam(frame, 'oak_mid', wall.at(s, t, depth - 0.1), wall.at(s, t + 1.0, depth - 0.1), 0.05, 0.05, wall.normal)
+    beam(frame, 'oak_dark', wall.at(s0, t + 2.1, depth - 0.1), wall.at(s1, t + 2.1, depth - 0.1), 0.14, 0.18, wall.up)
+    if arches:
+        # a carved spandrel at the head of each bay
+        for k in range(posts - 1):
+            a = s0 + (w - 0.2) * k / (posts - 1) + 0.1
+            b = s0 + (w - 0.2) * (k + 1) / (posts - 1) + 0.1
+            for side, x in ((0, a), (1, b)):
+                sgn = 1 if side == 0 else -1
+                beam(frame, 'oak_dark', wall.at(x, t + 1.55, depth - 0.1), wall.at(x + sgn * 0.45, t + 2.1, depth - 0.1), 0.08, 0.1, wall.right)

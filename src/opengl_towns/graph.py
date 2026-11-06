@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from opengl_towns.geometry import area, ensure_ccw
+from opengl_towns.geometry import area
 
 __all__ = ['RoadGraph', 'Face', 'build_graph']
 

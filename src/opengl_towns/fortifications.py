@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.gothic import arch_opening, arch_rect, gothic_doorway
+from opengl_towns.gothic import arch_opening, arch_rect
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
 
@@ -91,7 +91,7 @@ def gatehouse(frame: Frame, x: float, z: float, base: float, direction: np.ndarr
                              (0, 0, -1 if s > 0 else 1))
             wall_panel(g, STONE, side, depth, height, [], reveal=0.1)
         # battlements, and a roof of two cones over the flanking blocks
-        for s, cx in ((-1, -(width / 2 + 1.8)), (1, width / 2 + 1.8)):
+        for cx in (-(width / 2 + 1.8), width / 2 + 1.8):
             g.box(DRESSED, np.array([cx - 1.8, height - 0.3, -depth / 2 - 0.2]), EYE, (3.6, 0.35, depth + 0.4))
             for k in range(5):
                 g.box(DRESSED, np.array([cx - 1.7 + k * 0.75, height + 0.05, depth / 2 - 0.1]), EYE, (0.45, 0.9, 0.5))
@@ -138,7 +138,7 @@ def keep(frame: Frame, stream: Stream, *, size: float = 13.0, height: float = 22
             prism(frame, STONE, (sx * half, 0.0, sz * half), 1.9, height + 3.4, sides=8, cap=False)
             prism(frame, 'roof_slate', (sx * half, height + 3.4, sz * half), 2.2, 3.4, sides=8, radius_top=0.05)
     for k in range(int(size / 1.4)):
-        for tag, w in walls.items():
+        for w in walls.values():
             frame.box(DRESSED, w.at(0.3 + k * 1.4, height - 0.05, -0.2), np.stack([w.right, w.up, w.normal]), (0.8, 1.0, 0.5))
     frame.box(DRESSED, np.array([-half - 0.2, height - 0.5, -half - 0.2]), EYE, (size + 0.4, 0.5, size + 0.4))
 

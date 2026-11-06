@@ -1,16 +1,29 @@
 """A timber-framed or stone town house assembled from the kit."""
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
-    arched_doorway, oriel, surround,
-    EYE, Opening, WallFrame, beam, chimney, dormer, door, gable_infill, gable_roof, jetty_underside,
-    timber_frame, wall_panel, window,
+    EYE,
+    Opening,
+    WallFrame,
+    arched_doorway,
+    balcony,
+    beam,
+    chimney,
+    door,
+    dormer,
+    gable_infill,
+    gable_roof,
+    jetty_underside,
+    oriel,
+    surround,
+    timber_frame,
+    wall_panel,
+    window,
 )
 from opengl_towns.rng import Stream
 
@@ -58,6 +71,8 @@ class HouseSpec:
     lanterns: int = 0
     barrels: int = 0
     plinth: float = 0.5
+    #: An open timber balcony along the front at the first floor, as a fraction of the width it spans.
+    balcony: float | None = None
     #: How the walls are made: ``'timber'`` (framed, plastered between), ``'plaster'`` (flat render with stone or
     #: painted surrounds to the openings) or ``'stone'`` (rubble or dressed stone throughout).
     facade: str = 'timber'
@@ -195,12 +210,20 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 if o.kind != 'shop':
                     beam(frame, timber, fw.at(o.s0 - 0.1, o.t1 + 0.08, 0.0), fw.at(o.s1 + 0.1, o.t1 + 0.08, 0.0),
                          0.16, 0.2, fw.normal)
+        if i == 1 and spec.balcony is not None and frame.detail == 0:
+            bw = max(2.4, W * spec.balcony)
+            bx = (W - bw) / 2
+            balcony(frame, fw, bx, bx + bw, 0.0)
+        if frame.openings is not None:
+            frame.openings.append(('F', i, list(openings)))
         # ---- side and back walls
         side_len = z_front - zb
         for tag, o_pt, right in (('R', (W, y0, z_front), (0, 0, -1)), ('L', (0, y0, zb), (0, 0, 1))):
             sw = WallFrame(o_pt, right)
             wins = [Opening(side_len * k / 2 + side_len / 4 - 0.4, h * 0.38, side_len * k / 2 + side_len / 4 + 0.4,
                             h * 0.38 + min(1.0, h * 0.4)) for k in range(2)] if (i > 0 and side_len > 4) else []
+            if frame.openings is not None:
+                frame.openings.append((tag, i, list(wins)))
             if flat:
                 wall_panel(frame, wall_mat, sw, side_len, h, wins, reveal=0.2)
             else:
@@ -221,6 +244,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         if i == 0 and arch_o is not None:
             bwins = [Opening(W - arch_o.s1, 0.0, W - arch_o.s0, arch_o.t1, 'arch_way')]
             _passage(frame, arch_o, zb, zf[0], plaster, timber, stone_ground)
+        if frame.openings is not None:
+            frame.openings.append(('B', i, list(bwins)))
         if flat:
             wall_panel(frame, wall_mat, bw, W, h, bwins, reveal=0.2)
         else:
@@ -300,7 +325,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         if shop is not None:
             from opengl_towns.props import awning
             awning(frame, x0=shop.s0 - 0.1, x1=shop.s1 + 0.1, y=shop.t1 + 0.35, z=zf[0], material=spec.awning)
-    from opengl_towns.props import bracket_lantern, barrel
+    from opengl_towns.props import barrel, bracket_lantern
     for k in range(spec.lanterns if frame.detail == 0 else 0):
         bracket_lantern(frame, (W * (0.08 if k == 0 else 0.92), ys[1] - 0.6, zf[0]), (0, 0, 1))
     door_centre = next((o.s0 + o.s1 for o in _front_openings if o.kind == 'door'), 0.0) / 2

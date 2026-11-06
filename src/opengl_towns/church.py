@@ -6,8 +6,7 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.gothic import arch_opening, arch_rect, gothic_doorway, lancet_window
-from opengl_towns.meshbuilder import unit_vector
+from opengl_towns.gothic import arch_rect, gothic_doorway, lancet_window
 from opengl_towns.parts import EYE, WallFrame, beam, gable_infill, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
 
@@ -222,13 +221,23 @@ def _lean_roof(frame: Frame, x0: float, x1: float, z0: float, z1: float, y_wall:
         frame.quad(roof, (xe, ye, z0 - over), (xe, ye, z1 + over), (xa, y_wall, z1 + over), (xa, y_wall, z0 - over), cell=0.5)
 
 
+def church_origin(position: tuple[float, float], angle: float, nave_l: float = 17.0) -> tuple[float, float]:
+    """Where the west tower stands for a church whose footprint is centred on ``position``.
+
+    The tower is at the origin of ``build_church`` and the building runs ``nave_l + 7.5`` metres
+    toward the chancel, so the origin sits half that length from the centre, toward the west front.
+    """
+    reach = (nave_l + 7.5) / 2.0
+    return (position[0] + math.sin(angle) * reach, position[1] + math.cos(angle) * reach)
+
+
 def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave_l: float = 17.0,
                  tower_h: float = 19.5) -> None:
     """The west tower stands on the origin, facing +z; the nave, aisles and chancel run to -z."""
     t = 6.4
     nave_w, aisle_w = t, 2.9
     half = t / 2
-    nave_h, aisle_h, clere_spring = 8.6, 4.5, 6.2
+    nave_h, aisle_h = 8.6, 4.5
     z_w, z_e = -half, -half - nave_l
     ch_l, ch_w, ch_h = 7.5, 5.0, 6.6
     z_ce = z_e - ch_l
@@ -278,7 +287,7 @@ def build_church(frame: Frame, stream: Stream, *, roof: str = 'roof_slate', nave
     ops = [arch_rect(pw / 2 - 0.9, pw / 2 + 0.9, 0.0, 2.2, 1.2)]
     wall_panel(frame, RUBBLE, pf, pw, ph, ops, reveal=0.4)
     gothic_doorway(frame, pf, pw / 2, 1.8, 2.2, sharp=1.2, reveal=0.5)
-    for sgn, o_pt, right in ((1, (px, 0, porch_z + pw / 2), (1, 0, 0)), (-1, (px + pd, 0, porch_z - pw / 2), (-1, 0, 0))):
+    for o_pt, right in (((px, 0, porch_z + pw / 2), (1, 0, 0)), ((px + pd, 0, porch_z - pw / 2), (-1, 0, 0))):
         wall_panel(frame, RUBBLE, WallFrame(o_pt, right), pd, ph, [], reveal=0.3)
     gable_roof(frame, tile=roof, edge='oak_dark', x0=px, x1=px + pd, z_back=porch_z - pw / 2, z_front=porch_z + pw / 2,
                y_eave=ph, ridge_axis='x', pitch=48, eave_over=0.3, gable_over=0.25, thick=0.1,

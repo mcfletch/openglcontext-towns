@@ -37,7 +37,7 @@ class Material:
     plain_roughness: float = 0.8
     plain_metallic: float = 0.0
 
-    def tinted(self, name: str, tint: tuple[float, float, float], **changes: object) -> 'Material':
+    def tinted(self, name: str, tint: tuple[float, float, float], **changes: object) -> Material:
         """This material under another name and tint."""
         return replace(self, name=name, tint=tint, **changes)  # type: ignore[arg-type]
 

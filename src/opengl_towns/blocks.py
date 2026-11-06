@@ -8,7 +8,13 @@ import numpy as np
 
 from opengl_towns.fields import Fields
 from opengl_towns.geometry import (
-    area, centroid, ensure_ccw, inset_polygon, oriented_box, simplify_polyline, split_polygon,
+    area,
+    centroid,
+    ensure_ccw,
+    inset_polygon,
+    oriented_box,
+    simplify_polyline,
+    split_polygon,
 )
 from opengl_towns.graph import Face
 from opengl_towns.rng import Stream, hash_u64

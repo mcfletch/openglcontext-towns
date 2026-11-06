@@ -7,7 +7,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.parts import EYE, beam, gable_roof, prism
+from opengl_towns.parts import beam, gable_roof, prism
 from opengl_towns.props import blob
 from opengl_towns.rng import Stream
 
@@ -119,7 +119,7 @@ def cart(frame: Frame, x: float, z: float, yaw: float, stream: Stream, *, loaded
              0.07, 0.09, UP)
     beam(frame, 'oak_dark', base - n * 0.9 + UP * 0.62, base + n * 0.9 + UP * 0.62, 0.09, 0.09, UP)
     if loaded == 'hay':
-        for k in range(7):
+        for _ in range(7):
             blob(frame, 'hay', tuple(base + u * stream.uniform(-0.8, 0.8) + n * stream.uniform(-0.45, 0.45)
                                      + UP * (1.05 + stream.uniform(0, 0.25))), stream.uniform(0.3, 0.5), squash=0.7)
     elif loaded == 'barrels':

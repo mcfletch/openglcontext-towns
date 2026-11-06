@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.frame import Frame, Weathering
+from opengl_towns.frame import Frame
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.plan import Feature, TownPlan, World
 from opengl_towns.rng import Stream

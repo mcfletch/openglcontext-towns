@@ -10,7 +10,7 @@ from functools import cached_property
 
 import numpy as np
 
-from opengl_towns.biography import BuildingSpec, derive_building
+from opengl_towns.biography import BuildingSpec, _apply_override, derive_building, vary_neighbours
 from opengl_towns.blocks import Block, blocks_from_faces, subdivide
 from opengl_towns.fields import Fields
 from opengl_towns.graph import RoadGraph, build_graph
@@ -54,7 +54,8 @@ class Town:
         return leaves
 
     @cached_property
-    def plots(self) -> list[Plot]:
+    def candidate_plots(self) -> list[Plot]:
+        """Every plot the blocks hold that is on dry, buildable ground, before any reservation."""
         out: list[Plot] = []
         for block in self.blocks:
             out.extend(plots_for_block(block, self.fields, self.seed))
@@ -64,17 +65,22 @@ class Town:
             wet = self.terrain.water(centres[:, 0], centres[:, 1])
             steep = slope(self.terrain, centres[:, 0], centres[:, 1], step=3.0) > 0.45
             out = [p for p, bad in zip(out, wet | steep) if not bad]
-        reserved = self.reserved_polygons()
-        if reserved:
-            from opengl_towns.geometry import clip_convex, area
-            keep = []
-            for plot in out:
-                if any(len(clip_convex(plot.polygon, r)) >= 3 and area(clip_convex(plot.polygon, r)) > 0.05 * area(plot.polygon)
-                       for r in reserved):
-                    continue
-                keep.append(plot)
-            out = keep
         return out
+
+    @cached_property
+    def plots(self) -> list[Plot]:
+        """The plots left once the plan's reservations and landmarks have taken their ground."""
+        reserved = self.reserved_polygons()
+        if not reserved:
+            return list(self.candidate_plots)
+        from opengl_towns.geometry import area, clip_convex
+        keep = []
+        for plot in self.candidate_plots:
+            if any(len(clip_convex(plot.polygon, r)) >= 3 and area(clip_convex(plot.polygon, r)) > 0.05 * area(plot.polygon)
+                   for r in reserved):
+                continue
+            keep.append(plot)
+        return keep
 
     def reserved_polygons(self) -> list[np.ndarray]:
         """Ground held empty or for a landmark: the plan's reservations, and each feature's footprint."""
@@ -95,12 +101,16 @@ class Town:
 
     @cached_property
     def buildings(self) -> list[BuildingSpec]:
-        out = []
-        for plot in self.plots:
-            building = derive_building(plot, self.plan, self.seed)
+        # neighbours are compared before reservations take plots away, so reserving ground does not change
+        # the look of the buildings left beside it
+        base = []
+        for plot in self.candidate_plots:
+            building = derive_building(plot, self.plan, self.seed, with_override=False)
             if building is not None:
-                out.append(building)
-        return out
+                base.append(building)
+        varied = vary_neighbours(base, self.seed, self.plan.world.style)
+        standing = {p.id for p in self.plots}
+        return [_apply_override(b, self.plan.override_for(b.id)) for b in varied if b.id in standing]
 
     def building(self, building_id: str) -> BuildingSpec | None:
         return next((b for b in self.buildings if b.id == building_id), None)

@@ -1,0 +1,113 @@
+"""Yards, hedges, pocket squares, bunting, covered lanes, the plan overlay and the fantasy style."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from opengl_towns.alleys import covered_lane
+from opengl_towns.frame import Frame
+from opengl_towns.landmarks import bunting
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.overlay import plan_overlay
+from opengl_towns.rng import Stream
+from opengl_towns.terrain import RollingTerrain
+from opengl_towns.tiles import Levels, TownGeometry
+from opengl_towns.town import Town
+from opengl_towns.yards import hedge, pocket_square
+
+from .test_town import small_plan
+
+
+def flat(x: float, z: float) -> float:
+    return 0.0
+
+
+def positions(mesh: MeshBuilder) -> np.ndarray:
+    return np.concatenate([p.positions for p in mesh.mesh().primitives])
+
+
+def test_hedge_stays_along_its_line_and_is_lumpy(library) -> None:
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    hedge(frame, np.array([0.0, 0.0]), np.array([6.0, 0.0]), flat, Stream(1, 'h'))
+    pos = positions(mesh)
+    assert pos[:, 0].min() > -0.7 and pos[:, 0].max() < 6.7
+    assert np.abs(pos[:, 2]).max() < 0.8
+    assert 0.8 < pos[:, 1].max() < 1.6
+    assert len({p.extras['material'] for p in mesh.mesh().primitives}) >= 2
+
+
+def test_pocket_square_builds_within_its_radius(library) -> None:
+    mesh = MeshBuilder(library)
+    pocket_square(mesh, np.array([10.0, 20.0]), flat, 3, 0, radius=5.0)
+    pos = positions(mesh)
+    assert len(pos) > 50
+    assert np.abs(pos[:, [0, 2]] - np.array([10.0, 20.0])).max() < 7.0
+
+
+def test_bunting_hangs_between_its_ends(library) -> None:
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    a, b = np.array([0.0, 5.0, 0.0]), np.array([10.0, 5.0, 0.0])
+    bunting(frame, a, b, Stream(2, 'b'), sag=0.7)
+    pos = positions(mesh)
+    assert pos[:, 1].max() <= 5.05
+    assert pos[:, 1].min() > 3.8
+
+
+def test_covered_lane_roofs_the_lane(library) -> None:
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    covered_lane(frame, np.array([0.0, 0.0]), np.array([0.0, 12.0]), 0.0, Stream(5, 'lane'))
+    pos = positions(mesh)
+    assert 2.5 < pos[:, 1].max() < 3.2
+    assert pos[:, 2].min() > -1.0 and pos[:, 2].max() < 13.0
+
+
+@pytest.fixture(scope='module')
+def fantasy_town() -> Town:
+    plan = small_plan().with_world(style='fantasy')
+    return Town(plan, RollingTerrain(3, relief=5.0))
+
+
+def test_plan_overlay_marks_the_streets(library, fantasy_town: Town) -> None:
+    mesh = plan_overlay(fantasy_town, library, (-60, -60, 60, 60), flat)
+    pos = np.concatenate([p.positions for p in mesh.primitives])
+    assert len(pos) > 100
+    assert pos[:, 1].min() >= 0.0
+
+
+def test_town_geometry_regions_stay_inside_their_bounds(library, fantasy_town: Town) -> None:
+    geometry = TownGeometry(fantasy_town, library)
+    bounds = (-40.0, -40.0, 40.0, 40.0)
+    mesh = geometry.region(bounds, (0.0, 0.0), Levels(30.0, 60.0), ground=False, props=False)
+    pos = np.concatenate([p.positions for p in mesh.primitives])
+    assert pos[:, 1].max() < 60.0
+    # buildings straddling the bounds are whole, but nothing wanders far beyond them
+    assert np.abs(pos[:, [0, 2]]).max() < 40.0 + 45.0
+
+
+def test_yard_pieces_follow_a_slope(library) -> None:
+    from opengl_towns.yard import fence
+    from opengl_towns.yards import _lifted, _pieces
+
+    def slope(x: float, z: float) -> float:
+        return 0.2 * x
+
+    mesh = MeshBuilder(library)
+    for a, b in _pieces(np.array([0.0, 0.0]), np.array([30.0, 0.0])):
+        fence(_lifted(mesh, slope, *(a + b) / 2, 0), tuple(a), tuple(b), stream=Stream(1, 'f'))
+    pos = positions(mesh)
+    # a fence post at the far end stands near 0.2 * 30 = 6 m, not at the origin's ground
+    assert pos[:, 1].max() > 6.0
+    assert pos[:, 1].min() > -0.2
+
+
+def test_region_detail_follows_the_nearest_of_several_viewers(library, fantasy_town: Town) -> None:
+    geometry = TownGeometry(fantasy_town, library)
+    bounds = (-100.0, -100.0, 100.0, 100.0)
+    levels = Levels(25.0, 40.0)
+    one = geometry.region(bounds, (0.0, 0.0), levels, ground=False, props=False)
+    two = geometry.region(bounds, [(0.0, 0.0), (70.0, 70.0)], levels, ground=False, props=False)
+    count = lambda mesh: sum(len(p.indices) for p in mesh.primitives)  # noqa: E731
+    assert count(two) > count(one)

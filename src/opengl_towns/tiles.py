@@ -7,30 +7,38 @@ person can see from fifty metres at mid distance, and walls and a roof beyond th
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
 import numpy as np
 from opengl_extrusions import Mesh
 
+from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec
-from opengl_towns.church import build_church
+from opengl_towns.church import build_church, church_origin
 from opengl_towns.dressing import blotch, ground_color, puddle
 from opengl_towns.fortifications import gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import points_in_polygon
 from opengl_towns.house import build_house, build_massing
-from opengl_towns.landmarks import market_square
+from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
 from opengl_towns.waterworks import boat, bridge, wharf
+from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, pocket_square
 
 __all__ = ['TownGeometry', 'Levels']
 
 #: Kerb-to-kerb widths of the ways, for the surface drawn over the ground.
 WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
+
+
+#: Where the viewer is: one (x, z), or several for a path or a set of cameras.
+Focus = tuple[float, float] | Sequence[tuple[float, float]]
 
 
 @dataclass(frozen=True)
@@ -71,6 +79,9 @@ class TownGeometry:
         corners = np.array([o, o + x_axis * h.width, o - z_axis * h.depth, o + x_axis * h.width - z_axis * h.depth])
         heights = self.height(corners[:, 0], corners[:, 1])
         base = float(np.mean(heights[:2]))
+        street_front = spec.plot is not None and spec.plot.kind in ('main', 'street')
+        if street_front:
+            base += FOOTPATH_RISE
         drop = max(0.0, base - float(heights.min())) + 0.12
         from dataclasses import replace
         house = replace(h, foundation=drop)
@@ -84,6 +95,9 @@ class TownGeometry:
         elif weathering is not None:
             with frame.active():
                 build_house(frame, house, stream)
+        if detail < 2:
+            footpath(mesh, spec, self.height)
+            dress_yard(mesh, spec, self.height, detail, self.seed)
 
     # -- ground and ways ---------------------------------------------------------
 
@@ -227,8 +241,9 @@ class TownGeometry:
             stream = Stream(self.seed, 'feature', f.id)
             y = float(self.height(px, pz))
             if f.kind in ('church', 'cathedral'):
-                frame = Frame(mesh, (px, y - 0.05, pz), f.angle, Weathering(stream.child('age'), age=0.7, height=19.0, size=(13, 30)),
-                              detail=min(detail, 1))
+                tx, tz = church_origin(f.position, f.angle)
+                frame = Frame(mesh, (tx, float(self.height(tx, tz)) - 0.05, tz), f.angle,
+                              Weathering(stream.child('age'), age=0.7, height=19.0, size=(13, 30)), detail=min(detail, 1))
                 mesh.uv_offset = (0.0, 0.0)
                 with frame.active():
                     build_church(frame, stream)
@@ -257,6 +272,77 @@ class TownGeometry:
                 mesh.quad('cobble_grey', a, d, cc, b, cell=40.0)
                 mesh.color = saved
 
+    def squares(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Small squares at some junctions of three or more ways, away from the market."""
+        graph = self.town.graph
+        degree = {n: len(v) for n, v in graph.neighbours().items()}
+        x0, z0, x1, z1 = bounds
+        radius = self.town.plan.world.radius
+        centre = np.array(self.town.plan.world.centre)
+        for node, d in degree.items():
+            if d < 3:
+                continue
+            p = np.array(graph.points[node])
+            dist = float(np.linalg.norm(p - centre))
+            if not (45.0 < dist < radius * 0.85) or not (x0 <= p[0] < x1 and z0 <= p[1] < z1):
+                continue
+            if _distance(focus, p[0], p[1]) > levels.mid:
+                continue
+            if Stream(self.seed, 'pocket-pick', node).uniform() > 0.22:
+                continue
+            pocket_square(mesh, p, self.height, self.seed, 1)
+
+    def alleys(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Rooms built across lanes and stretches of lane roofed over, in the poorer quarters."""
+        x0, z0, x1, z1 = bounds
+        lines = [np.array([a, b]) for block in self.town.blocks for a, b in block.lanes]
+        lines += [pts for _i, kind, pts in self.town.streets.lines if kind == 'lane']
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+        for n, line in enumerate(lines):
+            dense = _resample(line, 5.5)
+            if len(dense) < 3:
+                continue
+            direction = np.gradient(dense, axis=0)
+            direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
+            wealth = self.town.fields.wealth(dense)
+            zones = self.town.fields.zone_kind_at(dense)
+            for k in range(1, len(dense) - 1, 2):
+                p = dense[k]
+                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.mid:
+                    continue
+                poor = wealth[k] < 0.27 or zones[k] == 'thieves'
+                chance = (0.55 if zones[k] == 'thieves' else 0.16) if poor else 0.0
+                s = Stream(self.seed, 'alley', n, k)
+                if s.uniform() < chance:
+                    y = float(self.height(p[0], p[1]))
+                    if s.chance(0.35) and k + 2 < len(dense):
+                        covered_lane(frame, p, dense[k + 2], y, s.child('cov'))
+                    else:
+                        lane_bridge(frame, p, direction[k], y + 3.0, s.child('br'))
+
+    def festoons(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Bunting across the streets near the market, on feast-day lines from one front to the other."""
+        x0, z0, x1, z1 = bounds
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+        centre = np.array(self.town.plan.world.centre)
+        for ident, kind, pts in self.town.streets.lines:
+            if kind not in ('main', 'street'):
+                continue
+            dense = _resample(pts, 22.0)
+            direction = np.gradient(dense, axis=0)
+            direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
+            for k, p in enumerate(dense):
+                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or float(np.linalg.norm(p - centre)) > 95.0:
+                    continue
+                if _distance(focus, p[0], p[1]) > levels.mid or Stream(self.seed, 'bunting', ident, k).uniform() > 0.4:
+                    continue
+                n = np.array([-direction[k, 1], direction[k, 0]])
+                half = (WAY_WIDTH.get(kind, 5.0) / 2 + 2.6)
+                a = p + n * half
+                b = p - n * half
+                ya, yb = float(self.height(a[0], a[1])) + 6.4, float(self.height(b[0], b[1])) + 6.4
+                bunting(frame, np.array([a[0], ya, a[1]]), np.array([b[0], yb, b[1]]), Stream(self.seed, 'flags', ident, k))
+
     def wall(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """The town wall: runs of curtain between towers, and a gatehouse where each road leaves."""
         if not self.town.plan.world.walls:
@@ -272,7 +358,7 @@ class TownGeometry:
                 a, b = ring[i], ring[(i + 1) % n]
                 if max(a[0], b[0]) < x0 - 20 or min(a[0], b[0]) > x1 + 20 or max(a[1], b[1]) < z0 - 20 or min(a[1], b[1]) > z1 + 20:
                     continue
-                ha, hb = float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))
+                ha = float(self.height(a[0], a[1]))
                 length = float(np.linalg.norm(b - a))
                 # a gap in the wall where a road goes out, filled by the gatehouse
                 cuts = [0.0, 1.0]
@@ -291,25 +377,24 @@ class TownGeometry:
                     wall_tower(frame, a[0], a[1], ha)
             for g in gates:
                 if x0 <= g[0] <= x1 and z0 <= g[1] <= z1:
-                    direction = -g / max(float(np.linalg.norm(g - np.array(self.town.plan.world.centre))), 1e-9)
                     inward = np.array(self.town.plan.world.centre) - g
                     inward /= max(float(np.linalg.norm(inward)), 1e-9)
                     gatehouse(frame, g[0], g[1], float(self.height(g[0], g[1])), inward, Stream(self.seed, 'gate', int(g[0]), int(g[1])))
 
     # -- a region -----------------------------------------------------------------------
 
-    def region(self, bounds: tuple[float, float, float, float], focus: tuple[float, float], levels: Levels = Levels(),
+    def region(self, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels | None = None,
                *, ground: bool = True, props: bool = True) -> Mesh:
-        """Everything inside ``bounds``, each building at the detail its distance from ``focus`` asks for."""
+        """Everything inside ``bounds``, each building at the detail its distance from the nearest viewer in ``focus`` asks for; ``focus`` is one (x, z) or several."""
+        levels = levels or Levels()
         x0, z0, x1, z1 = bounds
         near, mid = self._builder(1.0), self._builder(4.0)
         far = self._builder(40.0)
-        fx, fz = focus
         for spec in self.town.buildings:
             ox, oz = spec.origin
             if not (x0 <= ox < x1 and z0 <= oz < z1):
                 continue
-            distance = math.hypot(ox - fx, oz - fz)
+            distance = _distance(focus, ox, oz)
             if distance < levels.near:
                 self.building(near, spec, 0)
             elif distance < levels.mid:
@@ -317,8 +402,11 @@ class TownGeometry:
             else:
                 self.building(far, spec, 2)
         for builder, detail in ((near, 0), (mid, 1), (far, 2)):
-            self.landmarks(builder, bounds, detail) if _inside(self.town, bounds, focus, levels, detail) else None
+            self.landmarks(builder, bounds, detail)
         self.wall(mid, bounds, 1)
+        self.squares(mid, bounds, focus, levels)
+        self.festoons(mid, bounds, focus, levels)
+        self.alleys(mid, bounds, focus, levels)
         self.water(far, bounds)
         self.bridges(mid, bounds)
         self.waterfront(mid, bounds, 1)
@@ -332,7 +420,7 @@ class TownGeometry:
             merged = _join(merged, other.mesh())
         return merged
 
-    def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: tuple[float, float],
+    def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus,
                       levels: Levels) -> None:
         """Mud, puddles and litter along the ways near the viewer."""
         from opengl_towns.dressing import scatter_street
@@ -343,7 +431,7 @@ class TownGeometry:
         for ident, kind, pts in self.town.streets.lines:
             dense = _resample(pts, 9.0)
             for k, p in enumerate(dense):
-                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or math.hypot(p[0] - focus[0], p[1] - focus[1]) > levels.near:
+                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.near:
                     continue
                 s = Stream(self.seed, 'litter', ident, k)
                 width = WAY_WIDTH.get(kind, 5.0)
@@ -360,8 +448,12 @@ class TownGeometry:
         del scatter_street, frame
 
 
-def _inside(town: Town, bounds, focus, levels, detail) -> bool:
-    return True
+def _distance(focus: Focus, x: float, z: float) -> float:
+    """The distance from (x, z) to the nearest viewer, ``focus`` being one (x, z) or a sequence of them."""
+    if isinstance(focus[0], (int, float)):
+        one = cast('tuple[float, float]', focus)
+        return math.hypot(x - one[0], z - one[1])
+    return min(math.hypot(x - f[0], z - f[1]) for f in cast('Sequence[tuple[float, float]]', focus))
 
 
 def _resample(pts: np.ndarray, spacing: float) -> np.ndarray:

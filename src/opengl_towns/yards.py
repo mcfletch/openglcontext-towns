@@ -1,0 +1,287 @@
+"""What fills the ground around a building: yards behind it, a paved footpath before it, and small squares.
+
+Nothing is left bare. The ground behind a house becomes a garden, a work yard, a paved court or a patch of
+orchard, by the household's means and the draw of its id; the frontage on a street gets a raised footpath
+with a kerb; a junction away from the market may open into a little square with seats and a tree.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+
+import numpy as np
+
+from opengl_towns.biography import BuildingSpec
+from opengl_towns.frame import Frame, Weathering
+from opengl_towns.geometry import point_in_polygon
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.outbuildings import ShedSpec, build_shed
+from opengl_towns.parts import EYE, beam
+from opengl_towns.props import barrel, blob
+from opengl_towns.rng import Stream
+from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
+
+__all__ = ['footpath', 'dress_yard', 'pocket_square', 'FOOTPATH_RISE']
+
+UP = np.array([0.0, 1.0, 0.0])
+#: How far a street footpath stands above the street, metres.
+FOOTPATH_RISE = 0.16
+
+
+def _lifted(mesh: MeshBuilder, height: Callable[[float, float], float], x: float, z: float, detail: int) -> Frame:
+    """A frame at the ground's height under (x, z), for a prop built from world x and z."""
+    return Frame(mesh, (0.0, float(height(x, z)), 0.0), 0.0, None, detail=detail)
+
+
+def _pieces(p: np.ndarray, q: np.ndarray, step: float = 3.0) -> list[tuple[np.ndarray, np.ndarray]]:
+    """``p`` to ``q`` cut into runs no longer than ``step``, so each can stand at the ground under it."""
+    n = max(1, int(math.ceil(float(np.linalg.norm(q - p)) / step)))
+    return [(p + (q - p) * (k / n), p + (q - p) * ((k + 1) / n)) for k in range(n)]
+
+
+def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Callable[[float, float], float], stream: Stream) -> None:
+    """A clipped hedge from ``p`` to ``q``: a dark core with overlapping lumps of three leaf shades."""
+    length = float(np.linalg.norm(q - p))
+    if length < 0.5:
+        return
+    u = (q - p) / length
+    n = max(2, int(length / 0.45))
+    shades = ('leaf_dark', 'leaf', 'leaf_light')
+    for k in range(n + 1):
+        t = k / n
+        c = p + u * (length * t)
+        r = stream.child('r', k).uniform(0.42, 0.58)
+        off = stream.child('o', k).uniform(-0.08, 0.08)
+        base = float(height(c[0], c[1]))
+        blob(frame, stream.child('s', k).choice(shades), (c[0] - u[1] * off, base + 0.55 + stream.child('y', k).uniform(0.0, 0.18), c[1] + u[0] * off),
+             r, squash=1.25)
+    blob(frame, 'leaf_dark', (p[0] + u[0] * length * 0.5, float(height(*(p + u * length * 0.5))) + 0.5, p[1] + u[1] * length * 0.5),
+         0.3, squash=1.0)
+
+
+def _quad_up(mesh: MeshBuilder, material: str, pts: list[tuple[float, float, float]], **kw: object) -> None:
+    """A quad over the ground, wound so that it faces up whichever way the corners run."""
+    a, b, c, d = (np.array(p, dtype='f8') for p in pts)
+    if float(np.cross(b - a, d - a)[1]) < 0:
+        a, b, c, d = b, a, d, c
+    mesh.quad(material, a, b, c, d, **kw)  # type: ignore[arg-type]
+
+
+def footpath(mesh: MeshBuilder, spec: BuildingSpec, height, width: float = 1.15) -> None:
+    """A raised paved strip along the building's frontage with a kerb on its outer edge."""
+    plot = spec.plot
+    if plot is None or plot.kind not in ('main', 'street'):
+        return
+    p0, p1 = plot.front
+    out = -plot.inward
+    y = float(height((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) + FOOTPATH_RISE
+    q0, q1 = p0 + out * width, p1 + out * width
+    saved = mesh.warp
+    mesh.warp = None
+    try:
+        _quad_up(mesh, 'flagstone', [(p0[0], y - 0.02, p0[1]), (p1[0], y - 0.02, p1[1]), (q1[0], y - 0.02, q1[1]), (q0[0], y - 0.02, q0[1])], cell=40.0)
+        along = q1 - q0
+        length = float(np.linalg.norm(along))
+        if length > 0.1:
+            u = np.array([along[0], 0.0, along[1]]) / length
+            n = np.cross(u, UP)
+            if float(np.dot(n, np.array([out[0], 0.0, out[1]]))) < 0:
+                n = -n
+            axes = np.stack([u, UP, np.cross(u, UP)])
+            # a kerb stone along the outer edge, standing out toward the street
+            edge = np.array([q0[0], y - FOOTPATH_RISE - 0.04, q0[1]])
+            side = np.cross(u, UP)
+            if float(np.dot(side, np.array([out[0], 0.0, out[1]]))) < 0:
+                edge = edge + side * 0.18 * 0.0
+            mesh.box('stone_dark', edge - (np.cross(u, UP) * (0.0 if float(np.dot(np.cross(u, UP), np.array([out[0], 0, out[1]]))) > 0 else 0.18)),
+                     axes, (length, FOOTPATH_RISE + 0.06, 0.18), cell=40.0)
+    finally:
+        mesh.warp = saved
+
+
+def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, float] | None:
+    """The yard behind a building: its origin (x, z), the unit directions along the frontage and inward, and size."""
+    plot = spec.plot
+    if plot is None:
+        return None
+    h = spec.house
+    p0, p1 = plot.front
+    along = (p1 - p0) / max(plot.width, 1e-6)
+    inward = plot.inward
+    start = h.depth + 0.6
+    depth = plot.depth - start - 0.2
+    width = plot.width - 0.6
+    if depth < 2.6 or width < 2.2:
+        return None
+    origin = p0 + along * 0.3 + inward * start
+    for _ in range(6):
+        corners = [origin, origin + along * width, origin + inward * depth, origin + along * width + inward * depth]
+        if all(point_in_polygon(c, plot.polygon) for c in corners):
+            return origin, along, inward, width, depth
+        depth *= 0.88
+        width *= 0.96
+        if depth < 2.4:
+            return None
+    return None
+
+
+def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height, detail: int, seed: int) -> None:
+    """Fill the ground behind ``spec``'s building with a garden, a work yard, a court or an orchard."""
+    rect = _rect(spec)
+    if rect is None:
+        return
+    origin, along, inward, width, depth = rect
+    plot = spec.plot
+    assert plot is not None
+    s = Stream(seed, 'yard', spec.id)
+    wealth = plot.wealth
+    kind = spec.kind
+    if kind in ('merchant', 'inn'):
+        choice = s.choice(('court', 'garden', 'court'), (3.0, 2.0, 1.0))
+    elif kind == 'shop' or spec.house.shop:
+        choice = s.choice(('workyard', 'garden', 'court'), (3.0, 1.5, 0.7))
+    elif kind in ('hovel', 'tenement'):
+        choice = s.choice(('workyard', 'garden', 'orchard'), (2.5, 2.0, 0.6))
+    else:
+        choice = s.choice(('garden', 'workyard', 'orchard', 'court'), (3.0, 1.5, 1.0, 0.8))
+
+    def at(a: float, t: float) -> np.ndarray:
+        return origin + along * a + inward * t
+
+    def ground(material: str, a0: float, a1: float, t0: float, t1: float, lift: float = 0.015) -> None:
+        pts = [at(a0, t0), at(a1, t0), at(a1, t1), at(a0, t1)]
+        ys = [float(height(p[0], p[1])) + lift for p in pts]
+        saved = mesh.warp, mesh.color
+        mesh.warp = None
+        mesh.color = None
+        try:
+            _quad_up(mesh, material, [(p[0], y, p[1]) for p, y in zip(pts, ys)], cell=40.0)
+        finally:
+            mesh.warp, mesh.color = saved
+
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
+    yaw_along = math.atan2(along[0], along[1]) + math.pi / 2
+
+    def y_at(a: float, t: float) -> float:
+        p = at(a, t)
+        return float(height(p[0], p[1]))
+
+    # the boundary: a hedge or a fence along the sides and the back, a stone wall for the well-off
+    for (a0, t0), (a1, t1) in (((0, 0), (0, depth)), ((width, 0), (width, depth)), ((0, depth), (width, depth))):
+        p, q = at(a0, t0), at(a1, t1)
+        if wealth > 0.6:
+            for a, b in _pieces(p, q):
+                stone_wall(_lifted(mesh, height, *(a + b) / 2, detail), (a[0], a[1]), (b[0], b[1]), height=1.3, thickness=0.4)
+        elif s.child('b', a0, t0).chance(0.5):
+            for k, (a, b) in enumerate(_pieces(p, q)):
+                fence(_lifted(mesh, height, *(a + b) / 2, detail), (a[0], a[1]), (b[0], b[1]), stream=s.child('f', a0, t0, k))
+        else:
+            hedge(frame, p, q, lambda a, b: float(height(a, b)), s.child('h', a0, t0))
+    if choice == 'garden':
+        ground('grass', 0.0, width, 0.0, depth)
+        rows = max(2, int(width / 1.3))
+        for r in range(rows):
+            a = 0.5 + r * (width - 1.0) / max(rows - 1, 1)
+            ground('soil', a - 0.35, a + 0.35, 0.5, depth * 0.7, 0.05)
+            if detail == 0:
+                for k in range(int(depth * 0.7 / 0.35)):
+                    p = at(a, 0.6 + k * 0.35)
+                    blob(frame, s.child('crop', r, k).choice(('leaf', 'leaf_light', 'ivy_light')), (p[0], y_at(a, 0.6 + k * 0.35) + 0.12, p[1]), 0.13, squash=0.8)
+        if detail == 0:
+            # stepping stones from the back door down the garden
+            for k in range(int(depth * 0.7 / 0.7)):
+                q = at(width * 0.5 + 0.25 * math.sin(k * 1.7), 0.5 + k * 0.7)
+                from opengl_towns.parts import prism
+                prism(frame, 'stone_step', (q[0], y_at(0, 0) + 0.01, q[1]), 0.34 + 0.06 * (k % 2), 0.06, sides=9)
+        if depth > 4.0:
+            p = at(width * s.uniform(0.3, 0.7), depth - 1.1)
+            tree(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 4.5 + 2.0 * s.uniform(), s.child('fruit'))
+    elif choice == 'workyard':
+        ground('yard_mud', 0.0, width, 0.0, depth)
+        p = at(width * 0.2, depth * 0.55)
+        woodpile(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], min(2.4, width * 0.4), 1.1, yaw_along, s.child('wood'))
+        for k in range(2 if detail == 0 else 0):
+            q = at(width * s.child('bar', k).uniform(0.5, 0.9), depth * s.child('bt', k).uniform(0.3, 0.8))
+            barrel(frame, (q[0], y_at(0, 0), q[1]), 0.32, 0.85)
+        if width > 5.5 and depth > 5.0:
+            q = at(width * 0.62, depth * 0.45)
+            cart(_lifted(mesh, height, q[0], q[1], detail), q[0], q[1], yaw_along, s.child('cart'), loaded=s.child('load').choice(('hay', 'barrels')))
+        # a lean-to shed in the back corner, its open front toward the house
+        if depth > 3.8:
+            corner = at(width - 0.3, depth - 0.2)
+            yaw = math.atan2(-inward[0], -inward[1])
+            shed_frame = Frame(mesh, (float(corner[0]), y_at(width - 0.3, depth - 0.2), float(corner[1])), yaw,
+                               Weathering(s.child('shed-age'), age=0.7, height=2.5, size=(3, 2)) if detail == 0 else None, detail=detail)
+            with shed_frame.active() if shed_frame.weathering is not None else _null():
+                build_shed(shed_frame, ShedSpec(width=min(3.2, width * 0.5), depth=min(2.2, depth * 0.5), roof='roof_planks'), s.child('shed'))
+    elif choice == 'court':
+        ground('flagstone', 0.0, width, 0.0, depth, 0.02)
+        p = at(width * 0.5, depth * 0.55)
+        if width > 4.0 and s.child('well').chance(0.6):
+            well(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], s.child('wl'))
+        else:
+            trough(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 1.8, yaw_along, 'oak_dark')
+        bench = at(width * 0.2, depth - 0.7)
+        frame.box('oak_mid', np.array([bench[0] - 0.8, y_at(0, 0) + 0.42, bench[1] - 0.18]), EYE, (1.6, 0.06, 0.38), long_axis=0)
+        for dx in (-0.65, 0.65):
+            frame.box('oak_dark', np.array([bench[0] + dx - 0.04, y_at(0, 0), bench[1] - 0.15]), EYE, (0.08, 0.42, 0.3))
+        if detail == 0:
+            for k in range(3):
+                q = at(0.6 + k * (width - 1.2) / 2, 0.4)
+                from opengl_towns.parts import prism
+                prism(frame, 'clay_pot', (q[0], y_at(0, 0), q[1]), 0.18, 0.4, sides=8, radius_top=0.22)
+                blob(frame, 'leaf', (q[0], y_at(0, 0) + 0.55, q[1]), 0.25, squash=1.1)
+    else:  # orchard
+        ground('grass', 0.0, width, 0.0, depth)
+        for k in range(max(1, int(width / 3.2))):
+            p = at(0.9 + k * 3.0, depth * (0.4 + 0.3 * s.child('o', k).uniform()))
+            tree(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 4.0 + 2.5 * s.child('oh', k).uniform(), s.child('tree', k))
+        if detail == 0 and width > 3.0:
+            p = at(width * 0.3, depth * 0.3)
+            haystack(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 0.9, 1.8, s.child('rick'))
+
+
+class _null:
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height, seed: int, detail: int, *, radius: float = 5.0) -> None:
+    """A little square: a paved disc with a kerb, benches round a tree or a well, and a lamp post."""
+    s = Stream(seed, 'pocket', int(centre[0]), int(centre[1]))
+    y = float(height(centre[0], centre[1])) + 0.1
+    saved = mesh.warp, mesh.color
+    mesh.warp = None
+    mesh.color = None
+    try:
+        ring = [(centre[0] + radius * math.cos(2 * math.pi * k / 20), y, centre[1] + radius * math.sin(2 * math.pi * k / 20)) for k in range(20)]
+        pts = [np.array(p) for p in ring[::-1]]
+        mesh.polygon('flagstone', pts, u_axis=np.array([1.0, 0, 0]), v_up=np.array([0, 0, -1.0]))
+        for k in range(20):
+            a0, a1 = ring[k], ring[(k + 1) % 20]
+            mesh.quad('stone_dark', np.array([a1[0], y, a1[2]]), np.array([a0[0], y, a0[2]]), np.array([a0[0], y - 0.16, a0[2]]),
+                      np.array([a1[0], y - 0.16, a1[2]]), cell=10.0)
+    finally:
+        mesh.warp, mesh.color = saved
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
+    if s.child('centre').chance(0.5):
+        tree(frame, float(centre[0]), float(centre[1]), 7.0 + 2.0 * s.uniform(), s.child('tree'))
+    else:
+        well(frame, float(centre[0]), float(centre[1]), s.child('well'))
+    for k in range(3):
+        a = 2 * math.pi * (k / 3 + 0.1 * s.child('rot').uniform())
+        bx, bz = centre[0] + (radius - 1.2) * math.cos(a), centre[1] + (radius - 1.2) * math.sin(a)
+        c, sn = math.cos(a), math.sin(a)
+        axes = np.array([[-sn, 0, c], [0, 1, 0], [-c, 0, -sn]])
+        if np.linalg.det(axes) < 0:
+            axes[2] = -axes[2]
+        frame.box('oak_mid', np.array([bx, y + 0.4, bz]) - axes[0] * 0.8 - axes[2] * 0.2, axes, (1.6, 0.06, 0.4), long_axis=0)
+        frame.box('oak_dark', np.array([bx, y + 0.1, bz]) - axes[0] * 0.65 - axes[2] * 0.15, axes, (0.08, 0.3, 0.3))
+        frame.box('oak_dark', np.array([bx, y + 0.1, bz]) + axes[0] * 0.57 - axes[2] * 0.15, axes, (0.08, 0.3, 0.3))
+    # a lamp post at the edge
+    lx, lz = centre[0] + radius * 0.8, centre[1] + radius * 0.3
+    beam(frame, 'iron', np.array([lx, y, lz]), np.array([lx, y + 3.2, lz]), 0.1, 0.1, np.array([1.0, 0, 0]))
+    frame.box('lamp', np.array([lx - 0.14, y + 3.2, lz - 0.14]), EYE, (0.28, 0.4, 0.28))

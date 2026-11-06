@@ -3,6 +3,47 @@
 Procedural medieval towns as glTF. A town is a plan (streets, blocks, plots, a building
 for each plot) derived deterministically from a seed and a small document of authored
 intent, and the buildings are assembled from a kit of timber frames, plaster, stone,
-roofs, windows and doors.
+roofs, windows, doors, yards and landmarks. Meshes are `opengl_extrusions` meshes and the
+scene is written with OpenGLContext's glTF writer, so the engine renders a town as it
+renders any other model.
 
-See `plans/` in the OpenGL-dev workspace for the design.
+## Making a town
+
+    oglc-town export samples/town.glb --style fantasy --thieves --region 110
+    oglc-view samples/town.glb --camera market
+
+`oglc-town export` builds the area within `--region` metres of the market. Buildings within
+`--near` metres of the market or of any camera are built in full, those within `--mid` metres
+with the detail a walker sees, and the rest as walls and a roof. The cameras are `aerial`,
+`market`, `stalls`, `street` and `church`; `oglc-view --camera NAME` starts at one of them.
+
+| Option | Effect |
+| --- | --- |
+| `--seed N` | the town; the same seed always gives the same town |
+| `--style` | `english`, `fantasy`, `german`, `breton` or `italian` |
+| `--year` | the town's age, which sets how much has been built and rebuilt |
+| `--relief M` | how hilly the ground is, in metres |
+| `--river` | a river with bridges, wharves, cranes and boats |
+| `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
+| `--plan-file F` | read the plan from a JSON file written by `oglc-town save` |
+
+`oglc-town plan out.png` draws the plan as a map and `oglc-town save plan.json` writes it as a
+document that can be edited and read back with `--plan-file`.
+
+## Layout
+
+| Module | Contents |
+| --- | --- |
+| `rng`, `geometry`, `noise`, `terrain` | the hash-keyed random source, polygon operations, noise, ground |
+| `plan`, `fields`, `routing`, `streets`, `graph`, `blocks`, `plots`, `biography`, `town` | the plan and its stages |
+| `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
+| `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
+| `landmarks`, `fortifications`, `waterworks`, `alleys`, `interior` | market, walls, wharves and bridges, covered lanes, rooms |
+| `tiles`, `overlay`, `planmap`, `views` | the town as geometry, the plan overlay, the plan map, saved cameras |
+
+Every building, yard and prop draws its random numbers from a stream keyed by its place in the
+plan, so changing one plot changes only that plot.
+
+Textures are Poly Haven CC0 sets, fetched by `opengl-towns-textures all`.
+
+See `plans/2026-11-06-medieval-city-generator.md` in the OpenGL-dev workspace for the design.

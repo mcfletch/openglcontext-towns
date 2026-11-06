@@ -68,8 +68,6 @@ def test_mesh_is_a_valid_extrusions_mesh(library) -> None:
 
 
 def test_engine_writer_round_trips_the_scene(library, tmp_path) -> None:
-    import json
-    import struct
 
     from opengl_towns.engine import write_scene
     mesh = make(library, HouseSpec())

@@ -5,7 +5,7 @@ import pytest
 
 from opengl_towns.fields import Fields
 from opengl_towns.noise import fractal_noise, value_noise
-from opengl_towns.plan import Feature, Road, Reserve, TownPlan, World, Zone
+from opengl_towns.plan import Feature, Reserve, Road, TownPlan, World, Zone
 from opengl_towns.terrain import FlatTerrain, GridTerrain, RollingTerrain, slope
 
 

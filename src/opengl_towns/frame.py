@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
 import numpy as np
@@ -14,7 +14,7 @@ from opengl_towns.rng import Stream
 __all__ = ['Frame', 'Weathering']
 
 
-def stream_phase(weathering: 'Weathering', index: int) -> float:
+def stream_phase(weathering: Weathering, index: int) -> float:
     return weathering.waves[index % 3][1] * (1.0 + 0.37 * index)
 
 
@@ -50,7 +50,6 @@ class Weathering:
         d[:, 0] = self.lean[0] * y
         d[:, 2] = self.lean[1] * y
         for k, (fa, pa, fb, pb) in enumerate(self.waves):
-            wave = math.sin
             d[:, k % 3] += self.amplitude * 0.5 * np.sin(fa * (x + z * 0.7) + pa) * np.sin(fb * y + pb) \
                 * (1.0 if k < 2 else 0.5)
         d[:, 1] += self.amplitude * 0.35 * np.sin(1.3 * x + 0.9 * z + self.waves[0][1])
@@ -75,9 +74,11 @@ class Frame:
         #: 0 builds everything, 1 leaves out what cannot be seen from fifty metres (greenery, stains,
         #: patches, litter, sash and shutter detail), 2 is massing: walls and a roof.
         self.detail = detail
+        #: When a list, the building builder appends each wall's openings to it: ``(wall, storey, openings)``.
+        self.openings: list | None = None
 
     @contextmanager
-    def active(self) -> Iterator['Frame']:
+    def active(self) -> Iterator[Frame]:
         """Install this frame's displacement and dirt on the builder while building."""
         saved = (self.mesh.warp, self.mesh.color)
         weathering = self.weathering

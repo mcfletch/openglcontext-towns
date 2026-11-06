@@ -13,7 +13,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
-
 from opengl_extrusions import Mesh, Primitive
 
 from opengl_towns.materials import Material

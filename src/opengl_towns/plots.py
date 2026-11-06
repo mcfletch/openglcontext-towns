@@ -1,7 +1,6 @@
 """Burgage plots: long narrow plots along each frontage of a block, the house on the street edge."""
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import numpy as np

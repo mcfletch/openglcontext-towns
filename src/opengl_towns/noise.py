@@ -19,8 +19,9 @@ def value_noise(seed: int, x: np.ndarray, z: np.ndarray, scale: float) -> np.nda
     base = np.uint64(hash_u64(seed, 'noise'))
 
     def corner(dx: int, dz: int) -> np.ndarray:
-        key = ((ix + dx).astype(np.int64).astype(np.uint64) * np.uint64(73856093)
-               ^ (iz + dz).astype(np.int64).astype(np.uint64) * np.uint64(19349663))
+        with np.errstate(over='ignore'):  # the hash wraps modulo 2**64 by design
+            key = ((ix + dx).astype(np.int64).astype(np.uint64) * np.uint64(73856093)
+                   ^ (iz + dz).astype(np.int64).astype(np.uint64) * np.uint64(19349663))
         return unit_array(int(base), key.ravel()).reshape(key.shape)
 
     c00, c10, c01, c11 = corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)

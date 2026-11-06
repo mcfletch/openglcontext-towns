@@ -2,4 +2,9 @@
 
 ## Unreleased
 
-- Project created: hash random source, mesh builder, glTF writer, kit parts and a timber-framed house.
+- Plan pipeline: fields, streets, blocks, lanes, plots, buildings.
+- Building kit: timber, plaster and stone facades, roofs, windows, doors, balconies, yards, outbuildings.
+- Landmarks: parish church, market square and stalls, walls, gatehouses, keep, town hall, bridges, wharves, covered lanes.
+- Styles: english, fantasy, german, breton, italian.
+- `oglc-town export`, `plan` and `save`; plan overlay mesh; interiors for single buildings.
+- The church is centred on its footprint, and yard props stand on the ground under them.

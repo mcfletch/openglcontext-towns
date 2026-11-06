@@ -76,7 +76,7 @@ def litter_pile(frame: Frame, x: float, y: float, z: float, stream: Stream, kind
     """A heap of something on the ground: rubbish, hay, manure or sacks."""
     material = {'rubbish': 'rubbish', 'hay': 'hay', 'manure': 'manure', 'sacks': 'sack'}[kind]
     count = stream.integer(3, 6)
-    for k in range(count):
+    for _ in range(count):
         r = stream.uniform(0.12, 0.28)
         blob(frame, material, (x + stream.uniform(-0.35, 0.35), y + r * 0.55, z + stream.uniform(-0.3, 0.3)), r,
              squash=0.65 if kind != 'sacks' else 0.9)

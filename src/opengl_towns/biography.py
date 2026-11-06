@@ -7,7 +7,8 @@ a neighbour changes nothing here. A plan's per-building override is applied last
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field, fields as dc_fields, replace
+from dataclasses import dataclass, field, replace
+from dataclasses import fields as dc_fields
 from typing import Any
 
 import numpy as np
@@ -34,6 +35,13 @@ STYLES: dict[str, dict[str, Any]] = {
     'english': {'facade': (('timber', 0.62), ('plaster', 0.28), ('stone', 0.10)), 'tiles': _TILES, 'pitch': (42, 53),
                 'plaster': _PLASTER, 'shutters': _SHUTTERS, 'jetty': 1.0, 'stone': 'stone_warm', 'ext_stair': 0.0,
                 'thatch': True, 'dormers': 0.6, 'ridge_z': 0.75},
+    'fantasy': {'facade': (('timber', 0.72), ('plaster', 0.12), ('stone', 0.16)),
+                'tiles': (('roof_tile_orange', 3.0), ('roof_tile_red', 2.0), ('roof_slate', 2.0)), 'pitch': (40, 52),
+                'plaster': (('plaster_white', 5.0), ('plaster_cream', 2.0), ('plaster_pink', 0.4), ('plaster_sage', 0.4)),
+                'timber': (('oak_red', 3.0), ('oak_mid', 2.0), ('oak_dark', 1.0)),
+                'shutters': (('shutter_green', 2.0), ('shutter_blue', 1.5), ('shutter_red', 1.5), ('shutter_brown', 1.5), (None, 1.0)),
+                'jetty': 0.9, 'stone': 'stone_warm', 'ext_stair': 0.15, 'thatch': True, 'dormers': 0.6, 'ridge_z': 0.6,
+                'balcony': 0.25, 'stone_ground': 0.4},
     'german': {'facade': (('plaster', 0.55), ('timber', 0.33), ('stone', 0.12)),
                'tiles': (('roof_tile_brown', 3.0), ('roof_tile_red', 3.0), ('roof_slate', 1.0)), 'pitch': (50, 58),
                'plaster': (('plaster_cream', 3.0), ('plaster_ochre', 2.4), ('plaster_pink', 1.6), ('plaster_sage', 1.2),
@@ -74,7 +82,7 @@ def _pick(stream: Stream, table: tuple) -> Any:
     return stream.choice([t[0] for t in table], [t[1] for t in table])
 
 
-def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | None:
+def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: bool = True) -> BuildingSpec | None:
     """The building on ``plot``, or None where the plot is left as a yard."""
     year = plan.world.year
     style = STYLES.get(plan.world.style, STYLES['english'])
@@ -137,7 +145,8 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | Non
     facade = _pick(s.child('facade'), style['facade'])
     if kind == 'hovel' and style is STYLES['english']:
         facade = 'timber'
-    stone_storeys = 1 if kind in ('merchant', 'inn') and s.child('stone').chance(0.45) else 0
+    stone_storeys = 1 if (kind in ('merchant', 'inn') and s.child('stone').chance(0.45)) or (
+        kind != 'hovel' and s.child('stone2').chance(style.get('stone_ground', 0.0))) else 0
     wall_styles = tuple(s.child('style', k).choice(('panel', 'close', 'grid'), (4.0, 1.0 + 3.0 * w, 1.0 + w)) for k in range(storeys_n))
     narrow = width < 5.6
     ridge = 'z' if (narrow and s.child('ridge').chance(style['ridge_z'])) or kind == 'tenement' and s.child('ridge').chance(style['ridge_z'] * 0.8) else 'x'
@@ -158,7 +167,9 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | Non
         pots=0.3 * w, lanterns=(1 if kind == 'shop' and s.child('lan').chance(0.4) else 2 if kind == 'inn' else 0),
         barrels=(1 if kind in ('shop', 'tenement') and s.child('bar').chance(0.35) else 2 if kind == 'inn' else 0),
         oriel=(s.child('oriel').uniform(0.3, 0.7) if storeys_n >= 2 and width > 5.4 and w > 0.45 and s.child('or2').chance(0.35) else None),
-        arch=0.5 if kind == 'inn' else None, plinth=s.child('plinth').uniform(0.35, 0.65),
+        arch=0.5 if kind == 'inn' else None,
+        balcony=(s.child('bal').uniform(0.55, 0.9) if storeys_n >= 2 and width > 6.0 and kind != 'hovel' and s.child('bal2').chance(style.get('balcony', 0.06)) else None),
+        plinth=s.child('plinth').uniform(0.35, 0.65),
         hip=(kind in ('merchant', 'inn') and ridge == 'x' and s.child('hip').chance(0.12)))
     if kind == 'inn':
         house = replace(house, storeys=house.storeys[:3] if len(house.storeys) >= 3 else house.storeys, door_x=0.05)
@@ -176,7 +187,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int) -> BuildingSpec | Non
         return None
     house = replace(house, depth=depth)
     spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
-    return _apply_override(spec, plan.override_for(plot.id))
+    return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
 
 
 def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float) -> float | None:
@@ -203,3 +214,55 @@ def _apply_override(spec: BuildingSpec, patch: dict[str, Any]) -> BuildingSpec:
     years = float(patch.get('years', spec.years))
     wear = float(np.clip(1.0 - math.exp(-years / 90.0), 0.1, 1.0)) if 'years' in patch else spec.wear
     return replace(spec, house=house, years=years, wear=wear, overridden=tuple(sorted(patch)))
+
+
+def vary_neighbours(specs: list[BuildingSpec], seed: int, style_name: str = 'english') -> list[BuildingSpec]:
+    """Make buildings that stand side by side differ: not the same colour, roof, wall or height as the one before.
+
+    ``specs`` come in frontage order, so a building's neighbour is the previous spec of the same block and way
+    whose plot touches it. Each is changed against the one before it as that was derived, so editing one
+    building does not ripple down the street.
+    """
+    style = STYLES.get(style_name, STYLES['english'])
+    out: list[BuildingSpec] = []
+    last_by_run: dict[tuple[str, str], BuildingSpec] = {}
+    for spec in specs:
+        plot = spec.plot
+        if plot is None:
+            out.append(spec)
+            continue
+        key = (plot.block, plot.kind)
+        before = last_by_run.get(key)
+        last_by_run[key] = spec
+        if before is None or before.plot is None or np.linalg.norm(before.plot.centre - plot.centre) > (before.plot.width + plot.width) * 0.9:
+            out.append(spec)
+            continue
+        h, p = spec.house, before.house
+        s = Stream(seed, 'vary', spec.id)
+        changes: dict[str, Any] = {}
+        if h.plaster == p.plaster:
+            others = [name for name, _w in style['plaster'] if name != p.plaster]
+            if others:
+                changes['plaster'] = s.child('pl').choice(others)
+        if h.roof == p.roof and not h.roof.startswith('thatch'):
+            tiles = [name for name, _w in style['tiles'] if name != p.roof]
+            if tiles:
+                changes['roof'] = s.child('rf').choice(tiles)
+        if h.facade == p.facade and s.child('fc').chance(0.5):
+            options = [f for f, _w in style['facade'] if f != p.facade and f != 'stone'] if h.facade != 'stone' else []
+            if options:
+                changes['facade'] = s.child('fc2').choice(options)
+        if len(h.storeys) == len(p.storeys) and s.child('hh').chance(0.6):
+            wanted = len(h.storeys) + (1 if len(h.storeys) < 3 else -1)
+            heights = tuple(h.storeys[k] if k < len(h.storeys) else 2.4 for k in range(wanted))
+            changes['storeys'] = heights
+            changes['jetty'] = tuple(h.jetty[k] if k < len(h.jetty) else 0.4 for k in range(wanted))
+            changes['style'] = tuple(h.style[min(k, len(h.style) - 1)] for k in range(wanted))
+        if h.ridge_axis == p.ridge_axis and h.width < 6.5 and s.child('rg').chance(0.5):
+            changes['ridge_axis'] = 'z' if h.ridge_axis == 'x' else 'x'
+        if h.shutters == p.shutters and s.child('sh').chance(0.7):
+            choices = [c for c, _w in style['shutters'] if c != p.shutters]
+            if choices:
+                changes['shutters'] = s.child('sh2').choice(choices)
+        out.append(replace(spec, house=replace(h, **changes)) if changes else spec)
+    return out

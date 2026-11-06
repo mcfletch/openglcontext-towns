@@ -7,54 +7,103 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, beam, prism
-from opengl_towns.props import barrel, blob, crate
+from opengl_towns.props import barrel, blob
 from opengl_towns.rng import Stream
-from opengl_towns.yard import well
 
 __all__ = ['market_stall', 'market_cross', 'market_square']
 
 UP = np.array([0.0, 1.0, 0.0])
 
 
-def market_stall(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream) -> None:
-    """A trestle table under a striped awning on four poles, with its goods set out."""
+def _timber(frame: Frame, a: np.ndarray, b: np.ndarray, size: float, material: str = 'oak_mid') -> None:
+    """A squared timber from ``a`` to ``b``."""
+    direction = b - a
+    if float(np.linalg.norm(direction)) < 1e-4:
+        return
+    side = np.cross(direction, UP)
+    if float(np.linalg.norm(side)) < 1e-6:
+        side = np.array([1.0, 0.0, 0.0])
+    beam(frame, material, a, b, size, size, side)
+
+
+def market_stall(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream, *, width: float = 3.0,
+                 depth: float = 1.9, left_post: bool = True) -> None:
+    """A timber market stall: posts, rails, a cloth roof, a plank counter on trestles and goods heaped on it.
+
+    The stall's front faces +z in its own frame (turned by ``yaw``); ``left_post`` is false where the stall
+    beside it already stands a post on that line.
+    """
     c, s = math.cos(yaw), math.sin(yaw)
     u = np.array([c, 0.0, -s])
     n = np.array([s, 0.0, c])
     base = np.array([x, y, z])
-    w, d = stream.uniform(2.2, 3.0), stream.uniform(1.4, 1.8)
     axes = np.stack([u, UP, n])
-    awning = stream.choice(('awning_red', 'awning_blue', 'awning_green', 'awning_ochre'))
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p = base + u * sx * w / 2 + n * sz * d / 2
-            beam(frame, 'oak_dark', p, p + UP * (2.35 if sz > 0 else 2.0), 0.08, 0.08, n)
-    # a sloping cloth roof over the poles, and a valance at the front
-    frame.quad(awning, tuple(base - u * (w / 2 + 0.2) + n * (d / 2 + 0.25) + UP * 2.0),
-               tuple(base + u * (w / 2 + 0.2) + n * (d / 2 + 0.25) + UP * 2.0),
-               tuple(base + u * (w / 2 + 0.2) - n * (d / 2 + 0.1) + UP * 2.4),
-               tuple(base - u * (w / 2 + 0.2) - n * (d / 2 + 0.1) + UP * 2.4), cell=0.6, u_axis=u)
-    frame.quad(awning, tuple(base - u * (w / 2 + 0.2) + n * (d / 2 + 0.25) + UP * 1.8),
-               tuple(base + u * (w / 2 + 0.2) + n * (d / 2 + 0.25) + UP * 1.8),
-               tuple(base + u * (w / 2 + 0.2) + n * (d / 2 + 0.25) + UP * 2.0),
-               tuple(base - u * (w / 2 + 0.2) + n * (d / 2 + 0.25) + UP * 2.0), cell=0.6, u_axis=u)
-    frame.box('oak_mid', base - u * w / 2 + n * 0.1 - n * d / 2 + UP * 0.85, axes, (w, 0.06, d * 0.8), long_axis=0)
-    for sx in (-0.4, 0.4):
-        beam(frame, 'oak_dark', base + u * sx * w + n * 0.1 + UP * 0.0, base + u * sx * w + n * 0.1 + UP * 0.85, 0.07, 0.07, n)
-    goods = stream.choice(('fruit', 'cloth', 'barrels', 'pots', 'bread'))
-    for k in range(int(w / 0.28)):
-        px = base + u * (-w / 2 + 0.2 + k * 0.28) + n * 0.1 + UP * 0.9
+
+    def P(a: float, h: float, d: float) -> np.ndarray:
+        return base + u * a + UP * h + n * d
+
+    front, back = depth / 2, -depth / 2
+    hf, hb = 2.05, 2.5
+    # the frame: a post at each corner, rails along the front and back at the top, ties from front to back
+    for a in ((-width / 2,) if left_post else ()) + (width / 2,):
+        _timber(frame, P(a, 0.0, front), P(a, hf, front), 0.11)
+        _timber(frame, P(a, 0.0, back), P(a, hb, back), 0.11)
+        _timber(frame, P(a, hf, front), P(a, hb, back), 0.08)
+        # a diagonal brace pegged into each post
+        _timber(frame, P(a, 1.55, front), P(a, hf, front - 0.0) + u * (0.35 if a < 0 else -0.35), 0.06)
+    _timber(frame, P(-width / 2, hf, front), P(width / 2, hf, front), 0.1)
+    _timber(frame, P(-width / 2, hb, back), P(width / 2, hb, back), 0.1)
+    # the roof: cloth tied over the ties, hanging a little below the front rail as a valance
+    awning = stream.child('cloth').choice(('awning_red', 'awning_blue', 'awning_green', 'awning_ochre'))
+    frame.quad(awning, tuple(P(-width / 2 - 0.05, hf + 0.04, front + 0.2)), tuple(P(width / 2 + 0.05, hf + 0.04, front + 0.2)),
+               tuple(P(width / 2 + 0.05, hb + 0.04, back - 0.05)), tuple(P(-width / 2 - 0.05, hb + 0.04, back - 0.05)), cell=0.7, u_axis=u)
+    frame.quad(awning, tuple(P(-width / 2 - 0.05, hf - 0.3, front + 0.2)), tuple(P(width / 2 + 0.05, hf - 0.3, front + 0.2)),
+               tuple(P(width / 2 + 0.05, hf + 0.04, front + 0.2)), tuple(P(-width / 2 - 0.05, hf + 0.04, front + 0.2)), cell=0.7, u_axis=u)
+    # the counter: a plank on two trestles with a lower shelf
+    counter_h, counter_d = 0.9, 0.7
+    frame.box('oak_mid', P(-width / 2 + 0.1, counter_h, front - 0.1) - n * counter_d, axes, (width - 0.2, 0.07, counter_d), long_axis=0)
+    frame.box('oak_dark', P(-width / 2 + 0.1, counter_h + 0.07, front - 0.1) - n * 0.04, axes, (width - 0.2, 0.1, 0.04), long_axis=0)
+    for a in (-width / 2 + 0.35, width / 2 - 0.35):
+        for d in (front - 0.2, front - 0.1 - counter_d + 0.1):
+            _timber(frame, P(a - 0.25, 0.0, d), P(a, counter_h, d), 0.08, 'oak_dark')
+            _timber(frame, P(a + 0.25, 0.0, d), P(a, counter_h, d), 0.08, 'oak_dark')
+        _timber(frame, P(a, 0.3, front - 0.2), P(a, 0.3, front - 0.1 - counter_d + 0.1), 0.07, 'oak_dark')
+    frame.box('oak_weathered', P(-width / 2 + 0.3, 0.3, front - 0.1) - n * counter_d, axes, (width - 0.6, 0.05, counter_d - 0.1), long_axis=0)
+    goods = stream.child('goods').choice(('fruit', 'cloth', 'pots', 'bread', 'fish', 'cheese', 'vegetables', 'wool'))
+    slots = max(3, int((width - 0.4) / 0.42))
+    for k in range(slots):
+        a = -width / 2 + 0.3 + k * (width - 0.6) / (slots - 1)
+        p = P(a, counter_h + 0.07, front - 0.45)
+        sk = stream.child('g', k)
         if goods == 'fruit':
-            blob(frame, stream.choice(('flower_red', 'flower_yellow', 'leaf_light')), tuple(px + UP * 0.1), 0.1)
+            for j in range(3):
+                blob(frame, sk.child(j).choice(('flower_red', 'flower_yellow', 'leaf_light')), tuple(p + u * sk.child('x', j).uniform(-0.1, 0.1) + n * sk.child('z', j).uniform(-0.18, 0.18) + UP * (0.08 + 0.1 * j)), 0.09)
+        elif goods == 'vegetables':
+            blob(frame, sk.choice(('leaf', 'leaf_light', 'ivy_light', 'sack')), tuple(p + UP * 0.12), 0.17, squash=0.8)
         elif goods == 'pots':
-            prism(frame, 'clay_pot', tuple(px), 0.1, 0.2, sides=8, radius_top=0.12)
-        elif goods == 'bread':
-            blob(frame, 'sack', tuple(px + UP * 0.07), 0.12, squash=0.6)
-        elif goods == 'cloth':
-            frame.box(stream.choice(('awning_red', 'awning_blue', 'curtain')), px - u * 0.1, axes, (0.28, 0.1 + 0.05 * (k % 3), 0.5))
-    if goods == 'barrels':
-        barrel(frame, tuple(base + u * (w / 2 + 0.4) - n * 0.3), 0.3, 0.8)
-        barrel(frame, tuple(base - u * (w / 2 + 0.4) - n * 0.3), 0.3, 0.8)
+            prism(frame, 'clay_pot', tuple(p), 0.1, 0.22 + 0.06 * (k % 3), sides=8, radius_top=0.12)
+        elif goods in ('bread', 'cheese'):
+            blob(frame, 'sack' if goods == 'bread' else 'hay', tuple(p + UP * 0.07), 0.13, squash=0.55)
+        elif goods == 'fish':
+            frame.box('oak_weathered', p - u * 0.15 - n * 0.2, axes, (0.3, 0.1, 0.4))
+            blob(frame, 'trim_white', tuple(p + UP * 0.14), 0.08, squash=0.4)
+        else:
+            frame.box(sk.choice(('awning_red', 'awning_blue', 'curtain', 'sack')), p - u * 0.18 - n * 0.22, axes, (0.36, 0.1 + 0.07 * (k % 3), 0.44))
+    # produce and goods hung from the front rail, and baskets and sacks on the ground
+    for k in range(max(2, int(width / 0.7))):
+        a = -width / 2 + 0.4 + k * 0.7
+        drop = stream.child('hang', k).uniform(0.2, 0.55)
+        beam(frame, 'iron', P(a, hf - 0.02, front - 0.05), P(a, hf - drop, front - 0.05), 0.012, 0.012, n)
+        blob(frame, stream.child('h', k).choice(('flower_red', 'leaf_light', 'sack', 'hay')), tuple(P(a, hf - drop - 0.05, front - 0.05)), 0.055, squash=1.4)
+    for k in range(2):
+        a = width / 2 - 0.4 - k * 0.8 + stream.child('bk', k).uniform(-0.2, 0.2)
+        if stream.child('bk2', k).chance(0.7):
+            prism(frame, 'oak_weathered', tuple(P(a, 0.0, front + 0.35)), 0.28, 0.4, sides=8, radius_top=0.33)
+            blob(frame, 'hay', tuple(P(a, 0.4, front + 0.35)), 0.26, squash=0.5)
+        else:
+            blob(frame, 'sack', tuple(P(a, 0.25, front + 0.35)), 0.3, squash=0.9)
+    if stream.child('barrel').chance(0.4):
+        barrel(frame, tuple(P(-width / 2 + 0.4, 0.0, back + 0.4)), 0.3, 0.8)
 
 
 def market_cross(frame: Frame, x: float, y: float, z: float) -> None:
@@ -69,19 +118,59 @@ def market_cross(frame: Frame, x: float, y: float, z: float) -> None:
 
 def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, float], angle: float, height,
                   stream: Stream) -> None:
-    """A square with a cross at its middle and stalls in rows along its sides."""
+    """A square with a cross at its middle and stalls packed in back-to-back rows with narrow aisles."""
     cx, cz = centre
     market_cross(frame, cx, float(height(cx, cz)), cz)
     c, s = math.cos(angle), math.sin(angle)
-    rows = max(2, int(size[1] / 7.0))
-    for row in range(rows):
-        for k in range(max(2, int(size[0] / 5.5))):
-            px = (-size[0] / 2 + 3.5 + k * 5.5) if k * 5.5 + 7 < size[0] else None
-            if px is None or abs(px) < 5.0 and abs(row - (rows - 1) / 2) < 0.6:
-                continue
-            pz = -size[1] / 2 + 3.5 + row * 7.0
-            if stream.child('stall', row, k).chance(0.3):
-                continue
-            wx, wz = cx + px * c - pz * s, cz + px * s + pz * c
-            market_stall(frame, wx, float(height(wx, wz)), wz, angle + (math.pi if row >= rows / 2 else 0.0),
-                         stream.child('s', row, k))
+    margin = 3.0
+    row_depth = 1.9
+    aisle = 2.3
+    pitch = 2 * row_depth + aisle
+    rows = max(1, int((size[1] - 2 * margin + aisle) / pitch))
+    z0 = -((rows * pitch - aisle) / 2)
+    for r in range(rows):
+        for side in (0, 1):
+            # the two rows of a pair stand back to back, their fronts to the aisles either side
+            zc = z0 + r * pitch + (row_depth / 2 if side == 0 else row_depth * 1.5)
+            facing = angle if side == 0 else angle + math.pi
+            a = -size[0] / 2 + margin
+            end = size[0] / 2 - margin
+            k = 0
+            while a < end - 1.6:
+                w = stream.child('w', r, side, k).uniform(2.4, 3.5)
+                if a + w > end:
+                    break
+                px = a + w / 2
+                if math.hypot(px, zc) < 6.0 or stream.child('gap', r, side, k).chance(0.07):
+                    a += w
+                    k += 1
+                    continue
+                wx, wz = cx + px * c - zc * s, cz + px * s + zc * c
+                market_stall(frame, wx, float(height(wx, wz)), wz, facing, stream.child('s', r, side, k), width=w, depth=row_depth,
+                             left_post=(k == 0 or stream.child('gap', r, side, k - 1).chance(0.07)))
+                a += w
+                k += 1
+
+
+def bunting(frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream, *, sag: float = 0.7, flags: int = 18) -> None:
+    """A line of small triangular flags hung in a curve between two points (x, y, z)."""
+    a, b = np.asarray(a, dtype='f8'), np.asarray(b, dtype='f8')
+    span = b - a
+    length = float(np.linalg.norm(span))
+    if length < 1.0:
+        return
+    along = span / length
+    side = np.cross(along, UP)
+    side = side / max(float(np.linalg.norm(side)), 1e-9)
+    colours = ('flower_red', 'flower_yellow', 'awning_blue', 'awning_green', 'trim_white', 'flower_pink')
+    points = [a + span * t - UP * sag * 4.0 * t * (1.0 - t) for t in np.linspace(0.0, 1.0, flags + 1)]
+    for k in range(flags):
+        p, q = points[k], points[k + 1]
+        beam(frame, 'iron', p, q, 0.012, 0.012, side)
+        mid = (p + q) / 2
+        w = float(np.linalg.norm(q - p)) * 0.8
+        left, right = mid - along * w / 2, mid + along * w / 2
+        tip = mid - UP * w * 1.1
+        material = stream.child('f', k).choice(colours)
+        frame.polygon(material, [tuple(right), tuple(left), tuple(tip)], u_axis=along)
+        frame.polygon(material, [tuple(left), tuple(right), tuple(tip)], u_axis=along)

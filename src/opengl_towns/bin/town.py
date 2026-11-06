@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+from opengl_towns.church import church_origin
+from opengl_towns.files import write_text
 from opengl_towns.plan import Feature, TownPlan, World
 from opengl_towns.terrain import RollingTerrain
 from opengl_towns.textures import texture_directory
@@ -47,29 +49,29 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
                           (mx + 4.0, h(mx, mz) + 3.5, mz - hz)))
         views.append(View('stalls', (mx + hx * 0.7, h(mx + hx * 0.7, mz) + 1.7, mz + 1.0),
                           (mx - hx, h(mx, mz) + 2.2, mz - 3.0)))
-    # a main street: stand on it about 70 m from the market, looking in toward the square
-    from opengl_towns.geometry import resample_polyline
-    candidates = []
+    # a main street: stand on its centreline about 70 m from the market and look along it toward the square
+    best = None
     for _i, kind, pts in town.streets.lines:
-        if kind != 'main':
+        if kind != 'main' or len(pts) < 6:
             continue
-        for p in resample_polyline(pts, 6.0):
-            d = float(np.linalg.norm(p))
-            if 55.0 < d < region * 0.78:
-                candidates.append((abs(d - 72.0), p))
-    if candidates:
-        _, eye = min(candidates, key=lambda c: c[0])
-        d = -eye / max(float(np.linalg.norm(eye)), 1e-9)
-        views.append(View('street', (eye[0], h(eye[0], eye[1]) + 1.75, eye[1]),
-                          (eye[0] + d[0] * 50, h(eye[0] + d[0] * 50, eye[1] + d[1] * 50) + 4.0, eye[1] + d[1] * 50)))
-    for g in town.streets.gates[:1]:
+        for i in range(2, len(pts) - 2):
+            d = float(np.linalg.norm(pts[i]))
+            if 50.0 < d < region * 0.8 and (best is None or abs(d - 72.0) < best[0]):
+                step = -1 if np.linalg.norm(pts[0]) < np.linalg.norm(pts[-1]) else 1
+                best = (abs(d - 72.0), pts, i, step)
+    if best is not None:
+        _, pts, i, step = best
+        eye = pts[i]
+        target = pts[max(0, min(len(pts) - 1, i + step * 5))]
+        views.append(View('street', (eye[0], h(eye[0], eye[1]) + 1.75, eye[1]), (target[0], h(target[0], target[1]) + 3.0, target[1])))
+    for g in [g for g in town.streets.gates if float(np.linalg.norm(g)) < region * 0.95][:1]:
         inward = -g / max(float(np.linalg.norm(g)), 1e-9)
         e = g + inward * 38.0
         views.append(View('gate', (e[0], h(e[0], e[1]) + 1.8, e[1]), (g[0], h(g[0], g[1]) + 5.0, g[1])))
     for f in town.plan.of_kind('church', 'cathedral'):
-        fx, fz = f.position
+        fx, fz = church_origin(f.position, f.angle)
         front = np.array([math.sin(f.angle), math.cos(f.angle)])
-        e = np.array([fx, fz]) + front * 30.0 + np.array([-front[1], front[0]]) * 6.0
+        e = np.array([fx, fz]) + front * 32.0 + np.array([-front[1], front[0]]) * 6.0
         views.append(View('church', (e[0], h(e[0], e[1]) + 1.8, e[1]), (fx, h(fx, fz) + 11.0, fz)))
     return tuple(views)
 
@@ -83,9 +85,10 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--seed', type=int, default=4)
         p.add_argument('--radius', type=float, default=230.0, help='the town wall radius in metres')
         p.add_argument('--year', type=int, default=1300)
-        p.add_argument('--style', choices=('english', 'german', 'breton', 'italian'), default='english',
-                       help='the local architecture: timber and thatch, plaster and tile, granite and slate, or rubble and terracotta')
+        p.add_argument('--style', choices=('english', 'fantasy', 'german', 'breton', 'italian'), default='english',
+                       help='the local architecture: timber and thatch, white plaster with red-brown timbers, plaster and tile, granite and slate, or rubble and terracotta')
         p.add_argument('--relief', type=float, default=8.0, help='how hilly the ground is, metres')
+        p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
     export = sub.choices['export']
@@ -96,10 +99,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style)
     river = np.array([[-420.0, 150.0], [-200.0, 105.0], [-40.0, 120.0], [120.0, 80.0], [300.0, 110.0], [450.0, 60.0]]) if args.river else None
+    if args.thieves:
+        from opengl_towns.plan import Zone
+        ring = tuple((-args.radius * 0.38 + 55 * math.cos(a), args.radius * 0.3 + 55 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
+        plan = plan.with_zone(Zone('thieves-quarter', 'thieves', ring))
     town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=20.0))
     started = time.time()
     if args.command == 'save':
-        args.out.write_text(plan.to_json())
+        write_text(args.out, plan.to_json())
         return 0
     if args.command == 'plan':
         from opengl_towns.planmap import draw_plan
@@ -112,8 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library)
     r = args.region
-    mesh = geometry.region((-r, -r, r, r), (0.0, 0.0), Levels(args.near, args.mid))
+    # the market and every camera stand where buildings are built in full
     views = views_for(town, r)
+    focus = [(0.0, 0.0), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
+    mesh = geometry.region((-r, -r, r, r), focus, Levels(args.near, args.mid))
     write_scene(mesh, library, args.out, views=views)
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
         args.out, sum(len(p.indices) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,

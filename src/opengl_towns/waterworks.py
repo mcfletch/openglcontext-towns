@@ -7,7 +7,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.gothic import arch_opening, arch_rect
-from opengl_towns.parts import EYE, WallFrame, beam, prism, wall_panel
+from opengl_towns.parts import WallFrame, beam, prism, wall_panel
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
 

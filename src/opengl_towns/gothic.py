@@ -12,8 +12,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import unit_vector
-from opengl_towns.parts import EYE, Opening, WallFrame, beam
+from opengl_towns.parts import Opening, WallFrame, beam
 
 __all__ = ['pointed_arch', 'arch_height', 'arch_opening', 'lancet_window', 'gothic_doorway', 'arch_rect']
 
@@ -149,7 +148,6 @@ def lancet_window(frame: Frame, wall: WallFrame, centre: float, width: float, t0
                   louvres: bool = False, mouldings: int = 1) -> float:
     """A tall pointed window with its surround; returns the apex height. With ``louvres`` it is a belfry slot."""
     s0, s1 = centre - width / 2, centre + width / 2
-    n = wall.normal
     if louvres:
         apex = arch_opening(frame, wall, s0, s1, t0, t_spring, stone=stone, sharp=sharp, reveal=reveal,
                             glass='plain_dark', mouldings=mouldings, mullion=False)

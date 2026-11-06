@@ -29,9 +29,11 @@ def _mix(value: int) -> int:
     return value ^ (value >> 31)
 
 
-def _word(item: int | str | bytes) -> int:
+def _word(item: int | float | str | bytes) -> int:
     if isinstance(item, int):
         return item & _MASK
+    if isinstance(item, float):
+        return int(round(item * 1000.0)) & _MASK  # millimetres: an address by position is stable to a millimetre
     data = item.encode('utf-8') if isinstance(item, str) else item
     word = 0xCBF29CE484222325
     for byte in data:
@@ -39,7 +41,7 @@ def _word(item: int | str | bytes) -> int:
     return word
 
 
-def hash_u64(*address: int | str | bytes) -> int:
+def hash_u64(*address: int | float | str | bytes) -> int:
     """A 64-bit hash of the address, the same on every platform."""
     state = 0
     for item in address:
@@ -47,7 +49,7 @@ def hash_u64(*address: int | str | bytes) -> int:
     return state
 
 
-def unit(*address: int | str | bytes) -> float:
+def unit(*address: int | float | str | bytes) -> float:
     """A float in [0, 1) at the address."""
     return (hash_u64(*address) >> 11) * (1.0 / (1 << 53))
 
@@ -64,11 +66,11 @@ def unit_array(seed: int, counters: np.ndarray) -> np.ndarray:
 class Stream:
     """The values at one address: ``Stream(seed, 'plot', 17)`` draws the same sequence every run."""
 
-    def __init__(self, *address: int | str | bytes) -> None:
+    def __init__(self, *address: int | float | str | bytes) -> None:
         self._base = hash_u64(*address)
         self._count = 0
 
-    def child(self, *address: int | str | bytes) -> 'Stream':
+    def child(self, *address: int | float | str | bytes) -> Stream:
         """The stream at a deeper address; it shares nothing with this stream's draws."""
         stream = Stream.__new__(Stream)
         stream._base = hash_u64(self._base, *address)

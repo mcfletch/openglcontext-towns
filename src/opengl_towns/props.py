@@ -27,8 +27,6 @@ def blob(frame: Frame, material: str, center: Sequence[float], radius: float, *,
                 k1 = (k + 1) % sides
                 frame.quad(material, prev[k1], prev[k], ring[k], ring[k1], cell=10.0)
         prev = ring
-    for ring_y, sign in ((rings[0][0], -1), (rings[-1][0], 1)):
-        pass
     top = [(cx + radius * 0.45 * math.cos(2 * math.pi * k / sides), cy + radius * 0.9 * squash,
             cz + radius * 0.45 * math.sin(2 * math.pi * k / sides)) for k in range(sides)]
     frame.polygon(material, top[::-1])
@@ -66,7 +64,6 @@ def bracket_lantern(frame: Frame, base: Sequence[float], direction: Sequence[flo
     d = np.asarray(direction, dtype='f8')
     d /= np.linalg.norm(d)
     ex, ez = bx + d[0] * length, bz + d[2] * length
-    side = np.array([-d[2], 0.0, d[0]])
     axes = np.stack([d, np.array([0, 1.0, 0]), np.cross(d, np.array([0, 1.0, 0]))])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]
@@ -131,7 +128,7 @@ def ivy_patch(frame: Frame, origin: Sequence[float], right: Sequence[float], wid
     r = np.asarray(right, dtype='f8')
     n = np.asarray(normal, dtype='f8')
     count = int(width * height * 5 * density)
-    for k in range(count):
+    for _ in range(count):
         s = stream.uniform(0.0, width)
         # more clumps near the bottom: a squared random puts the weight low
         t = height * stream.uniform() ** 1.8

@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from opengl_towns.files import write_text
+
 __all__ = ['SETS', 'VARIANTS', 'texture_directory', 'fetch', 'bake', 'synthetic', 'main']
 
 API = 'https://api.polyhaven.com/files/'
@@ -38,7 +40,7 @@ SETS = (
     'castle_brick_07', 'rustic_stone_wall', 'rock_wall_08', 'mossy_stone_wall', 'sandstone_blocks_05',
     'cobblestone_floor_01', 'patterned_cobblestone', 'cobblestone_large_01', 'mossy_cobblestone',
     'brown_mud', 'cobblestone_floor_08',
-    'leafy_grass', 'grass_path_2', 'brown_mud_leaves_01', 'forrest_ground_01',
+    'stone_tiles', 'gravel_ground_01', 'leafy_grass', 'grass_path_2', 'brown_mud_leaves_01', 'forrest_ground_01',
 )
 
 #: variant: (source set, tint, low luma, high luma, saturation)
@@ -78,6 +80,8 @@ VARIANTS: dict[str, tuple[str, tuple[float, float, float], float, float, float]]
     'grass': ('leafy_grass', (0.85, 0.95, 0.62), 0.24, 0.62, 1.1),
     'grass_dry': ('grass_path_2', (0.95, 0.9, 0.65), 0.25, 0.65, 0.9),
     'mud_leaves': ('brown_mud_leaves_01', (0.95, 0.85, 0.75), 0.10, 0.45, 0.8),
+    'flagstone': ('stone_tiles', (0.96, 0.95, 0.92), 0.34, 0.72, 0.4),
+    'gravel': ('gravel_ground_01', (0.98, 0.94, 0.88), 0.30, 0.68, 0.5),
     'dirt_dark': ('brown_mud', (0.95, 0.85, 0.75), 0.10, 0.40, 0.7),
     'cobble_warm': ('cobblestone_floor_01', (1.0, 0.95, 0.86), 0.28, 0.66, 0.7),
     'cobble_grey': ('cobblestone_floor_08', (0.96, 0.96, 1.0), 0.30, 0.68, 0.5),
@@ -106,7 +110,7 @@ def fetch(out: Path, names: tuple[str, ...] | None = None) -> list[str]:
     credits = []
     for name in names or SETS:
         try:
-            request = urllib.request.Request(API + name, headers=AGENT)
+            request = urllib.request.Request(API + name, headers=AGENT)  # noqa: S310 fixed https API
             with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 fixed https API
                 files = json.load(response)
             for kind, suffix in MAPS.items():
@@ -125,7 +129,7 @@ def fetch(out: Path, names: tuple[str, ...] | None = None) -> list[str]:
         except (OSError, ValueError) as error:
             print('%s: %s' % (name, error), file=sys.stderr)
             failed.append(name)
-    (out / 'credits.txt').write_text('\n'.join(credits) + '\n')
+    write_text(out / 'credits.txt', '\n'.join(credits) + '\n')
     return failed
 
 
