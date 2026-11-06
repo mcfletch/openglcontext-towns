@@ -23,7 +23,9 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--style` | `english`, `fantasy`, `german`, `breton` or `italian` |
 | `--year` | the town's age, which sets how much has been built and rebuilt |
 | `--relief M` | how hilly the ground is, in metres |
-| `--river` | a river with bridges, wharves, cranes and boats |
+| `--river` | a river with bridges, wharves, cranes and boats; a long bridge carries a row of houses on each side |
+| `--parishes N` | N smaller parish churches on a ring between the market and the wall |
+| `--shot NAME=X,H,Z/X,H,Z` | an extra camera, eye and look point with heights above the ground; repeatable |
 | `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
 | `--overlay` | draw the plan over the ground: wealth, streets, lanes, plots, zones and features |
 | `--centre` | the middle of the exported region: `X,Z` in metres or `gate` for the main gate; the cameras that fall in it are kept |

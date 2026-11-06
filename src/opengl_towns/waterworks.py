@@ -17,8 +17,12 @@ UP = np.array([0.0, 1.0, 0.0])
 
 
 def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: float, width: float, water: float,
-           stream: Stream) -> None:
-    """A stone bridge from ``a`` to ``b`` (x, z): arched side walls, a parapet, a cobbled deck, cutwaters."""
+           stream: Stream, *, houses: bool = False) -> None:
+    """A stone bridge from ``a`` to ``b`` (x, z): arched side walls, a parapet, a cobbled deck, cutwaters.
+
+    With ``houses``, narrow timber houses stand along both sides of the roadway over the middle of the span,
+    their backs overhanging the water.
+    """
     along = np.array([b[0] - a[0], 0.0, b[1] - a[1]])
     length = float(np.linalg.norm(along))
     if length < 2.0:
@@ -46,11 +50,57 @@ def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: fl
                tuple(np.array([b[0], deck_b + 0.02, b[1]]) - side * width / 2),
                tuple(np.array([b[0], deck_b + 0.02, b[1]]) + side * width / 2),
                tuple(np.array([a[0], deck_a + 0.02, a[1]]) + side * width / 2), cell=3.0, u_axis=u, v_up=side)
+    if houses:
+        bridge_houses(frame, a, b, rise + 0.02, width, stream)
     # the underside, so the arches show a soffit
     frame.quad('stone_warm', tuple(np.array([a[0], water + 1.1, a[1]]) + side * width / 2),
                tuple(np.array([b[0], water + 1.1, b[1]]) + side * width / 2),
                tuple(np.array([b[0], water + 1.1, b[1]]) - side * width / 2),
                tuple(np.array([a[0], water + 1.1, a[1]]) - side * width / 2), cell=4.0)
+
+
+def bridge_houses(frame: Frame, a: np.ndarray, b: np.ndarray, deck: float, width: float, stream: Stream,
+                  roadway: float = 5.0) -> None:
+    """Two rows of narrow houses along a bridge, gables to the roadway, with a clear stretch at each end."""
+    from opengl_towns.house import HouseSpec, build_house
+    along = np.array([b[0] - a[0], b[1] - a[1]])
+    length = float(np.linalg.norm(along))
+    if length < 20.0:
+        return
+    u = along / length
+    side = np.array([-u[1], u[0]])
+    plasters = ('plaster_cream', 'plaster_white', 'plaster_ochre', 'plaster_pink', 'plaster_grey')
+    for sgn in (-1, 1):
+        face = -side * sgn                      # the way the fronts look: toward the roadway
+        yaw = math.atan2(face[0], face[1])
+        x_axis = np.array([math.cos(yaw), -math.sin(yaw)])
+        t, k = 3.0, 0
+        while t < length - 3.0:
+            s = stream.child('bh', sgn, k)
+            w = s.uniform(3.4, 5.0)
+            if t + w > length - 3.0:
+                break
+            depth = s.uniform(3.6, 4.6)
+            floors = s.integer(2, 4)
+            spec = HouseSpec(width=w, depth=depth, storeys=(2.5, 2.3, 2.2)[:floors], jetty=(0.0, 0.45, 0.3)[:floors],
+                             ridge_axis='z', pitch=52.0, plaster=s.choice(plasters), roof=s.choice(('roof_tile_red', 'roof_tile_brown')),
+                             style=('panel', 'panel', 'close')[:floors], shutters=None, window_boxes=0.0, chimney='side', dormers=0,
+                             ground='plaster', facade='timber', rear=False, plinth=0.0)
+            centre = a + u * (t + w / 2)
+            origin = centre + side * sgn * roadway / 2 - x_axis * w / 2
+            f = Frame(frame.mesh, (float(origin[0]), deck, float(origin[1])), yaw, frame.weathering, detail=frame.detail)
+            with f.active() if f.weathering is not None else _null():
+                build_house(f, spec, s.child('house'))
+            t += w + s.uniform(0.15, 0.9)
+            k += 1
+
+
+class _null:
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, *exc: object) -> None:
+        return None
 
 
 def crane(frame: Frame, x: float, y: float, z: float, yaw: float) -> None:

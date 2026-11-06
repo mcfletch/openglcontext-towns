@@ -151,3 +151,30 @@ def test_clock_gate_stands_over_the_road(library) -> None:
     assert np.abs(pos[:, [0, 2]] - np.array([10.0, 20.0])).max() < 8.4 / 2 + 1.5
     assert 19.0 < pos[:, 1].max() < 28.0
     assert 'clock_face' in {p.extras['material'] for p in mesh.mesh().primitives}
+
+
+def test_a_long_bridge_carries_houses_on_both_sides(library) -> None:
+    from opengl_towns.waterworks import bridge
+    plain, built = MeshBuilder(library), MeshBuilder(library)
+    for mesh, houses in ((plain, False), (built, True)):
+        frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+        bridge(frame, np.array([0.0, 0.0]), np.array([0.0, 26.0]), 2.0, 2.0, 7.0, 0.0, Stream(1, 'b'), houses=houses)
+    top = lambda m: float(positions(m)[:, 1].max())  # noqa: E731
+    assert top(built) > top(plain) + 5.0
+    xs = positions(built)[:, 0]
+    assert xs.min() < -3.0 and xs.max() > 3.0
+
+
+def test_church_proportions_follow_the_footprint() -> None:
+    from opengl_towns.church import church_proportions
+    assert church_proportions((14.0, 34.0)) == pytest.approx((16.98, 19.5), abs=0.1)
+    small, large = church_proportions((10.0, 22.0)), church_proportions((14.0, 34.0))
+    assert small[0] < large[0] and small[1] < large[1]
+
+
+def test_parishes_add_churches_clear_of_the_main_one() -> None:
+    from opengl_towns.bin.town import sample_plan
+    plan = sample_plan(4, 230.0, 1300, 'english', 6)
+    churches = plan.of_kind('church')
+    assert 3 <= len(churches) <= 7
+    assert len({f.id for f in churches}) == len(churches)

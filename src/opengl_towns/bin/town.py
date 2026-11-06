@@ -18,10 +18,11 @@ from pathlib import Path
 import numpy as np
 from opengl_extrusions import Mesh
 
-from opengl_towns.church import church_origin
+from opengl_towns.church import church_origin, church_proportions
 from opengl_towns.files import write_text
 from opengl_towns.geometry import point_in_polygon
 from opengl_towns.plan import Feature, TownPlan, World
+from opengl_towns.rng import Stream
 from opengl_towns.terrain import RollingTerrain
 from opengl_towns.textures import texture_directory
 from opengl_towns.tiles import TownGeometry
@@ -31,12 +32,33 @@ from opengl_towns.views import View
 __all__ = ['main', 'sample_plan', 'views_for']
 
 
-def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: str = 'english') -> TownPlan:
-    """A market town: a square at the middle and a parish church off to one side."""
+def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: str = 'english', parishes: int = 0) -> TownPlan:
+    """A market town: a square at the middle and a parish church off to one side, and ``parishes`` more small churches."""
     church_at = (radius * 0.30, -radius * 0.24)
-    return (TownPlan(world=World(seed=seed, radius=radius, year=year, style=style))
+    plan = (TownPlan(world=World(seed=seed, radius=radius, year=year, style=style))
             .with_feature(Feature('market', 'market', (0.0, 0.0), size=(40.0, 30.0), name='Market'))
             .with_feature(Feature('church', 'church', church_at, size=(14.0, 34.0), angle=1.57, name='St Mary')))
+    # the other parish churches stand on a ring between the market and the wall, each turned a different way
+    for k in range(parishes):
+        s = Stream(seed, 'parish', k)
+        around = 2 * math.pi * (k + 0.5 * s.uniform()) / max(parishes, 1) + 0.4
+        at = radius * s.uniform(0.38, 0.8)
+        if math.hypot(at * math.cos(around) - church_at[0], at * math.sin(around) - church_at[1]) < 60.0:
+            continue
+        plan = plan.with_feature(Feature('parish-%d' % k, 'church', (at * math.cos(around), at * math.sin(around)),
+                                         size=(10.0, s.uniform(20.0, 26.0)), angle=s.uniform(0, 2 * math.pi), name='Parish %d' % k))
+    return plan
+
+
+def _shot(town: Town, text: str) -> View:
+    """A camera from ``NAME=X,H,Z/X,H,Z``: the eye and the look point, each with a height above the ground."""
+    name, _, rest = text.partition('=')
+    eye, _, look = rest.partition('/')
+    points = []
+    for part in (eye, look):
+        x, height, z = (float(v) for v in part.split(','))
+        points.append((x, float(town.terrain.height(np.array(x), np.array(z))) + height, z))
+    return View(name, points[0], points[1])
 
 
 def _open_ground(town: Town, point: np.ndarray, reserved: list[np.ndarray], radius: float) -> bool:
@@ -113,8 +135,8 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
         views.append(View('gate', (e[0], h(e[0], e[1]) + 1.8, e[1]), (g[0], h(g[0], g[1]) + 7.0, g[1])))
         o = g - inward * 34.0
         views.append(View('gate_out', (o[0], h(o[0], o[1]) + 1.8, o[1]), (g[0], h(g[0], g[1]) + 7.0, g[1])))
-    for f in town.plan.of_kind('church', 'cathedral'):
-        fx, fz = church_origin(f.position, f.angle)
+    for f in town.plan.of_kind('church', 'cathedral')[:1]:
+        fx, fz = church_origin(f.position, f.angle, church_proportions(f.size)[0])
         front = np.array([math.sin(f.angle), math.cos(f.angle)])
         tower = np.array([fx, fz])
         ring = [tower + front * d * math.cos(t) + np.array([-front[1], front[0]]) * d * math.sin(t)
@@ -191,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--style', choices=('english', 'fantasy', 'german', 'breton', 'italian'), default='english',
                        help='the local architecture: timber and thatch, white plaster with red-brown timbers, plaster and tile, granite and slate, or rubble and terracotta')
         p.add_argument('--relief', type=float, default=8.0, help='how hilly the ground is, metres')
+        p.add_argument('--parishes', type=int, default=0, help='add this many smaller parish churches around the town')
         p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
@@ -210,12 +233,14 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
     export.add_argument('--mid', type=float, default=95.0, help='and nearer than this at reduced detail; the rest as massing')
     export.add_argument('--centre', default='0,0', help="the middle of the region: 'X,Z' in metres, or 'gate' for the main gate")
+    export.add_argument('--shot', action='append', default=[], metavar='NAME=X,H,Z/X,H,Z',
+                        help='an extra camera: eye and look point as X,H,Z with H metres above the ground; repeatable')
     export.add_argument('--overlay', action='store_true', help='draw the plan over the ground: wealth, streets, plots and zones')
     export.add_argument('--interiors', type=int, default=0, metavar='N',
                         help='build the rooms of the N buildings nearest the street camera, with a camera inside the nearest')
     export.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
-    plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style)
+    plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style, args.parishes)
     river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
     if args.thieves:
         from opengl_towns.plan import Zone
@@ -245,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     # the market and every camera standing in the region are built in full
     views = tuple(v for v in views_for(town, r, (cx, cz)) if v.name == 'aerial'
                   or (bounds[0] < v.eye[0] < bounds[2] and bounds[1] < v.eye[2] < bounds[3]))
+    views = (*views, *(_shot(town, text) for text in args.shot))
     focus = [(cx, cz), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
     mesh = geometry.region(bounds, focus, Levels(args.near, args.mid))
     if args.interiors > 0:

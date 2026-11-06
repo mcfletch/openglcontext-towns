@@ -16,7 +16,7 @@ from opengl_extrusions import Mesh
 
 from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec
-from opengl_towns.church import build_church, church_origin
+from opengl_towns.church import build_church, church_origin, church_proportions
 from opengl_towns.dressing import blotch, ground_color, meadow_color, puddle
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
@@ -253,7 +253,8 @@ class TownGeometry:
                 if not (x0 <= mid[0] <= x1 and z0 <= mid[1] <= z1):
                     continue
                 deck = max(float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))) + 0.35
-                bridge(frame, a, b, deck, deck, width + 1.2, self.water_level, Stream(self.seed, 'bridge', k))
+                bridge(frame, a, b, deck, deck, width + 1.2, self.water_level, Stream(self.seed, 'bridge', k),
+                       houses=float(np.linalg.norm(b - a)) > 20.0 and self.town.plan.world.year < 1500)
 
     def waterfront(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """Wharves with cranes, stacked goods and moored boats where the bank is inside the wall."""
@@ -309,12 +310,13 @@ class TownGeometry:
             stream = Stream(self.seed, 'feature', f.id)
             y = float(self.height(px, pz))
             if f.kind in ('church', 'cathedral'):
-                tx, tz = church_origin(f.position, f.angle)
+                nave_l, tower_h = church_proportions(f.size)
+                tx, tz = church_origin(f.position, f.angle, nave_l)
                 frame = Frame(mesh, (tx, float(self.height(tx, tz)) - 0.05, tz), f.angle,
                               Weathering(stream.child('age'), age=0.7, height=19.0, size=(13, 30)), detail=min(detail, 1))
                 mesh.uv_offset = (0.0, 0.0)
                 with frame.active():
-                    build_church(frame, stream)
+                    build_church(frame, stream, nave_l=nave_l, tower_h=tower_h)
             elif f.kind == 'castle':
                 frame = Frame(mesh, (px, y - 0.5, pz), f.angle, Weathering(stream.child('age'), age=0.6, height=22.0, size=(13, 13)),
                               detail=min(detail, 1))

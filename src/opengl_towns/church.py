@@ -221,6 +221,11 @@ def _lean_roof(frame: Frame, x0: float, x1: float, z0: float, z1: float, y_wall:
         frame.quad(roof, (xe, ye, z0 - over), (xe, ye, z1 + over), (xa, y_wall, z1 + over), (xa, y_wall, z0 - over), cell=0.5)
 
 
+def church_proportions(size: tuple[float, float]) -> tuple[float, float]:
+    """The nave length and tower height of a church whose footprint is ``size`` (width, length) metres; (14, 34) gives 17 and 19.5."""
+    return max(5.0, size[1] * 0.72 - 7.5), 12.0 + 7.5 * max(0.5, min(1.4, size[0] / 14.0))
+
+
 def church_origin(position: tuple[float, float], angle: float, nave_l: float = 17.0) -> tuple[float, float]:
     """Where the west tower stands for a church whose footprint is centred on ``position``.
 

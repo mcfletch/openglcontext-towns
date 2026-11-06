@@ -27,3 +27,10 @@ def test_every_named_camera_is_above_the_ground(town: Town) -> None:
     for view in views_for(town, 105.0):
         ground = float(town.terrain.height(np.array(view.eye[0]), np.array(view.eye[2])))
         assert view.eye[1] > ground + 1.0, view.name
+
+
+def test_a_shot_names_a_camera_above_the_ground(town: Town) -> None:
+    from opengl_towns.bin.town import _shot
+    view = _shot(town, 'pano=10,25,30/0,5,-40')
+    ground = float(town.terrain.height(np.array(10.0), np.array(30.0)))
+    assert view.name == 'pano' and abs(view.eye[1] - ground - 25.0) < 1e-6 and view.target[2] == -40.0
