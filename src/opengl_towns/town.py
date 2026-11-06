@@ -15,8 +15,10 @@ import numpy as np
 from opengl_towns.biography import (
     BuildingSpec,
     _apply_override,
+    clear_of_roads,
     derive_building,
     pool_designs,
+    resolve_overlaps,
     vary_neighbours,
 )
 from opengl_towns.blocks import Block, blocks_from_faces, subdivide
@@ -149,9 +151,16 @@ class Town:
             building = derive_building(plot, self.plan, self.seed, with_override=False)
             if building is not None:
                 base.append(building)
-        varied = pool_designs(vary_neighbours(base, self.seed, self.plan.world.style), self.seed, self.plan.world.designs)
+        varied = pool_designs(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self._roads())), self.seed, self.plan.world.designs)
         standing = {p.id for p in self.plots}
         return [_apply_override(b, self.plan.override_for(b.id)) for b in varied if b.id in standing]
+
+    def _roads(self) -> list[tuple[float, np.ndarray]]:
+        """Every way's half width and centreline: the streets and the lanes that cut the blocks."""
+        from opengl_towns.roads import WAY_WIDTH
+        roads = [(WAY_WIDTH.get(kind, 5.0) / 2.0, np.asarray(pts, dtype='f8')) for _i, kind, pts in self.streets.lines if kind != 'edge']
+        roads += [(WAY_WIDTH['lane'] / 2.0, np.array([a, b], dtype='f8')) for block in self.blocks for a, b in block.lanes]
+        return roads
 
     def building(self, building_id: str) -> BuildingSpec | None:
         return next((b for b in self.buildings if b.id == building_id), None)

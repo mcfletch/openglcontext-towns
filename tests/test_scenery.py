@@ -122,3 +122,52 @@ def test_unbuilt_plots_are_ruined_planted_or_strewn_with_rocks(library) -> None:
     mesh = geometry._builder(1.0)
     geometry.unbuilt(mesh, (-200.0, -200.0, 200.0, 200.0), (0.0, 0.0), Levels(400.0, 500.0))
     assert mesh.triangle_count() > 100
+
+
+def test_reserved_ground_is_the_market_and_not_the_country(library) -> None:
+    geometry = _geometry(library)
+    assert geometry._reserved_at(0.0, 0.0)
+    assert not geometry._reserved_at(500.0, 500.0)
+
+
+def test_streets_are_dry_by_day_and_wet_at_dusk(library) -> None:
+    from opengl_towns.tiles import Levels
+    for mood, wet in (('day', False), ('dusk', True)):
+        geometry = _geometry(library, mood=mood)
+        mesh = geometry._builder(40.0)
+        geometry.ways(mesh, (-90.0, -90.0, 90.0, 90.0))
+        assert ('cobble_wet' in _names(mesh)) == wet
+    del Levels
+
+
+def test_a_walkway_between_houses_ends_on_a_wall_at_each_side(library) -> None:
+    from opengl_towns.biography import footprints
+    from opengl_towns.geometry import point_in_polygon
+    geometry = _geometry(library)
+    found = 0
+    for block in geometry.town.blocks:
+        for start, end in block.lanes:
+            start, end = np.asarray(start, dtype='f8'), np.asarray(end, dtype='f8')
+            length = float(np.linalg.norm(end - start))
+            if length < 1.0:
+                continue
+            along = (end - start) / length
+            across = np.array([-along[1], along[0]])
+            for t in np.arange(1.0, length, 3.0):
+                gap = geometry._facade_gap(start + along * t, across, 6.0)
+                if gap is None:
+                    continue
+                found += 1
+                for face in gap:
+                    building = geometry.town.building_at(face[0], face[1])
+                    assert building is not None and point_in_polygon(face, footprints(building)[0])
+                assert np.linalg.norm(gap[1] - gap[0]) < 10.0
+    assert found > 0
+
+
+def test_open_ground_beside_a_street_gets_walls_hedges_and_fences(library) -> None:
+    from opengl_towns.tiles import Levels
+    geometry = _geometry(library)
+    mesh = geometry._builder(1.0)
+    geometry.verge_boundaries(mesh, (-120.0, -120.0, 120.0, 120.0), (0.0, 0.0), Levels(200.0, 300.0))
+    assert mesh.triangle_count() > 200

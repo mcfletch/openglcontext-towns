@@ -16,24 +16,24 @@ import numpy as np
 from opengl_extrusions import Mesh
 
 from opengl_towns.alleys import covered_lane, lane_bridge
-from opengl_towns.biography import BuildingSpec
+from opengl_towns.biography import BuildingSpec, footprints
 from opengl_towns.church import build_church, church_origin, church_proportions
 from opengl_towns.cloth import ClothSheet
 from opengl_towns.components import ComponentCache, fingerprint
-from opengl_towns.dressing import blotch, ground_color, meadow_color, puddle
+from opengl_towns.dressing import ground_color, meadow_color, puddle
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.geometry import points_in_polygon
+from opengl_towns.geometry import point_in_polygon, points_in_polygon
 from opengl_towns.groundtex import BLOCK, GroundPainter
 from opengl_towns.house import build_house, build_massing
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder, rotation_y
-from opengl_towns.noise import fractal_noise
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
+from opengl_towns.roads import SINK, WAY_WIDTH, RoadGrading, RoadProfile
 from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, rock_cluster, ruin
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
@@ -43,7 +43,10 @@ from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, plant_tree, 
 __all__ = ['TownGeometry', 'Levels']
 
 #: Kerb-to-kerb widths of the ways, for the surface drawn over the ground.
-WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
+#: How far a road's middle stands above its edges, metres, by kind of way, and the width of the stone gutter along each edge.
+CROWN = {'main': 0.10, 'street': 0.08, 'lane': 0.04, 'wall': 0.06}
+GUTTER = 0.4
+UP = np.array([0.0, 1.0, 0.0])
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
 
 
@@ -86,9 +89,14 @@ class TownGeometry:
         self.plants = plants if plants is not None else PlantCatalogue(library)
         self.trees = trees if trees is not None else TreeCatalogue(library)
         #: Water drawn as flat cells in the mesh. A river is left to the engine's water ribbon (see ``engine.river_mesh``).
+        self._reserved: list[np.ndarray] | None = None
         self._flat_water = getattr(town.terrain, 'river', None) is None
         self._ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in town.streets.lines if kind != 'edge']
                                     + [np.array(lane) for block in town.blocks for lane in block.lanes])
+        lines = [(kind, pts) for _i, kind, pts in town.streets.lines if kind != 'edge']
+        lines += [('lane', np.array([a, b])) for block in town.blocks for a, b in block.lanes]
+        #: Each road's level, and the ground made to follow it.
+        self.grading = RoadGrading(town.terrain.height, town.terrain.water, lines, WAY_WIDTH)
         self.painter = GroundPainter(library.textures, town.seed, self._ways, self._built_mask)
         self.terrain = town.terrain
         self.seed = town.seed
@@ -100,7 +108,9 @@ class TownGeometry:
         _ = town.buildings, town.streets, town.blocks
 
     def height(self, x: float | np.ndarray, z: float | np.ndarray) -> np.ndarray:
-        return self.terrain.height(np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8'))
+        """The ground's height, with every road cut or filled to its level (:class:`~opengl_towns.roads.RoadGrading`)."""
+        x, z = np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')
+        return self.terrain.height(x, z) + self.grading.delta(x, z)
 
     def _builder(self, cell: float) -> MeshBuilder:
         return MeshBuilder(self._materials, cell=cell, components=self.components)
@@ -169,6 +179,17 @@ class TownGeometry:
 
     # -- ground and ways ---------------------------------------------------------
 
+    def _reserved_at(self, x: float, z: float) -> bool:
+        """Whether the point is on ground the plan keeps for a landmark, the market or an open reserve, where nothing is planted."""
+        if self._reserved is None:
+            self._reserved = self.town.reserved_polygons()
+        point = np.array([[x, z]])
+        return any(bool(points_in_polygon(point, polygon)[0]) for polygon in self._reserved)
+
+    def _on_road(self, x: float, z: float) -> bool:
+        """Whether the point is on a road's surface or within a metre of its edge."""
+        return bool(self.grading.sink(np.array(x), np.array(z)) > 0.02)
+
     def _built_mask(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
         """Whether each of the points stands on a building's footprint (and its rear wing)."""
         inside = np.zeros(len(x), dtype=bool)
@@ -188,7 +209,7 @@ class TownGeometry:
             inside |= (local_x >= -0.3) & (local_x <= h.width + 0.3) & (local_z <= 0.3) & (local_z >= -depth - 0.3)
         return inside
 
-    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 4.0) -> None:
+    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 2.0) -> None:
         """The ground over ``bounds`` draped on the terrain, each block of it painted as a patchwork of earth, grass, gravel and leaves."""
         x0, z0, x1, z1 = bounds
         block = BLOCK
@@ -204,7 +225,7 @@ class TownGeometry:
                 xs = bx * block + np.arange(n + 1) * (block / n)
                 zs = bz * block + np.arange(n + 1) * (block / n)
                 gx, gz = np.meshgrid(xs, zs)
-                heights = self.height(gx, gz) - 0.03
+                heights = self.height(gx, gz) - 0.03 - SINK * self.grading.sink(gx, gz)
                 saved = mesh.color
                 mesh.color = None
                 for j in range(n):
@@ -241,7 +262,7 @@ class TownGeometry:
                         continue
                     if float(np.min(np.hypot(ways[:, 0] - x, ways[:, 1] - z))) < BARE_BESIDE_WAYS:
                         continue
-                    if self.town.building_at(x, z) is not None or bool(self.terrain.water(np.array([x]), np.array([z]))[0]):
+                    if self.town.building_at(x, z) is not None or bool(self.terrain.water(np.array([x]), np.array([z]))[0]) or self._reserved_at(x, z) or self._on_road(x, z):
                         continue
                     if not points_in_polygon(np.array([[x, z]]), self.town.streets.boundary)[0]:
                         continue
@@ -289,45 +310,76 @@ class TownGeometry:
         mesh.color = saved
 
     def ways(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
-        """The surface of every street and lane that passes through ``bounds``, draped on the ground."""
+        """The surface of every street and lane that passes through ``bounds``: crowned, with a stone gutter along each edge.
+
+        Where the ground falls away across a road the surface lies at the lower side and a retaining wall holds the ground on the
+        upper side, unless a building stands at the edge.
+        """
         x0, z0, x1, z1 = bounds
         pad = 12.0
         saved = mesh.color
         mesh.color = ground_color(self.seed + 17, 0.6)
-        lines = [(kind, pts) for _i, kind, pts in self.town.streets.lines]
-        for block in self.town.blocks:
-            for a, b in block.lanes:
-                lines.append(('lane', np.array([a, b])))
-        for kind, pts in lines:
-            if kind == 'edge':
+        wet = self.town.plan.world.mood != 'day'
+        for profile in self.grading.profiles:
+            c = profile.centre
+            if c[:, 0].max() < x0 - pad or c[:, 0].min() > x1 + pad or c[:, 1].max() < z0 - pad or c[:, 1].min() > z1 + pad:
                 continue
-            if pts[:, 0].max() < x0 - pad or pts[:, 0].min() > x1 + pad or pts[:, 1].max() < z0 - pad or pts[:, 1].min() > z1 + pad:
-                continue
-            width = WAY_WIDTH.get(kind, 5.0)
-            material = WAY_MATERIAL.get(kind, 'cobble_warm')
-            # sample finely enough to follow the ground, then lay a strip
-            dense = _resample(pts, 4.0)
-            direction = np.gradient(dense, axis=0)
-            direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
-            normal = np.stack([-direction[:, 1], direction[:, 0]], axis=1)
-            left = dense + normal * width / 2
-            right = dense - normal * width / 2
-            for k in range(len(dense) - 1):
-                if not (x0 - pad <= dense[k, 0] <= x1 + pad and z0 - pad <= dense[k, 1] <= z1 + pad):
+            material = WAY_MATERIAL.get(profile.kind, 'cobble_warm')
+            if wet and material.startswith('cobble'):
+                material = 'cobble_wet'
+            crown = CROWN.get(profile.kind, 0.07)
+            marks = np.unique(np.append(np.arange(0, len(c), 2), len(c) - 1))
+            for a, b in zip(marks[:-1], marks[1:]):
+                if not (x0 - pad <= c[a, 0] <= x1 + pad and z0 - pad <= c[a, 1] <= z1 + pad):
                     continue
-                wet_corners = self.terrain.water(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0], dense[k, 0]]),
-                                                 np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1], dense[k, 1]]))
-                if bool(np.any(wet_corners)):
+                if np.isnan(profile.level[a]) or np.isnan(profile.level[b]):
                     continue
-                hl = self.height(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0]]),
-                                 np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1]])) + 0.012
-                # stretches of cobbles that the rain has left wet and glossy
-                wet = material.startswith('cobble') and float(fractal_noise(self.seed + 31, dense[k, 0], dense[k, 1], 14.0, 2)) > 0.6
-                mesh.quad('cobble_wet' if wet else material, np.array([right[k, 0], hl[2], right[k, 1]]), np.array([left[k, 0], hl[0], left[k, 1]]),
-                          np.array([left[k + 1, 0], hl[1], left[k + 1, 1]]), np.array([right[k + 1, 0], hl[3], right[k + 1, 1]]),
-                          cell=40.0, u_axis=np.array([direction[k, 1], 0.0, -direction[k, 0]]),
-                          v_up=np.array([direction[k, 0], 0.0, direction[k, 1]]))
+                self._road_piece(mesh, profile, int(a), int(b), material, crown)
         mesh.color = saved
+
+    def _road_piece(self, mesh: MeshBuilder, profile: RoadProfile, a: int, b: int, material: str, crown: float) -> None:
+        """One stretch of road between samples ``a`` and ``b``: the surface in four strips, the kerbs, and a retaining wall where one is needed."""
+        half = profile.half
+        offsets = (-half, -(half - GUTTER), 0.0, half - GUTTER, half)
+
+        def section(k: int) -> list[np.ndarray]:
+            level = float(profile.level[k])
+            points = []
+            for o in offsets:
+                shape = 1.0 - (o / half) ** 2
+                if abs(o) >= half - GUTTER - 1e-9:
+                    y = level + crown * shape - (0.03 if abs(o) < half - 1e-9 else -0.03)
+                else:
+                    y = level + crown * shape
+                position = profile.centre[k] + profile.normal[k] * o
+                points.append(np.array([position[0], y + 0.01, position[1]]))
+            return points
+
+        near, far = section(a), section(b)
+        t = profile.tangent[a]
+        across = np.array([t[1], 0.0, -t[0]])
+        along = np.array([t[0], 0.0, t[1]])
+        for i in range(4):
+            gutter = i in (0, 3)
+            mesh.quad('stone_dark' if gutter else material, near[i], near[i + 1], far[i + 1], far[i], cell=40.0, u_axis=across, v_up=along)
+        for side, i in ((-1, 0), (1, 4)):
+            outward3 = np.array([profile.normal[a][0], 0.0, profile.normal[a][1]]) * side
+            # the kerb's outer face, so the ground sunk beside the road shows stone and not a gap
+            drop = np.array([0.0, 0.28, 0.0])
+            _face(mesh, 'stone_dark', near[i] - drop, near[i], far[i] - drop, far[i], outward3)
+            # a wall holding the ground back where it stands above the road, unless a building stands at the edge
+            probe = near[i][[0, 2]] + outward3[[0, 2]] * 0.4
+            top_a = float(self.terrain.height(np.array([probe[0]]), np.array([probe[1]]))[0]) + 0.05
+            if top_a - near[i][1] < 0.3:
+                continue
+            beyond = near[i][[0, 2]] + outward3[[0, 2]] * 1.2
+            if self.town.building_at(beyond[0], beyond[1]) is not None:
+                continue
+            probe_b = far[i][[0, 2]] + outward3[[0, 2]] * 0.4
+            top_b = float(self.terrain.height(np.array([probe_b[0]]), np.array([probe_b[1]]))[0]) + 0.05
+            low = np.array([0.0, 0.2, 0.0])
+            _face(mesh, 'stone_warm', near[i] - low, np.array([near[i][0], top_a, near[i][2]]),
+                  far[i] - low, np.array([far[i][0], top_b, far[i][2]]), -outward3)
 
     # -- water -----------------------------------------------------------------------------
 
@@ -491,15 +543,78 @@ class TownGeometry:
                 poor = wealth[k] < 0.27 or zones[k] == 'thieves'
                 chance = (0.55 if zones[k] == 'thieves' else 0.16) if poor else 0.0
                 s = Stream(self.seed, 'alley', n, k)
+                across = np.array([-direction[k][1], direction[k][0]])
+                y = float(self.height(p[0], p[1]))
                 if chance == 0.0 and s.child('plank').uniform() < 0.1:
-                    across = np.array([-direction[k][1], direction[k][0]])
-                    plank_walk(frame, p - across * 2.6, p + across * 2.6, float(self.height(p[0], p[1])) + 3.8, s.child('plank'))
+                    gap = self._facade_gap(p, across, y + 3.8 + 1.0)
+                    if gap is not None:
+                        plank_walk(frame, gap[0], gap[1], y + 3.8, s.child('plank'))
                 if s.uniform() < chance:
-                    y = float(self.height(p[0], p[1]))
                     if s.chance(0.35) and k + 2 < len(dense):
                         covered_lane(frame, p, dense[k + 2], y, s.child('cov'))
                     else:
-                        lane_bridge(frame, p, direction[k], y + 3.0, s.child('br'))
+                        gap = self._facade_gap(p, across, y + 3.0 + 2.4)
+                        if gap is not None:
+                            middle = (gap[0] + gap[1]) / 2
+                            lane_bridge(frame, middle, direction[k], y + 3.0, s.child('br'), span=float(np.linalg.norm(gap[1] - gap[0])) + 0.2)
+
+    def verge_boundaries(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """A low wall, a hedge or a fence along open ground beside a street, in runs with a gap for a gate every so often."""
+        from opengl_towns.yard import fence, stone_wall
+        from opengl_towns.yards import _lifted, hedge
+        x0, z0, x1, z1 = bounds
+        for ident, kind, pts in self.town.streets.lines:
+            if kind not in ('main', 'street'):
+                continue
+            if pts[:, 0].max() < x0 or pts[:, 0].min() >= x1 or pts[:, 1].max() < z0 or pts[:, 1].min() >= z1:
+                continue
+            dense = _resample(pts, 3.0)
+            tangent = np.gradient(dense, axis=0)
+            tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+            normals = np.stack([-tangent[:, 1], tangent[:, 0]], axis=1)
+            for side in (-1.0, 1.0):
+                edge = dense + normals * side * (WAY_WIDTH.get(kind, 5.0) / 2 + 1.6)
+                valid = []
+                for q in edge:
+                    valid.append(x0 <= q[0] < x1 and z0 <= q[1] < z1 and _distance(focus, q[0], q[1]) <= levels.near + 20.0
+                                 and self.town.building_at(q[0], q[1]) is None and not self._reserved_at(q[0], q[1])
+                                 and not self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0] and not self._on_bridge(q))
+                k = 0
+                while k < len(edge) - 1:
+                    if not (valid[k] and valid[k + 1]):
+                        k += 1
+                        continue
+                    end = k
+                    while end + 1 < len(edge) and valid[end + 1] and end - k < 4:
+                        end += 1
+                    s = Stream(self.seed, 'verge', ident, int(side), k)
+                    style = s.choice(('wall', 'hedge', 'fence', 'none'), (3.0, 3.0, 2.0, 1.5))
+                    if style != 'none' and end > k:
+                        a, b = edge[k], edge[end]
+                        frame = _lifted(mesh, self.height, a[0], a[1], 0)
+                        if style == 'wall':
+                            stone_wall(frame, (a[0], a[1]), (b[0], b[1]), height=0.95, thickness=0.4)
+                        elif style == 'fence':
+                            fence(frame, (a[0], a[1]), (b[0], b[1]), stream=s.child('f'))
+                        else:
+                            hedge(frame, a, b, self.height, s.child('h'), self.plants)
+                    k = end + 2
+
+    def _facade_gap(self, p: np.ndarray, across: np.ndarray, top: float, reach: float = 5.0) -> tuple[np.ndarray, np.ndarray] | None:
+        """The two wall faces either side of ``p`` across a lane, as points on them, where both are buildings tall enough to carry something at ``top``."""
+        faces = []
+        for sign in (-1.0, 1.0):
+            found = None
+            for step in np.arange(0.3, reach, 0.2):
+                q = p + across * sign * step
+                building = self.town.building_at(q[0], q[1])
+                if building is not None and point_in_polygon(q, footprints(building)[0]):
+                    found = (q, building)
+                    break
+            if found is None or sum(found[1].house.storeys) < top - float(self.height(p[0], p[1])):
+                return None
+            faces.append(found[0])
+        return faces[0], faces[1]
 
     def river_traffic(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
         """Barges and boats at anchor or under way on the wider reaches of a river."""
@@ -628,6 +743,7 @@ class TownGeometry:
         self.street_furniture(near, bounds, focus, levels)
         self.unbuilt(mid, bounds, focus, levels)
         self.street_trees(mid, bounds, focus, levels)
+        self.verge_boundaries(near, bounds, focus, levels)
         if not self._flat_water:
             self.river_banks(mid, bounds)
         self.alleys(mid, bounds, focus, levels)
@@ -742,11 +858,13 @@ class TownGeometry:
             c = plot.centre
             if plot.id in built or not (x0 <= c[0] < x1 and z0 <= c[1] < z1) or _distance(focus, c[0], c[1]) > levels.mid:
                 continue
+            if self._on_road(c[0], c[1]):
+                continue
             s = Stream(self.seed, 'void', plot.id)
             roll = s.uniform()
             along = (plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
             yaw = math.atan2(-along[1], along[0])
-            if roll < 0.35 and plot.width > 6.0 and plot.depth > 6.0:
+            if roll < 0.35 and plot.width > 6.0 and plot.depth > 6.0 and not self._on_road(*(plot.front[0] + along * 0.8 + plot.inward * 1.0)):
                 w, d = min(plot.width - 1.5, 7.5), min(plot.depth - 2.0, 5.5)
                 p = plot.front[0] + along * 0.8 + plot.inward * 1.0
                 ruin(frame, float(p[0]), float(self.height(p[0], p[1])), float(p[1]), yaw, s.child('ruin'), width=w, depth=d)
@@ -757,7 +875,7 @@ class TownGeometry:
                 for k in range(s.integer(4, 9)):
                     p = s.child('bramble', k)
                     x, z = c[0] + p.uniform(-plot.width / 2, plot.width / 2) * 0.8, c[1] + p.uniform(-plot.depth / 2, plot.depth / 2) * 0.8
-                    if self.terrain.water(np.array([x]), np.array([z]))[0]:
+                    if self.terrain.water(np.array([x]), np.array([z]))[0] or self._reserved_at(x, z) or self._on_road(x, z):
                         continue
                     species = p.choice(shrubs)
                     place_plant(mesh, species, x, float(self.height(x, z)), z, p, scale=p.uniform(0.8, 1.5) * 0.9 / species.height, cards=3)
@@ -781,7 +899,7 @@ class TownGeometry:
                 normal = np.array([-tangent[1], tangent[0]]) * s.choice((-1.0, 1.0))
                 q = p + normal * (WAY_WIDTH.get(kind, 5.0) / 2 + 1.6)
                 if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
-                        or self._on_bridge(q)):
+                        or self._on_bridge(q) or self._reserved_at(q[0], q[1])):
                     continue
                 plant_tree(mesh, self.trees, self.height, 0 if _distance(focus, q[0], q[1]) < levels.near else 1, q, 6.5 + 2.5 * s.uniform(), s.child('t'))
 
@@ -820,7 +938,7 @@ class TownGeometry:
 
     def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus,
                       levels: Levels) -> None:
-        """Mud, puddles and litter along the ways near the viewer."""
+        """Puddles along the ways near the viewer."""
         x0, z0, x1, z1 = bounds
         saved = mesh.color
         mesh.color = None
@@ -832,17 +950,19 @@ class TownGeometry:
                 if bool(self.terrain.water(np.array([p[0]]), np.array([p[1]]))[0]) or self._on_bridge(p):
                     continue
                 s = Stream(self.seed, 'litter', ident, k)
-                width = WAY_WIDTH.get(kind, 5.0)
-                for j in range(2):
-                    q = p + np.array([s.uniform(-1, 1), s.uniform(-1, 1)]) * width * 0.35
-                    y = float(self.height(q[0], q[1]))
-                    sj = s.child('m', j)
-                    blotch(mesh, 'mud', q[0], q[1], y + 0.012, sj.uniform(0.5, 1.5), sj, stretch=(sj.uniform(1, 2.2), 1.0),
-                           angle=sj.uniform(0, 3), colour=(0.72, 0.68, 0.62))
                 if s.chance(0.25):
-                    puddle(mesh, p[0] + s.uniform(-1.5, 1.5), p[1] + s.uniform(-1.5, 1.5), float(self.height(p[0], p[1])) + 0.012,
+                    puddle(mesh, p[0] + s.uniform(-1.5, 1.5), p[1] + s.uniform(-1.5, 1.5), float(self.height(p[0], p[1])) + CROWN.get(kind, 0.07) + 0.012,
                            s.uniform(0.4, 1.0), s.child('pud'))
         mesh.color = saved
+
+
+def _face(mesh: MeshBuilder, material: str, bottom_a: np.ndarray, top_a: np.ndarray, bottom_b: np.ndarray, top_b: np.ndarray,
+          facing: np.ndarray) -> None:
+    """A vertical face between two columns, wound to look along ``facing`` (a horizontal unit vector)."""
+    right = np.cross(-facing, UP)
+    if float(np.dot(bottom_b - bottom_a, right)) < 0:
+        bottom_a, top_a, bottom_b, top_b = bottom_b, top_b, bottom_a, top_a
+    mesh.quad(material, bottom_a, bottom_b, top_b, top_a, cell=40.0)
 
 
 def _distance(focus: Focus, x: float, z: float) -> float:

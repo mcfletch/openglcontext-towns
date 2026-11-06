@@ -179,3 +179,27 @@ def test_neighbouring_houses_of_one_kind_take_different_designs() -> None:
         same += last.get(run) == name
         last[run] = name
     assert total > 20 and same <= total * 0.1
+
+
+def test_no_two_buildings_stand_inside_each_other(town: Town) -> None:
+    from opengl_towns.biography import _overlap, footprints
+    shapes = [(b, footprints(b)) for b in town.buildings]
+    for i, (a, fa) in enumerate(shapes):
+        for b, fb in shapes[i + 1:]:
+            if np.linalg.norm(np.array(a.origin) - np.array(b.origin)) > 40.0:
+                continue
+            assert not any(_overlap(x, y) for x in fa for y in fb), (a.id, b.id)
+
+
+def test_a_building_that_meets_an_earlier_one_loses_its_wing_then_depth_then_its_place() -> None:
+    from dataclasses import replace as replaced
+
+    from opengl_towns.biography import BuildingSpec, footprints, resolve_overlaps
+    from opengl_towns.house import HouseSpec
+    base = BuildingSpec('a', 'house', HouseSpec(width=6.0, depth=8.0), (0.0, 0.0), 0.0, 50.0, 0.4)
+    wing = replaced(base, id='b', origin=(0.0, -12.0), house=HouseSpec(width=6.0, depth=8.0, wing=0.5, wing_depth=4.0, wing_side=1))
+    on_top = replaced(base, id='c', origin=(1.0, -1.0))
+    out = resolve_overlaps([base, wing, on_top])
+    assert [b.id for b in out] == ['a', 'b']
+    assert out[1].house.wing == 0.0 or out[1].house.depth <= 8.0
+    assert len(footprints(base)) == 1

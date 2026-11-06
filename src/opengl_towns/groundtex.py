@@ -40,7 +40,7 @@ class GroundPainter:
     """
 
     def __init__(self, texture_dir: Path, seed: int, ways: np.ndarray, built: Callable[[np.ndarray, np.ndarray], np.ndarray], *,
-                 pixels_per_metre: float = 12.0) -> None:
+                 pixels_per_metre: float = 20.0) -> None:
         self.directory = texture_dir
         self.seed = seed
         self.ways = ways

@@ -100,7 +100,7 @@ def test_some_town_buildings_have_wings_that_fit_their_plots() -> None:
     from opengl_towns.town import Town
     town = Town(small_plan(), RollingTerrain(3, relief=4.0))
     winged = [b for b in town.buildings if b.house.wing > 0.0]
-    assert len(winged) > 10
+    assert len(winged) > 5
     for b in winged[:20]:
         assert b.house.wing_depth > 1.5 and b.house.depth + b.house.wing_depth <= b.plot.depth + 0.5
 

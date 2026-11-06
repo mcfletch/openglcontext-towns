@@ -41,10 +41,21 @@ beyond as walls and roofs. The same options choose the style, seed, river and re
 the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and `--look X,Z` place the camera, and
 `--tour M` walks it M metres a frame toward the look point.
 
+## Roads
+
+A road is crowned at the middle and edged with a stone gutter and kerb on each side. Each way has a level along it taken
+from the ground across it: the mean of the ground at its two edges where that is level from side to side, and near the
+lower edge where it falls away. The ground is cut or filled to that level beside the road (`RoadGrading`, `TownGeometry.height`),
+so buildings, footpaths and props follow the ground the road lies on, and a stone retaining wall holds the ground back on the upper side
+unless a building stands at the edge. The ground mesh is sunk 0.22 m under a road's surface. A building whose footprint
+lies over a way is not built, and its plot is left as open ground. A dusk or night town has wet cobbles on every street.
+Along open ground beside a street there are low walls, hedges and fences in runs with gaps for gates; unbuilt plots grow brambles or
+hold a ruin or a few boulders, and trees stand in the verge.
+
 ## Repeated parts
 
 Ordinary houses (hovels, tenements, houses and shops) are drawn from a few designs: houses of one kind, width and height
-are copies of one of `designs` patterns (`World.designs`, 6 by default; 0 gives every house its own), and neighbours on
+are copies of one of `designs` patterns (a pattern also fixes the roof form, the ridge direction and whether the house has a wing, a gable bay or a turret) (`World.designs`, 6 by default; 0 gives every house its own), and neighbours on
 one frontage take different patterns. A town of 1,500 buildings is about 270 designs. Landmarks, inns and merchants'
 houses are one-offs.
 
@@ -67,6 +78,7 @@ document that can be edited and read back with `--plan-file`.
 | `plan`, `fields`, `routing`, `streets`, `graph`, `blocks`, `plots`, `biography`, `town` | the plan and its stages |
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
+| `roads` | road levels along each way, the ground cut or filled to them, and the sink that keeps the ground mesh under the surface |
 | `components` | built parts kept in memory and on disk, placed by transform; ordinary houses drawn from a few designs (`biography.pool_designs`) |
 | `scenery` | lamp posts, planters, fountains, rocks, ruins, plank walkways and stone embankments |
 | `cloth`, `groundtex` | cloth sheets for the engine's soft bodies (awnings, valances); the ground painted block by block from the ways, buildings and noise |

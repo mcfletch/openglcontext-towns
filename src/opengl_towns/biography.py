@@ -7,6 +7,7 @@ a neighbour changes nothing here. A plan's per-building override is applied last
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from dataclasses import fields as dc_fields
 from typing import Any
@@ -295,38 +296,43 @@ INFILL = ('hovel', 'tenement', 'house', 'shop')
 def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[BuildingSpec]:
     """Have ordinary houses share designs: houses of one kind, width and height are copies of one of ``designs`` patterns.
 
-    A design is the first house (by plot id) of its group, made as wide and deep as the narrowest and shallowest house of the
-    group so it fits every plot, and a wing only where every house in the group has one. ``specs`` come in frontage order; a
+    A group is a kind, a width to the metre, a number of storeys, thatch or tile, a ridge direction and roof form, and which of a wing, a gable bay and a turret the house has. A design is the first house (by plot id) of its group, made as wide and deep as the narrowest and shallowest house of the
+    group so it fits every plot, and a wing as long and as deep as the smallest in the group, and the smallest jetties. ``specs`` come in frontage order; a
     house takes the next pattern when the one before it on the same run of frontage has the pattern it would have taken, so
     neighbours differ. Placement, plot and orientation stay each house's own.
     """
     if designs <= 0:
         return specs
-    keys: dict[str, tuple[tuple[str, int, int, bool], int]] = {}
-    last_by_run: dict[tuple[str, str], tuple[tuple[str, int, int, bool], int]] = {}
+    keys: dict[str, tuple[tuple[object, ...], int]] = {}
+    last_by_run: dict[tuple[str, str], tuple[tuple[object, ...], int]] = {}
     for spec in specs:
         if spec.kind not in INFILL or spec.plot is None:
             continue
         h = spec.house
-        group = (spec.kind, round(h.width), len(h.storeys), h.roof.startswith('thatch'))
+        group = (spec.kind, round(h.width), len(h.storeys), h.roof.startswith('thatch'), h.ridge_axis, h.hip, h.roof_kind,
+                 h.wing_side if h.wing > 0.0 else 9, h.front_gable > 0.0, h.turret)
         pattern = Stream(seed, 'pattern', spec.id).integer(0, designs - 1)
         run = (spec.plot.block, spec.plot.kind)
         if last_by_run.get(run) == (group, pattern):
             pattern = (pattern + 1) % designs
         last_by_run[run] = (group, pattern)
         keys[spec.id] = (group, pattern)
-    members: dict[tuple[tuple[str, int, int, bool], int], list[BuildingSpec]] = {}
+    members: dict[tuple[tuple[object, ...], int], list[BuildingSpec]] = {}
     for spec in specs:
         if spec.id in keys:
             members.setdefault(keys[spec.id], []).append(spec)
-    made: dict[tuple[tuple[str, int, int, bool], int], tuple[BuildingSpec, HouseSpec]] = {}
+    made: dict[tuple[tuple[object, ...], int], tuple[BuildingSpec, HouseSpec]] = {}
     for key, group_specs in members.items():
         lead = min(group_specs, key=lambda b: b.id)
         width = min(b.house.width for b in group_specs)
         depth = min(b.house.depth for b in group_specs)
-        house = replace(lead.house, width=width, depth=depth)
-        if any(b.house.wing <= 0.0 for b in group_specs):
+        jetty = tuple(min(b.house.jetty[i] for b in group_specs) for i in range(len(lead.house.jetty)))
+        house = replace(lead.house, width=width, depth=depth, jetty=jetty)
+        sides = {b.house.wing_side for b in group_specs}
+        if any(b.house.wing <= 0.0 for b in group_specs) or len(sides) > 1:
             house = replace(house, wing=0.0, wing_depth=0.0, back_door=True)
+        else:
+            house = replace(house, wing=min(b.house.wing for b in group_specs), wing_depth=min(b.house.wing_depth for b in group_specs))
         made[key] = (lead, house)
     out = []
     for spec in specs:
@@ -335,4 +341,97 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
             continue
         lead, house = made[keys[spec.id]]
         out.append(replace(spec, house=house, years=lead.years, wear=lead.wear))
+    return out
+
+
+def footprints(spec: BuildingSpec) -> list[np.ndarray]:
+    """The ground a building occupies as (4, 2) corner arrays, with its jetties, eaves and rear wings: the main block, then each wing."""
+    h = spec.house
+    origin = np.array(spec.origin)
+    c, s = math.cos(spec.yaw), math.sin(spec.yaw)
+    x_axis, z_axis = np.array([c, -s]), np.array([s, c])
+    front = sum(h.jetty)
+    margin = 0.0
+
+    def rect(x0: float, x1: float, z0: float, z1: float) -> np.ndarray:
+        return np.array([origin + x_axis * x0 + z_axis * z1, origin + x_axis * x1 + z_axis * z1,
+                         origin + x_axis * x1 + z_axis * z0, origin + x_axis * x0 + z_axis * z0])
+
+    out = [rect(-margin, h.width + margin, -h.depth - margin, front)]
+    if h.wing > 0.0 and h.wing_depth > 0.0:
+        wide = h.width * h.wing
+        sides = ((-margin, wide + margin), (h.width - wide - margin, h.width + margin))
+        chosen = sides if h.wing_side == 0 else (sides[1],) if h.wing_side > 0 else (sides[0],)
+        out.extend(rect(x0, x1, -h.depth - h.wing_depth - margin, -h.depth) for x0, x1 in chosen)
+    return out
+
+
+def _overlap(a: np.ndarray, b: np.ndarray) -> bool:
+    """Whether two convex quadrilaterals share more than an edge (a separating-axis test)."""
+    for poly in (a, b):
+        for i in range(len(poly)):
+            edge = poly[(i + 1) % len(poly)] - poly[i]
+            axis = np.array([-edge[1], edge[0]])
+            axis /= max(float(np.linalg.norm(axis)), 1e-12)
+            pa, pb = a @ axis, b @ axis
+            if pa.max() <= pb.min() + 0.05 or pb.max() <= pa.min() + 0.05:
+                return False
+    return True
+
+
+def resolve_overlaps(specs: list[BuildingSpec]) -> list[BuildingSpec]:
+    """Buildings in frontage order, none standing inside another: a building that meets an earlier one loses its rear wing, then
+    depth in steps of 0.6 m down to 4 m, and is dropped if it still does.
+    """
+    accepted: dict[tuple[int, int], list[tuple[BuildingSpec, list[np.ndarray]]]] = {}
+    out: list[BuildingSpec] = []
+    cell = 30.0
+
+    def near(spec: BuildingSpec) -> list[tuple[BuildingSpec, list[np.ndarray]]]:
+        cx, cz = int(spec.origin[0] // cell), int(spec.origin[1] // cell)
+        return [item for dx in (-1, 0, 1) for dz in (-1, 0, 1) for item in accepted.get((cx + dx, cz + dz), ())]
+
+    for spec in specs:
+        candidate: BuildingSpec | None = spec
+        while candidate is not None:
+            shapes = footprints(candidate)
+            if not any(_overlap(a, b) for other, theirs in near(candidate) for a in shapes for b in theirs):
+                break
+            h = candidate.house
+            if h.wing > 0.0:
+                candidate = replace(candidate, house=replace(h, wing=0.0, wing_depth=0.0, back_door=True))
+            elif h.depth > 4.0 + 1e-6:
+                candidate = replace(candidate, house=replace(h, depth=max(4.0, h.depth - 0.6)))
+            else:
+                candidate = None
+        if candidate is None:
+            continue
+        out.append(candidate)
+        accepted.setdefault((int(candidate.origin[0] // cell), int(candidate.origin[1] // cell)), []).append((candidate, footprints(candidate)))
+    return out
+
+
+def clear_of_roads(specs: list[BuildingSpec], roads: Sequence[tuple[float, np.ndarray]]) -> list[BuildingSpec]:
+    """The buildings none of whose footprint lies over a road: ``roads`` are (half width, centreline) pairs.
+
+    A building fronting a way stands at its edge, a half width from the centreline. One that reaches further in, because a
+    plot's side runs along the way or two blocks' lanes cross, is dropped.
+    """
+    from opengl_towns.geometry import distance_to_polyline
+    out = []
+    for spec in specs:
+        shape = footprints(spec)[0]
+        samples = np.concatenate([shape, shape.mean(axis=0, keepdims=True), (shape + np.roll(shape, -1, axis=0)) / 2.0])
+        low, high = samples.min(axis=0), samples.max(axis=0)
+        blocked = False
+        for half, line in roads:
+            reach = half + 1.0
+            if (line[:, 0].max() < low[0] - reach or line[:, 0].min() > high[0] + reach
+                    or line[:, 1].max() < low[1] - reach or line[:, 1].min() > high[1] + reach):
+                continue
+            if float(distance_to_polyline(samples, line).min()) < half - 0.4:
+                blocked = True
+                break
+        if not blocked:
+            out.append(spec)
     return out

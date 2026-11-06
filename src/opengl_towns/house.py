@@ -458,7 +458,8 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
     k = 1 if len(spec.storeys) <= 2 else 2
     bay_w = max(2.6, spec.width * spec.front_gable)
     x0 = (spec.width - bay_w) * spec.front_gable_at
-    proj = 0.55
+    # the bay's face stands clear of the main eaves, which hang out over the top storey's front, so the gable shows whole
+    proj = max(0.55, zf[-1] - zf[k] + spec.eave_overhang + 0.35)
     storeys = (*spec.storeys[k:], 1.3)
     styles = (*spec.style[k:], spec.style[-1])[:len(storeys)]
     bay = replace(spec, width=bay_w, depth=proj + 3.4, storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
