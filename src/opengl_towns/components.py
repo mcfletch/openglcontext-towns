@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from OpenGLContext import atomicfiles
 
 from opengl_towns.cloth import ClothSheet
 from opengl_towns.materials import Material
@@ -164,8 +165,6 @@ class ComponentCache:
             meta['cloths'].append({'material': sheet.material, 'pinned': [int(p) for p in sheet.pinned], 'mass': sheet.mass,
                                    'wind': list(sheet.wind), 'extras': dict(sheet.extras)})
         stored['meta'] = np.array(json.dumps(meta))
-        path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_suffix('.part')
-        with partial.open('wb') as out:
+        # a file of its own for each write: another thread or another build of this town may be writing the same part
+        with atomicfiles.staged_file(str(path)) as out:
             np.savez_compressed(out, **stored)  # type: ignore[arg-type] # numpy types the keyword arguments as the compress flag
-        partial.replace(path)

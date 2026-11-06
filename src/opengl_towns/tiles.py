@@ -56,6 +56,9 @@ FAR_EXTENT = 1200
 #: How crooked a style's buildings stand: the lean and wobble that old timber settles into.
 IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'italian': 1.2}
 
+#: The height of a roofed-over lane's ceiling above the lane, metres.
+COVERED_CLEARANCE = 2.6
+
 #: How far a bridge's roadway stands above the road's centre where they meet, metres: over the crown of a main street.
 BRIDGE_LIFT = 0.14
 
@@ -574,7 +577,9 @@ class TownGeometry:
                         plank_walk(frame, gap[0], gap[1], y + 3.8, s.child('plank'))
                 if s.uniform() < chance:
                     if s.chance(0.35) and k + 2 < len(dense):
-                        covered_lane(frame, p, dense[k + 2], y, s.child('cov'))
+                        width = self._covered_width(p, dense[k + 2], y)
+                        if width is not None:
+                            covered_lane(frame, p, dense[k + 2], y, s.child('cov'), width=width)
                     else:
                         gap = self._facade_gap(p, across, y + 3.0 + 2.4)
                         if gap is not None:
@@ -627,6 +632,21 @@ class TownGeometry:
                         else:
                             hedge(frame, a, b, self.height, s.child('h'), self.plants)
                     k = end + 2
+
+    def _covered_width(self, start: np.ndarray, end: np.ndarray, y: float) -> float | None:
+        """The width of a roof over the lane from ``start`` to ``end`` (x, z), None unless houses tall enough stand along both sides of its ends and middle."""
+        along = end - start
+        length = float(np.linalg.norm(along))
+        if length < 1e-6:
+            return None
+        across = np.array([-along[1], along[0]]) / length
+        widest = 0.0
+        for point in (start, (start + end) / 2, end):
+            gap = self._facade_gap(point, across, y + COVERED_CLEARANCE + 0.3)
+            if gap is None:
+                return None
+            widest = max(widest, float(np.linalg.norm(gap[1] - gap[0])))
+        return widest + 0.2
 
     def _facade_gap(self, p: np.ndarray, across: np.ndarray, top: float, reach: float = 5.0) -> tuple[np.ndarray, np.ndarray] | None:
         """The two wall faces either side of ``p`` across a lane, as points on them, where both are buildings tall enough to carry something at ``top``."""

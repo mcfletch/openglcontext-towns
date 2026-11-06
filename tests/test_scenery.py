@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from opengl_towns.frame import Frame
 from opengl_towns.meshbuilder import MeshBuilder
@@ -193,3 +194,25 @@ def test_rocks_of_one_variant_are_one_built_component(library) -> None:
     for k in range(40):
         rock(frame, 4.0 * k, 0.0, 0.0, 0.6, Stream(8, 'rk', k))
     assert 1 <= len(cache._made) <= 12
+
+
+def test_a_lane_is_roofed_over_only_where_houses_stand_along_both_sides_of_all_of_it(library) -> None:
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+
+    from .test_town import small_plan
+    geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=4.0)), library)
+    start, end = np.array([0.0, 0.0]), np.array([10.0, 0.0])
+    gap = (np.array([0.0, -1.8]), np.array([0.0, 1.8]))
+    calls: list[float] = []
+
+    def facades(point, direction, top, reach=5.0):
+        calls.append(float(point[0]))
+        return None if float(point[0]) > 9.0 else gap
+
+    geometry._facade_gap = facades                                  # type: ignore[method-assign] # only the answer matters
+    assert geometry._covered_width(start, end, 0.0) is None
+    assert sorted(calls) == [0.0, 5.0, 10.0]                        # both ends and the middle are asked
+    geometry._facade_gap = lambda *a, **k: gap                      # type: ignore[method-assign, misc]
+    assert geometry._covered_width(start, end, 0.0) == pytest.approx(3.8)

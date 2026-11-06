@@ -132,3 +132,16 @@ def test_a_building_is_built_once_for_one_description_and_placed_where_it_stands
     b = np.concatenate([p.positions for p in second.mesh().primitives])
     assert np.allclose(a.min(axis=0) + np.array([40.0, 0.0, 0.0]), b.min(axis=0), atol=1e-3)
     assert list((tmp_path / generator_hash()).glob('*.npz'))
+
+
+def test_processes_writing_one_part_to_disk_at_once_do_not_trip_over_each_other(library, tmp_path) -> None:
+    """Two builds of one town on one machine write the same file; each write is staged in a file of its own."""
+    from concurrent.futures import ThreadPoolExecutor
+    cache = cache_for(library, tmp_path)
+    component = cache.get(('barrel',), lambda frame: frame.box('oak_mid', np.zeros(3), np.eye(3), (1.0, 1.0, 1.0)))
+    with ThreadPoolExecutor(8) as pool:
+        for future in [pool.submit(cache._write, ('barrel',), component) for _ in range(120)]:
+            future.result()
+    fresh = cache_for(library, tmp_path)
+    assert fresh._read(('barrel',)) is not None
+    assert not list(tmp_path.rglob('*.part')) and not list(tmp_path.rglob('*.tmp'))
