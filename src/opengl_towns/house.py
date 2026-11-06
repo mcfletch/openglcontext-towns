@@ -23,6 +23,7 @@ from opengl_towns.parts import (
     gable_roof,
     jetty_underside,
     oriel,
+    prism,
     surround,
     timber_frame,
     wall_panel,
@@ -99,6 +100,13 @@ class HouseSpec:
     wing_storeys: int = 1
     #: A door and steps in the back wall.
     back_door: bool = True
+    #: A gabled bay on the front from an upper storey: its width as a fraction of the house's (0 for none), where it
+    #: stands along the front (0 left to 1 right), and a turret at a front corner (-1 left, 1 right, 0 none).
+    front_gable: float = 0.0
+    front_gable_at: float = 0.5
+    turret: int = 0
+    #: Whether the ground floor has an entrance door; a bay carried on brackets has none.
+    entrance: bool = True
     #: The share of windows with a light behind them, as the hour of the town makes it.
     lit: float = 0.0
     notes: dict[str, str] = field(default_factory=dict)
@@ -187,7 +195,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 openings = [o for o in openings if not o.overlaps(shop_o.s0, 0, shop_o.s1, 9, 0.25)]
                 if shop_o.s1 - shop_o.s0 > 0.8:
                     openings.append(shop_o)
-            openings.append(door_o)
+            if spec.entrance:
+                openings.append(door_o)
             if spec.ext_stair and frame.detail == 0 and n_storeys > 1:
                 stair = _plan_stair(W, door_o, ys[1])
                 if stair is not None:
@@ -301,7 +310,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     from opengl_towns.props import hanging_pot, ivy_patch
     ivy_stream = stream.child('ivy')
     if full and ivy_stream.chance(spec.ivy):
-        top_ivy = min(ys[1] + 0.8, ys[-1] - 0.5) if n_storeys > 1 else ys[1]
+        top_ivy = (ys[-1] - 0.3 if spec.ivy > 0.35 else min(ys[1] + 0.8, ys[-1] - 0.5)) if n_storeys > 1 else ys[1]
         spans = sorted((o.s0 - 0.25, o.s1 + 0.25) for o in _front_openings)
         gaps, cursor = [], 0.0
         for a, b in spans + [(W, W)]:
@@ -388,6 +397,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         _hanging_sign(frame, W, ys[1] - 0.35, zf[0], stream.child('sign'))
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream.child('wing'), zb, massing=False)
+    if spec.front_gable > 0.0 and n_storeys >= 2 and frame.detail <= 1:
+        _front_gable(frame, spec, stream.child('fgable'), ys, zf, massing=False)
+    if spec.turret and n_storeys >= 2 and frame.detail <= 1:
+        _turret(frame, spec, ys, zf, stream.child('turret'))
     return {'ridge': ridge_y, 'eave': top}
 
 
@@ -438,6 +451,61 @@ def _build_wing(frame: Frame, spec: HouseSpec, stream: Stream, z_back: float, *,
             build_massing(wing_frame, _wing_spec(spec), stream.child('w', k))
         else:
             build_house(wing_frame, _wing_spec(spec), stream.child('w', k))
+
+
+def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float], zf: list[float], *, massing: bool) -> None:
+    """A bay with a gable of its own on the front, carried on brackets from an upper storey and rising through the main roof."""
+    k = 1 if len(spec.storeys) <= 2 else 2
+    bay_w = max(2.6, spec.width * spec.front_gable)
+    x0 = (spec.width - bay_w) * spec.front_gable_at
+    proj = 0.55
+    storeys = (*spec.storeys[k:], 1.3)
+    styles = (*spec.style[k:], spec.style[-1])[:len(storeys)]
+    bay = replace(spec, width=bay_w, depth=proj + 3.4, storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
+                  roof_kind='gable', hip=False, chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0,
+                  barrels=0, oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=0.0,
+                  pots=0.0, ivy=0.0, back_door=False, entrance=False, turret=0, front_gable=0.0, plinth=0.0, style=styles, ground='plaster', stone_storeys=0)
+    bay_frame = Frame(frame.mesh, frame.point((x0, ys[k], zf[k] + proj)), 0.0, None, detail=frame.detail)
+    bay_frame.rotation = frame.rotation
+    if massing:
+        build_massing(bay_frame, bay, stream)
+        return
+    build_house(bay_frame, bay, stream)
+    jetty_underside(frame, spec.timber, spec.timber, x0, x0 + bay_w, zf[k], zf[k] + proj, ys[k], stream.child('brackets'),
+                    bracket_xs=[x0 + 0.12, x0 + bay_w - 0.12])
+
+
+def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], stream: Stream) -> None:
+    """An eight-sided turret on a front corner from the first floor up past the eaves, on a corbel, under a cone roof."""
+    r, sides = 1.05, 8
+    x = -0.05 if spec.turret < 0 else spec.width + 0.05
+    z = zf[1]
+    y0, y1 = ys[1], ys[-1] + 1.7
+    prism(frame, 'oak_dark', (x, y0 - 0.9, z), 0.22, 0.9, sides, radius_top=r * 0.97)
+    prism(frame, spec.plaster, (x, y0, z), r, y1 - y0, sides)
+    for y in (y0 + 0.05, y1 - 0.12):
+        prism(frame, 'oak_dark', (x, y, z), r + 0.04, 0.14, sides)
+    reach = r * math.cos(math.pi / sides) + 0.02
+    for storey in range(len(spec.storeys) - 1):
+        y = ys[1 + storey] + 1.3
+        for k in range(sides):
+            a = 2 * math.pi * k / sides + math.pi / sides
+            nx, nz = math.cos(a), math.sin(a)
+            if nz < 0.25 or (nx * (1 if spec.turret < 0 else -1)) > 0.5:
+                continue
+            c = np.array([x + reach * nx, y, z + reach * nz])
+            t = np.array([-nz, 0.0, nx])
+            pts = [c - t * 0.24 - UP * 0.42, c + t * 0.24 - UP * 0.42, c + t * 0.24 + UP * 0.42, c - t * 0.24 + UP * 0.42]
+            outward = np.array([nx, 0.0, nz])
+            if float(np.dot(np.cross(pts[1] - pts[0], pts[2] - pts[1]), outward)) < 0:
+                pts = pts[::-1]
+            frame.quad(_pane(spec, stream.child('pane', storey, k)), *[tuple(p) for p in pts], cell=0.5)
+            rim = [p + outward * 0.012 for p in (c - t * 0.3 - UP * 0.5, c + t * 0.3 - UP * 0.5, c + t * 0.3 + UP * 0.5, c - t * 0.3 + UP * 0.5)]
+            if float(np.dot(np.cross(rim[1] - rim[0], rim[2] - rim[1]), outward)) < 0:
+                rim = rim[::-1]
+            frame.quad('oak_dark', *[tuple(p - outward * 0.004) for p in rim], cell=0.5)
+    prism(frame, spec.roof, (x, y1, z), r + 0.42, r * 2.6, sides, radius_top=0.04)
+    prism(frame, 'gold', (x, y1 + r * 2.6, z), 0.07, 0.5, 6, radius_top=0.02)
 
 
 def _shop_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, shutter: str | None) -> None:
@@ -512,6 +580,7 @@ class Stair(NamedTuple):
     steps: int
 
 
+UP = np.array([0.0, 1.0, 0.0])
 STAIR_RISE = 0.18
 STAIR_TREAD = 0.27
 STAIR_DEPTH = 1.05
@@ -629,6 +698,8 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
         _massing_windows(frame, W, zf, zb, ys)
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream, zb, massing=True)
+    if spec.front_gable > 0.0 and len(spec.storeys) >= 2:
+        _front_gable(frame, spec, stream.child('fgable'), ys, zfs, massing=True)
     shaped = spec.roof_kind != 'gable' and spec.ridge_axis == 'x' and not spec.hip
     if shaped:
         built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_plate=top, over=spec.eave_overhang,

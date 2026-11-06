@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from opengl_towns.cloth import awning_sheet, hanging_sheet
 from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
@@ -75,10 +76,11 @@ def bracket_lantern(frame: Frame, base: Sequence[float], direction: Sequence[flo
 def awning(frame: Frame, *, x0: float, x1: float, y: float, z: float, drop: float = 0.45, reach: float = 1.15,
            material: str = 'awning_red') -> None:
     """A sloping cloth awning, from ``y`` on the wall at ``z`` outward and down."""
-    frame.quad(material, (x0, y - drop, z + reach), (x1, y - drop, z + reach), (x1, y, z), (x0, y, z), cell=0.5,
-               u_axis=np.array([1.0, 0, 0]))
-    frame.quad(material, (x0, y - drop - 0.18, z + reach), (x1, y - drop - 0.18, z + reach),
-               (x1, y - drop, z + reach), (x0, y - drop, z + reach), cell=0.5, u_axis=np.array([1.0, 0, 0]))
+    # cloth for the engine to drape: tied along the wall, held out at the front corners by the iron rail below
+    frame.mesh.cloths.append(awning_sheet(material, frame.point((x0, y, z)), frame.point((x1, y, z)), frame.point((x0, y - drop, z + reach)),
+                                          frame.point((x1, y - drop, z + reach)), sag=0.05, seed=x0 * 1.3 + z))
+    frame.mesh.cloths.append(hanging_sheet(material, frame.point((x0, y - drop, z + reach)), frame.point((x1, y - drop, z + reach)), 0.18,
+                                           sag=0.015, seed=x0))
     for x in (x0, x1):
         frame.box('iron', np.array([x - 0.02, y - drop - 0.2, z + reach - 0.03]), EYE, (0.04, 0.2, 0.04))
     frame.box('iron', np.array([x0, y - drop - 0.02, z + reach - 0.03]), EYE, (x1 - x0, 0.04, 0.04))

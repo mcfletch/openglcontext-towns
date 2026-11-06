@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
         return _view(town, args)
     from OpenGLContext.loaders.gltf.writer import SceneNode
 
-    from opengl_towns.engine import river_mesh, write_scene
+    from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, write_scene
     from opengl_towns.kit import kit_library
     from opengl_towns.tiles import Levels, TownGeometry
     library = kit_library(args.textures or texture_directory())
@@ -277,7 +277,8 @@ def main(argv: list[str] | None = None) -> int:
                   or (bounds[0] < v.eye[0] < bounds[2] and bounds[1] < v.eye[2] < bounds[3]))
     views = (*views, *(_shot(town, text) for text in args.shot))
     focus = [(cx, cz), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
-    mesh = geometry.region(bounds, focus, Levels(args.near, args.mid))
+    cloths: list = []
+    mesh = geometry.region(bounds, focus, Levels(args.near, args.mid), cloths=cloths)
     if args.interiors > 0:
         mesh, inside = _add_interiors(town, geometry, mesh, views, args.interiors)
         views = (*views, *inside)
@@ -286,7 +287,9 @@ def main(argv: list[str] | None = None) -> int:
         from opengl_towns.tiles import _join
         mesh = _join(mesh, plan_overlay(town, library, bounds, lambda x, z: float(geometry.height(x, z)) + 0.15))
     water = river_mesh(town.terrain, (bounds[0] - 700, bounds[1] - 700, bounds[2] + 700, bounds[3] + 700))
-    write_scene(mesh, library, args.out, views=views, extra=[SceneNode(mesh=water, name='river')] if water is not None else ())
+    extra = [SceneNode(mesh=water, name='river')] if water is not None else []
+    extra.extend(cloth_nodes(cloths, MaterialCache(library)))
+    write_scene(mesh, library, args.out, views=views, extra=extra)
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
         args.out, sum(len(p.indices if p.indices is not None else p.positions) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,
         time.time() - started, ', '.join(v.name for v in views)))

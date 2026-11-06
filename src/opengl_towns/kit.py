@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from opengl_towns.facades import BAY, TONES, bake_facades
+from opengl_towns.facades import BAY, TONES, bake_facades, bake_light_pool
 from opengl_towns.materials import Material, MaterialLibrary
 
 __all__ = ['kit_library', 'bake_generated']
@@ -59,6 +59,7 @@ def kit_library(textures: Path) -> MaterialLibrary:
         source = 'worn_plaster_wall' if tone == 'worn' else 'grey_plaster' if tone == 'grey' else 'white_plaster_rough_01'
         add('plaster_' + tone, source, scale=2.2)
     bake_facades(textures)
+    bake_light_pool(textures)
     for tone in TONES:
         for prefix in ('facade', 'wall'):
             library.add(Material('%s_%s' % (prefix, tone), texture='%s_%s' % (prefix, tone), scale=BAY, metallic=0.0, roughness=0.9))
@@ -106,6 +107,8 @@ def kit_library(textures: Path) -> MaterialLibrary:
     library.add(Material('sign_board', texture='old_planks_02', diffuse='oak_mid', scale=0.7))
     library.add(Material('glass', texture='leaded_glass', diffuse='leaded_glass', scale=0.45,
                          roughness=1.0, metallic=1.0))
+    library.add(Material('light_pool', texture='light_pool', alpha=0.99, double_sided=True, scale=1.0, metallic=0.0, roughness=1.0,
+                         emissive=(0.5, 0.3, 0.12)))
     library.add(Material('glass_lit', texture='leaded_glass', diffuse='leaded_glass', scale=0.45, roughness=1.0, metallic=1.0,
                          tint=(1.0, 0.85, 0.55), emissive=(1.0, 0.58, 0.2)))
     library.add(Material('iron', tint=(0.07, 0.07, 0.08), plain_roughness=0.55, plain_metallic=0.85))

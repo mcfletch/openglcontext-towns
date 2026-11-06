@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from opengl_towns.cloth import awning_sheet, hanging_sheet
 from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, beam, prism
 from opengl_towns.props import barrel, blob
@@ -56,10 +57,12 @@ def market_stall(frame: Frame, x: float, y: float, z: float, yaw: float, stream:
     _timber(frame, P(-width / 2, hb, back), P(width / 2, hb, back), 0.1)
     # the roof: cloth tied over the ties, hanging a little below the front rail as a valance
     awning = stream.child('cloth').choice(('awning_red', 'awning_blue', 'awning_green', 'awning_ochre'))
-    frame.quad(awning, tuple(P(-width / 2 - 0.05, hf + 0.04, front + 0.2)), tuple(P(width / 2 + 0.05, hf + 0.04, front + 0.2)),
-               tuple(P(width / 2 + 0.05, hb + 0.04, back - 0.05)), tuple(P(-width / 2 - 0.05, hb + 0.04, back - 0.05)), cell=0.7, u_axis=u)
-    frame.quad(awning, tuple(P(-width / 2 - 0.05, hf - 0.3, front + 0.2)), tuple(P(width / 2 + 0.05, hf - 0.3, front + 0.2)),
-               tuple(P(width / 2 + 0.05, hf + 0.04, front + 0.2)), tuple(P(-width / 2 - 0.05, hf + 0.04, front + 0.2)), cell=0.7, u_axis=u)
+    # the engine drapes it: a sheet tied along the back rail and to the front posts, sagging between them, and a valance below
+    frame.mesh.cloths.append(awning_sheet(awning, P(-width / 2 - 0.05, hb + 0.04, back - 0.05), P(width / 2 + 0.05, hb + 0.04, back - 0.05),
+                                          P(-width / 2 - 0.05, hf + 0.04, front + 0.2), P(width / 2 + 0.05, hf + 0.04, front + 0.2),
+                                          sag=0.1, seed=x * 0.7 + z))
+    frame.mesh.cloths.append(hanging_sheet(awning, P(-width / 2 - 0.05, hf + 0.04, front + 0.2), P(width / 2 + 0.05, hf + 0.04, front + 0.2),
+                                           0.3, sag=0.025, seed=z))
     # the counter: a plank on two trestles with a lower shelf
     counter_h, counter_d = 0.9, 0.7
     frame.box('oak_mid', P(-width / 2 + 0.1, counter_h, front - 0.1) - n * counter_d, axes, (width - 0.2, 0.07, counter_d), long_axis=0)

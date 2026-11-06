@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-__all__ = ['TONES', 'BAY', 'bake_facades']
+__all__ = ['TONES', 'BAY', 'bake_facades', 'bake_light_pool']
 
 #: The metres of wall one image covers across and up: one bay of one storey.
 BAY = 2.6
@@ -76,3 +76,20 @@ def bake_facades(directory: Path) -> None:
                 partial = target.with_suffix('.part')
                 draw_bay(colour, window=window, seed=k * 3 + (1 if window else 2)).save(partial, format='PNG')
                 partial.replace(target)
+
+
+def bake_light_pool(directory: Path) -> None:
+    """Write ``light_pool_diff.png``: a warm disc whose opacity falls off smoothly, for the light a window or lamp throws on the street."""
+    target = directory / 'light_pool_diff.png'
+    if target.exists():
+        return
+    size = 128
+    y, x = np.mgrid[0:size, 0:size].astype('f4')
+    r = np.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2)
+    alpha = np.clip(1.0 - r, 0.0, 1.0) ** 1.8
+    rgba = np.zeros((size, size, 4), dtype='u1')
+    rgba[..., 0], rgba[..., 1], rgba[..., 2] = 255, 170, 80
+    rgba[..., 3] = (alpha * 150).astype('u1')
+    partial = target.with_suffix('.part')
+    Image.fromarray(rgba, 'RGBA').save(partial, format='PNG')
+    partial.replace(target)

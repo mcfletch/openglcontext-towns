@@ -119,12 +119,12 @@ class Frame:
                 red, green, blue = (red * (1 - mud + mud * mud_tint[0]), green * (1 - mud + mud * mud_tint[1]),
                                     blue * (1 - mud + mud * mud_tint[2]))
                 if roof:
-                    moss = np.clip((blotch - 0.50) * 3.0, 0, 1) * (0.35 + 0.6 * dirt)
+                    moss = np.clip((blotch - 0.42) * 3.5, 0, 1) * (0.45 + 0.8 * dirt)
                     patch = 0.78 + 0.34 * np.clip(np.sin(3.1 * x + phases[0]) * np.sin(2.7 * z + phases[3]) + 0.5, 0, 1)
                     lichen = np.clip(np.sin(7.0 * x + phases[2]) * np.sin(6.1 * z + phases[1]) - 0.55, 0, 1) * dirt
-                    red = red * patch * (1 - 0.34 * moss) * (1 + 0.25 * lichen)
-                    green = green * patch * (1 + 0.06 * moss) * (1 + 0.28 * lichen)
-                    blue = blue * patch * (1 - 0.40 * moss) * (1 - 0.1 * lichen)
+                    red = red * patch * (1 - 0.5 * moss) * (1 + 0.25 * lichen)
+                    green = green * patch * (1 + 0.1 * moss) * (1 + 0.28 * lichen)
+                    blue = blue * patch * (1 - 0.5 * moss) * (1 - 0.1 * lichen)
                 elif plaster:
                     drip = 1.0 - 0.16 * np.clip(streak, 0, 1) * np.clip(y / 5.0, 0, 1) * (0.6 + dirt)
                     green_damp = np.clip(damp * dirt * 1.2, 0, 0.7)

@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 from opengl_extrusions import Mesh, Primitive
@@ -82,6 +83,8 @@ class MeshBuilder:
         self.cell = cell
         #: Added to every texture coordinate, so two buildings of one material do not repeat.
         self.uv_offset = (0.0, 0.0)
+        #: Cloth, kept apart from the triangles because the engine simulates it as soft bodies of its own.
+        self.cloths: list[Any] = []
 
     def triangle_count(self) -> int:
         return sum(len(i) for chunk in self.chunks.values() for i in chunk.indices) // 3

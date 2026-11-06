@@ -163,7 +163,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         shutters=_pick(s.child('shut'), style['shutters']) if kind != 'hovel' else None,
         door_x=s.child('door').uniform(0.08, 0.7), shop=shop, awning=(s.child('awn').choice(('awning_red', 'awning_blue', 'awning_green', 'awning_ochre')) if shop and s.child('awn2').chance(0.65) else None),
         sign=(shop or kind == 'inn') and s.child('sign').chance(0.55),
-        flowers=False, window_boxes=0.1 + 0.4 * w * (0.5 + c), open_windows=0.2, ivy=0.15 + 0.25 * (1.0 - c) * (0.4 + w),
+        flowers=False, window_boxes=0.1 + 0.4 * w * (0.5 + c), open_windows=0.2, ivy=min(0.75, (0.15 + 0.25 * (1.0 - c) * (0.4 + w)) * (1.9 if plan.world.style in ('fantasy', 'german') else 1.0)),
         pots=0.3 * w, lanterns=(1 if kind == 'shop' and s.child('lan').chance(0.4) else 2 if kind == 'inn' else 0),
         barrels=(1 if kind in ('shop', 'tenement') and s.child('bar').chance(0.35) else 2 if kind == 'inn' else 0),
         oriel=(s.child('oriel').uniform(0.3, 0.7) if storeys_n >= 2 and width > 5.4 and w > 0.45 and s.child('or2').chance(0.35) else None),
@@ -193,6 +193,11 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
             house = replace(house, roof_kind='half_hip')
         elif shape < 0.22:
             house = replace(house, roof_kind='gambrel')
+    fantasy = plan.world.style in ('fantasy', 'german')
+    if len(heights) >= 2 and width >= 5.4 and kind not in ('hovel',) and s.child('fgable').chance(0.42 if fantasy else 0.18):
+        house = replace(house, front_gable=s.child('fgable', 'w').uniform(0.38, 0.55), front_gable_at=s.child('fgable', 'a').uniform(0.2, 0.8))
+    if len(heights) >= 2 and width >= 5.0 and kind not in ('hovel', 'shop') and s.child('turret').chance(0.3 if plan.world.style == 'fantasy' else 0.08):
+        house = replace(house, turret=1 if s.child('turret', 's').chance(0.5) else -1)
     wing_chance = {'merchant': 0.7, 'inn': 0.5, 'house': 0.45, 'shop': 0.4, 'tenement': 0.2}.get(kind, 0.0)
     if fitted >= 6.0 and width >= 5.2 and s.child('wing').chance(wing_chance):
         wing_depth = s.child('wing', 'd').uniform(3.0, 4.6)

@@ -17,14 +17,16 @@ from opengl_extrusions import Mesh
 from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.church import build_church, church_origin, church_proportions
+from opengl_towns.cloth import ClothSheet
 from opengl_towns.dressing import blotch, ground_color, meadow_color, puddle
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import points_in_polygon
+from opengl_towns.groundtex import BLOCK, GroundPainter
 from opengl_towns.house import build_house, build_massing
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
-from opengl_towns.materials import MaterialLibrary
+from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.noise import fractal_noise
 from opengl_towns.plants import PlantCatalogue, place_plant
@@ -40,6 +42,9 @@ __all__ = ['TownGeometry', 'Levels']
 WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
 
+
+#: The country round the town is one painted image this many metres each way of the origin.
+FAR_EXTENT = 1200
 
 #: How crooked a style's buildings stand: the lean and wobble that old timber settles into.
 IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'italian': 1.2}
@@ -74,6 +79,9 @@ class TownGeometry:
         self.trees = trees if trees is not None else TreeCatalogue(library)
         #: Water drawn as flat cells in the mesh. A river is left to the engine's water ribbon (see ``engine.river_mesh``).
         self._flat_water = getattr(town.terrain, 'river', None) is None
+        self._ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in town.streets.lines if kind != 'edge']
+                                    + [np.array(lane) for block in town.blocks for lane in block.lanes])
+        self.painter = GroundPainter(library.textures, town.seed, self._ways, self._built_mask)
         self.terrain = town.terrain
         self.seed = town.seed
         self._materials = {name: library[name] for name in library._materials}
@@ -135,33 +143,54 @@ class TownGeometry:
 
     # -- ground and ways ---------------------------------------------------------
 
+    def _built_mask(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
+        """Whether each of the points stands on a building's footprint (and its rear wing)."""
+        inside = np.zeros(len(x), dtype=bool)
+        if not len(x):
+            return inside
+        lo, hi = np.array([x.min() - 12.0, z.min() - 12.0]), np.array([x.max() + 12.0, z.max() + 12.0])
+        for spec in self.town.buildings:
+            o = np.array(spec.origin)
+            if not (lo[0] <= o[0] <= hi[0] and lo[1] <= o[1] <= hi[1]):
+                continue
+            h = spec.house
+            c, s = math.cos(spec.yaw), math.sin(spec.yaw)
+            dx, dz = x - o[0], z - o[1]
+            local_x = dx * c - dz * s
+            local_z = dx * s + dz * c
+            depth = h.depth + (h.wing_depth if h.wing > 0 else 0.0)
+            inside |= (local_x >= -0.3) & (local_x <= h.width + 0.3) & (local_z <= 0.3) & (local_z >= -depth - 0.3)
+        return inside
+
     def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 4.0) -> None:
-        """The ground over ``bounds`` draped on the terrain: trodden earth inside the town wall, grass outside."""
+        """The ground over ``bounds`` draped on the terrain, each block of it painted as a patchwork of earth, grass, gravel and leaves."""
         x0, z0, x1, z1 = bounds
-        xs = np.arange(math.floor(x0 / cell) * cell, x1 + cell, cell)
-        zs = np.arange(math.floor(z0 / cell) * cell, z1 + cell, cell)
-        boundary = self.town.streets.boundary
-        saved = mesh.color
-        gx, gz = np.meshgrid(xs, zs)
-        heights = self.height(gx, gz)
-        centres = np.stack([(gx[:-1, :-1] + cell / 2).ravel(), (gz[:-1, :-1] + cell / 2).ravel()], axis=1)
-        inside = points_in_polygon(centres, boundary).reshape(gx[:-1, :-1].shape)
-        # earth is trodden bare near the ways; further off it grows grass
-        ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in self.town.streets.lines if kind != 'edge']
-                              + [np.array(lane) for block in self.town.blocks for lane in block.lanes])
-        nearest = np.full(len(centres), np.inf)
-        for start in range(0, len(ways), 512):
-            chunk = ways[start:start + 512]
-            nearest = np.minimum(nearest, np.min(np.hypot(centres[:, None, 0] - chunk[None, :, 0], centres[:, None, 1] - chunk[None, :, 1]), axis=1))
-        bare = (nearest < BARE_BESIDE_WAYS).reshape(inside.shape)
-        for iz in range(len(zs) - 1):
-            for ix in range(len(xs) - 1):
-                town_side = bool(inside[iz, ix]) and bool(bare[iz, ix])
-                mesh.color = ground_color(self.seed + 11, 0.8) if town_side else meadow_color(self.seed + 13)
-                corner = [(ix, iz), (ix + 1, iz), (ix + 1, iz + 1), (ix, iz + 1)]
-                a, b, c, d = [np.array([xs[i], heights[j, i] - 0.03, zs[j]]) for i, j in corner]
-                mesh.quad('yard_mud' if town_side else 'grass', a, d, c, b, cell=40.0)
-        mesh.color = saved
+        block = BLOCK
+        for bx in range(math.floor(x0 / block), math.ceil(x1 / block)):
+            for bz in range(math.floor(z0 / block), math.ceil(z1 / block)):
+                name = self.painter.paint(bx, bz)
+                if name not in self._materials:
+                    material = Material(name, texture=name, scale=block, metallic=0.0, roughness=0.95)
+                    self.library.add(material)
+                    self._materials[name] = material
+                mesh.materials[name] = self._materials[name]
+                n = int(round(block / cell))
+                xs = bx * block + np.arange(n + 1) * (block / n)
+                zs = bz * block + np.arange(n + 1) * (block / n)
+                gx, gz = np.meshgrid(xs, zs)
+                heights = self.height(gx, gz) - 0.03
+                saved = mesh.color
+                mesh.color = None
+                for j in range(n):
+                    for i in range(n):
+                        cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
+                        if not (x0 <= cx < x1 and z0 <= cz < z1):
+                            continue
+                        corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                        pts = [np.array([xs[a], heights[b, a], zs[b]]) for a, b in corners]
+                        uv = [((xs[a] - bx * block) / block, (zs[b] - bz * block) / block) for a, b in corners]
+                        mesh.quad(name, pts[0], pts[3], pts[2], pts[1], cell=40.0, uv=[uv[0], uv[3], uv[2], uv[1]])
+                mesh.color = saved
 
     def ground_cover(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels,
                      cell: float = 4.0) -> None:
@@ -208,6 +237,12 @@ class TownGeometry:
         heights = self.height(gx, gz)
         saved = mesh.color
         mesh.color = meadow_color(self.seed + 13)
+        far = self.painter.paint_far(FAR_EXTENT)
+        if far not in self._materials:
+            material = Material(far, texture=far, scale=FAR_EXTENT, metallic=0.0, roughness=0.95)
+            self.library.add(material)
+            self._materials[far] = material
+        mesh.materials[far] = self._materials[far]
         for iz in range(len(zs) - 1):
             for ix in range(len(xs) - 1):
                 cx, cz = (xs[ix] + xs[ix + 1]) / 2, (zs[iz] + zs[iz + 1]) / 2
@@ -222,7 +257,10 @@ class TownGeometry:
                     mesh.color = meadow_color(self.seed + 13)
                 # sunk below the fine terrain beside it, which a ridge can lift above a coarse cell
                 a, b, c, d = [np.array([xs[i], heights[j, i] - 0.8, zs[j]]) for i, j in corner]
-                mesh.quad('grass', a, d, c, b, cell=40.0)
+                uv = [(float(np.clip((p[0] + FAR_EXTENT) / (2 * FAR_EXTENT), 0, 1)), float(np.clip((p[2] + FAR_EXTENT) / (2 * FAR_EXTENT), 0, 1)))
+                      for p in (a, d, c, b)]
+                mesh.color = None
+                mesh.quad(far, a, d, c, b, cell=40.0, uv=uv)
         mesh.color = saved
 
     def ways(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
@@ -527,7 +565,7 @@ class TownGeometry:
     # -- a region -----------------------------------------------------------------------
 
     def region(self, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels | None = None,
-               *, ground: bool = True, props: bool = True, apron: bool = True) -> Mesh:
+               *, ground: bool = True, props: bool = True, apron: bool = True, cloths: list[ClothSheet] | None = None) -> Mesh:
         """Everything inside ``bounds``, each building at the detail its distance from the nearest viewer in ``focus`` asks for; ``focus`` is one (x, z) or several."""
         levels = levels or Levels()
         x0, z0, x1, z1 = bounds
@@ -555,6 +593,8 @@ class TownGeometry:
         self.river_traffic(mid, bounds, focus, levels)
         if ground and props:
             self.ground_cover(mid, bounds, focus, levels)
+        if self.town.plan.world.mood != 'day':
+            self.light_pools(mid, bounds, focus, levels)
         self.alleys(mid, bounds, focus, levels)
         if self._flat_water:
             self.water(far, bounds)
@@ -567,6 +607,8 @@ class TownGeometry:
             self.ways(far, bounds)
         if props:
             self.street_litter(near, bounds, focus, levels)
+        if cloths is not None:
+            cloths.extend(c for builder in (near, mid, far) for c in builder.cloths)
         merged = near.mesh('near')
         for other in (mid, far):
             merged = _join(merged, other.mesh())
@@ -580,6 +622,28 @@ class TownGeometry:
             if float(np.linalg.norm(a + ab * t - p)) < width / 2 + 3.0:
                 return True
         return False
+
+    def light_pools(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """A warm pool of light on the street in front of each building that has lit windows."""
+        x0, z0, x1, z1 = bounds
+        saved = mesh.color
+        mesh.color = None
+        for spec in self.town.buildings:
+            if spec.house.lit <= 0.0 or spec.plot is None:
+                continue
+            p0, p1 = spec.plot.front
+            centre = (p0 + p1) / 2 - spec.plot.inward * 2.2
+            if not (x0 <= centre[0] < x1 and z0 <= centre[1] < z1) or _distance(focus, centre[0], centre[1]) > levels.mid:
+                continue
+            s = Stream(self.seed, 'pool', spec.id)
+            if s.uniform() > 0.7:
+                continue
+            half = s.uniform(1.6, 2.6)
+            y = float(self.height(centre[0], centre[1])) + 0.05
+            mesh.quad('light_pool', (centre[0] - half, y, centre[1] - half), (centre[0] - half, y, centre[1] + half),
+                      (centre[0] + half, y, centre[1] + half), (centre[0] + half, y, centre[1] - half), cell=40.0,
+                      uv=[(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
+        mesh.color = saved
 
     def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus,
                       levels: Levels) -> None:

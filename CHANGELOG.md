@@ -19,3 +19,6 @@
 - Gable ends closed on far houses, church porches and town halls.
 - `--mood dusk|night`: lit windows, and a light, sky and fog for the streamed viewer; crookedness by style; steeper fantasy roofs.
 - `roofs`: roofs grown from an outline; half-hip and gambrel houses.
+- Awnings are cloth sheets pinned where tied, written with the `cloth` hook and made `Cloth` nodes in streamed tiles; the engine simulates them.
+- Ground painted as one image per block (earth worn along ways and under buildings, gravel, grass, dry grass, leaf litter) instead of a material per cell; the country round it is one painted image.
+- Cross-gable bays and corner turrets; light pools under lit windows; more moss and ivy.

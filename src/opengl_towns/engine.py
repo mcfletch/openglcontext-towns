@@ -97,6 +97,30 @@ def scene_shapes(mesh: Mesh, cache: MaterialCache) -> list[Any]:
     return shapes
 
 
+def cloth_mesh(sheet: Any, cache: MaterialCache) -> PBRMesh:
+    """The engine mesh of one piece of cloth, two-sided, dressed with its material."""
+    return PBRMesh(positions=sheet.positions, normals=sheet.normals.astype('f4'), texcoords=sheet.uvs, indices=sheet.indices,
+                   solid=False, appearance=cache.appearance(sheet.material))
+
+
+def cloth_nodes(sheets: Sequence[Any], cache: MaterialCache) -> list[SceneNode]:
+    """Each sheet as a glTF node tagged ``cloth``, which the engine loads back as a soft body pinned where the sheet is tied."""
+    return [SceneNode(mesh=cloth_mesh(sheet, cache), name='cloth',
+                      hook={'kind': 'cloth', 'pinned': [int(i) for i in sheet.pinned], 'mass': float(sheet.mass)}) for sheet in sheets]
+
+
+def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache) -> list[Any]:
+    """Each sheet as the engine's ``Cloth`` node around a drawable shape, for a scenegraph the engine draws directly."""
+    from OpenGLContext.scenegraph.shape import Shape
+    from OpenGLContext.scenegraph.softnodes import Cloth
+    nodes = []
+    for sheet in sheets:
+        mesh = cloth_mesh(sheet, cache)
+        nodes.append(Cloth(children=[Shape(geometry=mesh, appearance=mesh.appearance)], pinned=[int(i) for i in sheet.pinned],
+                           mass=float(sheet.mass)))
+    return nodes
+
+
 def river_mesh(terrain: object, bounds: tuple[float, float, float, float]) -> PBRMesh | None:
     """The engine's moving river surface over ``bounds``, or None for terrain with no river.
 

@@ -179,3 +179,25 @@ def test_irregularity_scales_lean_and_wobble() -> None:
     crooked = Weathering(Stream(1, 'w'), age=0.5, height=8.0, size=(5, 8), irregularity=2.5)
     assert crooked.amplitude == pytest.approx(2.5 * square.amplitude)
     assert abs(crooked.lean[0]) == pytest.approx(2.5 * abs(square.lean[0]))
+
+
+def test_front_gable_bay_stands_proud_of_the_front_and_rises_through_the_roof(library) -> None:
+    base = HouseSpec(width=8.0, depth=8.0, storeys=(2.7, 2.4, 2.2), pitch=56.0, jetty=(0.0, 0.0, 0.0))
+    plain, bayed = frame_for(library)[0], frame_for(library)[0]
+    build_house(Frame(plain, (0.0, 0.0, 0.0), 0.0, None, detail=0), base, Stream(1, 'h'))
+    build_house(Frame(bayed, (0.0, 0.0, 0.0), 0.0, None, detail=0), replace(base, front_gable=0.45, front_gable_at=0.3), Stream(1, 'h'))
+    a, b = extent(plain), extent(bayed)
+    assert len(b) > len(a) + 500  # a bay with its own walls, windows and roof
+    assert b[:, 1].max() >= a[:, 1].max() - 0.5
+    front = b[(b[:, 2] > 0.4) & (b[:, 1] > 5.2)]  # wall and roof above the second floor, out at the front
+    assert len(front) > 50
+
+
+def test_turret_rises_above_the_eaves_at_a_front_corner(library) -> None:
+    base = HouseSpec(width=8.0, depth=8.0, storeys=(2.7, 2.4, 2.2))
+    plain, turreted = frame_for(library)[0], frame_for(library)[0]
+    build_house(Frame(plain, (0.0, 0.0, 0.0), 0.0, None, detail=0), base, Stream(1, 'h'))
+    build_house(Frame(turreted, (0.0, 0.0, 0.0), 0.0, None, detail=0), replace(base, turret=1), Stream(1, 'h'))
+    a, b = extent(plain), extent(turreted)
+    assert b[:, 0].max() > a[:, 0].max() + 0.5
+    assert 'gold' in {p.extras['material'] for p in turreted.mesh().primitives}
