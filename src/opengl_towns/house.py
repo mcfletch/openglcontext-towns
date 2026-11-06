@@ -16,6 +16,9 @@ from opengl_towns.rng import Stream
 
 __all__ = ['HouseSpec', 'build_house']
 
+#: Where the back of an open shutter stands off a framed wall: past the timbers' 0.07 m relief.
+FRAMED_SHUTTER = 0.095
+
 
 @dataclass
 class HouseSpec:
@@ -41,9 +44,16 @@ class HouseSpec:
     shop: bool = False
     sign: bool = False
     flowers: bool = False
+    window_boxes: float = 0.3
+    open_windows: float = 0.22
+    ivy: float = 0.3
+    pots: float = 0.35
     gable_overhang: float = 0.3
     hip: bool = False
     oriel: float | None = None
+    arch: float | None = None
+    arch_width: float = 3.2
+    arch_height: float = 3.1
     awning: str | None = None
     lanterns: int = 0
     barrels: int = 0
@@ -101,9 +111,18 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             oriel_o = Opening(os0, h * 0.28, os0 + ow, h * 0.28 + 1.15, 'oriel')
             openings = [o for o in openings if not o.overlaps(oriel_o.s0, 0, oriel_o.s1, 9, 0.25)]
             openings.append(oriel_o)
+        arch_o: Opening | None = None
+        if i == 0 and spec.arch is not None:
+            aw = spec.arch_width
+            as0 = max(0.4, min(W - aw - 0.4, spec.arch * W - aw / 2))
+            arch_o = Opening(as0, 0.0, as0 + aw, spec.arch_height, 'arch_way')
+            openings = [o for o in openings if not o.overlaps(arch_o.s0, 0, arch_o.s1, 9, 0.5)]
+            openings.append(arch_o)
         if i == 0:
             door_w = 1.0
             ds = max(0.35, min(W - door_w - 0.35, spec.door_x * W))
+            if arch_o is not None and Opening(ds, 0, ds + door_w, 2.05).overlaps(arch_o.s0, 0, arch_o.s1, 9, 0.4):
+                ds = max(0.35, arch_o.s0 - door_w - 0.5)
             door_o = Opening(ds, 0.0, ds + door_w, 2.05, 'door')
             openings = [o for o in openings if not o.overlaps(door_o.s0, 0, door_o.s1, 9, 0.35)]
             if spec.shop:
@@ -115,27 +134,37 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             openings.append(door_o)
             _front_openings = openings
         if stone_ground:
-            wall_panel(frame, stone, fw, W, h, openings, reveal=0.2)
+            wall_panel(frame, stone, fw, W, h, openings, reveal=0.2, door_reveal=0.38)
         else:
             timber_frame(frame, fw, W, h, openings, stream.child('ft', i), timber=timber, plaster=plaster,
-                         style=wall_style)
+                         style=wall_style, foot=spec.plinth if i == 0 else 0.0)
             if i == 0 and spec.plinth > 0:
                 _plinth(frame, stone, fw, W, spec.plinth, [o for o in openings if o.kind == 'door'])
         for o in openings:
             if o.kind == 'door':
-                door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step')
+                hood = (not stone_ground and i == 0 and stream.child('hood').chance(0.5))
+                door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step',
+                     canopy=(spec.roof, spec.roof_edge) if hood else None)
                 if stone_ground:
                     arched_doorway(frame, fw, o, stone='stone_blocks')
             elif o.kind == 'shop':
                 _shop_front(frame, fw, o, timber, shutter)
+            elif o.kind == 'arch_way':
+                _archway_front(frame, fw, o, timber, stone)
             elif o.kind == 'oriel':
                 oriel(frame, fw, o.s0, o.s1, o.t0, o.t1, stream.child('oriel'), timber=timber, plaster=plaster,
                       glass=glass, tile=spec.roof, edge='roof_edge')
             else:
                 frame_reveal = 0.2 if stone_ground else 0.14
-                window(frame, fw, o, stream.child('win', i), frame_mat=timber, glass=glass, shutter_mat=shutter,
+                ws = stream.child('wchoice', i, int(o.s0 * 10))
+                sash = ws.choice(('left', 'right', 'both'), (1.0, 1.0, 1.5)) if ws.chance(spec.open_windows) else 'closed'
+                greenery = None
+                if (spec.flowers and i == 1) or ws.chance(spec.window_boxes * (1.3 if i > 0 else 0.6)):
+                    greenery = ws.choice(('flowers', 'herbs', 'trailing'), (3.0, 1.0, 1.5))
+                window(frame, fw, o, ws, frame_mat=timber, glass=glass, shutter_mat=shutter,
                        shutters='open' if shutter else 'none', reveal=frame_reveal,
-                       flower_box=timber if (spec.flowers and i == 1) else None)
+                       flower_box=timber if greenery else None, greenery=greenery,
+                       shutter_offset=0.015 if stone_ground else FRAMED_SHUTTER, sash=sash)
         if stone_ground:
             # oak lintels over openings
             for o in openings:
@@ -152,26 +181,57 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 wall_panel(frame, stone, sw, side_len, h, wins, reveal=0.2)
             else:
                 timber_frame(frame, sw, side_len, h, wins, stream.child('fs' + tag, i), timber=timber,
-                             plaster=plaster, style=wall_style)
+                             plaster=plaster, style=wall_style, foot=spec.plinth if i == 0 else 0.0)
                 if i == 0 and spec.plinth > 0:
                     _plinth(frame, stone, sw, side_len, spec.plinth, [])
             for o in wins:
-                window(frame, sw, o, stream.child('ws' + tag, i), frame_mat=timber, glass=glass, shutter_mat=shutter,
-                       shutters='open' if shutter else 'none')
+                wsx = stream.child('ws' + tag, i)
+                window(frame, sw, o, wsx, frame_mat=timber, glass=glass, shutter_mat=shutter,
+                       shutters='open' if shutter else 'none',
+                       shutter_offset=0.015 if stone_ground else FRAMED_SHUTTER,
+                       sash='left' if wsx.chance(spec.open_windows * 0.7) else 'closed')
         bw = WallFrame((W, y0, zb), (-1, 0, 0))
         bwins = [Opening(W * 0.5 - 0.4, h * 0.38, W * 0.5 + 0.4, h * 0.38 + min(1.0, h * 0.4))] if i > 0 else []
+        if i == 0 and arch_o is not None:
+            bwins = [Opening(W - arch_o.s1, 0.0, W - arch_o.s0, arch_o.t1, 'arch_way')]
+            _passage(frame, arch_o, zb, zf[0], plaster, timber, stone_ground)
         if stone_ground:
             wall_panel(frame, stone, bw, W, h, bwins, reveal=0.2)
         else:
             timber_frame(frame, bw, W, h, bwins, stream.child('fb', i), timber=timber, plaster=plaster,
-                         style=wall_style)
+                         style=wall_style, foot=spec.plinth if i == 0 else 0.0)
+            if i == 0 and spec.plinth > 0:
+                _plinth(frame, stone, bw, W, spec.plinth, [])
         for o in bwins:
+            if o.kind == 'arch_way':
+                _archway_front(frame, bw, o, timber, stone)
+                continue
             window(frame, bw, o, stream.child('wb', i), frame_mat=timber, glass=glass)
         # ---- overhang of this storey over the one below
         if i > 0 and zf[i] > zf[i - 1] + 1e-3:
             brackets = [0.0, W] if W < 6 else [0.0, W / 2, W]
             jetty_underside(frame, timber, timber, 0.0, W, zf[i - 1] - 0.0, zf[i], y0, stream.child('jet', i),
                             bracket_xs=[b if 0.05 < b < W - 0.05 else (0.12 if b == 0 else W - 0.12) for b in brackets])
+    # ---- climbing ivy over a bare stretch of the front wall, and a hung pot by the door
+    from opengl_towns.props import hanging_pot, ivy_patch
+    ivy_stream = stream.child('ivy')
+    if ivy_stream.chance(spec.ivy):
+        top_ivy = min(ys[1] + 0.8, ys[-1] - 0.5) if n_storeys > 1 else ys[1]
+        spans = sorted((o.s0 - 0.25, o.s1 + 0.25) for o in _front_openings)
+        gaps, cursor = [], 0.0
+        for a, b in spans + [(W, W)]:
+            if a - cursor > 0.9:
+                gaps.append((cursor, a))
+            cursor = max(cursor, b)
+        if gaps:
+            g0, g1 = max(gaps, key=lambda g: g[1] - g[0])
+            ivy_patch(frame, (g0, 0.0, zf[0] + 0.0), (1, 0, 0), g1 - g0, top_ivy, (0, 0, 1), ivy_stream.child('p'))
+    pot_stream = stream.child('pots')
+    if pot_stream.chance(spec.pots):
+        door_o = next((o for o in _front_openings if o.kind == 'door'), None)
+        if door_o is not None:
+            px = door_o.s1 + 0.55 if door_o.s1 + 0.7 < W else door_o.s0 - 0.55
+            hanging_pot(frame, (px, 2.35, zf[0]), (0, 0, 1), pot_stream)
     # ---- roof
     top = ys[-1]
     ztop = zf[-1]
@@ -216,9 +276,15 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     from opengl_towns.props import bracket_lantern, barrel
     for k in range(spec.lanterns):
         bracket_lantern(frame, (W * (0.08 if k == 0 else 0.92), ys[1] - 0.6, zf[0]), (0, 0, 1))
+    door_centre = next((o.s0 + o.s1 for o in _front_openings if o.kind == 'door'), 0.0) / 2
     for k in range(spec.barrels):
         bs = stream.child('barrel', k)
-        barrel(frame, (W * bs.uniform(0.05, 0.95), 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
+        x = W * bs.uniform(0.05, 0.95)
+        for _ in range(8):
+            if abs(x - door_centre) > 1.5:
+                break
+            x = W * bs.uniform(0.05, 0.95)
+        barrel(frame, (x, 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
     if spec.sign:
         _hanging_sign(frame, W, ys[1] - 0.35, zf[0], stream.child('sign'))
     return {'ridge': ridge_y, 'eave': top}
@@ -252,5 +318,37 @@ def _plinth(frame: Frame, stone: str, wall: WallFrame, width: float, height: flo
     start = 0.0
     for a, b in breaks + [(width, width)]:
         if a - start > 0.05:
-            frame.box(stone, wall.at(start, 0.0, -0.06), axes, (a - start, height, 0.13))
+            frame.box(stone, wall.at(start, 0.0, -0.06), axes, (a - start, height, 0.17))
         start = b
+
+
+def _archway_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, stone: str) -> None:
+    """The mouth of a carriage passage: a heavy lintel on posts with curved braces, and a stone threshold."""
+    axes = np.stack([wall.right, wall.up, wall.normal])
+    w, h = o.s1 - o.s0, o.t1
+    for s in (o.s0 - 0.12, o.s1 + 0.12):
+        beam(frame, timber, wall.at(s, 0.0, 0.0), wall.at(s, h, 0.0), 0.3, 0.34, wall.normal)
+    beam(frame, timber, wall.at(o.s0 - 0.3, h + 0.15, 0.0), wall.at(o.s1 + 0.3, h + 0.15, 0.0), 0.34, 0.4, wall.normal)
+    for side in (-1, 1):
+        base = o.s0 if side < 0 else o.s1
+        beam(frame, timber, wall.at(base - side * 0.05, h - 0.9, 0.05), wall.at(base + side * 0.85, h - 0.05, 0.05), 0.14,
+             0.2, wall.normal)
+    frame.box(stone, wall.at(o.s0 - 0.15, -0.05, -0.8), axes, (w + 0.3, 0.1, 1.2))
+
+
+def _passage(frame: Frame, o: Opening, z_back: float, z_front: float, plaster: str, timber: str, stone: bool) -> None:
+    """The inside of a carriage passage: two walls, a ceiling of joists and a cobbled floor line."""
+    h = o.t1
+    left = WallFrame((o.s0, 0.0, z_front), (0, 0, -1))
+    right = WallFrame((o.s1, 0.0, z_back), (0, 0, 1))
+    wall_panel(frame, 'stone_warm' if stone else plaster, left, z_front - z_back, h, [], reveal=0.1)
+    wall_panel(frame, 'stone_warm' if stone else plaster, right, z_front - z_back, h, [], reveal=0.1)
+    frame.quad('oak_dark', (o.s0, h, z_back), (o.s1, h, z_back), (o.s1, h, z_front), (o.s0, h, z_front), cell=2.0)
+    frame.quad('oak_dark', (o.s0, h, z_front), (o.s1, h, z_front), (o.s1, h, z_back), (o.s0, h, z_back)) if False else None
+    k = 0.0
+    while k < z_front - z_back:
+        beam(frame, timber, np.array([o.s0, h - 0.1, z_back + k]), np.array([o.s1, h - 0.1, z_back + k]), 0.2, 0.2,
+             np.array([0, 1.0, 0]))
+        k += 0.7
+    frame.quad('cobble_warm', (o.s0, 0.01, z_front), (o.s1, 0.01, z_front), (o.s1, 0.01, z_back), (o.s0, 0.01, z_back),
+               cell=4.0)

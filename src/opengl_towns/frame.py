@@ -36,7 +36,7 @@ class Weathering:
         self.sag = 0.0
         self.sag_range: tuple[float, float, float, float, int] = (0.0, 1.0, 0.0, 1.0, 0)
         self.size = size
-        self.dirt = 0.25 + 0.35 * age
+        self.dirt = 0.45 + 0.5 * age
 
     def set_roof(self, sag: float, eave: float, ridge: float, along: tuple[float, float], axis: int) -> None:
         """Make the ridge dip by ``sag`` metres between ``along`` on local axis ``axis`` (0 x, 2 z)."""
@@ -94,26 +94,44 @@ class Frame:
             def color(points: np.ndarray, material: Material) -> np.ndarray:
                 height = points[:, 1] - origin_y
                 x, y, z = points[:, 0], height, points[:, 2]
-                splash = np.exp(-np.maximum(height, 0.0) / 0.7)
+                splash = np.exp(-np.maximum(height, 0.0) / 0.85)
+                damp = np.exp(-np.maximum(height, 0.0) / 0.35)
                 blotch = (np.sin(0.9 * x + phases[0]) * np.sin(0.7 * z + phases[1])
-                          + 0.6 * np.sin(2.3 * x + 1.7 * y + phases[2]) * np.sin(1.9 * z + phases[3]))
+                          + 0.6 * np.sin(2.3 * x + 1.7 * y + phases[2]) * np.sin(1.9 * z + phases[3])
+                          + 0.35 * np.sin(5.1 * x + 3.7 * z + phases[4]))
                 blotch = 0.5 + 0.3 * blotch
                 streak = np.sin(5.0 * (x + z) + phases[4]) * np.sin(2.9 * (x - z) + phases[5])
-                base = 1.0 - dirt * 0.8 * splash
                 name = material.name
                 roof = name.startswith(('roof_tile', 'roof_slate', 'thatch'))
                 plaster = name.startswith('plaster')
+                wood = name.startswith(('oak', 'door', 'shutter', 'roof_edge'))
+                # mud thrown up from the street: a brown wash that fades over the first metre or so
+                mud = np.clip(dirt * 1.25 * splash, 0.0, 0.85)
+                mud_tint = np.array([0.50, 0.38, 0.27])
+                base = 1.0 - 0.30 * dirt * (blotch - 0.2)
                 red = green = blue = base * (0.88 + 0.22 * blotch)
+                red, green, blue = (red * (1 - mud + mud * mud_tint[0]), green * (1 - mud + mud * mud_tint[1]),
+                                    blue * (1 - mud + mud * mud_tint[2]))
                 if roof:
-                    moss = np.clip((blotch - 0.55) * 3.0, 0, 1) * (0.25 + 0.5 * dirt)
-                    patch = 0.85 + 0.3 * np.clip(np.sin(3.1 * x + phases[0]) * np.sin(2.7 * z + phases[3]) + 0.5, 0, 1)
-                    red = red * patch * (1 - 0.30 * moss)
-                    green = green * patch * (1 + 0.04 * moss)
-                    blue = blue * patch * (1 - 0.35 * moss)
+                    moss = np.clip((blotch - 0.50) * 3.0, 0, 1) * (0.35 + 0.6 * dirt)
+                    patch = 0.78 + 0.34 * np.clip(np.sin(3.1 * x + phases[0]) * np.sin(2.7 * z + phases[3]) + 0.5, 0, 1)
+                    lichen = np.clip(np.sin(7.0 * x + phases[2]) * np.sin(6.1 * z + phases[1]) - 0.55, 0, 1) * dirt
+                    red = red * patch * (1 - 0.34 * moss) * (1 + 0.25 * lichen)
+                    green = green * patch * (1 + 0.06 * moss) * (1 + 0.28 * lichen)
+                    blue = blue * patch * (1 - 0.40 * moss) * (1 - 0.1 * lichen)
                 elif plaster:
-                    drip = 1.0 - 0.10 * np.clip(streak, 0, 1) * np.clip(y / 6.0, 0, 1)
-                    red, green, blue = red * drip, green * drip, blue * drip * (0.97 + 0.05 * blotch)
-                return np.stack([red, green, blue], axis=1)
+                    drip = 1.0 - 0.16 * np.clip(streak, 0, 1) * np.clip(y / 5.0, 0, 1) * (0.6 + dirt)
+                    green_damp = np.clip(damp * dirt * 1.2, 0, 0.7)
+                    red = red * drip * (1 - 0.35 * green_damp)
+                    green = green * drip * (1 - 0.08 * green_damp)
+                    blue = blue * drip * (1 - 0.45 * green_damp) * (0.97 + 0.05 * blotch)
+                elif wood:
+                    grey = 0.82 + 0.18 * blotch
+                    red, green, blue = red * grey, green * grey, blue * grey * 0.97
+                elif name.startswith('stone'):
+                    moss = np.clip(damp * dirt * 1.5, 0, 0.8)
+                    red, green, blue = red * (1 - 0.35 * moss), green * (1 - 0.05 * moss), blue * (1 - 0.45 * moss)
+                return np.stack([np.clip(red, 0, 1), np.clip(green, 0, 1), np.clip(blue, 0, 1)], axis=1)
 
             self.mesh.color = color
         try:

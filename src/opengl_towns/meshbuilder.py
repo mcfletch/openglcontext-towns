@@ -89,8 +89,11 @@ class MeshBuilder:
     def quad(self, material: str, p0: Vec, p1: Vec, p2: Vec, p3: Vec, *,
              cell: float | None = None, u_axis: Vec | None = None, v_up: Vec | None = None,
              offset: tuple[float, float] = (0.0, 0.0), flip_uv: bool = False,
-             color: tuple[float, float, float] | None = None) -> None:
+             color: tuple[float, float, float] | None = None, fade: tuple[float, float] | None = None) -> None:
         """A planar quad p0 p1 p2 p3 counter-clockwise seen from the front.
+
+        ``fade`` is the opacity at the bottom edge and at the top edge (p0 p1, p3 p2), interpolated
+        up the quad, for stains that thin out.
 
         p0 is the lower left, p1 the lower right, p3 the upper left. The quad is
         cut into cells no larger than ``cell`` metres so a warp can bend it.
@@ -102,6 +105,8 @@ class MeshBuilder:
         cell = cell or self.cell
         nu = max(1, math.ceil(float(np.linalg.norm(edge_u)) / cell)) if self.warp else 1
         nv = max(1, math.ceil(float(np.linalg.norm(edge_v)) / cell)) if self.warp else 1
+        if fade is not None:
+            nv = max(nv, 3)
         s = np.linspace(0.0, 1.0, nu + 1)
         t = np.linspace(0.0, 1.0, nv + 1)
         # bilinear surface (p2 may differ from p1 + p3 - p0 for trapezoids)
@@ -109,11 +114,12 @@ class MeshBuilder:
                 + s[:, None, None] * (1 - t)[None, :, None] * p1
                 + s[:, None, None] * t[None, :, None] * p2
                 + (1 - s)[:, None, None] * t[None, :, None] * p3)
-        self._emit(material, grid, normal, u_axis, v_up, offset, flip_uv, color)
+        self._emit(material, grid, normal, u_axis, v_up, offset, flip_uv, color, fade)
 
     def _emit(self, material: str, grid: np.ndarray, normal: np.ndarray,
               u_axis: Vec | None, v_up: Vec | None, offset: tuple[float, float],
-              flip_uv: bool, color: tuple[float, float, float] | None) -> None:
+              flip_uv: bool, color: tuple[float, float, float] | None,
+              fade: tuple[float, float] | None = None) -> None:
         mat = self.materials[material]
         nu, nv = grid.shape[0] - 1, grid.shape[1] - 1
         edge_u = grid[-1, 0] - grid[0, 0]
@@ -146,6 +152,9 @@ class MeshBuilder:
                 [self.color(positions, mat), np.ones((len(positions), 1))], axis=1)
         else:
             colors = np.ones((len(positions), 4))
+        if fade is not None:
+            rows = np.broadcast_to(np.linspace(fade[0], fade[1], nv + 1)[None, :], (nu + 1, nv + 1))
+            colors[:, 3] = rows.reshape(-1)
         index = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1)
         a = index[:-1, :-1].ravel()
         b = index[1:, :-1].ravel()

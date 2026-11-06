@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 
 from opengl_towns.church import build_church
+from opengl_towns.dressing import ground_color, scatter_street
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.glb import Camera, Sun, write_glb
 from opengl_towns.house import HouseSpec, build_house
@@ -88,14 +89,18 @@ def main() -> None:
     with church.active():
         build_church(church, Stream(5, 'church'))
     mesh.uv_offset = (0.0, 0.0)
-    mesh.color = None
     mesh.warp = None
+    mesh.color = ground_color(3, 0.7)
     mesh.quad('cobble_warm', (-30, 0, 3.4), (60, 0, 3.4), (60, 0, -3.4), (-30, 0, -3.4), cell=8.0)
     mesh.quad('dirt_dark', (-30, -0.03, -3.4), (60, -0.03, -3.4), (60, -0.03, -16), (-30, -0.03, -16), cell=8.0)
     mesh.quad('dirt_dark', (-30, -0.03, 16), (60, -0.03, 16), (60, -0.03, 3.4), (-30, -0.03, 3.4), cell=8.0)
     # kerb stones along both fronts and a gutter down the middle
     for z in (-3.4, 3.4):
         mesh.box('stone_dark', (-30.0, 0.0, z - 0.15), __import__('numpy').eye(3), (90.0, 0.07, 0.3))
+    dress = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+    scatter_street(mesh, dress, x0=-28.0, x1=34.0, z0=-3.0, z1=3.0, y=0.0, stream=Stream(9, 'street'), mud=1.3,
+                   litter=0.8, puddles=1.3)
+    mesh.color = None
     cameras = (
         Camera('street', (-22.0, 1.65, 1.1), (6.0, 4.6, -0.2), 54.0),
         Camera('aerial', (-16.0, 13.0, 16.0), (0.0, 2.0, -2.0), 50.0),

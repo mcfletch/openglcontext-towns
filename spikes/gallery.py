@@ -59,6 +59,9 @@ def main() -> None:
     mesh.quad('dirt_dark', (-40, -0.03, 0), (40, -0.03, 0), (40, -0.03, -30), (-40, -0.03, -30), cell=8.0)
     cameras = tuple(Camera('house%d' % k, (c + 3.0, 1.7, 9.5), (c, 4.2, 0.0), 58.0) for k, c in enumerate(centres)) + (
         Camera('row', (-4.0, 2.4, 20.0), (3.0, 4.6, 0.0), 52.0),
+        Camera('door_stone', (centres[1] - 2.0, 1.5, 3.6), (centres[1] - 0.6, 1.2, 0.0), 55.0),
+        Camera('door_timber', (centres[2] + 1.6, 1.5, 3.4), (centres[2] + 0.9, 1.2, 0.0), 55.0),
+        Camera('door_cottage', (centres[0] - 1.6, 1.5, 3.4), (centres[0] - 1.8, 1.2, 0.0), 55.0),
         Camera('row_high', (-8.0, 9.0, 21.0), (3.0, 3.6, 0.0), 48.0),
     )
     sun = Sun(direction=(0.4, -0.5, -0.75), color=(1.0, 0.88, 0.7), lux=4.2)

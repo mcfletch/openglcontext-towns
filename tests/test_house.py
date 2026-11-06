@@ -58,7 +58,7 @@ def test_house_fits_within_its_dimensions(library) -> None:
     hi = np.max([c.arrays()['positions'].max(axis=0) for c in mesh.chunks.values()], axis=0)
     assert lo[0] > -2.5 and hi[0] < 7.5
     assert lo[2] > -9.5 and hi[2] < 3.0
-    assert lo[1] > -0.5
+    assert lo[1] > -0.7  # doorsteps sink below the doorway
 
 
 def test_glb_roundtrips_its_json(library) -> None:

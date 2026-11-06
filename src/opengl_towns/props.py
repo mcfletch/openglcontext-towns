@@ -10,7 +10,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
-__all__ = ['blob', 'barrel', 'crate', 'lantern', 'awning', 'flower_box', 'bracket_lantern']
+__all__ = ['blob', 'barrel', 'crate', 'lantern', 'awning', 'flower_box', 'bracket_lantern', 'hanging_pot', 'ivy_patch']
 
 
 def blob(frame: Frame, material: str, center: Sequence[float], radius: float, *, squash: float = 1.0) -> None:
@@ -101,3 +101,40 @@ def flower_box(frame: Frame, *, x0: float, x1: float, y: float, z: float, stream
         if stream.chance(0.8):
             blob(frame, stream.choice(colours), (x + stream.uniform(-0.04, 0.04), y + 0.31,
                                                  z + 0.08 + stream.uniform(0, 0.06)), 0.055)
+
+
+def hanging_pot(frame: Frame, base: Sequence[float], direction: Sequence[float], stream: Stream) -> None:
+    """A planted pot hung from an iron bracket on a wall; ``base`` is on the wall, ``direction`` points out."""
+    bx, by, bz = base
+    d = np.asarray(direction, dtype='f8')
+    d /= np.linalg.norm(d)
+    ex, ez = bx + d[0] * 0.5, bz + d[2] * 0.5
+    axes = np.stack([d, np.array([0, 1.0, 0]), np.cross(d, np.array([0, 1.0, 0]))])
+    if np.linalg.det(axes) < 0:
+        axes[2] = -axes[2]
+    frame.box('iron', np.array([bx, by, bz]) - axes[2] * 0.012, axes, (0.5, 0.025, 0.025))
+    frame.box('iron', np.array([bx, by - 0.3, bz]) - axes[2] * 0.012, axes, (0.025, 0.3, 0.025))
+    prism(frame, 'clay_pot', (ex, by - 0.34, ez), 0.1, 0.17, sides=8, radius_top=0.13)
+    for k in range(5):
+        a = stream.uniform(0, 6.28)
+        blob(frame, 'leaf' if k % 2 else 'leaf_light', (ex + math.cos(a) * 0.1, by - 0.1 + stream.uniform(0, 0.08),
+                                                        ez + math.sin(a) * 0.1), 0.1 + stream.uniform(0, 0.05), squash=0.8)
+    if stream.chance(0.7):
+        blob(frame, stream.choice(('flower_red', 'flower_yellow', 'flower_pink', 'flower_white')),
+             (ex, by - 0.02, ez), 0.065)
+
+
+def ivy_patch(frame: Frame, origin: Sequence[float], right: Sequence[float], width: float, height: float,
+              normal: Sequence[float], stream: Stream, *, density: float = 1.0) -> None:
+    """Ivy over a stretch of wall: flattened clumps of leaf, thickest at the foot and thinning upward."""
+    o = np.asarray(origin, dtype='f8')
+    r = np.asarray(right, dtype='f8')
+    n = np.asarray(normal, dtype='f8')
+    count = int(width * height * 5 * density)
+    for k in range(count):
+        s = stream.uniform(0.0, width)
+        # more clumps near the bottom: a squared random puts the weight low
+        t = height * stream.uniform() ** 1.8
+        radius = stream.uniform(0.12, 0.26) * (1.1 - 0.5 * t / height)
+        p = o + r * s + np.array([0.0, t, 0.0]) + n * 0.07
+        blob(frame, 'ivy' if stream.chance(0.6) else 'ivy_light', tuple(p), radius, squash=0.7)

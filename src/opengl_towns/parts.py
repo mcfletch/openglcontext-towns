@@ -51,10 +51,16 @@ class WallFrame:
         return self.origin + self.right * s + self.up * t + self.normal * d
 
 
+DOOR_REVEAL = 0.32
+
+
 def wall_panel(frame: Frame, material: str, wall: WallFrame, width: float, height: float,
                openings: Sequence[Opening] = (), reveal: float = 0.12, reveal_material: str | None = None,
-               inset: float = 0.0) -> None:
-    """A wall plane with its openings cut out and their reveals; ``inset`` pushes it inward."""
+               inset: float = 0.0, door_reveal: float = DOOR_REVEAL) -> None:
+    """A wall plane with its openings cut out and their reveals; ``inset`` pushes it inward.
+
+    A door's reveal is ``door_reveal`` deep, so the door stands back in the thickness of the wall.
+    """
     ss = sorted({0.0, width, *(o.s0 for o in openings), *(o.s1 for o in openings)})
     tt = sorted({0.0, height, *(o.t0 for o in openings), *(o.t1 for o in openings)})
     for s0, s1 in zip(ss, ss[1:]):
@@ -68,8 +74,10 @@ def wall_panel(frame: Frame, material: str, wall: WallFrame, width: float, heigh
                        wall.at(s1, t1, -inset), wall.at(s0, t1, -inset))
     rm = reveal_material or material
     for o in openings:
+        if o.kind == 'arch':
+            continue  # an arched opening draws its own curved reveal
         d0 = -inset
-        d1 = -inset - reveal
+        d1 = -inset - (door_reveal if o.kind == 'door' else reveal)
         frame.quad(rm, wall.at(o.s0, o.t0, d0), wall.at(o.s0, o.t0, d1),
                    wall.at(o.s0, o.t1, d1), wall.at(o.s0, o.t1, d0))
         frame.quad(rm, wall.at(o.s1, o.t0, d1), wall.at(o.s1, o.t0, d0),
@@ -118,15 +126,17 @@ def prism(frame: Frame, material: str, center: Sequence[float], radius: float, h
 def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, openings: Sequence[Opening],
                  stream: Stream, *, timber: str, plaster: str, style: str = 'panel',
                  post: float = 0.17, member: float = 0.11, relief: float = 0.07,
-                 plaster_inset: float = 0.03, mid_rail: float | None = None) -> None:
+                 plaster_inset: float = 0.03, mid_rail: float | None = None, foot: float = 0.0) -> None:
     """A box-framed wall: posts, plates, studs, rails and braces over plaster panels.
 
+    ``foot`` is the height of a stone plinth the framing stands on: no member starts below it.
     ``style`` is ``'panel'`` (studs about a metre apart, braced), ``'close'`` (studs about
     0.35 m apart) or ``'grid'`` (square panels, diagonal braces).
     """
     wall_panel(frame, plaster, wall, width, height, openings, inset=plaster_inset,
                reveal=0.14, reveal_material=plaster)
     n = wall.normal
+    _damage(frame, wall, width, height, openings, stream.child('damage'), foot)
     depth_member = relief + plaster_inset + 0.06
     centre_d = (relief - plaster_inset - 0.06) / 2 + 0.0
     sill_h, plate_h = 0.2, 0.2
@@ -171,25 +181,25 @@ def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, ope
                 beam(frame, timber, wall.at(s, a, centre_d), wall.at(s, b, centre_d), w, depth_member, n)
 
     # sill and plate beams, corner posts
-    horizontal(0.0, sill_h, 0.0, width)
+    horizontal(foot, foot + sill_h, 0.0, width)
     horizontal(height - plate_h, height, 0.0, width)
-    vertical(post / 2, 0.0, height, post)
-    vertical(width - post / 2, 0.0, height, post)
-    rail = mid_rail if mid_rail is not None else height * stream.uniform(0.42, 0.56)
+    vertical(post / 2, foot, height, post)
+    vertical(width - post / 2, foot, height, post)
+    rail = mid_rail if mid_rail is not None else foot + (height - foot) * stream.uniform(0.42, 0.56)
     if style == 'grid':
-        rail = height * 0.5
+        rail = foot + (height - foot) * 0.5
     horizontal(rail - member / 2, rail + member / 2, 0.0, width)
     # studs
     spacing = {'close': 0.36, 'grid': 1.15, 'panel': stream.uniform(0.85, 1.25)}[style]
     count = max(1, round((width - post) / spacing))
     xs = [post + (width - 2 * post) * (k) / count for k in range(1, count)]
     for s in xs:
-        vertical(s + stream.uniform(-0.03, 0.03), sill_h, height - plate_h)
+        vertical(s + stream.uniform(-0.03, 0.03), foot + sill_h, height - plate_h)
     # frame around openings
     for o in openings:
         if o.kind == 'door':
-            vertical(o.s0 - member * 0.5, 0.0, o.t1 + 0.2, member * 1.2)
-            vertical(o.s1 + member * 0.5, 0.0, o.t1 + 0.2, member * 1.2)
+            vertical(o.s0 - member * 0.5, foot, o.t1 + 0.2, member * 1.2)
+            vertical(o.s1 + member * 0.5, foot, o.t1 + 0.2, member * 1.2)
             beam(frame, timber, wall.at(o.s0 - member, o.t1 + 0.1, centre_d),
                  wall.at(o.s1 + member, o.t1 + 0.1, centre_d), 0.2, depth_member, n)
         else:
@@ -199,7 +209,7 @@ def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, ope
             vertical(o.s1 + member * 0.5 + 0.02, o.t0 - 0.1, o.t1 + 0.1, member)
     # braces: diagonals in panels clear of openings
     verts = sorted(set([post, *xs, width - post]))
-    bands = [(sill_h, rail - member / 2), (rail + member / 2, height - plate_h)]
+    bands = [(foot + sill_h, rail - member / 2), (rail + member / 2, height - plate_h)]
     for bi, (b0, b1) in enumerate(bands):
         for i, (sa, sb) in enumerate(zip(verts, verts[1:])):
             if style == 'close' and stream.uniform() > 0.12:
@@ -224,6 +234,24 @@ def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, ope
                 beam(frame, timber, a2, b2, 0.1, depth_member * 0.9, n)
 
 
+def _damage(frame: Frame, wall: WallFrame, width: float, height: float, openings: Sequence[Opening],
+            stream: Stream, foot: float) -> None:
+    """Patches where the plaster has come away to show the daub or brick, mostly low on the wall."""
+    count = int(width * height / 9.0 * (0.6 + stream.uniform()))
+    for k in range(count):
+        s = stream.child('p', k)
+        low = s.chance(0.6)
+        pw, ph = s.uniform(0.25, 0.75), s.uniform(0.2, 0.6)
+        s0 = s.uniform(0.2, max(0.25, width - pw - 0.2))
+        t0 = foot + s.uniform(0.0, 0.5) if low else s.uniform(0.3, max(0.35, height - ph - 0.3))
+        if any(o.overlaps(s0, t0, s0 + pw, t0 + ph, 0.15) for o in openings):
+            continue
+        material = 'brick_patch' if s.chance(0.35) else 'plaster_damaged'
+        d = -0.03 + 0.006
+        frame.quad(material, wall.at(s0, t0, d), wall.at(s0 + pw, t0, d), wall.at(s0 + pw, t0 + ph, d),
+                   wall.at(s0, t0 + ph, d), cell=0.4)
+
+
 def jetty_underside(frame: Frame, material: str, timber: str, x0: float, x1: float, z_back: float,
                     z_front: float, y: float, stream: Stream, *, bracket_xs: Sequence[float] = ()) -> None:
     """The soffit under an overhanging storey: the floor boards, joist ends and a bresummer."""
@@ -246,29 +274,84 @@ def jetty_underside(frame: Frame, material: str, timber: str, x0: float, x1: flo
 
 # --- windows and doors -----------------------------------------------------------------------------
 
+def _casement_leaf(frame: Frame, hinge: np.ndarray, direction: np.ndarray, width: float, height: float,
+                   flip: bool, frame_mat: str, glass: str) -> None:
+    """A casement sash standing open: a glazed frame hinged at ``hinge`` and swung to ``direction``."""
+    up = np.array([0.0, 1.0, 0.0])
+    leaf = WallFrame(hinge + direction * width, -direction, up) if flip else WallFrame(hinge, direction, up)
+    f = 0.045
+    frame.quad(glass, leaf.at(f, f, 0.0), leaf.at(width - f, f, 0.0), leaf.at(width - f, height - f, 0.0),
+               leaf.at(f, height - f, 0.0), cell=5.0)
+    beam(frame, frame_mat, leaf.at(0, f / 2, 0.0), leaf.at(width, f / 2, 0.0), f, 0.05, leaf.normal)
+    beam(frame, frame_mat, leaf.at(0, height - f / 2, 0.0), leaf.at(width, height - f / 2, 0.0), f, 0.05, leaf.normal)
+    beam(frame, frame_mat, leaf.at(f / 2, 0, 0.0), leaf.at(f / 2, height, 0.0), f, 0.05, leaf.normal)
+    beam(frame, frame_mat, leaf.at(width - f / 2, 0, 0.0), leaf.at(width - f / 2, height, 0.0), f, 0.05, leaf.normal)
+    beam(frame, frame_mat, leaf.at(width / 2, 0, 0.01), leaf.at(width / 2, height, 0.01), 0.03, 0.04, leaf.normal)
+    beam(frame, frame_mat, leaf.at(0, height * 0.62, 0.01), leaf.at(width, height * 0.62, 0.01), 0.03, 0.04, leaf.normal)
+
+
 def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_mat: str, glass: str,
            shutter_mat: str | None = None, shutters: str = 'open', sill_mat: str | None = None,
-           reveal: float = 0.14, flower_box: str | None = None) -> None:
-    """A casement set into an opening: sash, mullion, glass, sill and optional shutters."""
+           reveal: float = 0.14, flower_box: str | None = None, shutter_offset: float = 0.015,
+           sash: str = 'closed', greenery: str | None = None) -> None:
+    """A casement set into an opening: sash, mullion, glass, sill, optional shutters and planter.
+
+    ``sash`` is ``'closed'``, ``'left'``, ``'right'`` or ``'both'``: the leaves that stand open, swung
+    out on their hinges over a dark room with a curtain. ``greenery`` fills a window box with
+    ``'flowers'``, ``'herbs'`` or ``'trailing'`` ivy and geraniums (``flower_box`` is the box's material;
+    the old flag sets flowers). ``shutter_offset`` is how far the back of an open shutter stands off the
+    wall plane: on a framed wall it clears the timbers, which stand proud of the plaster.
+    """
     n = wall.normal
     d = -reveal + 0.05
     w, h = o.s1 - o.s0, o.t1 - o.t0
     f = 0.055
-    # glass
-    frame.quad(glass, wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d),
-               wall.at(o.s0, o.t1, d), cell=5.0)
-    sash = frame_mat
-    beam(frame, sash, wall.at(o.s0, o.t0 + f / 2, d + 0.02), wall.at(o.s1, o.t0 + f / 2, d + 0.02), f, 0.07, n)
-    beam(frame, sash, wall.at(o.s0, o.t1 - f / 2, d + 0.02), wall.at(o.s1, o.t1 - f / 2, d + 0.02), f, 0.07, n)
-    beam(frame, sash, wall.at(o.s0 + f / 2, o.t0, d + 0.02), wall.at(o.s0 + f / 2, o.t1, d + 0.02), f, 0.07, n)
-    beam(frame, sash, wall.at(o.s1 - f / 2, o.t0, d + 0.02), wall.at(o.s1 - f / 2, o.t1, d + 0.02), f, 0.07, n)
-    mullions = 0 if w < 0.85 else 1 if w < 1.5 else 2
-    for k in range(1, mullions + 1):
-        sm = o.s0 + w * k / (mullions + 1)
-        beam(frame, sash, wall.at(sm, o.t0, d + 0.025), wall.at(sm, o.t1, d + 0.025), 0.04, 0.06, n)
-    if h > 0.9:
-        t = o.t0 + h * 0.64
-        beam(frame, sash, wall.at(o.s0, t, d + 0.025), wall.at(o.s1, t, d + 0.025), 0.04, 0.06, n)
+    if greenery is None and flower_box:
+        greenery = 'flowers'
+    half_w = w / 2
+    # a dark room behind: opened leaves show it, closed ones the glass in front of it
+    frame.quad('interior', wall.at(o.s0, o.t0, d - 0.04), wall.at(o.s1, o.t0, d - 0.04), wall.at(o.s1, o.t1, d - 0.04),
+               wall.at(o.s0, o.t1, d - 0.04), cell=5.0)
+    if sash == 'closed':
+        frame.quad(glass, wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d),
+                   wall.at(o.s0, o.t1, d), cell=5.0)
+    else:
+        if sash in ('left', 'right'):
+            sx0, sx1 = (o.s1 - half_w, o.s1) if sash == 'left' else (o.s0, o.s0 + half_w)
+            frame.quad(glass, wall.at(sx0, o.t0, d), wall.at(sx1, o.t0, d), wall.at(sx1, o.t1, d),
+                       wall.at(sx0, o.t1, d), cell=5.0)
+        swing = 0.95 + 0.5 * stream.uniform()
+        if sash in ('left', 'both'):
+            direction = wall.right * math.cos(swing) + wall.normal * math.sin(swing)
+            _casement_leaf(frame, wall.at(o.s0 + 0.02, o.t0, d + 0.04), unit_vector(direction), half_w - 0.02, h,
+                           False, frame_mat, glass)
+        if sash in ('right', 'both'):
+            swing2 = 0.95 + 0.5 * stream.uniform()
+            direction = -wall.right * math.cos(swing2) + wall.normal * math.sin(swing2)
+            _casement_leaf(frame, wall.at(o.s1 - 0.02, o.t0, d + 0.04), unit_vector(direction), half_w - 0.02, h,
+                           True, frame_mat, glass)
+        # a curtain drawn back to one side
+        side = o.s0 if stream.chance(0.5) else o.s1 - 0.28
+        frame.quad('curtain', wall.at(side, o.t0 + h * 0.18, d - 0.01), wall.at(side + 0.28, o.t0 + h * 0.18, d - 0.01),
+                   wall.at(side + 0.28, o.t1, d - 0.01), wall.at(side, o.t1, d - 0.01), cell=0.3)
+    sash_mat = frame_mat
+    beam(frame, sash_mat, wall.at(o.s0, o.t0 + f / 2, d + 0.02), wall.at(o.s1, o.t0 + f / 2, d + 0.02), f, 0.07, n)
+    beam(frame, sash_mat, wall.at(o.s0, o.t1 - f / 2, d + 0.02), wall.at(o.s1, o.t1 - f / 2, d + 0.02), f, 0.07, n)
+    beam(frame, sash_mat, wall.at(o.s0 + f / 2, o.t0, d + 0.02), wall.at(o.s0 + f / 2, o.t1, d + 0.02), f, 0.07, n)
+    beam(frame, sash_mat, wall.at(o.s1 - f / 2, o.t0, d + 0.02), wall.at(o.s1 - f / 2, o.t1, d + 0.02), f, 0.07, n)
+    if sash == 'closed':
+        mullions = 0 if w < 0.85 else 1 if w < 1.5 else 2
+        for k in range(1, mullions + 1):
+            sm = o.s0 + w * k / (mullions + 1)
+            beam(frame, sash_mat, wall.at(sm, o.t0, d + 0.025), wall.at(sm, o.t1, d + 0.025), 0.04, 0.06, n)
+        if h > 0.9:
+            t = o.t0 + h * 0.64
+            beam(frame, sash_mat, wall.at(o.s0, t, d + 0.025), wall.at(o.s1, t, d + 0.025), 0.04, 0.06, n)
+    # a dark streak washed down the wall from the sill
+    stain_len = 0.9 + 0.6 * stream.uniform()
+    frame.quad('stain', wall.at(o.s0 - 0.02, o.t0 - 0.08 - stain_len, 0.012), wall.at(o.s1 + 0.02, o.t0 - 0.08 - stain_len, 0.012),
+               wall.at(o.s1 + 0.02, o.t0 - 0.08, 0.012), wall.at(o.s0 - 0.02, o.t0 - 0.08, 0.012), cell=0.4,
+               fade=(0.0, 0.34))
     # sill
     beam(frame, sill_mat or frame_mat, wall.at(o.s0 - 0.07, o.t0 - 0.03, 0.045),
          wall.at(o.s1 + 0.07, o.t0 - 0.03, 0.045), 0.06, 0.2, n)
@@ -276,42 +359,98 @@ def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_m
     if shutter_mat and shutters != 'none':
         if shutters == 'open':
             sw = w / 2 * 0.98
-            frame.box(shutter_mat, wall.at(o.s0 - 0.03 - sw, o.t0, 0.015), axes, (sw, h, 0.035), long_axis=1)
-            frame.box(shutter_mat, wall.at(o.s1 + 0.03, o.t0, 0.015), axes, (sw, h, 0.035), long_axis=1)
+            frame.box(shutter_mat, wall.at(o.s0 - 0.03 - sw, o.t0, shutter_offset), axes, (sw, h, 0.035), long_axis=1)
+            frame.box(shutter_mat, wall.at(o.s1 + 0.03, o.t0, shutter_offset), axes, (sw, h, 0.035), long_axis=1)
         else:
-            frame.box(shutter_mat, wall.at(o.s0 - 0.02, o.t0, 0.0), axes, (w + 0.04, h, 0.035), long_axis=1)
-    if flower_box:
+            frame.box(shutter_mat, wall.at(o.s0 - 0.02, o.t0, shutter_offset - 0.015), axes, (w + 0.04, h, 0.035),
+                      long_axis=1)
+    if greenery:
         from opengl_towns.props import blob
-        axes_f = np.stack([wall.right, wall.up, wall.normal])
-        frame.box(flower_box, wall.at(o.s0 - 0.04, o.t0 - 0.22, 0.01), axes_f, (w + 0.08, 0.17, 0.22), long_axis=0)
-        count = max(3, int(w / 0.15))
+        box_mat = flower_box or frame_mat
+        frame.box(box_mat, wall.at(o.s0 - 0.04, o.t0 - 0.22, 0.01), axes, (w + 0.08, 0.17, 0.22), long_axis=0)
+        count = max(3, int(w / 0.14))
         colours = stream.choice((('flower_red', 'flower_white'), ('flower_yellow', 'flower_red'),
                                  ('flower_pink', 'flower_white'), ('flower_white', 'flower_yellow')))
         for k in range(count):
             sx = o.s0 + w * (k + 0.5) / count
-            p = wall.at(sx, o.t0 - 0.02 + stream.uniform(0, 0.04), 0.1 + stream.uniform(-0.02, 0.05))
-            blob(frame, 'leaf', tuple(p), 0.105 + stream.uniform(0, 0.05), squash=0.8)
-            if stream.chance(0.85):
+            p = wall.at(sx, o.t0 - 0.02 + stream.uniform(0, 0.05), 0.1 + stream.uniform(-0.02, 0.05))
+            blob(frame, 'leaf' if k % 3 else 'leaf_light', tuple(p), 0.105 + stream.uniform(0, 0.06), squash=0.8)
+            if greenery == 'flowers' and stream.chance(0.85):
                 blob(frame, stream.choice(colours), tuple(wall.at(sx + stream.uniform(-0.04, 0.04),
-                     o.t0 + 0.09 + stream.uniform(0, 0.04), 0.12 + stream.uniform(0, 0.06))), 0.05)
+                     o.t0 + 0.09 + stream.uniform(0, 0.05), 0.12 + stream.uniform(0, 0.06))), 0.05)
+            if greenery == 'trailing' or (greenery == 'flowers' and k % 3 == 0):
+                for j in range(3):
+                    blob(frame, 'ivy', tuple(wall.at(sx + stream.uniform(-0.03, 0.03), o.t0 - 0.28 - 0.17 * j,
+                                                     0.15 - 0.02 * j)), 0.07 - 0.01 * j, squash=1.4)
+            if greenery == 'herbs' and stream.chance(0.5):
+                blob(frame, 'leaf_light', tuple(wall.at(sx, o.t0 + 0.14, 0.14)), 0.07, squash=1.6)
 
 
 def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str, frame_mat: str,
-         stone: str, reveal: float = 0.14, step: bool = True) -> None:
-    """A plank door set in an opening, with strap hinges, lintel and a step."""
+         stone: str, reveal: float = DOOR_REVEAL, step: bool = True, canopy: tuple[str, str] | None = None,
+         stream: Stream | None = None) -> None:
+    """A door standing back in the wall: lined reveal, planked leaf, battens, straps, studs, handle,
+    a threshold and a stepped doorstep, and optionally a pent-roof hood on brackets.
+
+    ``canopy`` is the ``(tile, edge)`` material pair of the hood.
+    """
     n = wall.normal
+    axes = np.stack([wall.right, wall.up, wall.normal])
     w, h = o.s1 - o.s0, o.t1 - o.t0
-    frame.box(door_mat, wall.at(o.s0 + 0.02, 0.0, -reveal + 0.04),
-              np.stack([wall.right, wall.up, wall.normal]), (w - 0.04, h - 0.02, 0.07), long_axis=1)
-    for t in (h * 0.2, h * 0.72):
-        frame.box(iron, wall.at(o.s0 + 0.02, t, -reveal + 0.105), np.stack([wall.right, wall.up, wall.normal]),
-                  (w * 0.9, 0.085, 0.02), long_axis=0)
-    frame.box(iron, wall.at(o.s1 - 0.2, h * 0.48, -reveal + 0.105), np.stack([wall.right, wall.up, wall.normal]),
-              (0.05, 0.05, 0.05))
-    beam(frame, frame_mat, wall.at(o.s0 - 0.12, h + 0.09, 0.0), wall.at(o.s1 + 0.12, h + 0.09, 0.0), 0.2, 0.26, n)
+    back = -reveal + 0.06          # the leaf's back face
+    leaf = 0.05
+    # timber lining of the reveal: two jambs and a head, so the recess reads as a framed doorway
+    lining = 0.13
+    frame.box(frame_mat, wall.at(o.s0, 0.0, -reveal), axes, (lining, h, reveal + 0.035), long_axis=1)
+    frame.box(frame_mat, wall.at(o.s1 - lining, 0.0, -reveal), axes, (lining, h, reveal + 0.035), long_axis=1)
+    frame.box(frame_mat, wall.at(o.s0, h - lining, -reveal), axes, (w, lining, reveal + 0.035), long_axis=0)
+    inner0, inner1 = o.s0 + lining, o.s1 - lining
+    iw, ih = inner1 - inner0, h - lining
+    # leaf: vertical planks with a hair of shadow between them
+    planks = max(4, round(iw / 0.15))
+    pw = iw / planks
+    for k in range(planks):
+        frame.box(door_mat, wall.at(inner0 + k * pw + 0.004, 0.06, back), axes, (pw - 0.008, ih - 0.06, leaf),
+                  long_axis=1)
+    # ledges across the front, and the nails that hold them
+    for t in (0.28, ih * 0.5, ih - 0.28):
+        frame.box(door_mat, wall.at(inner0 + 0.01, t - 0.07, back + leaf), axes, (iw - 0.02, 0.14, 0.03), long_axis=0)
+        for k in range(1, 4):
+            frame.box(iron, wall.at(inner0 + iw * k / 4 - 0.015, t - 0.015, back + leaf + 0.03), axes,
+                      (0.03, 0.03, 0.02))
+    # strap hinges: long iron bands from the hinge side, with pintles on the jamb
+    for t in (0.3, ih - 0.3):
+        frame.box(iron, wall.at(inner0, t - 0.04, back + leaf + 0.03), axes, (iw * 0.72, 0.08, 0.014), long_axis=0)
+        frame.box(iron, wall.at(inner0 - 0.012, t - 0.05, back + 0.02), axes, (0.05, 0.1, 0.07))
+        frame.box(iron, wall.at(inner0 + iw * 0.72 - 0.06, t - 0.06, back + leaf + 0.03), axes, (0.06, 0.12, 0.014))
+    # latch plate and a ring handle
+    hx, ht = inner1 - 0.2, ih * 0.46
+    frame.box(iron, wall.at(hx - 0.05, ht - 0.12, back + leaf + 0.03), axes, (0.1, 0.24, 0.015))
+    ring = [(0.0, 0.07), (0.05, 0.05), (0.07, 0.0), (0.05, -0.05), (0.0, -0.07), (-0.05, -0.05), (-0.07, 0.0),
+            (-0.05, 0.05)]
+    for (rx, rt) in ring:
+        frame.box(iron, wall.at(hx + rx - 0.012, ht + rt - 0.012, back + leaf + 0.045), axes, (0.024, 0.024, 0.02))
+    # a studded door-head: a row of iron bosses under the lintel
+    # threshold: a worn stone slab across the doorway
+    frame.box(stone, wall.at(o.s0 - 0.03, -0.12, -reveal), axes, (w + 0.06, 0.2, reveal + 0.1))
     if step:
-        frame.box(stone, wall.at(o.s0 - 0.12, -0.25, 0.0), np.stack([wall.right, wall.up, wall.normal]),
-                  (w + 0.24, 0.32, 0.5))
+        frame.box(stone, wall.at(o.s0 - 0.25, -0.3, 0.0), axes, (w + 0.5, 0.42, 0.5))
+        frame.box(stone, wall.at(o.s0 - 0.4, -0.35, 0.45), axes, (w + 0.8, 0.38, 0.4))
+    # heavy lintel above, and brackets to carry a hood
+    beam(frame, frame_mat, wall.at(o.s0 - 0.14, h + 0.1, 0.0), wall.at(o.s1 + 0.14, h + 0.1, 0.0), 0.22, 0.28, n)
+    if canopy is not None:
+        tile, edge = canopy
+        reach, drop = 0.8, 0.38
+        y0 = h + 0.7
+        for s in (o.s0 - 0.12, o.s1 + 0.12):
+            beam(frame, frame_mat, wall.at(s, y0 - 0.55, 0.02), wall.at(s, y0 - 0.12, reach - 0.1), 0.1, 0.12,
+                 wall.right)
+            beam(frame, frame_mat, wall.at(s, y0 - 0.05, 0.0), wall.at(s, y0 - 0.05, reach), 0.1, 0.1, wall.right)
+        frame.quad(tile, wall.at(o.s0 - 0.3, y0 - drop, reach + 0.1), wall.at(o.s1 + 0.3, y0 - drop, reach + 0.1),
+                   wall.at(o.s1 + 0.3, y0 + 0.2, 0.0), wall.at(o.s0 - 0.3, y0 + 0.2, 0.0), cell=0.4)
+        frame.quad(edge, wall.at(o.s0 - 0.3, y0 - drop - 0.07, reach + 0.1),
+                   wall.at(o.s1 + 0.3, y0 - drop - 0.07, reach + 0.1), wall.at(o.s1 + 0.3, y0 - drop, reach + 0.1),
+                   wall.at(o.s0 - 0.3, y0 - drop, reach + 0.1), cell=0.4)
 
 
 # --- roofs -----------------------------------------------------------------------------------------
