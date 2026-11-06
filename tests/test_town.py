@@ -77,7 +77,8 @@ def test_plots_do_not_overlap_much(town: Town) -> None:
             shared = clip_convex(a.polygon, np.array([*b.polygon])) if len(b.polygon) >= 3 else []
             if len(shared) >= 3 and len(b.polygon) == 4:
                 worst = max(worst, area(shared) / area(a.polygon))
-    assert worst < 0.2
+    # two plots meeting at a block's corner share the wedge between their frontages (plots.CORNER)
+    assert worst < 0.3
 
 
 def test_overriding_one_building_changes_only_that_building(town: Town) -> None:

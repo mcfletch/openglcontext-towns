@@ -7,7 +7,7 @@ a neighbour changes nothing here. A plan's per-building override is applied last
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from dataclasses import fields as dc_fields
 from typing import Any
@@ -130,7 +130,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     total = sum(jetty)
     if total > cap:
         jetty = [j * cap / total for j in jetty]
-    depth = min(plot.depth - (3.0 + 4.0 * (1.0 - w)), 5.0 + 6.0 * w + 2.0 * s.child('d').uniform())
+    depth = min(plot.depth - (1.6 + 1.6 * (1.0 - w)), 6.0 + 9.0 * w + 2.0 * s.child('d').uniform())
     depth = max(depth, 4.0)
     if kind == 'inn':
         depth = min(plot.depth - 6.0, 8.0)
@@ -188,10 +188,22 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     inward = plot.inward
     out = -inward
     yaw = math.atan2(out[0], out[1])
-    fitted = _fit_depth(plot, p1, inward, width, depth)
+    corner = p1
+    fitted = _fit_depth(plot, corner, inward, width, depth)
+    along = -(p1 - p0) / max(plot.width, 1e-6)
+    cut = 0.0
+    while fitted is None and width - cut - 0.8 >= MIN_WIDTH:
+        # a plot cut to a wedge by its block holds a narrower house, at whichever end of the frontage it fits
+        cut += 0.8
+        for shift in (0.0, cut):
+            corner = p1 + along * shift
+            fitted = _fit_depth(plot, corner, inward, width - cut, depth)
+            if fitted is not None:
+                break
     if fitted is None:
         return None
-    house = replace(house, depth=fitted)
+    width -= cut
+    house = replace(house, depth=fitted, width=width)
     house = replace(house, pitch=_capped_pitch(house))
     if house.ridge_axis == 'x' and not house.hip and not thatched and kind != 'hovel':
         shape = s.child('rkind').uniform()
@@ -205,20 +217,20 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     if len(heights) >= 2 and width >= 5.0 and kind not in ('hovel', 'shop') and s.child('turret').chance(0.3 if plan.world.style == 'fantasy' else 0.08):
         house = replace(house, turret=1 if s.child('turret', 's').chance(0.5) else -1)
     wing_chance = {'merchant': 0.7, 'inn': 0.5, 'house': 0.45, 'shop': 0.4, 'tenement': 0.2}.get(kind, 0.0)
-    if fitted >= 6.0 and width >= 5.2 and s.child('wing').chance(wing_chance):
-        wing_depth = s.child('wing', 'd').uniform(3.0, 4.6)
-        room = _fit_depth(plot, p1, inward, width, fitted + wing_depth)
-        if room is not None and room >= fitted + wing_depth - 0.01:
-            house = replace(house, wing=s.child('wing', 'w').uniform(0.38, 0.58), wing_side=(0 if (kind == 'merchant' and width >= 7.0 and s.child('wing', 'u').chance(0.5)) else 1 if s.child('wing', 's').chance(0.5) else -1),
-                            wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
-                            back_door=False)
+    if fitted >= 8.0 and width >= 5.2 and s.child('wing').chance(wing_chance):
+        # the wing takes its depth from the plot's: a main block of at least 5 m and a wing behind it fill what the plot holds
+        wing_depth = min(s.child('wing', 'd').uniform(3.0, 4.6), fitted - 5.0)
+        house = replace(house, depth=fitted - wing_depth, wing=s.child('wing', 'w').uniform(0.38, 0.58),
+                        wing_side=(0 if (kind == 'merchant' and width >= 7.0 and s.child('wing', 'u').chance(0.5)) else 1 if s.child('wing', 's').chance(0.5) else -1),
+                        wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
+                        back_door=False)
     house = _specialise(house, kind, plot, plan, s, c, w, storeys_n)
     cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0)
-    if (plot.kind != 'wall' and fitted >= 7.0 and width >= 6.0 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
+    if (plot.kind != 'wall' and house.depth >= 7.0 and width >= 6.0 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
             and s.child('xwing').chance(cross_chance)):
         house = replace(house, cross_wing=s.child('xwing', 'w').uniform(0.34, 0.46), cross_wing_side=1 if s.child('xwing', 's').chance(0.5) else -1,
                         cross_wing_proj=s.child('xwing', 'p').uniform(1.6, 2.8), balcony=None, oriel=None)
-    spec = BuildingSpec(plot.id, kind, house, (float(p1[0]), float(p1[1])), yaw, years, wear, plot)
+    spec = BuildingSpec(plot.id, kind, house, (float(corner[0]), float(corner[1])), yaw, years, wear, plot)
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
 
 
@@ -237,12 +249,13 @@ def _capped_pitch(house: HouseSpec) -> float:
 
 
 def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float) -> float | None:
-    """The deepest building up to ``depth`` whose back corners lie inside the plot."""
+    """The deepest building up to ``depth`` whose side walls, along their length, lie inside the plot."""
     along = -(plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
     d = depth
-    while d >= 4.0:
-        back = [corner + along * 0.15 + inward * d, corner + along * (width - 0.15) + inward * d]
-        if all(point_in_polygon(p, plot.polygon) for p in back):
+    while d >= MIN_DEPTH:
+        marks = (0.3, d * 0.5, d - 0.01)
+        sides = [corner + along * inset + inward * t for t in marks for inset in (0.1, width - 0.1)]
+        if all(point_in_polygon(p, plot.polygon) for p in sides):
             return d
         d -= 0.6
     return None
@@ -354,6 +367,10 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
         depth = min(b.house.depth for b in group_specs)
         jetty = tuple(min(b.house.jetty[i] for b in group_specs) for i in range(len(lead.house.jetty)))
         house = replace(lead.house, width=width, depth=depth, jetty=jetty)
+        if house.cross_wing > 0.0 and depth - house.cross_wing_proj < MIN_DEPTH:
+            house = replace(house, cross_wing_proj=depth - MIN_DEPTH)
+            if house.cross_wing_proj < 0.8:
+                house = replace(house, cross_wing=0.0, cross_wing_proj=0.0)
         sides = {b.house.wing_side for b in group_specs}
         if any(b.house.wing <= 0.0 for b in group_specs) or len(sides) > 1:
             house = replace(house, wing=0.0, wing_depth=0.0, back_door=True)
@@ -412,35 +429,73 @@ def _overlap(a: np.ndarray, b: np.ndarray) -> bool:
     return True
 
 
+#: The narrowest and the shallowest a building is made to be when it is fitted to the ground it is given, metres.
+MIN_WIDTH = 3.4
+MIN_DEPTH = 4.0
+
+
+def _set_back(spec: BuildingSpec, by: float) -> BuildingSpec:
+    """``spec`` standing ``by`` metres back from the frontage, its depth lessened to keep its back wall where it was."""
+    plot = spec.plot
+    inward = plot.inward if plot is not None else -np.array([math.sin(spec.yaw), math.cos(spec.yaw)])
+    house = replace(spec.house, depth=spec.house.depth - by)
+    return replace(spec, house=house, origin=(float(spec.origin[0] + inward[0] * by), float(spec.origin[1] + inward[1] * by)))
+
+
+def _narrowed(spec: BuildingSpec, by: float, far: bool) -> BuildingSpec:
+    """``spec`` ``by`` metres narrower, the side the origin is on kept (or, with ``far``, the other side)."""
+    house = replace(spec.house, width=spec.house.width - by)
+    if not far:
+        return replace(spec, house=house)
+    x_axis = np.array([math.cos(spec.yaw), -math.sin(spec.yaw)])
+    return replace(spec, house=house, origin=(float(spec.origin[0] + x_axis[0] * by), float(spec.origin[1] + x_axis[1] * by)))
+
+
+def _smaller(spec: BuildingSpec, *, set_back: bool = False) -> Iterator[BuildingSpec]:
+    """Versions of ``spec`` for a lot that cannot hold it, each smaller than the one before: without its rear wing, then
+    shallower, then (with ``set_back``) standing back from the frontage, then narrower on either side.
+    """
+    h = spec.house
+    base = spec
+    if h.wing > 0.0 or h.cross_wing > 0.0:
+        base = replace(spec, house=replace(h, wing=0.0, wing_depth=0.0, back_door=True if h.wing > 0.0 else h.back_door,
+                                           cross_wing=0.0, cross_wing_proj=0.0))
+        yield base
+    if set_back:
+        for by in (0.4, 0.8, 1.2, 1.6):
+            if base.house.depth - by >= MIN_DEPTH:
+                yield _set_back(base, by)
+    depth = base.house.depth
+    while depth - 0.6 >= MIN_DEPTH - 1e-9 and not set_back:
+        depth -= 0.6
+        yield replace(base, house=replace(base.house, depth=max(MIN_DEPTH, depth)))
+    for by in (0.8, 1.6, 2.4, 3.2, 4.0, 5.0):
+        if base.house.width - by < MIN_WIDTH:
+            break
+        yield _narrowed(base, by, far=False)
+        yield _narrowed(base, by, far=True)
+
+
 def resolve_overlaps(specs: list[BuildingSpec]) -> list[BuildingSpec]:
-    """Buildings in frontage order, none standing inside another: a building that meets an earlier one loses its rear wing, then
-    depth in steps of 0.6 m down to 4 m, and is dropped if it still does.
+    """Buildings in frontage order, none standing inside another: a building that meets an earlier one is made smaller (see
+    :func:`_smaller`) until it fits beside it, and is dropped only if the smallest version still does not.
     """
     accepted: dict[tuple[int, int], list[tuple[BuildingSpec, list[np.ndarray]]]] = {}
     out: list[BuildingSpec] = []
     cell = 30.0
 
-    def near(spec: BuildingSpec) -> list[tuple[BuildingSpec, list[np.ndarray]]]:
-        cx, cz = int(spec.origin[0] // cell), int(spec.origin[1] // cell)
-        return [item for dx in (-1, 0, 1) for dz in (-1, 0, 1) for item in accepted.get((cx + dx, cz + dz), ())]
+    def clear(candidate: BuildingSpec) -> bool:
+        cx, cz = int(candidate.origin[0] // cell), int(candidate.origin[1] // cell)
+        nearby = [item for dx in (-1, 0, 1) for dz in (-1, 0, 1) for item in accepted.get((cx + dx, cz + dz), ())]
+        shapes = footprints(candidate)
+        return not any(_overlap(a, b) for _other, theirs in nearby for a in shapes for b in theirs)
 
     for spec in specs:
-        candidate: BuildingSpec | None = spec
-        while candidate is not None:
-            shapes = footprints(candidate)
-            if not any(_overlap(a, b) for other, theirs in near(candidate) for a in shapes for b in theirs):
-                break
-            h = candidate.house
-            if h.wing > 0.0:
-                candidate = replace(candidate, house=replace(h, wing=0.0, wing_depth=0.0, back_door=True))
-            elif h.depth > 4.0 + 1e-6:
-                candidate = replace(candidate, house=replace(h, depth=max(4.0, h.depth - 0.6)))
-            else:
-                candidate = None
-        if candidate is None:
+        fitted: BuildingSpec | None = spec if clear(spec) else next((v for v in _smaller(spec) if clear(v)), None)
+        if fitted is None:
             continue
-        out.append(candidate)
-        accepted.setdefault((int(candidate.origin[0] // cell), int(candidate.origin[1] // cell)), []).append((candidate, footprints(candidate)))
+        out.append(fitted)
+        accepted.setdefault((int(fitted.origin[0] // cell), int(fitted.origin[1] // cell)), []).append((fitted, footprints(fitted)))
     return out
 
 
@@ -448,25 +503,29 @@ def clear_of_roads(specs: list[BuildingSpec], roads: Sequence[tuple[float, np.nd
     """The buildings none of whose footprint lies over a road: ``roads`` are (half width, centreline) pairs.
 
     A building fronting a way stands at its edge, a half width from the centreline. One that reaches further in, because a
-    plot's side runs along the way or two blocks' lanes cross, is dropped.
+    plot's side runs along the way or two blocks' lanes cross, is set back or made narrower until it clears, and is dropped only
+    if the smallest version still reaches the road.
     """
     from opengl_towns.geometry import distance_to_polyline
-    out = []
-    for spec in specs:
+
+    def blocked(spec: BuildingSpec) -> bool:
         samples = np.concatenate([np.concatenate([shape, shape.mean(axis=0, keepdims=True), (shape + np.roll(shape, -1, axis=0)) / 2.0])
                                   for shape in footprints(spec)])
         low, high = samples.min(axis=0), samples.max(axis=0)
-        blocked = False
         for half, line in roads:
             reach = half + 1.0
             if (line[:, 0].max() < low[0] - reach or line[:, 0].min() > high[0] + reach
                     or line[:, 1].max() < low[1] - reach or line[:, 1].min() > high[1] + reach):
                 continue
             if float(distance_to_polyline(samples, line).min()) < half - 0.4:
-                blocked = True
-                break
-        if not blocked:
-            out.append(spec)
+                return True
+        return False
+
+    out = []
+    for spec in specs:
+        fitted = spec if not blocked(spec) else next((v for v in _smaller(spec, set_back=True) if not blocked(v)), None)
+        if fitted is not None:
+            out.append(fitted)
     return out
 
 

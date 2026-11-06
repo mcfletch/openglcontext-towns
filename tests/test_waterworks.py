@@ -109,3 +109,24 @@ def test_a_bridge_has_a_solid_wall_a_vault_and_a_parapet_the_width_of_the_bridge
     assert stone[:, 2].min() < -2.9 and stone[:, 2].max() > 2.9           # vaults and parapets reach across and along
     assert stone[:, 1].max() > 1.0 + 0.8                                     # a parapet stands over the roadway
     assert walls[:, 1].min() == pytest.approx(-1.4)                          # and the walls go down below the water
+
+
+def _joined(*lines: list[tuple[float, float]]) -> list[np.ndarray]:
+    from opengl_towns.streets import join_ways
+    return [pts for _i, _k, pts in join_ways([('w%d' % i, 'street', np.array(points)) for i, points in enumerate(lines)])]
+
+
+def test_a_way_ending_a_little_short_of_another_is_taken_up_to_it() -> None:
+    along, ending = _joined([(0.0, 0.0), (20.0, 0.0)], [(10.0, 6.0), (10.0, 1.2)])
+    assert ending[-1] == pytest.approx([10.0, 0.0])
+    assert any(np.allclose(p, [10.0, 0.0]) for p in along)             # and the other way has a vertex there to meet it
+
+
+def test_a_way_ending_far_from_any_other_is_left_alone() -> None:
+    _, ending = _joined([(0.0, 0.0), (20.0, 0.0)], [(10.0, 30.0), (10.0, 12.0)])
+    assert ending[-1] == pytest.approx([10.0, 12.0])
+
+
+def test_a_way_that_already_meets_another_is_not_moved() -> None:
+    _, ending = _joined([(0.0, 0.0), (20.0, 0.0)], [(10.0, 6.0), (10.0, 0.0)])
+    assert ending[-1] == pytest.approx([10.0, 0.0])

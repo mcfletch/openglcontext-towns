@@ -254,6 +254,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--style', choices=('english', 'fantasy', 'german', 'breton', 'italian'), default='english',
                        help='the local architecture: timber and thatch, white plaster with red-brown timbers, plaster and tile, granite and slate, or rubble and terracotta')
         p.add_argument('--relief', type=float, default=8.0, help='how hilly the ground is, metres')
+        p.add_argument('--layout', choices=('radial', 'grid'), default='', help='how the streets are laid out; each style has its own')
         p.add_argument('--parishes', type=int, default=0, help='add this many smaller parish churches around the town')
         p.add_argument('--mood', choices=('day', 'dusk', 'night'), default='day', help='the hour: dusk and night light windows and lamps')
         p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
@@ -305,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         from opengl_towns.plan import Zone
         ring = tuple((-args.radius * 0.38 + 55 * math.cos(a), args.radius * 0.3 + 55 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
         plan = plan.with_zone(Zone('thieves-quarter', 'thieves', ring))
-    plan = plan.with_world(mood=args.mood)
+    plan = plan.with_world(mood=args.mood, **({'layout': args.layout} if args.layout else {}))
     town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width))
     started = time.time()
     if args.command == 'save':

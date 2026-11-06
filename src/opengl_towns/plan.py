@@ -41,6 +41,9 @@ class World:
     #: How many designs each kind and size of ordinary house is drawn from, so that most of a town's houses are repeats built
     #: once (see ``biography.pool_designs``). 0 gives every house a design of its own.
     designs: int = 6
+    #: How the streets are laid out: ``radial`` (routes from the gates to the market, with rings across them) or ``grid`` (a planned
+    #: grid of straight streets). Empty takes the style's own.
+    layout: str = ''
 
 
 @dataclass(frozen=True)

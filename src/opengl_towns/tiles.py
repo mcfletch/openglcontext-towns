@@ -38,7 +38,15 @@ from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, roc
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
 from opengl_towns.waterworks import barge, boat, bridge, wharf
-from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, plant_tree, pocket_square, steps
+from opengl_towns.yards import (
+    FOOTPATH_RISE,
+    dress_lot,
+    dress_yard,
+    footpath,
+    plant_tree,
+    pocket_square,
+    steps,
+)
 
 __all__ = ['TownGeometry', 'Levels']
 
@@ -55,6 +63,9 @@ FAR_EXTENT = 1200
 
 #: How crooked a style's buildings stand: the lean and wobble that old timber settles into.
 IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'italian': 1.2}
+
+#: The share of plots without a building that are put to use as a garden, an orchard or a work yard; the rest are left to ruin or scrub.
+LOT_USED = 0.9
 
 #: The height of a roofed-over lane's ceiling above the lane, metres.
 COVERED_CLEARANCE = 2.6
@@ -896,7 +907,7 @@ class TownGeometry:
         mesh.color = saved
 
     def unbuilt(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
-        """Plots with no building on them: some are ruins, some are strewn with rocks."""
+        """Plots with no building on them: most are gardens, orchards or work yards, fenced; a few are ruins or scrub."""
         x0, z0, x1, z1 = bounds
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
         built = {b.id for b in self.town.buildings}
@@ -908,6 +919,10 @@ class TownGeometry:
                 continue
             s = Stream(self.seed, 'void', plot.id)
             roll = s.uniform()
+            if roll < LOT_USED and plot.width >= 3.0 and plot.depth >= 3.0:
+                dress_lot(mesh, plot, self.height, 0 if _distance(focus, c[0], c[1]) < levels.near else 1, self.seed, self.plants, self.trees)
+                continue
+            roll = s.child('left').uniform()
             along = (plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
             yaw = math.atan2(-along[1], along[0])
             if roll < 0.35 and plot.width > 6.0 and plot.depth > 6.0 and not self._on_road(*(plot.front[0] + along * 0.8 + plot.inward * 1.0)):

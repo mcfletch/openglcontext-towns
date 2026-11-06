@@ -23,7 +23,7 @@ from opengl_towns.rng import Stream, hash_u64
 __all__ = ['Block', 'blocks_from_faces', 'subdivide', 'HALF_WIDTH']
 
 #: Half the width of each kind of way: how far a block's edge stands back from its centreline.
-HALF_WIDTH = {'main': 4.0, 'street': 2.7, 'lane': 1.4, 'wall': 4.5, 'edge': 1.0}
+HALF_WIDTH = {'main': 4.6, 'street': 3.3, 'lane': 1.7, 'wall': 4.5, 'edge': 1.0}
 
 
 @dataclass
@@ -60,7 +60,7 @@ def blocks_from_faces(faces: list[Face]) -> list[Block]:
     return blocks
 
 
-def simplify_face(polygon: np.ndarray, kinds: list[str], tolerance: float = 0.45) -> tuple[np.ndarray, list[str]]:
+def simplify_face(polygon: np.ndarray, kinds: list[str], tolerance: float = 0.3) -> tuple[np.ndarray, list[str]]:
     """Merge the edges of each run of one kind of way that are straight to within ``tolerance`` metres.
 
     A curved street is a chain of short edges; an inset of the chain is a chain of mitres, and the
@@ -146,7 +146,7 @@ def subdivide(block: Block, fields: Fields, seed: int, max_depth: int = 9) -> li
     if block.depth >= max_depth or block.area <= 450.0:
         return [block]
     long_cut = size[1] > 2.0 * depth_plot + 7.0
-    if not long_cut and size[0] <= 54.0 + 26.0 * wealth:
+    if not long_cut and size[0] <= 40.0 + 20.0 * wealth:
         return [block]
     lane_half = HALF_WIDTH['lane'] * (0.8 + 0.5 * (1.0 - age))
     parts: list[Block] | None = None

@@ -19,6 +19,7 @@ from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.outbuildings import ShedSpec, build_shed
 from opengl_towns.parts import EYE, beam
 from opengl_towns.plants import PlantCatalogue, place_plant
+from opengl_towns.plots import Plot
 from opengl_towns.props import barrel, blob, crate
 from opengl_towns.rng import Stream
 from opengl_towns.scenery import fountain
@@ -49,6 +50,8 @@ def plant_tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Ground, d
 
 
 MAX_RAISE = 1.0
+#: A yard less deep than this, metres, is a paved or beaten strip with a boundary and no garden.
+SMALL_YARD = 3.2
 #: The widest a hedge's shrub card may be, metres, so a hedge stays on its line.
 HEDGE_WIDTH = 1.3
 
@@ -240,7 +243,7 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
     start = h.depth + (h.wing_depth if h.wing > 0.0 else 0.0) + 0.6
     depth = plot.depth - start - 0.2
     width = plot.width - 0.6
-    if depth < 2.6 or width < 2.2:
+    if depth < 1.4 or width < 2.2:
         return None
     origin = p0 + along * 0.3 + inward * start
     for _ in range(6):
@@ -249,7 +252,7 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
             return origin, along, inward, width, depth
         depth *= 0.88
         width *= 0.96
-        if depth < 2.4:
+        if depth < 1.3:
             return None
     return None
 
@@ -269,6 +272,33 @@ def yard_kind(spec: BuildingSpec, seed: int) -> str:
     return choice
 
 
+def dress_lot(mesh: MeshBuilder, plot: Plot, height: Ground, detail: int, seed: int,
+              plants: PlantCatalogue | None = None, trees: TreeCatalogue | None = None) -> None:
+    """Put a plot that has no building to use: a garden, an orchard or a work yard over all of it, fenced on its sides and back and
+    along the street with a gap for a gate.
+    """
+    from opengl_towns.house import HouseSpec
+    house = HouseSpec(width=plot.width, depth=0.0, wing=0.0)
+    spec = BuildingSpec('lot-' + plot.id, 'hovel', house, (float(plot.front[1][0]), float(plot.front[1][1])), 0.0, 0.0, 0.5, plot)
+    dress_yard(mesh, spec, height, detail, seed, plants, trees)
+    s = Stream(seed, 'lot-front', plot.id)
+    p0, p1 = plot.front
+    out = -plot.inward
+    along = (p1 - p0) / max(plot.width, 1e-6)
+    gate = s.uniform(0.3, 0.7) * plot.width
+    style = 'wall' if plot.wealth > 0.6 else 'fence'
+    for k, (a, b) in enumerate(((0.0, gate - 0.6), (gate + 0.6, plot.width))):
+        if b - a < 0.5:
+            continue
+        for pa, pb in _pieces(p0 + along * a + out * 0.15, p0 + along * b + out * 0.15):
+            mid = (pa + pb) / 2
+            base = _lifted(mesh, height, mid[0], mid[1], detail)
+            if style == 'wall':
+                stone_wall(base, (pa[0], pa[1]), (pb[0], pb[1]), height=1.2, thickness=0.4)
+            else:
+                fence(base, (pa[0], pa[1]), (pb[0], pb[1]), stream=s.child('f', k))
+
+
 def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: int, seed: int,
                plants: PlantCatalogue | None = None, trees: TreeCatalogue | None = None, level: float | None = None) -> None:
     """Fill the ground behind ``spec``'s building with a garden, a work yard, a court or an orchard.
@@ -286,6 +316,9 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
     s = Stream(seed, 'yard', spec.id)
     wealth = plot.wealth
     choice = yard_kind(spec, seed)
+    if depth < SMALL_YARD:
+        # a yard this shallow is a paved or beaten-earth strip behind the house, fenced
+        choice = 'court' if wealth > 0.4 else 'workyard'
 
     def at(a: float, t: float) -> np.ndarray:
         return origin + along * a + inward * t
@@ -392,7 +425,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
     elif choice == 'court':
         ground('flagstone', 0.0, width, 0.0, depth, 0.02)
         p = at(width * 0.5, depth * 0.55)
-        if width > 4.0 and s.child('well').chance(0.6):
+        if width > 4.0 and depth > 3.0 and s.child('well').chance(0.6):
             well(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], s.child('wl'))
         else:
             trough(_lifted(mesh, height, p[0], p[1], detail), p[0], p[1], 1.8, yaw_along, 'oak_dark')

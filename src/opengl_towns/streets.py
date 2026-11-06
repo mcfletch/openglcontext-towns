@@ -1,13 +1,13 @@
-"""The street skeleton: gates joined to the market, features joined to the network, infill streets and loops.
+"""The street skeleton: a radial town or a planned grid, with landmarks joined to the network.
 
-Streets are routed over a cost grid of slope and water, so on a hillside they follow the
-contour and round a pond. The network grows as a tree (each new street runs to the nearest
-existing one), then dead ends are joined to nearby streets that are far away by road, which is
-what makes blocks. Every choice comes from the hash random source at a structural address.
+A radial town has routes from its gates to the market and rings of streets across them; a grid town has straight streets
+round the market. Radial routes are laid over a cost grid of slope and water, so on a hillside they follow the contour
+and round a pond. Every choice comes from the hash random source at a structural address.
 """
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -20,7 +20,10 @@ from opengl_towns.rng import Stream
 from opengl_towns.routing import CostGrid
 from opengl_towns.terrain import Terrain
 
-__all__ = ['StreetNetwork', 'generate_streets']
+__all__ = ['LAYOUT_BY_STYLE', 'StreetNetwork', 'generate_streets', 'join_ways']
+
+#: The street layout of each style: ``radial`` is routes from the gates to the market with rings crossing them, ``grid`` a planned grid.
+LAYOUT_BY_STYLE = {'italian': 'grid'}
 
 VERTEX_SPACING = 12.0
 
@@ -60,6 +63,123 @@ def _boundary(plan: TownPlan, terrain: Terrain, centre: np.ndarray, radius: floa
             r *= 0.92
         ring.append(centre + r * np.array([math.cos(a), math.sin(a)]))
     return np.array(ring)
+
+
+def _angle_of(points: np.ndarray, core: np.ndarray) -> float:
+    """The direction, radians from 0 to 2 pi, from ``core`` to the far end of a way that runs out from it."""
+    end = points[0] if np.linalg.norm(points[0] - core) > np.linalg.norm(points[-1] - core) else points[-1]
+    return math.atan2(end[1] - core[1], end[0] - core[0]) % (2 * math.pi)
+
+
+def _at_radius(points: np.ndarray, core: np.ndarray, radius: float) -> np.ndarray | None:
+    """Where a way first comes ``radius`` metres from ``core``, on the way itself, or None where it never does."""
+    d = np.linalg.norm(points - core, axis=1)
+    for k in range(len(points) - 1):
+        if (d[k] - radius) * (d[k + 1] - radius) <= 0.0 and d[k] != d[k + 1]:
+            t = (radius - d[k]) / (d[k + 1] - d[k])
+            return np.asarray(points[k] + (points[k + 1] - points[k]) * t)
+    return None
+
+
+#: The ground between one ring street and the next, metres at 230 m radius; a denser town has them closer.
+RING_GAP = 0.19
+#: The arc of a ring between two radials that has a street of its own where it is longer, metres.
+RADIAL_SPACING = 80.0
+
+
+def _radial_streets(net: StreetNetwork, grid: CostGrid, add: Callable[..., None], core: np.ndarray, boundary: np.ndarray,
+                    radius: float, market_r: float, density: float) -> None:
+    """Rings of streets crossing the routes from the gates, and routes from the first ring to the wall between them.
+
+    The routes from the gates are the town's radials: where two are far apart another runs between them. A ring street
+    joins each pair of neighbouring radials at a fixed distance from the market, following the ground where it must, and is
+    left out where the ground would send it a long way round.
+    """
+    gap = float(np.clip(radius * RING_GAP, 34.0, 52.0)) / math.sqrt(max(density, 0.3))
+    radii = [market_r + gap * k for k in range(1, 24) if market_r + gap * k < radius * 0.9]
+    radials = [(_angle_of(pts, core), pts) for _i, kind, pts in net.lines if kind == 'main' and len(pts) >= 2]
+    if not radii or not radials:
+        return
+    radials.sort(key=lambda item: item[0])
+    for (a0, _), (a1, _) in zip(radials, radials[1:] + radials[:1]):
+        span = (a1 - a0) % (2 * math.pi) or 2 * math.pi
+        for j in range(1, int(span * radii[-1] * 0.7 // RADIAL_SPACING) + 1):
+            angle = a0 + span * j / (int(span * radii[-1] * 0.7 // RADIAL_SPACING) + 1)
+            direction = np.array([math.cos(angle), math.sin(angle)])
+            out = max((r for r in np.arange(radii[0], radius * 1.2, 4.0) if points_in_polygon((core + direction * r)[None, :], boundary)[0]),
+                      default=None)
+            start = core + direction * radii[0]
+            first, last = grid.nearest_open(start), grid.nearest_open(core + direction * float(out)) if out is not None else None
+            route = grid.route(first, last, margin=40.0) if first is not None and last is not None else None
+            if route is None:
+                continue
+            route[0] = start
+            add('street', route)
+            radials.append((angle, net.lines[-1][2]))
+    radials.sort(key=lambda item: item[0])
+    for r in radii:
+        reached = [(angle, point) for angle, pts in radials if (point := _at_radius(pts, core, r)) is not None]
+        for (a0, p0), (a1, p1) in zip(reached, reached[1:] + reached[:1]):
+            arc = r * ((a1 - a0) % (2 * math.pi))
+            if len(reached) < 3 or arc < 12.0:
+                continue
+            open_a, open_b = grid.nearest_open(p0), grid.nearest_open(p1)
+            route = grid.route(open_a, open_b, margin=30.0) if open_a is not None and open_b is not None else None
+            if route is None or polyline_length(route) > 1.45 * arc + 10.0:
+                continue
+            route[0], route[-1] = p0, p1
+            add('street', route)
+
+
+def _grid_streets(net: StreetNetwork, add: Callable[..., None], terrain: Terrain, plan: TownPlan, core: np.ndarray, boundary: np.ndarray,
+                  radius: float, density: float, stream: Stream) -> None:
+    """A planned grid of straight streets turned a little from the axes, with the market in the middle of one block.
+
+    The four streets round the market are main streets, and the gates are at the ends of the two on one side of each axis.
+    Streets stop at a landmark's ground, and every second one stops at water, so a river is crossed by some and not all.
+    """
+    markets = plan.of_kind('market')
+    size = markets[0].size if markets else (24.0, 24.0)
+    spacing = max(max(size) + 16.0, float(np.clip(radius * 0.2, 38.0, 50.0)) / math.sqrt(max(density, 0.3)))
+    tilt = stream.child('grid').uniform(-0.35, 0.35)
+    held: list[np.ndarray] = []
+    for f in plan.features:
+        if f.kind in ('market', 'well', 'cross', 'gate', 'bridge'):
+            continue
+        half = np.array(f.size) / 2 + 3.0
+        c, s = math.cos(f.angle), math.sin(f.angle)
+        corners = np.array([[-half[0], -half[1]], [half[0], -half[1]], [half[0], half[1]], [-half[0], half[1]]])
+        held.append(corners @ np.array([[c, s], [-s, c]]) + np.array(f.position))
+    reach = radius * 1.3
+    ts = np.arange(-reach, reach + 1e-6, 1.0)
+    count = int(reach / spacing) + 1
+    for axis in (0, 1):
+        direction = np.array([math.cos(tilt + axis * math.pi / 2), math.sin(tilt + axis * math.pi / 2)])
+        across = np.array([-direction[1], direction[0]])
+        for k in range(-count, count):
+            offset = (k + 0.5) * spacing
+            if abs(offset) > radius * 1.15:
+                continue
+            points = core + across * offset + ts[:, None] * direction
+            usable = points_in_polygon(points, boundary)
+            for polygon in held:
+                usable &= ~points_in_polygon(points, polygon)
+            if k % 2 and k not in (-1, 0):
+                usable &= ~terrain.water(points[:, 0], points[:, 1])
+            edge = np.diff(np.concatenate([[False], usable, [False]]).astype(int))
+            runs = list(zip(np.flatnonzero(edge == 1), np.flatnonzero(edge == -1)))
+            for a, b in runs:
+                if b - a < 12:
+                    continue
+                line = points[a:b].copy()
+                # a street that runs out of the wall is let a metre through it, so that it crosses the wall
+                if a > 0 and not points_in_polygon(points[a - 1:a], boundary)[0]:
+                    line = np.vstack([points[a - 1], line])
+                if b < len(points) and not points_in_polygon(points[b:b + 1], boundary)[0]:
+                    line = np.vstack([line, points[b]])
+                add('main' if k in (-1, 0) else 'street', line)
+                if k == 0 and (b - a) == max(y - x for x, y in runs):
+                    net.gates.extend([line[0].copy(), line[-1].copy()])
 
 
 def _nearest(vertices: np.ndarray, p: np.ndarray, exclude: np.ndarray | None = None) -> np.ndarray | None:
@@ -112,61 +232,65 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
         n = np.linalg.norm(d)
         return core if n < market_r else p + d / n * (n - market_r)
 
-    # gates, evenly spread round the boundary with a hash jitter
-    count = 4 + int(radius / 110)
-    base = stream.child('gates').uniform(0, 2 * math.pi)
-    for k in range(count):
-        s = stream.child('gate', k)
-        angle = base + 2 * math.pi * (k + s.uniform(-0.28, 0.28)) / count
-        direction = np.array([math.cos(angle), math.sin(angle)])
-        hit = None
-        for m in range(len(boundary)):
-            a, b = boundary[m] - centre, boundary[(m + 1) % len(boundary)] - centre
-            cross = a[0] * b[1] - a[1] * b[0]
-            if abs(cross) < 1e-9:
+    layout = world.layout or LAYOUT_BY_STYLE.get(world.style, 'radial')
+    if layout == 'grid':
+        _grid_streets(net, add, terrain, plan, core, boundary, radius, world.density, stream)
+    else:
+        # gates, evenly spread round the boundary with a hash jitter
+        count = 4 + int(radius / 110)
+        base = stream.child('gates').uniform(0, 2 * math.pi)
+        for k in range(count):
+            s = stream.child('gate', k)
+            angle = base + 2 * math.pi * (k + s.uniform(-0.28, 0.28)) / count
+            direction = np.array([math.cos(angle), math.sin(angle)])
+            hit = None
+            for m in range(len(boundary)):
+                a, b = boundary[m] - centre, boundary[(m + 1) % len(boundary)] - centre
+                cross = a[0] * b[1] - a[1] * b[0]
+                if abs(cross) < 1e-9:
+                    continue
+                # ray from the centre against the boundary edge
+                t = (a[0] * direction[1] - a[1] * direction[0])
+                u = (direction[0] * (b[1] - a[1]) - direction[1] * (b[0] - a[0]))
+                den = direction[0] * (b[1] - a[1]) - direction[1] * (b[0] - a[0])
+                if abs(den) < 1e-9:
+                    continue
+                ss = (a[0] * (b[1] - a[1]) - a[1] * (b[0] - a[0])) / den
+                tt = (a[0] * direction[1] - a[1] * direction[0]) / den
+                if ss > 0 and 0 <= tt <= 1:
+                    hit = centre + direction * ss
+                    break
+                del t, u
+            if hit is None:
                 continue
-            # ray from the centre against the boundary edge
-            t = (a[0] * direction[1] - a[1] * direction[0])
-            u = (direction[0] * (b[1] - a[1]) - direction[1] * (b[0] - a[0]))
-            den = direction[0] * (b[1] - a[1]) - direction[1] * (b[0] - a[0])
-            if abs(den) < 1e-9:
+            p = grid.nearest_open(hit)
+            if p is None:
                 continue
-            ss = (a[0] * (b[1] - a[1]) - a[1] * (b[0] - a[0])) / den
-            tt = (a[0] * direction[1] - a[1] * direction[0]) / den
-            if ss > 0 and 0 <= tt <= 1:
-                hit = centre + direction * ss
-                break
-            del t, u
-        if hit is None:
-            continue
-        p = grid.nearest_open(hit)
-        if p is None:
-            continue
-        net.gates.append(p)
-    order = sorted(range(len(net.gates)), key=lambda i: np.linalg.norm(net.gates[i] - core))
-    placed_gates: list[np.ndarray] = []
-    for i in order:
-        g = net.gates[i]
-        verts = net.vertices()
-        target = _nearest(verts, g)
-        goal = toward_core(g)
-        # join the nearest existing way when it is much nearer than the core
-        if target is not None and np.linalg.norm(target - g) < 0.55 * np.linalg.norm(goal - g):
-            goal = target
-        goal_open = grid.nearest_open(goal)
-        route = grid.route(g, goal_open) if goal_open is not None else None
-        if route is None:
-            continue
-        add('main', route)
-        placed_gates.append(g)
-        if np.linalg.norm(route[-1] - core) < market_r * 1.05:
-            ring_ends.append(route[-1])
-    net.gates = placed_gates
+            net.gates.append(p)
+        order = sorted(range(len(net.gates)), key=lambda i: np.linalg.norm(net.gates[i] - core))
+        placed_gates: list[np.ndarray] = []
+        for i in order:
+            g = net.gates[i]
+            verts = net.vertices()
+            target = _nearest(verts, g)
+            goal = toward_core(g)
+            # join the nearest existing way when it is much nearer than the core
+            if target is not None and np.linalg.norm(target - g) < 0.55 * np.linalg.norm(goal - g):
+                goal = target
+            goal_open = grid.nearest_open(goal)
+            route = grid.route(g, goal_open) if goal_open is not None else None
+            if route is None:
+                continue
+            add('main', route)
+            placed_gates.append(g)
+            if np.linalg.norm(route[-1] - core) < market_r * 1.05:
+                ring_ends.append(route[-1])
+        net.gates = placed_gates
 
-    angles = sorted({round(2 * math.pi * k / 28, 6) for k in range(28)}
-                    | {round(math.atan2(*(e - core)[::-1]) % (2 * math.pi), 6) for e in ring_ends})
-    ring = np.array([core + market_r * np.array([math.cos(a), math.sin(a)]) for a in angles])
-    add('street', np.vstack([ring, ring[:1]]), 'market-ring')
+        angles = sorted({round(2 * math.pi * k / 28, 6) for k in range(28)}
+                        | {round(math.atan2(*(e - core)[::-1]) % (2 * math.pi), 6) for e in ring_ends})
+        ring = np.array([core + market_r * np.array([math.cos(a), math.sin(a)]) for a in angles])
+        add('street', np.vstack([ring, ring[:1]]), 'market-ring')
 
     # features: each landmark is joined to the nearest way by a street
     for f in plan.features:
@@ -185,61 +309,9 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
         if route is not None:
             add('street', route)
 
-    # infill: seeds on a jittered grid, thinned by the density field, each joined to the nearest way
-    spacing = float(np.clip(radius * 0.30, 46.0, 82.0)) / math.sqrt(max(world.density, 0.3))
-    n = int(2 * radius / spacing) + 1
-    seeds = []
-    for iz in range(n):
-        for ix in range(n):
-            s = stream.child('seed', ix, iz)
-            p = centre + np.array([(ix - (n - 1) / 2) * spacing, (iz - (n - 1) / 2) * spacing]) \
-                + np.array([s.uniform(-0.38, 0.38), s.uniform(-0.38, 0.38)]) * spacing
-            if not points_in_polygon(p[None, :], boundary)[0]:
-                continue
-            if fields.density(p[None, :])[0] < 0.2 + 0.5 * s.uniform():
-                continue
-            seeds.append((s.uniform(), p))
-    seeds.sort(key=lambda t: t[0])
-    endpoints: list[np.ndarray] = []
-    for _, p in seeds:
-        verts = net.vertices()
-        if len(verts) and np.linalg.norm(verts - p, axis=1).min() < spacing * 0.5:
-            continue
-        q = _nearest(verts, p)
-        a = grid.nearest_open(p)
-        if q is None or a is None:
-            continue
-        b = grid.nearest_open(q)
-        route = grid.route(a, b, margin=40.0) if b is not None else None
-        if route is None or polyline_length(route) > spacing * 2.2:
-            continue
-        add('street', route)
-        endpoints.append(route[0])
-
-    # loops: a dead end joins a street that is near but far away by road
-    adjacency = _adjacency(net)
-    for k, p in enumerate(endpoints):
-        verts = net.vertices()
-        d = np.linalg.norm(verts - p, axis=1)
-        near = np.flatnonzero((d > spacing * 0.25) & (d < spacing * 1.45))
-        if not len(near):
-            continue
-        dist = _graph_distances(adjacency, tuple(np.round(p, 3)))
-        choices = []
-        for j in near:
-            key = tuple(np.round(verts[j], 3))
-            road = dist.get(key, 1e9)
-            if road > 2.6 * d[j]:
-                choices.append((d[j], j))
-        if not choices:
-            continue
-        choices.sort()
-        _, j = choices[min(len(choices) - 1, stream.child('loop', k).integer(0, 1))]
-        a, b = grid.nearest_open(p), grid.nearest_open(verts[j])
-        route = grid.route(a, b, margin=30.0) if a is not None and b is not None else None
-        if route is not None and polyline_length(route) < 1.9 * d[j] + 20.0:
-            add('street', route)
-            adjacency = _adjacency(net)
+    if layout != 'grid':
+        _radial_streets(net, grid, add, core, boundary, radius, market_r, world.density)
+    net.lines = join_ways(net.lines)
     net.bridges = _find_bridges(net, terrain)
     return net
 
@@ -263,6 +335,41 @@ def _find_bridges(net: StreetNetwork, terrain: Terrain) -> list[tuple[np.ndarray
             found.append((dense[lo].copy(), dense[hi].copy(), widths.get(kind, 5.0)))
             k = j + 1
     return _merge_bridges(found)
+
+
+#: A way's end this close to another way, metres, is taken up to it.
+JOIN_REACH = 4.0
+
+
+def join_ways(lines: list[tuple[str, str, np.ndarray]], reach: float = JOIN_REACH) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with each end that stops within ``reach`` metres of another way moved onto it, and a vertex put in that way to meet it.
+
+    Routes end on the cells of a grid, so a way meant to run into another stops a little way short and the two would never
+    form a junction: the gap shows as a seam in the paving and the dead end bounds no block.
+    """
+    lines = [(ident, kind, np.array(points, dtype='f8')) for ident, kind, points in lines]
+    for i, (_ident, _kind, points) in enumerate(lines):
+        for end in (0, -1):
+            here = points[end]
+            best: tuple[float, int, int, np.ndarray] | None = None
+            for j, (_other, _k, theirs) in enumerate(lines):
+                if j == i:
+                    continue
+                for segment, (a, b) in enumerate(zip(theirs[:-1], theirs[1:])):
+                    ab = b - a
+                    t = float(np.clip(np.dot(here - a, ab) / max(float(np.dot(ab, ab)), 1e-12), 0.0, 1.0))
+                    nearest = a + ab * t
+                    d = float(np.linalg.norm(nearest - here))
+                    if best is None or d < best[0]:
+                        best = (d, j, segment, nearest)
+            if best is None or best[0] < 1e-9 or best[0] > reach:
+                continue
+            _d, j, segment, nearest = best
+            points[end] = nearest
+            theirs = lines[j][2]
+            if not (np.allclose(theirs[segment], nearest) or np.allclose(theirs[segment + 1], nearest)):
+                lines[j] = (lines[j][0], lines[j][1], np.insert(theirs, segment + 1, nearest, axis=0))
+    return lines
 
 
 #: Spans meeting at a point within this many degrees of straight on or of the same heading are one span.
@@ -313,30 +420,3 @@ def _joined(first: tuple[np.ndarray, np.ndarray, float], second: tuple[np.ndarra
                 longer = ends_first if length_first >= length_second else ends_second
                 return longer[0], longer[1], width
     return None
-
-
-def _adjacency(net: StreetNetwork) -> dict[tuple[float, float], list[tuple[tuple[float, float], float]]]:
-    adj: dict[tuple[float, float], list[tuple[tuple[float, float], float]]] = {}
-    for _i, _k, pts in net.lines:
-        for a, b in zip(pts[:-1], pts[1:]):
-            ka, kb = tuple(np.round(a, 3)), tuple(np.round(b, 3))
-            w = float(np.linalg.norm(b - a))
-            adj.setdefault(ka, []).append((kb, w))
-            adj.setdefault(kb, []).append((ka, w))
-    return adj
-
-
-def _graph_distances(adj: dict, source: tuple[float, float], limit: float = 400.0) -> dict:
-    import heapq
-    best = {source: 0.0}
-    heap = [(0.0, source)]
-    while heap:
-        d, u = heapq.heappop(heap)
-        if d > best.get(u, 1e18) or d > limit:
-            continue
-        for v, w in adj.get(u, ()):
-            nd = d + w
-            if nd < best.get(v, 1e18):
-                best[v] = nd
-                heapq.heappush(heap, (nd, v))
-    return best

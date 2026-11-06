@@ -24,6 +24,7 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--year` | the town's age, which sets how much has been built and rebuilt |
 | `--relief M` | how hilly the ground is, in metres |
 | `--river` | a river drawn with the engine's water surface, with bridges, wharves, cranes, boats and barges; a long bridge carries a row of houses on each side |
+| `--layout radial\|grid` | how the streets are laid out; `radial` is the default and `grid` that of `--style italian` |
 | `--parishes N` | N smaller parish churches on a ring between the market and the wall |
 | `--shot NAME=X,H,Z/X,H,Z` | an extra camera, eye and look point with heights above the ground; repeatable |
 | `--mood day\|dusk\|night` | the hour: dusk and night light windows, and set the light, the sky and the fog in `view` |
@@ -70,6 +71,21 @@ about 70 m from the market, else in the market, at eye height above the graded r
 
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
+
+## Streets and lots
+
+A town's streets follow one of two layouts. A radial town has routes from its gates to the market, with ring streets crossing them
+at a fixed distance from the market and a street between two routes that are far apart; the routes follow the ground
+(`opengl_towns.routing`) and a ring is left out where the ground would send it a long way round. A grid town has straight streets
+turned a little from the compass, the four round the market main streets, stopping at a landmark's ground, and every second
+one stopping at a river. A way that ends within 4 m of another is taken onto it, so the two make a junction.
+
+Buildings are fitted to the lots the blocks give them. A lot too narrow to build on joins its neighbour, a plot that runs into
+those either side at a corner is narrowed from that end, and a building that would stand over a road or another building loses its
+wings, then stands back from the frontage, then is made narrower on either side, and is left out only when the narrowest version
+would still overlap. A plot with no building is a garden, an orchard or a work yard, fenced on its sides and back and along the
+street with a gate; a few are left as ruins or scrub. Behind a house the yard is fenced, with a paved or earth strip where it is
+shallow.
 
 ## Roads
 

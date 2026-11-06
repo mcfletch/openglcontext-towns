@@ -7,11 +7,22 @@ import numpy as np
 
 from opengl_towns.blocks import Block
 from opengl_towns.fields import Fields
-from opengl_towns.geometry import area, clip_convex, polygon_bounds
+from opengl_towns.geometry import area, clip_convex, oriented_box, polygon_bounds
 from opengl_towns.graph import RANK
 from opengl_towns.rng import Stream, hash_u64
 
 __all__ = ['Plot', 'plots_for_block']
+
+#: The least depth of a plot, metres.
+MIN_DEPTH = 6.5
+#: The narrowest a plot is, metres.
+MIN_WIDTH = 3.4
+#: How much of a block's thickness one frontage takes at most, so the frontage opposite keeps room for plots too.
+SHARE = 0.5
+#: How much of a plot may lie over plots on other frontages of its block, and how much over those on the frontages either side of its own,
+#: where a bend or a corner makes the two run into each other.
+OVERLAP = 0.08
+CORNER = 0.2
 
 
 @dataclass
@@ -39,13 +50,35 @@ class Plot:
         return (self.front[0] + self.front[1]) / 2 + self.inward * self.depth * 0.5
 
 
+def _merged(cuts: list[float]) -> list[float]:
+    """``cuts`` (positions along a frontage, first and last its ends) without the cuts that leave a piece too narrow to build on:
+    a piece that narrow is taken into the next one.
+    """
+    kept = list(cuts)
+    while len(kept) > 2:
+        widths = [b - a for a, b in zip(kept[:-1], kept[1:])]
+        narrowest = min(range(len(widths)), key=lambda k: widths[k])
+        if widths[narrowest] >= MIN_WIDTH:
+            break
+        # drop the cut between it and its shorter neighbour (an end piece has only one neighbour)
+        if narrowest == 0:
+            del kept[1]
+        elif narrowest == len(widths) - 1:
+            del kept[-2]
+        else:
+            del kept[narrowest if widths[narrowest - 1] <= widths[narrowest + 1] else narrowest + 1]
+    return kept
+
+
 def plots_for_block(block: Block, fields: Fields, seed: int) -> list[Plot]:
     """The plots of a block, frontage by frontage, longest and most important edge first."""
     poly = block.polygon
     n = len(poly)
     order = sorted(range(n), key=lambda i: (-RANK[block.kinds[i]], -float(np.linalg.norm(poly[(i + 1) % n] - poly[i])), i))
-    accepted: list[tuple[np.ndarray, tuple[float, float, float, float]]] = []
+    accepted: list[tuple[np.ndarray, tuple[float, float, float, float], int]] = []
     plots: list[Plot] = []
+    # a block can be built on from both sides only if each side keeps to its own half of it
+    room = max(MIN_DEPTH, SHARE * min(oriented_box(poly)[2]))
     for i in order:
         a, b = poly[i], poly[(i + 1) % n]
         length = float(np.linalg.norm(b - a))
@@ -66,38 +99,53 @@ def plots_for_block(block: Block, fields: Fields, seed: int) -> list[Plot]:
         count = max(1, round(length / target))
         stream = Stream(seed, 'plots', block.id, i)
         cuts = [0.0] + [length * (k + stream.child('cut', k).uniform(-0.22, 0.22)) / count for k in range(1, count)] + [length]
-        depth0 = 9.5 + 11.5 * wealth
-        for k in range(count):
-            s0, s1 = cuts[k], cuts[k + 1]
-            if s1 - s0 < 2.8:
-                continue
-            p0, p1 = a + u * s0, a + u * s1
-            s = stream.child('plot', k)
-            depth = depth0 * (0.85 + 0.3 * s.uniform())
-            result = None
+        cuts = _merged(cuts)
+        depth0 = min(8.5 + 9.5 * wealth, room)
+
+        def fit(p0: np.ndarray, p1: np.ndarray, depth: float, i: int = i, inward: np.ndarray = inward) -> tuple[np.ndarray, np.ndarray, float] | None:
+            """The plot on the frontage p0-p1 that keeps clear of the plots already made, shallower until it does."""
             for attempt in range(4):
                 d = depth * (0.82 ** attempt)
-                if d < 6.5:
+                if d < MIN_DEPTH:
                     break
                 quad = np.array([p0, p1, p1 + inward * d, p0 + inward * d])
                 clipped = clip_convex(poly, quad)
                 if len(clipped) < 3 or area(clipped) < 0.6 * area(quad):
                     continue
-                overlap = 0.0
+                corner = overlap = 0.0
                 bq = polygon_bounds(quad)
-                for other, ob in accepted:
+                for other, ob, beside in accepted:
                     if bq[2] < ob[0] or bq[0] > ob[2] or bq[3] < ob[1] or bq[1] > ob[3]:
                         continue
-                    shared = clip_convex(quad, other)
+                    shared = clip_convex(clipped, other)
                     if len(shared) >= 3:
-                        overlap += area(shared)
-                if overlap < 0.08 * area(quad):
-                    result = (clipped, quad, d)
+                        if (beside - i) % n in (1, n - 1):
+                            corner += area(shared)
+                        else:
+                            overlap += area(shared)
+                if overlap < OVERLAP * area(clipped) and corner < CORNER * area(clipped):
+                    return clipped, quad, d
+            return None
+
+        for k in range(len(cuts) - 1):
+            s0, s1 = cuts[k], cuts[k + 1]
+            p0, p1 = a + u * s0, a + u * s1
+            s = stream.child('plot', k)
+            depth = depth0 * (0.85 + 0.3 * s.uniform())
+            result = fit(p0, p1, depth)
+            # a plot that runs into its neighbours at a corner is narrowed from the end that does, not left empty
+            for shave in (1.5, 3.0):
+                if result is not None or s1 - s0 - shave < MIN_WIDTH:
                     break
+                for q0, q1 in ((p0 + u * shave, p1), (p0, p1 - u * shave)):
+                    result = fit(q0, q1, depth)
+                    if result is not None:
+                        p0, p1 = q0, q1
+                        break
             if result is None:
                 continue
             clipped, quad, d = result
-            accepted.append((quad, polygon_bounds(quad)))
+            accepted.append((quad, polygon_bounds(quad), i))
             pid = 'p%012x' % (hash_u64(seed, block.id, i, k) & 0xFFFFFFFFFFFF)
             plots.append(Plot(pid, block.id, clipped, (p0, p1), inward, d, kind, wealth, age, centrality))
     return plots
