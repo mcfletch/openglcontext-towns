@@ -30,11 +30,13 @@ from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.noise import fractal_noise
 from opengl_towns.plants import PlantCatalogue, place_plant
+from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
+from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, rock_cluster, ruin
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
 from opengl_towns.waterworks import barge, boat, bridge, wharf
-from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, pocket_square
+from opengl_towns.yards import FOOTPATH_RISE, dress_yard, footpath, pocket_square, steps
 
 __all__ = ['TownGeometry', 'Levels']
 
@@ -464,6 +466,9 @@ class TownGeometry:
                 poor = wealth[k] < 0.27 or zones[k] == 'thieves'
                 chance = (0.55 if zones[k] == 'thieves' else 0.16) if poor else 0.0
                 s = Stream(self.seed, 'alley', n, k)
+                if chance == 0.0 and s.child('plank').uniform() < 0.1:
+                    across = np.array([-direction[k][1], direction[k][0]])
+                    plank_walk(frame, p - across * 2.6, p + across * 2.6, float(self.height(p[0], p[1])) + 3.8, s.child('plank'))
                 if s.uniform() < chance:
                     y = float(self.height(p[0], p[1]))
                     if s.chance(0.35) and k + 2 < len(dense):
@@ -595,6 +600,10 @@ class TownGeometry:
             self.ground_cover(mid, bounds, focus, levels)
         if self.town.plan.world.mood != 'day':
             self.light_pools(mid, bounds, focus, levels)
+        self.street_furniture(near, bounds, focus, levels)
+        self.unbuilt(mid, bounds, focus, levels)
+        if not self._flat_water:
+            self.river_banks(mid, bounds)
         self.alleys(mid, bounds, focus, levels)
         if self._flat_water:
             self.water(far, bounds)
@@ -643,6 +652,112 @@ class TownGeometry:
             mesh.quad('light_pool', (centre[0] - half, y, centre[1] - half), (centre[0] - half, y, centre[1] + half),
                       (centre[0] + half, y, centre[1] + half), (centre[0] + half, y, centre[1] - half), cell=40.0,
                       uv=[(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
+        mesh.color = saved
+
+    def street_furniture(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Lamp posts along the main streets and planters, barrels and crates beside doors, near the viewer."""
+        x0, z0, x1, z1 = bounds
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+        saved = mesh.color
+        mesh.color = None
+        dusk = self.town.plan.world.mood != 'day'
+        for ident, kind, pts in self.town.streets.lines:
+            if kind not in ('main', 'street'):
+                continue
+            dense = _resample(pts, 22.0)
+            for k in range(1, len(dense) - 1):
+                p = dense[k]
+                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.mid:
+                    continue
+                tangent = dense[k + 1] - dense[k - 1]
+                tangent /= max(float(np.linalg.norm(tangent)), 1e-9)
+                side = 1.0 if k % 2 == 0 else -1.0
+                normal = np.array([-tangent[1], tangent[0]]) * side
+                q = p + normal * (WAY_WIDTH.get(kind, 5.0) / 2 + 0.45)
+                if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
+                        or self._on_bridge(q)):
+                    continue
+                y = float(self.height(q[0], q[1]))
+                lamp_post(frame, float(q[0]), y, float(q[1]), math.atan2(-normal[0], -normal[1]), Stream(self.seed, 'lamp', ident, k))
+                if dusk:
+                    mesh.quad('light_pool', (q[0] - 3.0, y + 0.06, q[1] - 3.0), (q[0] - 3.0, y + 0.06, q[1] + 3.0),
+                              (q[0] + 3.0, y + 0.06, q[1] + 3.0), (q[0] + 3.0, y + 0.06, q[1] - 3.0), cell=40.0,
+                              uv=[(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
+        for spec in self.town.buildings:
+            o = np.array(spec.origin)
+            if not (x0 <= o[0] < x1 and z0 <= o[1] < z1) or _distance(focus, o[0], o[1]) > levels.near:
+                continue
+            s = Stream(self.seed, 'doorside', spec.id)
+            if s.uniform() > 0.6 or spec.plot is None or spec.plot.kind not in ('main', 'street'):
+                continue
+            h = spec.house
+            door = min(max(h.door_x * h.width, 0.35), h.width - 1.35) + 0.5
+            side = 1.5 if door + 1.7 < h.width - 0.4 else -1.5
+            c, sn = math.cos(spec.yaw), math.sin(spec.yaw)
+            base, _ = self.floor_level(spec)
+            fx = o[0] + c * (door + side) + sn * 0.55
+            fz = o[1] - sn * (door + side) + c * 0.55
+            choice = s.choice(('planter', 'barrels', 'crate'), (3.0, 1.5, 1.0))
+            if choice == 'planter':
+                planter(frame, float(fx), base + 0.02, float(fz), spec.yaw, s.child('p'), length=s.uniform(0.8, 1.2))
+            elif choice == 'barrels':
+                barrel(frame, (float(fx), base, float(fz)), 0.32, 0.85)
+                barrel(frame, (float(fx + 0.55 * c), base, float(fz - 0.55 * sn)), 0.3, 0.8)
+            else:
+                crate(frame, (float(fx), base, float(fz)), (0.6, 0.5, 0.5))
+        mesh.color = saved
+
+    def unbuilt(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
+        """Plots with no building on them: some are ruins, some are strewn with rocks."""
+        x0, z0, x1, z1 = bounds
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+        built = {b.id for b in self.town.buildings}
+        for plot in self.town.plots:
+            c = plot.centre
+            if plot.id in built or not (x0 <= c[0] < x1 and z0 <= c[1] < z1) or _distance(focus, c[0], c[1]) > levels.mid:
+                continue
+            s = Stream(self.seed, 'void', plot.id)
+            roll = s.uniform()
+            along = (plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
+            yaw = math.atan2(-along[1], along[0])
+            if roll < 0.35 and plot.width > 6.0 and plot.depth > 6.0:
+                w, d = min(plot.width - 1.5, 7.5), min(plot.depth - 2.0, 5.5)
+                p = plot.front[0] + along * 0.8 + plot.inward * 1.0
+                ruin(frame, float(p[0]), float(self.height(p[0], p[1])), float(p[1]), yaw, s.child('ruin'), width=w, depth=d)
+            elif roll < 0.6:
+                rock_cluster(frame, float(c[0]), float(self.height(c[0], c[1])), float(c[1]), 2.5, s.child('rocks'), count=s.integer(3, 6))
+
+    def river_banks(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
+        """Stone embankments along a river where it runs through the town, with a flight of steps down to the water here and there."""
+        from opengl_towns.rivers import river_course
+        course = river_course(self.terrain, bounds, step=8.0, reach=0.0)
+        if course is None:
+            return
+        points, widths = course
+        boundary = self.town.streets.boundary
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+        saved = mesh.color
+        mesh.color = None
+        level = self.water_level
+        direction = np.gradient(points[:, [0, 2]], axis=0)
+        direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
+        normals = np.stack([-direction[:, 1], direction[:, 0]], axis=1)
+        for side in (-1.0, 1.0):
+            edge = points[:, [0, 2]] + normals * side * (widths[:, None] / 2 + 0.3)
+            for i in range(len(edge) - 1):
+                a, b = edge[i], edge[i + 1]
+                mid = (a + b) / 2
+                if not points_in_polygon(mid[None, :], boundary)[0] or self._on_bridge(mid):
+                    continue
+                if self.terrain.water(np.array([mid[0]]), np.array([mid[1]]))[0]:
+                    continue
+                top = min(max(float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))) + 0.25, level + 2.4)
+                if top - level < 0.4:
+                    continue
+                embankment(frame, a, b, level - 0.5, top)
+                if i % 6 == 3 and side > 0:
+                    toward = -normals[i] * side
+                    steps(frame, mid, np.array([direction[i][0], direction[i][1]]), toward, top, level + 0.05, Stream(self.seed, 'bankstep', i))
         mesh.color = saved
 
     def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus,
