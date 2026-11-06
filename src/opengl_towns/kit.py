@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from opengl_towns.facades import BAY, TONES, bake_facades, bake_light_pool
-from opengl_towns.leafcards import CLUMPS, bake_clump_cards
+from opengl_towns.leafcards import ATLAS, CLUMPS, bake_clump_cards
 from opengl_towns.materials import Material, MaterialLibrary
 
 __all__ = ['kit_library', 'bake_generated']
@@ -144,7 +144,7 @@ def kit_library(textures: Path) -> MaterialLibrary:
     library.add(Material('clock_face', tint=(0.86, 0.80, 0.62), plain_roughness=0.5))
     library.add(Material('gold', tint=(0.85, 0.62, 0.16), plain_roughness=0.35, plain_metallic=0.9))
     for clump in CLUMPS:
-        library.add(Material('clump_' + clump, texture='clump_' + clump, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
+        library.add(Material('clump_' + clump, texture=ATLAS, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
     library.add(Material('leaf_light', tint=(0.26, 0.42, 0.12), plain_roughness=0.85))
     library.add(Material('leaf_dark', tint=(0.09, 0.22, 0.07), plain_roughness=0.85))
     library.add(Material('leaf', tint=(0.14, 0.30, 0.08), plain_roughness=0.85))

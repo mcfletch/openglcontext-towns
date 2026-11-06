@@ -753,7 +753,7 @@ class TownGeometry:
                 self.building(far, spec, 2)
         # landmarks are built once, at the detail of the region's middle
         middle = ((x0 + x1) / 2, (z0 + z1) / 2)
-        reach = _distance(focus, *middle) - math.hypot(x1 - x0, z1 - z0) / 2
+        reach = max(0.0, _distance(focus, *middle) - math.hypot(x1 - x0, z1 - z0) / 2)
         detail = 0 if reach < levels.near else 1 if reach < levels.mid else 2
         self.landmarks({0: near, 1: mid, 2: far}[detail], bounds, detail)
         self.wall(mid, bounds, 1)

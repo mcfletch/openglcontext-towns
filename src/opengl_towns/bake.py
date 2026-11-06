@@ -27,11 +27,21 @@ from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_no
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.streaming import TownTiles
 
-__all__ = ['bake_town', 'Baked', 'cell_errors']
+__all__ = ['bake_town', 'Baked', 'band_errors']
 
-#: The geometric error, metres, of drawing each band of a cell instead of the next finer: walls and roofs, then the walking detail.
-BAND_ERRORS = (0.0, 8.0, 28.0)
-BAND_NAMES = ('full', 'walking', 'distant')
+#: What a viewer's screen-space error is measured in: a tile is replaced by its children once ``error * VIEW_SCALE / distance`` exceeds
+#: the threshold in pixels. The scale is the viewport height over twice the tangent of half the field of view, for a 1080-line window
+#: and 50 degrees.
+VIEW_SCALE = 1160.0
+SSE = 16.0
+
+
+def band_errors(near: float, mid: float) -> tuple[float, float, float]:
+    """The geometric error of each band's tile, full (0), walking and distant, for the full detail to be drawn within ``near`` metres
+    of the camera and the walking detail within ``mid``.
+    """
+    return (0.0, near * SSE / VIEW_SCALE, mid * SSE / VIEW_SCALE)
+
 TILE_MARGIN = 2.0
 
 
@@ -43,11 +53,6 @@ class Baked:
     tiles: int
     cells: int
     megabytes: float
-
-
-def cell_errors() -> tuple[float, ...]:
-    """The geometric error of a cell's tiles, distant first."""
-    return tuple(reversed(BAND_ERRORS))
 
 
 class SharedTextures(MaterialCache):
@@ -94,9 +99,10 @@ def _working_in(directory: Path) -> Iterator[None]:
         os.chdir(before)
 
 
-def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, extra: list[Any] | None = None) -> None:
+def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, extra: list[Any] | None = None, *, simulate: bool = False,
+           casts_shadow: bool = True) -> None:
     from OpenGLContext.loaders.gltf.writer import write_glb
-    nodes = [*scene_nodes(mesh, textures), *cloth_nodes(cloths, textures), *(extra or [])]
+    nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow), *cloth_nodes(cloths, textures, simulate=simulate), *(extra or [])]
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix('.part')
     with _working_in(path.parent):
@@ -105,80 +111,105 @@ def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, e
 
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,
-              progress: Callable[[str], None] | None = None, plan_json: str | None = None) -> Baked:
+              progress: Callable[[str], None] | None = None, plan_json: str | None = None, simulate_cloth: bool = False,
+              near: float = 40.0, mid: float = 100.0) -> Baked:
     """Write the town as a 3D Tiles dataset in ``directory`` and return what was written.
 
-    ``extent`` is how far from the origin, metres, cells are made; it defaults to the town's wall radius with a margin. The
-    working directory is ``directory/tiles`` while it runs, which is what the pictures' relative paths are read against.
+    ``extent`` is how far from the origin, metres, cells are made; it defaults to the town's wall radius with a margin. A viewer draws
+    each cell's full detail within ``near`` metres of the camera and its walking detail within ``mid``, at the viewer's default
+    screen-space error of 16 pixels; the rest is walls and roofs. The
+    working directory is ``directory/tiles`` while it runs, which is what the pictures' relative paths are read against. Awnings are
+    written as the draped sheets they are authored as; with ``simulate_cloth`` they carry the hook that makes the engine step each
+    as a soft body, which costs the physics service a frame's time for every awning in view.
     """
     directory = directory.resolve()
     (directory / 'tiles').mkdir(parents=True, exist_ok=True)
     with _working_in(directory / 'tiles'):
-        return _bake(tiles, library, directory, extent, progress, plan_json)
+        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid))
 
 
 def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: float | None,
-          progress: Callable[[str], None] | None, plan_json: str | None) -> Baked:
+          progress: Callable[[str], None] | None, plan_json: str | None, simulate_cloth: bool,
+          errors: tuple[float, float, float]) -> Baked:
     from OpenGLContext_editor.bake.bounds import BoundingBox
     from OpenGLContext_editor.bake.tileset import REFINE_ADD, REFINE_REPLACE, BakedTile, write_tileset
+
+    from opengl_towns.tiles import _join
     say = progress or (lambda text: None)
     directory.mkdir(parents=True, exist_ok=True)
     textures = SharedTextures(library, directory / 'tiles' / 'textures')
     reach = extent if extent is not None else tiles.extent
     c = tiles.cell
-    chains: list[tuple[tuple[int, int], BakedTile]] = []
     count = 0
     cells = [(ix, iz) for ix in range(math.floor(-reach / c), math.ceil(reach / c))
              for iz in range(math.floor(-reach / c), math.ceil(reach / c))]
+    # level 0: each cell's full detail is a tile; the walking and distant detail are kept to join under the cells' groups
+    nodes: dict[tuple[int, int], BakedTile] = {}
+    kept: dict[tuple[int, int], dict[int, tuple[Any, list[Any]]]] = {}
     for n, (ix, iz) in enumerate(cells):
         cell = (ix * c, iz * c, (ix + 1) * c, (iz + 1) * c)
-        built = []
-        for band in (2, 1, 0):
-            mesh, cloths = tiles.build((ix, iz, band))
-            if not any(len(p.positions) for p in mesh.primitives):
-                continue
-            uri = 'tiles/%d_%d_%s.glb' % (ix, iz, BAND_NAMES[band])
-            _write(mesh, cloths, textures, directory / uri)
-            built.append((band, uri, _box(mesh, cell)))
-            count += 1
-        if not built:
+        full, cloths = tiles.build((ix, iz, 0))
+        if not any(len(p.positions) for p in full.primitives):
             continue
-        low = np.min([b[2][0] for b in built], axis=0)
-        high = np.max([b[2][1] for b in built], axis=0)
-        box = BoundingBox(low, high)
-        tile: BakedTile | None = None
-        for band, uri, _bounds in reversed(built):
-            tile = BakedTile(box, BAND_ERRORS[band], [uri], [tile] if tile is not None else [], refine=REFINE_REPLACE)
-        assert tile is not None
-        chains.append(((ix, iz), tile))
+        uri = 'tiles/%d_%d_full.glb' % (ix, iz)
+        _write(full, cloths, textures, directory / uri, simulate=simulate_cloth)
+        count += 1
+        low, high = _box(full, cell)
+        nodes[(ix, iz)] = BakedTile(BoundingBox(low, high), errors[0], [uri], [], refine=REFINE_REPLACE)
+        kept[(ix, iz)] = {band: tiles.build((ix, iz, band)) for band in (1, 2)}
         say('cell %d/%d (%d, %d)' % (n + 1, len(cells), ix, iz))
+    # each level up joins 2 by 2 of the level below; the first two levels draw a coarser detail of everything beneath them
+    # cell numbers are counted from the least one, so halving them groups neighbours across the origin as well as on one side of it
+    low_ix = min(key[0] for key in nodes)
+    low_iz = min(key[1] for key in nodes)
+    nodes = {(key[0] - low_ix, key[1] - low_iz): tile for key, tile in nodes.items()}
+    kept = {(key[0] - low_ix, key[1] - low_iz): value for key, value in kept.items()}
+    level = 0
+    while len(nodes) > 1:
+        level += 1
+        parents: dict[tuple[int, int], list[tuple[int, int]]] = {}
+        for key in nodes:
+            parents.setdefault((key[0] >> 1, key[1] >> 1), []).append(key)
+        grown: dict[tuple[int, int], BakedTile] = {}
+        for group, members in parents.items():
+            children = [nodes[m] for m in members]
+            box = BoundingBox.joined(child.bounds for child in children)
+            assert box is not None
+            band = level if level <= 2 else 0
+            uris: list[str] = []
+            if band:
+                cells_under = [under for under in kept if under[0] >> level == group[0] and under[1] >> level == group[1]]
+                joined = None
+                sheets: list[Any] = []
+                for under in cells_under:
+                    mesh, cloths = kept[under][band]
+                    joined = mesh if joined is None else _join(joined, mesh)
+                    sheets.extend(cloths)
+                if joined is not None and any(len(p.positions) for p in joined.primitives):
+                    uri = 'tiles/g%d_%d_%d.glb' % (level, group[0], group[1])
+                    _write(joined, sheets, textures, directory / uri, simulate=simulate_cloth, casts_shadow=band == 1)
+                    count += 1
+                    uris = [uri]
+                    low, high = _box(joined, (box.minimum[0], box.minimum[2], box.maximum[0], box.maximum[2]))
+                    box = BoundingBox(np.minimum(box.minimum, low), np.maximum(box.maximum, high))
+            size = float(max(box.maximum[0] - box.minimum[0], box.maximum[2] - box.minimum[2]))
+            error = errors[level] if band else max(child.geometric_error for child in children) + size * 0.25
+            grown[group] = BakedTile(box, max(error, max(child.geometric_error for child in children)), uris, children, refine=REFINE_REPLACE)
+        nodes = grown
+        say('level %d: %d groups' % (level, len(nodes)))
     apron_mesh, _ = tiles.build(tiles.APRON)
     water = river_mesh(tiles.geometry.terrain, tiles._water_bounds(tiles.APRON))
     from OpenGLContext.loaders.gltf.writer import SceneNode
-    _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [SceneNode(mesh=water, name='river')] if water is not None else [])
+    _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [SceneNode(mesh=water, name='river')] if water is not None else [], casts_shadow=False)
     count += 1
     low, high = _box(apron_mesh, (-reach, -reach, reach, reach))
     apron = BakedTile(BoundingBox(low, high), 0.0, ['tiles/apron.glb'], [], refine=REFINE_REPLACE)
-
-    def tree(items: list[tuple[tuple[int, int], BakedTile]]) -> BakedTile:
-        if len(items) == 1:
-            return items[0][1]
-        axis = 0 if (max(i[0][0] for i in items) - min(i[0][0] for i in items)) >= (max(i[0][1] for i in items) - min(i[0][1] for i in items)) else 1
-        items = sorted(items, key=lambda i: i[0][axis])
-        half = len(items) // 2
-        children = [tree(items[:half]), tree(items[half:])]
-        box = BoundingBox.joined(child.bounds for child in children)
-        assert box is not None
-        size = float(max(box.maximum[0] - box.minimum[0], box.maximum[2] - box.minimum[2]))
-        error = max(child.geometric_error for child in children) + size * 0.25
-        return BakedTile(box, error, [], children, refine=REFINE_REPLACE)
-
-    districts = tree(chains)
+    districts = next(iter(nodes.values()))
     whole = BoundingBox.joined([districts.bounds, apron.bounds])
     assert whole is not None
     root = BakedTile(whole, districts.geometric_error + 100.0, [], [apron, districts], refine=REFINE_ADD)
     path = write_tileset(root, str(directory), extras={'generator': 'opengl_towns', 'cell': c,
-                                                      'cellErrors': list(cell_errors()), 'unit': 'metre'})
+                                                      'cellErrors': list(reversed(errors)), 'unit': 'metre'})
     document = json.loads(Path(path).read_text())
     document['asset']['extras'] = {'unit': 'metre'}
     partial = Path(path).with_suffix('.part')
@@ -187,7 +218,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     if plan_json is not None:
         (directory / 'plan.json').write_text(plan_json)
     total = sum(f.stat().st_size for f in directory.rglob('*') if f.is_file()) / 1e6
-    return Baked(Path(path), count, len(chains), total)
+    return Baked(Path(path), count, len(kept), total)
 
 
 def describe(baked: Baked) -> str:

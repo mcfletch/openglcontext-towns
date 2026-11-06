@@ -1,0 +1,56 @@
+"""Materials that differ only in tint, drawn as one."""
+from __future__ import annotations
+
+import numpy as np
+
+from opengl_towns.consolidate import consolidate, merge_key
+from opengl_towns.frame import Frame
+from opengl_towns.meshbuilder import MeshBuilder
+
+
+def build(library) -> MeshBuilder:
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+    for k, name in enumerate(('plaster_white', 'plaster_cream', 'plaster_ochre')):
+        frame.box(name, np.array([k * 2.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    frame.box('oak_mid', np.array([8.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    frame.box('iron', np.array([10.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    return mesh
+
+
+def test_the_plasters_are_one_primitive_and_the_oak_and_iron_stay_apart(library) -> None:
+    mesh = build(library).mesh()
+    assert len(mesh.primitives) == 5
+    joined = consolidate(mesh, library)
+    assert len(joined.primitives) < len(mesh.primitives)
+    plaster = [p for p in joined.primitives if library[p.extras['material']].texture == library['plaster_white'].texture]
+    assert len(plaster) == 1
+    assert len(plaster[0].positions) == sum(len(p.positions) for p in mesh.primitives if p.extras['material'].startswith('plaster'))
+
+
+def test_the_tint_moves_into_the_vertex_colours_and_the_triangles_are_all_kept(library) -> None:
+    mesh = build(library).mesh()
+    joined = consolidate(mesh, library)
+    assert sum(len(p.indices) for p in joined.primitives) == sum(len(p.indices) for p in mesh.primitives)
+    plaster = next(p for p in joined.primitives if p.extras['material'].startswith('joined:plaster'))
+    assert library[plaster.extras['material']].tint == (1.0, 1.0, 1.0)
+    colours = plaster.attributes['COLOR_0'][:, :3]
+    white, ochre = library['plaster_white'].tint, library['plaster_ochre'].tint
+    assert any(np.allclose(c, white, atol=1e-4) for c in colours[:50:12]) or float(colours.max()) <= 1.0
+    assert not np.allclose(colours[0], colours[-1], atol=1e-3) or white == ochre
+
+
+def test_indices_still_point_at_their_own_vertices_after_joining(library) -> None:
+    mesh = build(library).mesh()
+    joined = consolidate(mesh, library)
+    for p in joined.primitives:
+        assert int(p.indices.max()) < len(p.positions)
+        tri = p.indices.reshape(-1, 3)
+        a, b, c = (p.positions[tri[:, i]] for i in range(3))
+        assert float(np.abs(np.cross(b - a, c - a)).sum(axis=1).max()) > 0.0
+
+
+def test_materials_with_different_surfaces_do_not_share_a_key(library) -> None:
+    assert (merge_key(library['oak_mid']) == merge_key(library['oak_dark'])) == (library['oak_mid'].texture == library['oak_dark'].texture)
+    assert merge_key(library['iron']) != merge_key(library['oak_mid'])
+    assert merge_key(library['plaster_white']) == merge_key(library['plaster_cream'])

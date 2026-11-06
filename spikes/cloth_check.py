@@ -33,7 +33,7 @@ class Check(BASE):
         mesh = MeshBuilder({n: LIBRARY[n] for n in LIBRARY._materials}, cell=1.0)
         market_stall(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0), 0.0, 0.0, 0.0, 0.0, Stream(1, 's'))
         self.sheets = mesh.cloths
-        self.cloths = cloth_shapes(self.sheets, MaterialCache(LIBRARY))
+        self.cloths = cloth_shapes(self.sheets, MaterialCache(LIBRARY), simulate=True)
         self.rest = [np.array(c.children[0].geometry.positions, copy=True) for c in self.cloths]
         self.sg = SceneGraph(children=self.cloths)
         self.frames = 0

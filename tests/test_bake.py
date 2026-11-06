@@ -19,11 +19,21 @@ def glb_json(path: Path) -> dict:
     return json.loads(data[20:20 + length])
 
 
-def test_each_clump_card_is_a_cut_out_with_leaves_in_it(tmp_path) -> None:
+def card_image(directory: Path, name: str) -> np.ndarray:
+    """One card's pixels, cut out of the atlas by its texture coordinates."""
     from PIL import Image
+
+    from opengl_towns.leafcards import ATLAS, card_uv
+    atlas = np.asarray(Image.open(directory / (ATLAS + '_diff.png')))
+    (u0, v1), (u1, _), _, (_, v0) = card_uv(name)
+    h, w = atlas.shape[:2]
+    return atlas[int(round(v0 * h)):int(round(v1 * h)), int(round(u0 * w)):int(round(u1 * w))]
+
+
+def test_each_clump_card_is_a_cut_out_with_leaves_in_it(tmp_path) -> None:
     bake_clump_cards(tmp_path)
     for name in CLUMPS:
-        image = np.asarray(Image.open(tmp_path / ('clump_%s_diff.png' % name)))
+        image = card_image(tmp_path, name)
         alpha = image[..., 3]
         assert set(np.unique(alpha)) <= {0, 255}
         assert 0.2 < float((alpha > 0).mean()) < 0.9
@@ -31,11 +41,16 @@ def test_each_clump_card_is_a_cut_out_with_leaves_in_it(tmp_path) -> None:
         assert green > image[alpha > 0][:, 2].mean()
 
 
+def test_the_cards_share_one_texture_so_a_tile_draws_them_as_one(library) -> None:
+    textures = {library['clump_' + name].texture for name in CLUMPS}
+    assert len(textures) == 1
+
+
 def test_a_flowering_card_has_blossoms_of_its_colour(tmp_path) -> None:
-    from PIL import Image
     bake_clump_cards(tmp_path)
-    red = np.asarray(Image.open(tmp_path / 'clump_flower_red_diff.png'))
-    plain = np.asarray(Image.open(tmp_path / 'clump_leaf_diff.png'))
+    red = card_image(tmp_path, 'flower_red')
+    plain = card_image(tmp_path, 'leaf')
+
     def reds(image):
         lit = image[..., 3] > 0
         return int(((image[..., 0] > 150) & (image[..., 1] < 80) & lit).sum())
@@ -87,7 +102,7 @@ def test_a_baked_town_is_a_tileset_of_small_tiles_over_shared_pictures(baked) ->
     walk(document['root'], document['geometricError'])
     assert len(uris) == result.tiles and all((out / u).is_file() for u in uris)
     assert 'tiles/apron.glb' in uris
-    assert any(u.endswith('_full.glb') for u in uris) and any(u.endswith('_distant.glb') for u in uris)
+    assert any(u.endswith('_full.glb') for u in uris) and any(u.startswith('tiles/g1_') for u in uris)
 
 
 def test_each_tile_names_its_pictures_by_path_instead_of_carrying_them(baked) -> None:
@@ -100,23 +115,22 @@ def test_each_tile_names_its_pictures_by_path_instead_of_carrying_them(baked) ->
     assert tile.stat().st_size < 60e6
 
 
-def test_a_cell_is_drawn_from_distant_to_full_as_the_camera_nears(baked) -> None:
+def test_a_cell_is_drawn_from_distant_to_walking_to_full_as_the_camera_nears(baked) -> None:
     out, result = baked
     root = json.loads(result.tileset.read_text())['root']
+    seen: dict[str, list[float]] = {'g2': [], 'g1': [], 'full': []}
 
-    def chains(tile: dict):
-        if 'content' in tile and tile['content']['uri'].endswith('_distant.glb'):
-            yield tile
+    def walk(tile: dict, ancestors: list[float]) -> None:
+        uri = tile.get('content', {}).get('uri', '')
+        for kind in seen:
+            if ('/' + kind) in uri or uri.startswith('tiles/' + kind) or (kind == 'full' and uri.endswith('_full.glb')):
+                seen[kind].append(tile['geometricError'])
+                assert all(tile['geometricError'] <= a + 1e-9 for a in ancestors)
         for child in tile.get('children', []):
-            yield from chains(child)
-    found = list(chains(root))
-    assert found
-    chain = found[0]
-    errors = [chain['geometricError']]
-    while chain.get('children'):
-        chain = chain['children'][0]
-        errors.append(chain['geometricError'])
-    assert errors == sorted(errors, reverse=True) and errors[-1] == 0.0 and len(errors) == 3
+            walk(child, [*ancestors, tile['geometricError']])
+    walk(root, [])
+    assert seen['full'] and all(e == 0.0 for e in seen['full'])
+    assert seen['g1'] and all(e > 0.0 for e in seen['g1'])
 
 
 def test_a_baked_tileset_says_its_units_are_metres(baked) -> None:
@@ -140,3 +154,11 @@ def test_the_engine_loads_a_tile_and_finds_every_picture(baked, caplog) -> None:
         scene = load_gltf_source(str(tile))
     assert scene.group is not None
     assert 'failed to decode' not in caplog.text and 'leads out' not in caplog.text
+
+
+def test_the_bands_are_replaced_at_the_distances_asked_for() -> None:
+    from opengl_towns.bake import SSE, VIEW_SCALE, band_errors
+    full, walking, distant = band_errors(40.0, 100.0)
+    assert full == 0.0
+    assert abs(walking * VIEW_SCALE / SSE - 40.0) < 1e-6 and abs(distant * VIEW_SCALE / SSE - 100.0) < 1e-6
+    assert 0.0 < walking < distant < 3.0

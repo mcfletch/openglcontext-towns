@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 
 from opengl_towns.rng import Stream
 
-__all__ = ['CLUMPS', 'bake_clump_cards']
+__all__ = ['CLUMPS', 'ATLAS', 'bake_clump_cards', 'card_uv']
 
 #: Each clump's leaf colour, whether its leaves are ivy-shaped, and the blossom colour if it flowers.
 CLUMPS: dict[str, tuple[tuple[float, float, float], bool, tuple[float, float, float] | None]] = {
@@ -96,13 +96,31 @@ def _render(name: str) -> Image.Image:
     return Image.fromarray(rgba, 'RGBA')
 
 
+#: The atlas the cards are laid out in: ``columns`` by as many rows of ``SIZE`` pixel squares, one picture each, so every card is one texture.
+COLUMNS = 3
+ATLAS = 'clump_atlas'
+
+
+def card_uv(name: str) -> list[tuple[float, float]]:
+    """The texture coordinates of ``name``'s card in the atlas, for a quad whose corners run lower left, lower right, upper right, upper left."""
+    index = list(CLUMPS).index(name)
+    rows = math.ceil(len(CLUMPS) / COLUMNS)
+    col, row = index % COLUMNS, index // COLUMNS
+    u0, u1 = col / COLUMNS, (col + 1) / COLUMNS
+    v0, v1 = row / rows, (row + 1) / rows
+    return [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
+
+
 def bake_clump_cards(directory: Path) -> None:
-    """Write ``clump_<name>_diff.png`` for each of :data:`CLUMPS` that is not there."""
+    """Write ``clump_atlas_diff.png``, every card of :data:`CLUMPS` in one picture, if it is not there."""
     directory.mkdir(parents=True, exist_ok=True)
-    for name in CLUMPS:
-        target = directory / ('clump_%s_diff.png' % name)
-        if target.exists():
-            continue
-        partial = target.with_suffix('.part')
-        _render(name).save(partial, format='PNG')
-        partial.replace(target)
+    target = directory / (ATLAS + '_diff.png')
+    if target.exists():
+        return
+    rows = math.ceil(len(CLUMPS) / COLUMNS)
+    atlas = Image.new('RGBA', (SIZE * COLUMNS, SIZE * rows), (0, 0, 0, 0))
+    for index, name in enumerate(CLUMPS):
+        atlas.paste(_render(name), ((index % COLUMNS) * SIZE, (index // COLUMNS) * SIZE))
+    partial = target.with_suffix('.part')
+    atlas.save(partial, format='PNG')
+    partial.replace(target)

@@ -184,7 +184,7 @@ def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
     tiles = TownTiles(geometry, library, cell=args.cell)
     out = Path(args.out)
     baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
-                      plan_json=plan.to_json())
+                      plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid)
     print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen it with: oglc-view %s' % (
         baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, baked.tileset))
     return 0
@@ -197,7 +197,7 @@ def _view(town: Town, args: argparse.Namespace) -> int:
     from opengl_towns.viewer import view_town
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
-    tiles = TownTiles(geometry, library, cell=args.cell, near=args.near, mid=args.mid)
+    tiles = TownTiles(geometry, library, cell=args.cell, near=args.near, mid=args.mid, simulate_cloth=args.simulate_cloth)
     def point(text: str | None, default: tuple[float, float, float]) -> tuple[float, float, float]:
         if text is None:
             return default
@@ -248,15 +248,19 @@ def main(argv: list[str] | None = None) -> int:
     view.add_argument('--tour', type=float, default=0.0, help='walk toward the look point this many metres a frame')
     view.add_argument('--size', default=None, help='window size, e.g. 1280x720')
     view.add_argument('--textures', type=Path, default=None)
+    view.add_argument('--simulate-cloth', action='store_true', help='simulate awnings as soft bodies instead of leaving them draped')
     view.add_argument('--fly', action='store_true', help='fly the camera freely instead of walking on the ground')
     view.add_argument('--no-grass', action='store_true', help='leave out the grass and flowers drawn over open ground')
     view.add_argument('--no-cache', action='store_true',
                     help='build every part afresh instead of keeping built parts in $OPENGL_TOWNS_COMPONENTS or ~/.cache/opengl_towns/components')
     bake = sub.choices['bake']
     bake.add_argument('--cell', type=float, default=48.0, help='the side of a tile in metres')
+    bake.add_argument('--near', type=float, default=40.0, help='the full detail is drawn within this many metres of the camera')
+    bake.add_argument('--mid', type=float, default=100.0, help='and the walking detail within this many; beyond that, walls and roofs')
     bake.add_argument('--extent', type=float, default=None, help='bake cells this far from the origin; default the wall radius and a margin')
     bake.add_argument('--textures', type=Path, default=None)
     bake.add_argument('--no-cache', action='store_true', help='build every part afresh instead of reading built parts from the component cache')
+    bake.add_argument('--simulate-cloth', action='store_true', help='tag awnings for the engine to simulate as soft bodies instead of leaving them draped')
     bake.add_argument('--verbose', action='store_true', help='say each cell as it is written')
     export = sub.choices['export']
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')

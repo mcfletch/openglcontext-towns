@@ -38,7 +38,7 @@ def market_stall(frame: Frame, x: float, y: float, z: float, yaw: float, stream:
     """
     variant = stream.child('variant').integer(0, 3)
     width = round(width, 1)
-    frame.part(('stall', width, round(depth, 1), left_post, variant),
+    frame.part(('stall', width, round(depth, 1), left_post, variant, frame.detail),
                lambda f: _market_stall(f, Stream(5, 'stall', width, round(depth, 1), left_post, variant), width, depth, left_post),
                (x, y, z), yaw)
 
@@ -84,7 +84,7 @@ def _market_stall(frame: Frame, stream: Stream, width: float, depth: float, left
         _timber(frame, P(a, 0.3, front - 0.2), P(a, 0.3, front - 0.1 - counter_d + 0.1), 0.07, 'oak_dark')
     frame.box('oak_weathered', P(-width / 2 + 0.3, 0.3, front - 0.1) - n * counter_d, axes, (width - 0.6, 0.05, counter_d - 0.1), long_axis=0)
     goods = stream.child('goods').choice(('fruit', 'cloth', 'pots', 'bread', 'fish', 'cheese', 'vegetables', 'wool'))
-    slots = max(3, int((width - 0.4) / 0.42))
+    slots = max(3, int((width - 0.4) / 0.42)) if frame.detail == 0 else 0
     for k in range(slots):
         a = -width / 2 + 0.3 + k * (width - 0.6) / (slots - 1)
         p = P(a, counter_h + 0.07, front - 0.45)
@@ -104,12 +104,12 @@ def _market_stall(frame: Frame, stream: Stream, width: float, depth: float, left
         else:
             frame.box(sk.choice(('awning_red', 'awning_blue', 'curtain', 'sack')), p - u * 0.18 - n * 0.22, axes, (0.36, 0.1 + 0.07 * (k % 3), 0.44))
     # produce and goods hung from the front rail, and baskets and sacks on the ground
-    for k in range(max(2, int(width / 0.7))):
+    for k in range(max(2, int(width / 0.7)) if frame.detail == 0 else 0):
         a = -width / 2 + 0.4 + k * 0.7
         drop = stream.child('hang', k).uniform(0.2, 0.55)
         beam(frame, 'iron', P(a, hf - 0.02, front - 0.05), P(a, hf - drop, front - 0.05), 0.012, 0.012, n)
         blob(frame, stream.child('h', k).choice(('flower_red', 'leaf_light', 'sack', 'hay')), tuple(P(a, hf - drop - 0.05, front - 0.05)), 0.055, squash=1.4)
-    for k in range(2):
+    for k in range(2 if frame.detail == 0 else 0):
         a = width / 2 - 0.4 - k * 0.8 + stream.child('bk', k).uniform(-0.2, 0.2)
         if stream.child('bk2', k).chance(0.7):
             prism(frame, 'oak_weathered', tuple(P(a, 0.0, front + 0.35)), 0.28, 0.4, sides=8, radius_top=0.33)

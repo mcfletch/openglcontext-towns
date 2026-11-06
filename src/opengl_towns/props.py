@@ -8,7 +8,7 @@ import numpy as np
 
 from opengl_towns.cloth import awning_sheet, hanging_sheet
 from opengl_towns.frame import Frame
-from opengl_towns.leafcards import CLUMPS
+from opengl_towns.leafcards import CLUMPS, card_uv
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
@@ -38,13 +38,13 @@ def _clump(frame: Frame, name: str, radius: float, squash: float, turn: float) -
         a = turn + k * math.pi / 3.0
         dx, dz = math.cos(a) * half_w, math.sin(a) * half_w
         frame.quad(material, (-dx, -half_h, -dz), (dx, -half_h, dz), (dx, half_h, dz), (-dx, half_h, -dz), cell=10.0,
-                   uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=(0.0, 1.0, 0.0))
+                   uv=card_uv(name), shade=(0.0, 1.0, 0.0))
     top = half_h * 0.55
     c, s = math.cos(turn), math.sin(turn)
     corners = [(-flat * c + flat * s, -flat * s - flat * c), (flat * c + flat * s, flat * s - flat * c),
                (flat * c - flat * s, flat * s + flat * c), (-flat * c - flat * s, -flat * s + flat * c)]
     frame.quad(material, *[(x, top, z) for x, z in corners], cell=10.0,
-               uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=(0.0, 1.0, 0.0))
+               uv=card_uv(name), shade=(0.0, 1.0, 0.0))
 
 
 def _blob(frame: Frame, material: str, center: Sequence[float], radius: float, squash: float) -> None:
@@ -174,9 +174,10 @@ def ivy_patch(frame: Frame, origin: Sequence[float] | np.ndarray, right: Sequenc
         # more cards near the bottom: a squared random puts the weight low
         t = height * stream.uniform() ** 1.8
         size = stream.uniform(0.28, 0.5) * (1.1 - 0.5 * t / height)
-        material = 'clump_ivy' if stream.chance(0.6) else 'clump_ivy_light'
+        name = 'ivy' if stream.chance(0.6) else 'ivy_light'
+        material = 'clump_' + name
         a = stream.uniform(-0.5, 0.5)
         u, v = r * math.cos(a) * size / 2, (up * math.cos(a) + r * math.sin(a)) * size / 2
         c = o + r * s + up * t + n * (0.03 + 0.012 * (k % 5))
         frame.quad(material, tuple(c - u - v), tuple(c + u - v), tuple(c + u + v), tuple(c - u + v), cell=10.0,
-                   uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=tuple(n * 0.5 + up * 0.5))
+                   uv=card_uv(name), shade=tuple(n * 0.5 + up * 0.5))

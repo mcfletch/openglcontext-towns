@@ -39,10 +39,12 @@ class TownTiles:
     APRON = ('apron',)
 
     def __init__(self, geometry: TownGeometry, library: MaterialLibrary, *, cell: float = 48.0,
-                 near: float = 70.0, mid: float = 140.0) -> None:
+                 near: float = 70.0, mid: float = 140.0, simulate_cloth: bool = False) -> None:
         self.geometry = geometry
         self.cell = cell
         self.near, self.mid = near, mid
+        #: Whether awnings are soft bodies the physics service steps, or the draped sheets as authored.
+        self.simulate_cloth = simulate_cloth
         self._cache = MaterialCache(library)
         self._lock = threading.Lock()
         self._band: dict[tuple[int, int], int] = {}
@@ -90,7 +92,7 @@ class TownTiles:
         mesh, cloths = self.build(key)
         with self._lock:
             nodes = scene_shapes(mesh, self._cache)
-            nodes.extend(cloth_shapes(cloths, self._cache))
+            nodes.extend(cloth_shapes(cloths, self._cache, simulate=self.simulate_cloth))
             # one ribbon for the whole river rides with the apron tile, so no two tiles draw the same water
             river = river_mesh(self.geometry.terrain, self._water_bounds(key)) if key == self.APRON else None
             if river is not None:

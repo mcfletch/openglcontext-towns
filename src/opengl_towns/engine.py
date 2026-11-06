@@ -18,6 +18,7 @@ from OpenGLContext.scenegraph.appearance import Appearance
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
 from OpenGLContext.scenegraph.physicalmaterial import PhysicalMaterial
 
+from opengl_towns.consolidate import consolidate
 from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.views import View
 
@@ -72,23 +73,28 @@ def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
     return Appearance(material=PhysicalMaterial(**settings), **appearance_settings)
 
 
-def scene_nodes(mesh: Mesh, cache: MaterialCache) -> list[SceneNode]:
-    """One node for each primitive of ``mesh``, dressed with its material."""
+def scene_nodes(mesh: Mesh, cache: MaterialCache, *, join: bool = True, casts_shadow: bool = True) -> list[SceneNode]:
+    """One node for each primitive of ``mesh``, dressed with its material; with ``join``, materials that differ only in tint are one.
+
+    Without ``casts_shadow`` the nodes say they are left out of the shadow maps, which a tile too far off to be seen shadowed need not draw.
+    """
     nodes = []
-    for primitive in mesh.primitives:
+    for primitive in (consolidate(mesh, cache.library) if join else mesh).primitives:
         name = primitive.extras['material']
         material = cache.library[name]
         node = PBRMesh(**cast('dict[str, Any]', primitive.arrays()), solid=not (material.double_sided or material.mask),
                        appearance=cache.appearance(name))
-        nodes.append(SceneNode(mesh=node, name=name))
+        nodes.append(SceneNode(mesh=node, name=name, extras=None if casts_shadow else {'OGLC_castsShadow': False}))
     return nodes
 
 
-def scene_shapes(mesh: Mesh, cache: MaterialCache) -> list[Any]:
-    """One drawable ``Shape`` for each primitive of ``mesh``, for a scenegraph the engine draws directly."""
+def scene_shapes(mesh: Mesh, cache: MaterialCache, *, join: bool = True) -> list[Any]:
+    """One drawable ``Shape`` for each primitive of ``mesh``, for a scenegraph the engine draws directly; with ``join``, materials
+    that differ only in tint are one.
+    """
     from OpenGLContext.scenegraph.shape import Shape
     shapes = []
-    for primitive in mesh.primitives:
+    for primitive in (consolidate(mesh, cache.library) if join else mesh).primitives:
         name = primitive.extras['material']
         material = cache.library[name]
         appearance = cache.appearance(name)
@@ -103,20 +109,27 @@ def cloth_mesh(sheet: Any, cache: MaterialCache) -> PBRMesh:
                    solid=False, appearance=cache.appearance(sheet.material))
 
 
-def cloth_nodes(sheets: Sequence[Any], cache: MaterialCache) -> list[SceneNode]:
-    """Each sheet as a glTF node tagged ``cloth``, which the engine loads back as a soft body pinned where the sheet is tied."""
+def cloth_nodes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool = False) -> list[SceneNode]:
+    """Each sheet as a glTF node. With ``simulate`` it is tagged ``cloth``, which the engine loads back as a soft body pinned where
+    the sheet is tied; without, it is the sheet as authored, draped and still.
+    """
+    if not simulate:
+        return [SceneNode(mesh=cloth_mesh(sheet, cache), name='cloth') for sheet in sheets]
     return [SceneNode(mesh=cloth_mesh(sheet, cache), name='cloth',
                       hook={'kind': 'cloth', 'pinned': [int(i) for i in sheet.pinned], 'mass': float(sheet.mass), 'bendCompliance': 0.03,
                       'wind': [float(v) for v in sheet.wind]}) for sheet in sheets]
 
 
-def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache) -> list[Any]:
-    """Each sheet as the engine's ``Cloth`` node around a drawable shape, for a scenegraph the engine draws directly."""
+def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool = False) -> list[Any]:
+    """Each sheet as a drawable shape, or with ``simulate`` the engine's ``Cloth`` node around one, for a scenegraph the engine draws directly."""
     from OpenGLContext.scenegraph.shape import Shape
     from OpenGLContext.scenegraph.softnodes import Cloth
-    nodes = []
+    nodes: list[Any] = []
     for sheet in sheets:
         mesh = cloth_mesh(sheet, cache)
+        if not simulate:
+            nodes.append(Shape(geometry=mesh, appearance=mesh.appearance))
+            continue
         nodes.append(Cloth(children=[Shape(geometry=mesh, appearance=mesh.appearance)], pinned=[int(i) for i in sheet.pinned],
                            mass=float(sheet.mass), bendCompliance=0.03, wind=tuple(float(v) for v in sheet.wind)))
     return nodes

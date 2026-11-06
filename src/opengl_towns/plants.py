@@ -45,8 +45,11 @@ class PlantCatalogue:
     ``species(group)`` is then an empty list.
     """
 
-    def __init__(self, library: MaterialLibrary, directory: Path | None = None) -> None:
+    def __init__(self, library: MaterialLibrary, directory: Path | None = None, *, per_group: int = 3) -> None:
         self.library = library
+        #: How many species of each group are drawn: every species is a material a tile pays for, so a group of twenty is
+        #: thinned to a spread of this many. 0 keeps them all.
+        self.per_group = per_group
         self.directory = directory or plants_directory()
         self._groups: dict[str, list[Species]] = {}
         if self.directory.is_dir():
@@ -76,7 +79,11 @@ class PlantCatalogue:
         return out
 
     def species(self, group: str) -> list[Species]:
-        return self._groups.get(group, [])
+        found = self._groups.get(group, [])
+        if self.per_group <= 0 or len(found) <= self.per_group:
+            return found
+        step = len(found) / self.per_group
+        return [found[int(k * step)] for k in range(self.per_group)]
 
     def __bool__(self) -> bool:
         return any(self._groups.values())
