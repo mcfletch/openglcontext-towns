@@ -20,12 +20,12 @@ from opengl_towns.biography import BuildingSpec, footprints
 from opengl_towns.church import build_church, church_origin, church_proportions
 from opengl_towns.cloth import ClothSheet
 from opengl_towns.components import ComponentCache, fingerprint
+from opengl_towns.compose import build_building
 from opengl_towns.dressing import ground_color, meadow_color
 from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import point_in_polygon, points_in_polygon
 from opengl_towns.groundtex import BLOCK, GroundPainter
-from opengl_towns.house import build_house, build_massing
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import Material, MaterialLibrary
@@ -166,10 +166,10 @@ class TownGeometry:
             local = Frame(frame.mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=detail)
             frame.mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
             if detail >= 2:
-                build_massing(local, house, stream)
+                build_building(local, house, stream, massing=True)
             elif weathering is not None:
                 with local.active():
-                    build_house(local, house, stream)
+                    build_building(local, house, stream)
             frame.mesh.uv_offset = (0.0, 0.0)
 
         component = self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
@@ -632,7 +632,7 @@ class TownGeometry:
             for step in np.arange(0.3, reach, 0.2):
                 q = p + across * sign * step
                 building = self.town.building_at(q[0], q[1])
-                if building is not None and point_in_polygon(q, footprints(building)[0]):
+                if building is not None and any(point_in_polygon(q, shape) for shape in footprints(building)):
                     found = (q, building)
                     break
             if found is None or sum(found[1].house.storeys) < top - float(self.height(p[0], p[1])):

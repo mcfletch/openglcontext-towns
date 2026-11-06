@@ -1,0 +1,47 @@
+"""A building made of several volumes: the main block and a wing at the frontage that stands out from it.
+
+Each volume is built by the house routines with a roof of its own, and where two roofs meet they interpenetrate, which makes the
+valley. The footprints (:func:`opengl_towns.biography.footprints`) list every volume, so overlap tests, road clearance and the walker's
+colliders see the same plan the walls make.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from opengl_towns.frame import Frame
+from opengl_towns.house import HouseSpec, build_house, build_massing
+from opengl_towns.rng import Stream
+
+__all__ = ['build_building', 'cross_wing_spec', 'main_block_spec']
+
+#: How far a wing's back and side walls stand inside the main block's, so two walls never lie in one plane.
+INSET = 0.06
+
+
+def main_block_spec(spec: HouseSpec) -> HouseSpec:
+    """The main block of a house with a cross wing: set back by the wing's projection and without the wing."""
+    return replace(spec, depth=spec.depth - spec.cross_wing_proj, cross_wing=0.0, cross_wing_proj=0.0)
+
+
+def cross_wing_spec(spec: HouseSpec) -> HouseSpec:
+    """The wing: as wide as its fraction of the house, as deep as the house, its ridge toward the street, with no door or trade."""
+    width = max(3.2, spec.width * spec.cross_wing)
+    return replace(spec, width=width - INSET, depth=spec.depth - INSET, ridge_axis='z', roof_kind='gable', hip=False, chimney='none',
+                   dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0, oriel=None, arch=None, balcony=None,
+                   ext_stair=False, wing=0.0, wing_depth=0.0, front_gable=0.0, turret=0, entrance=False, back_door=False,
+                   cross_wing=0.0, cross_wing_proj=0.0, pots=0.0, flowers=False, trade='', arcade=False, porch=False, civic=False,
+                   clock=False)
+
+
+def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bool = False) -> dict[str, float]:
+    """Build the house and its volumes into ``frame``; returns the roof's ridge height and the top of its walls."""
+    build = build_massing if massing else build_house
+    if spec.cross_wing <= 0.0 or spec.cross_wing_proj < 0.8:
+        return build(frame, spec, stream)
+    placed = Frame(frame.mesh, frame.point((0.0, 0.0, -spec.cross_wing_proj)), frame.yaw, None, detail=frame.detail)
+    result = build(placed, main_block_spec(spec), stream.child('main'))
+    wing = cross_wing_spec(spec)
+    x0 = INSET if spec.cross_wing_side < 0 else spec.width - wing.width - INSET
+    beside = Frame(frame.mesh, frame.point((x0, 0.0, 0.0)), frame.yaw, None, detail=frame.detail)
+    other = build(beside, wing, stream.child('wing'))
+    return {'ridge': max(result['ridge'], other['ridge']), 'eave': result['eave']}

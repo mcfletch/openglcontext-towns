@@ -20,22 +20,23 @@ def building_colliders(town: Town, *, margin: float = 0.15) -> tuple[np.ndarray,
     positions: list[tuple[float, float, float]] = []
     radii: list[float] = []
     for spec in town.buildings:
-        c0, c1, _, c3 = footprints(spec)[0]
-        across, into = c1 - c0, c3 - c0
-        width, depth = float(np.linalg.norm(across)), float(np.linalg.norm(into))
-        if width < 0.5 or depth < 0.5:
-            continue
-        if width >= depth:
-            along, length, short, base = across / width, width, depth, c0 + into / 2.0
-        else:
-            along, length, short, base = into / depth, depth, width, c0 + across / 2.0
-        radius = short / 2.0 + margin
-        count = max(1, math.ceil((length - short) / (radius * 0.9)) + 1) if length > short else 1
-        for k in range(count):
-            t = 0.0 if count == 1 else k / (count - 1)
-            centre = base + along * (short / 2.0 + (length - short) * t)
-            positions.append((float(centre[0]), 0.0, float(centre[1])))
-            radii.append(radius)
+        for shape in footprints(spec):
+            c0, c1, _, c3 = shape
+            across, into = c1 - c0, c3 - c0
+            width, depth = float(np.linalg.norm(across)), float(np.linalg.norm(into))
+            if width < 0.5 or depth < 0.5:
+                continue
+            if width >= depth:
+                along, length, short, base = across / width, width, depth, c0 + into / 2.0
+            else:
+                along, length, short, base = into / depth, depth, width, c0 + across / 2.0
+            radius = short / 2.0 + margin
+            count = max(1, math.ceil((length - short) / (radius * 0.9)) + 1) if length > short else 1
+            for k in range(count):
+                t = 0.0 if count == 1 else k / (count - 1)
+                centre = base + along * (short / 2.0 + (length - short) * t)
+                positions.append((float(centre[0]), 0.0, float(centre[1])))
+                radii.append(radius)
     if not positions:
         return np.zeros((0, 3)), np.zeros(0)
     return np.array(positions), np.array(radii)

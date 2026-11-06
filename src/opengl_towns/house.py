@@ -7,6 +7,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from opengl_towns.arcade import arcade_front
+from opengl_towns.civic import cupola, entrance_steps
 from opengl_towns.facades import BAY
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
@@ -32,6 +34,7 @@ from opengl_towns.parts import (
 from opengl_towns.rng import Stream
 from opengl_towns.roofline import quoins, roofline
 from opengl_towns.roofs import rectangle_roof
+from opengl_towns.trades import trade_front, trade_sign
 
 __all__ = ['HouseSpec', 'build_house']
 
@@ -105,6 +108,20 @@ class HouseSpec:
     front_gable: float = 0.0
     front_gable_at: float = 0.5
     turret: int = 0
+    #: A wing at the frontage line with the main block set back beside it, making an L in plan: its width as a fraction of the
+    #: house's (0 for none), the end it stands at (-1 left, 1 right) and how far the main block is set back, in metres.
+    cross_wing: float = 0.0
+    cross_wing_side: int = 1
+    cross_wing_proj: float = 0.0
+    #: An open arcade of round arches across the ground floor, the upper floors standing over it (``jetty`` carries the setback).
+    arcade: bool = False
+    #: A civic building: a flight of steps to the door and, with ``clock``, a cupola with a clock on the ridge.
+    civic: bool = False
+    clock: bool = False
+    #: The trade a shop or house carries: a sign on the wall and goods or tools on the footpath (:data:`opengl_towns.trades.TRADES`).
+    trade: str = ''
+    #: A small gabled porch over the door, on posts.
+    porch: bool = False
     #: Whether the ground floor has an entrance door; a bay carried on brackets has none.
     entrance: bool = True
     #: The share of windows with a light behind them, as the hour of the town makes it.
@@ -221,7 +238,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 if flat:
                     arched_doorway(frame, fw, o, stone='stone_blocks')
             elif o.kind == 'shop':
-                _shop_front(frame, fw, o, timber, shutter)
+                _shop_front(frame, fw, o, timber, shutter, spec.trade)
             elif o.kind == 'arch_way':
                 _archway_front(frame, fw, o, timber, stone)
             elif o.kind == 'oriel':
@@ -301,7 +318,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=_pane(spec, stream.child('wb', i, int(o.s0 * 7))), shutter_mat=shutter,
                    shutters='open' if shutter and stream.child('bs', i, int(o.s0 * 10)).chance(0.4) else 'none')
         # ---- overhang of this storey over the one below
-        if i > 0 and zf[i] > zf[i - 1] + 1e-3:
+        if i > 0 and zf[i] > zf[i - 1] + 1e-3 and not (spec.arcade and i == 1):
             brackets = [0.0, W] if W < 6 else [0.0, W / 2, W]
             jetty_underside(frame, timber, timber, 0.0, W, zf[i - 1] - 0.0, zf[i], y0, stream.child('jet', i),
                             bracket_xs=[b if 0.05 < b < W - 0.05 else (0.12 if b == 0 else W - 0.12) for b in brackets])
@@ -326,6 +343,17 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         if pot_door is not None:
             px = pot_door.s1 + 0.55 if pot_door.s1 + 0.7 < W else pot_door.s0 - 0.55
             hanging_pot(frame, (px, 2.35, zf[0]), (0, 0, 1), pot_stream)
+    if spec.arcade and n_storeys > 1 and frame.detail <= 1:
+        arcade_front(frame, W, ys[1], z=zf[1], depth=zf[1] - zf[0])
+    door_open = next((o for o in _front_openings if o.kind == 'door'), None)
+    if spec.civic and door_open is not None and frame.detail <= 1:
+        entrance_steps(frame, door_open.s0 - 0.1, door_open.s1 + 0.1, zf[0])
+    if spec.porch and door_open is not None and not spec.arcade and frame.detail <= 1:
+        _porch(frame, door_open.s0, door_open.s1, zf[0], spec)
+    if spec.trade and frame.detail <= 1:
+        door_x = door_open.s0 if door_open is not None else 0.4
+        trade_front(frame, spec.trade, W, zf[0], door_x, stream.child('trade'), shop=spec.shop)
+        trade_sign(frame, spec.trade, min(W - 0.5, max(0.5, (door_open.s1 + 0.7) if door_open is not None else W - 0.6)), ys[1] - 0.45, zf[0])
     # ---- roof
     top = ys[-1]
     ztop = zf[-1]
@@ -346,10 +374,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             weathering.set_roof(0.05 + 0.07 * weathering.age, top, top + roof['ridge'], (0.0, W), 0)
         else:
             weathering.set_roof(0.05 + 0.07 * weathering.age, top, top + roof['ridge'], (zb, ztop), 2)
+    stone_gable = spec.facade == 'stone'
     for front in (() if spec.hip or shaped else (True, False)):
-        gable_infill(frame, plaster=plaster, timber=timber, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_eave=top,
+        gable_infill(frame, plaster=stone if stone_gable else plaster, timber=timber, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_eave=top,
                      ridge_axis=spec.ridge_axis, pitch=spec.pitch, front=front, stream=stream.child('gable', int(front)),
-                     framed=True)
+                     framed=not stone_gable)
     # ---- gutters, downpipe, cornice and quoins
     flat_front = spec.facade != 'timber'
     roofline(frame, width=W, z_back=zb, z_front=ztop, top=top, over=spec.eave_overhang,
@@ -401,7 +430,29 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         _front_gable(frame, spec, stream.child('fgable'), ys, zf, massing=False)
     if spec.turret and n_storeys >= 2 and frame.detail <= 1:
         _turret(frame, spec, ys, zf, stream.child('turret'))
+    if spec.clock and frame.detail <= 1 and spec.ridge_axis == 'x':
+        cupola(frame, W / 2, ridge_y - 0.1, (zb + ztop) / 2, roof=spec.roof)
     return {'ridge': ridge_y, 'eave': top}
+
+
+def _porch(frame: Frame, x0: float, x1: float, z: float, spec: HouseSpec) -> None:
+    """A small gabled porch over a door: two posts, a roof with a ridge toward the street and a bench either side."""
+    cx = (x0 + x1) / 2
+    half, reach, rise = 1.05, 1.1, 0.7
+    base = 2.35
+    for sx in (-1, 1):
+        frame.box(spec.timber, np.array([cx + sx * half - 0.06, 0.0, z + reach - 0.06]), np.eye(3), (0.12, base, 0.12))
+        frame.box(spec.timber, np.array([cx + sx * half - 0.03, base - 0.05, z]), np.eye(3), (0.06, 0.06, reach))
+    frame.box(spec.timber, np.array([cx - half, base, z + reach - 0.05]), np.eye(3), (2 * half, 0.1, 0.1))
+    for sx in (-1, 1):
+        a = (cx + sx * (half + 0.2), base + 0.02, z)
+        b = (cx + sx * (half + 0.2), base + 0.02, z + reach + 0.15)
+        ridge_a, ridge_b = (cx, base + rise, z), (cx, base + rise, z + reach + 0.15)
+        if sx > 0:
+            frame.quad(spec.roof, a, b, ridge_b, ridge_a, cell=0.5)
+        else:
+            frame.quad(spec.roof, ridge_a, ridge_b, b, a, cell=0.5)
+    frame.polygon(spec.plaster, [(cx - half - 0.2, base, z + reach + 0.1), (cx + half + 0.2, base, z + reach + 0.1), (cx, base + rise, z + reach + 0.1)])
 
 
 def _pane(spec: HouseSpec, stream: Stream) -> str:
@@ -439,7 +490,8 @@ def _wing_spec(spec: HouseSpec) -> HouseSpec:
     return replace(spec, width=spec.width * spec.wing, depth=spec.wing_depth, storeys=storeys, jetty=(0.0,) * len(storeys),
                    ridge_axis='z', chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0,
                    oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=spec.foundation + 0.2, pots=0.0,
-                   ivy=min(spec.ivy, 0.2), hip=False, back_door=True, style=spec.style[:len(storeys)])
+                   ivy=min(spec.ivy, 0.2), hip=False, back_door=True, style=spec.style[:len(storeys)],
+                   trade='', arcade=False, porch=False, civic=False, clock=False, cross_wing=0.0, cross_wing_proj=0.0)
 
 
 def _build_wing(frame: Frame, spec: HouseSpec, stream: Stream, z_back: float, *, massing: bool) -> None:
@@ -465,7 +517,8 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
     bay = replace(spec, width=bay_w, depth=proj + 3.4, storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
                   roof_kind='gable', hip=False, chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0,
                   barrels=0, oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=0.0,
-                  pots=0.0, ivy=0.0, back_door=False, entrance=False, turret=0, front_gable=0.0, plinth=0.0, style=styles, ground='plaster', stone_storeys=0)
+                  pots=0.0, ivy=0.0, back_door=False, entrance=False, turret=0, front_gable=0.0, plinth=0.0, style=styles,
+                  trade='', arcade=False, porch=False, civic=False, clock=False, cross_wing=0.0, cross_wing_proj=0.0, ground='plaster', stone_storeys=0)
     bay_frame = Frame(frame.mesh, frame.point((x0, ys[k], zf[k] + proj)), 0.0, None, detail=frame.detail)
     bay_frame.rotation = frame.rotation
     if massing:
@@ -509,11 +562,14 @@ def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], str
     prism(frame, 'gold', (x, y1 + r * 2.6, z), 0.07, 0.5, 6, radius_top=0.02)
 
 
-def _shop_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, shutter: str | None) -> None:
+def _shop_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, shutter: str | None, trade: str = '') -> None:
     axes = np.stack([wall.right, wall.up, wall.normal])
     w = o.s1 - o.s0
     # interior is dark; a counter board lies folded down from the sill
     frame.box('plain_dark', wall.at(o.s0, o.t0, -0.3), axes, (w, o.t1 - o.t0, 0.02))
+    if trade == 'smithy':
+        # the forge: a bed of coals glowing at the back of the open front
+        frame.box('forge_glow', wall.at(o.s0 + w * 0.3, o.t0 + 0.05, -0.27), axes, (w * 0.4, 0.45, 0.02))
     frame.box(timber, wall.at(o.s0 - 0.02, o.t0 - 0.02, -0.02), axes, (w + 0.04, 0.05, 0.6), long_axis=0)
     beam(frame, timber, wall.at(o.s0 - 0.1, o.t1 + 0.08, 0.0), wall.at(o.s1 + 0.1, o.t1 + 0.08, 0.0), 0.2, 0.25, wall.normal)
     for s in (o.s0 - 0.05, o.s1 + 0.05, (o.s0 + o.s1) / 2):

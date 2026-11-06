@@ -145,6 +145,9 @@ def kit_library(textures: Path) -> MaterialLibrary:
     library.add(Material('gold', tint=(0.85, 0.62, 0.16), plain_roughness=0.35, plain_metallic=0.9))
     for clump in CLUMPS:
         library.add(Material('clump_' + clump, texture='clump_' + clump, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
+    library.add(Material('loaf', tint=(0.55, 0.36, 0.14), plain_roughness=0.9))
+    library.add(Material('meat', tint=(0.50, 0.12, 0.10), plain_roughness=0.6))
+    library.add(Material('forge_glow', tint=(1.0, 0.45, 0.12), emissive=(1.0, 0.38, 0.08), plain_roughness=0.8))
     library.add(Material('leaf_light', tint=(0.26, 0.42, 0.12), plain_roughness=0.85))
     library.add(Material('leaf_dark', tint=(0.09, 0.22, 0.07), plain_roughness=0.85))
     library.add(Material('leaf', tint=(0.14, 0.30, 0.08), plain_roughness=0.85))

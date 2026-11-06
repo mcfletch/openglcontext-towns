@@ -258,7 +258,7 @@ def yard_kind(spec: BuildingSpec, seed: int) -> str:
     """What the yard behind ``spec``'s building is: ``garden``, ``kitchen``, ``workyard``, ``orchard``, ``court``, ``colonnade`` or ``works``."""
     s = Stream(seed, 'yard', spec.id)
     kind = spec.kind
-    if kind in ('merchant', 'inn'):
+    if kind in ('merchant', 'inn', 'civic'):
         choice = s.choice(('colonnade', 'court', 'garden', 'kitchen'), (3.0, 2.0, 1.5, 1.2))
     elif kind == 'shop' or spec.house.shop:
         choice = s.choice(('works', 'workyard', 'garden', 'kitchen'), (4.0, 1.5, 1.0, 0.8))
