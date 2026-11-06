@@ -57,12 +57,12 @@ written out as a script, for reading and changing.
 and a `tiles/textures/` folder the tiles name their pictures in by relative path, so a tile holds geometry only. The ground is cut
 into `--cell` metre squares out to `--extent` metres from the origin and the cells are grouped in a quadtree: a cell is a tile of its
 full detail, each 2 by 2 group of cells is a tile of the walking detail of all four, each 4 by 4 group a tile of walls and roofs,
-and each tile is drawn in place of the tiles under it until the camera is within `--mid` metres (groups of four) or `--near`
-metres (cells), at the viewer's screen-space error of 16 pixels. The distant tiles are out of the shadow maps. Materials that differ
+and each tile is drawn in place of the tiles under it until the camera is within `--mid` metres (default 60, groups of four) or `--near`
+metres (default 25, cells), measured for a 1080-line window; a smaller window refines nearer, at the viewer's screen-space error of 16 pixels. The distant tiles are out of the shadow maps. Materials that differ
 only in colour are written as one primitive with the colour in the vertex colours, because a viewer pays for each primitive it
 draws (`opengl_towns.consolidate`). The country beyond the town and the river are one more tile. Awnings are the draped sheets;
-`--simulate-cloth` tags them for the engine to step as soft bodies, which costs the physics service a frame's time for every awning in
-view. The baker needs the `openglcontext-editor` package.
+they are written with the tile's other triangles, one primitive for each fabric; `--simulate-cloth` writes each as a node tagged for the
+engine to step as a soft body, which costs a draw and the physics service a frame's time for every awning in view. The baker needs the `openglcontext-editor` package.
 
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).

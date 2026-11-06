@@ -12,7 +12,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
-from opengl_extrusions import Mesh
+import numpy as np
+from opengl_extrusions import Mesh, Primitive
 from OpenGLContext.loaders.gltf.writer import EncodedImage, SceneNode, camera_node, write_glb
 from OpenGLContext.scenegraph.appearance import Appearance
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
@@ -107,6 +108,24 @@ def cloth_mesh(sheet: Any, cache: MaterialCache) -> PBRMesh:
     """The engine mesh of one piece of cloth, two-sided, dressed with its material."""
     return PBRMesh(positions=sheet.positions, normals=sheet.normals.astype('f4'), texcoords=sheet.uvs, indices=sheet.indices,
                    solid=False, appearance=cache.appearance(sheet.material))
+
+
+def with_still_cloth(mesh: Mesh, sheets: Sequence[Any]) -> Mesh:
+    """``mesh`` with each sheet of cloth added to it as triangles of its material, so a tile draws its awnings with its other geometry.
+
+    A sheet that is not simulated is only a shape, and a node apiece costs a draw apiece in a viewer.
+    """
+    if not sheets:
+        return mesh
+    primitives = list(mesh.primitives)
+    for sheet in sheets:
+        n = len(sheet.positions)
+        primitives.append(Primitive({'POSITION': np.asarray(sheet.positions, dtype='f4'), 'NORMAL': sheet.normals.astype('f4'),
+                                     'TEXCOORD_0': np.asarray(sheet.uvs, dtype='f4'),
+                                     'TANGENT': np.tile(np.array([1.0, 0.0, 0.0, 1.0], dtype='f4'), (n, 1)),
+                                     'COLOR_0': np.ones((n, 4), dtype='f4')},
+                                    np.asarray(sheet.indices, dtype='u4'), material=len(primitives), extras={'material': sheet.material}))
+    return Mesh(primitives, mesh.name, [{'name': p.extras['material']} for p in primitives])
 
 
 def cloth_nodes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool = False) -> list[SceneNode]:

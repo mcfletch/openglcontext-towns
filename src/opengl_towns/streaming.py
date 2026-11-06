@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 from OpenGLContext.loaders.tiles3d.boundingvolume import SphereBV
 
-from opengl_towns.engine import MaterialCache, cloth_shapes, river_mesh, scene_shapes
+from opengl_towns.engine import MaterialCache, cloth_shapes, river_mesh, scene_shapes, with_still_cloth
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.tiles import Levels, TownGeometry
@@ -91,8 +91,11 @@ class TownTiles:
         """The tile's nodes, built on a worker thread."""
         mesh, cloths = self.build(key)
         with self._lock:
-            nodes = scene_shapes(mesh, self._cache)
-            nodes.extend(cloth_shapes(cloths, self._cache, simulate=self.simulate_cloth))
+            if self.simulate_cloth:
+                nodes = scene_shapes(mesh, self._cache)
+                nodes.extend(cloth_shapes(cloths, self._cache, simulate=True))
+            else:
+                nodes = scene_shapes(with_still_cloth(mesh, cloths), self._cache)
             # one ribbon for the whole river rides with the apron tile, so no two tiles draw the same water
             river = river_mesh(self.geometry.terrain, self._water_bounds(key)) if key == self.APRON else None
             if river is not None:

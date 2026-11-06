@@ -25,6 +25,7 @@
 - `oglc-town bake`: the town as a 3D Tiles dataset with shared textures; `view` walks on the ground, stopped by buildings, with the forest demo's grass over open ground; window boxes, planters and ivy are foliage cards, not spheres; roofs rise at most 4.2 m.
 - Building variety: cross wings, arcades, civic halls with a clock cupola, porches, and bakery, butcher, chandler, potter, draper, smithy and tavern fronts and signs; plots are wider and wider still near the market.
 - Frame time: materials that differ only in tint are one primitive; foliage cards share an atlas; the bake is a quadtree of coarser detail per group; landmarks were built at full detail in every band and are not; stall goods are full detail only; awnings are still unless `--simulate-cloth`.
+- Awnings are written with the tile's other triangles, one primitive per fabric, instead of a node each: a street view into the market draws 148 shapes where it drew 917, 45 fps with shadows and 61 without at 1920x1080 on a Radeon 8060S. `--near` and `--mid` default to 25 m and 60 m.
 - `--mood dusk|night`: lit windows, and a light, sky and fog for the streamed viewer; crookedness by style; steeper fantasy roofs.
 - `roofs`: roofs grown from an outline; half-hip and gambrel houses.
 - Awnings are cloth sheets pinned where tied, written with the `cloth` hook and made `Cloth` nodes in streamed tiles; the engine simulates them.

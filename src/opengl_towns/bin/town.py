@@ -268,8 +268,8 @@ def main(argv: list[str] | None = None) -> int:
                     help='build every part afresh instead of keeping built parts in $OPENGL_TOWNS_COMPONENTS or ~/.cache/opengl_towns/components')
     bake = sub.choices['bake']
     bake.add_argument('--cell', type=float, default=48.0, help='the side of a tile in metres')
-    bake.add_argument('--near', type=float, default=40.0, help='the full detail is drawn within this many metres of the camera')
-    bake.add_argument('--mid', type=float, default=100.0, help='and the walking detail within this many; beyond that, walls and roofs')
+    bake.add_argument('--near', type=float, default=25.0, help='the full detail is drawn within this many metres of the camera')
+    bake.add_argument('--mid', type=float, default=60.0, help='and the walking detail within this many; beyond that, walls and roofs')
     bake.add_argument('--extent', type=float, default=None, help='bake cells this far from the origin; default the wall radius and a margin')
     bake.add_argument('--textures', type=Path, default=None)
     bake.add_argument('--no-cache', action='store_true', help='build every part afresh instead of reading built parts from the component cache')

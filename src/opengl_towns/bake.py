@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 from OpenGLContext import atomicfiles
 
-from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_nodes
+from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_nodes, with_still_cloth
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.streaming import TownTiles
 
@@ -100,7 +100,10 @@ def _working_in(directory: Path) -> Iterator[None]:
 def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, extra: list[Any] | None = None, *, simulate: bool = False,
            casts_shadow: bool = True) -> None:
     from OpenGLContext.loaders.gltf.writer import write_glb
-    nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow), *cloth_nodes(cloths, textures, simulate=simulate), *(extra or [])]
+    if simulate:
+        nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow), *cloth_nodes(cloths, textures, simulate=True), *(extra or [])]
+    else:
+        nodes = [*scene_nodes(with_still_cloth(mesh, cloths), textures, casts_shadow=casts_shadow), *(extra or [])]
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix('.part')
     with _working_in(path.parent):
@@ -110,7 +113,7 @@ def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, e
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,
               progress: Callable[[str], None] | None = None, plan_json: str | None = None, simulate_cloth: bool = False,
-              near: float = 40.0, mid: float = 100.0) -> Baked:
+              near: float = 25.0, mid: float = 60.0) -> Baked:
     """Write the town as a 3D Tiles dataset in ``directory`` and return what was written.
 
     ``extent`` is how far from the origin, metres, cells are made; it defaults to the town's wall radius with a margin. A viewer draws

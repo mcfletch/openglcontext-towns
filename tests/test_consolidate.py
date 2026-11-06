@@ -54,3 +54,16 @@ def test_materials_with_different_surfaces_do_not_share_a_key(library) -> None:
     assert (merge_key(library['oak_mid']) == merge_key(library['oak_dark'])) == (library['oak_mid'].texture == library['oak_dark'].texture)
     assert merge_key(library['iron']) != merge_key(library['oak_mid'])
     assert merge_key(library['plaster_white']) == merge_key(library['plaster_cream'])
+
+
+def test_still_cloth_joins_the_tiles_own_triangles_as_one_primitive_per_fabric(library) -> None:
+    from opengl_towns.cloth import awning_sheet
+    from opengl_towns.engine import with_still_cloth
+    mesh = build(library).mesh()
+    sheets = [awning_sheet('awning_red', (k * 4.0, 3, 0), (k * 4.0 + 3, 3, 0), (k * 4.0, 2.4, 2), (k * 4.0 + 3, 2.4, 2)) for k in range(5)]
+    with_cloth = with_still_cloth(mesh, sheets)
+    assert len(with_cloth.primitives) == len(mesh.primitives) + 5
+    joined = consolidate(with_cloth, library)
+    awnings = [p for p in joined.primitives if library[p.extras['material']].texture == library['awning_red'].texture]
+    assert len(awnings) == 1
+    assert len(awnings[0].positions) == sum(len(s.positions) for s in sheets)
