@@ -1,0 +1,80 @@
+"""Roofs grown from outlines: each face is where one edge's plane is lowest."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from opengl_towns.frame import Frame
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.roofs import EdgePlane, build_roof, gable_profile, rectangle_roof
+
+
+def frame_for(library) -> tuple[MeshBuilder, Frame]:
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    return mesh, Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+
+
+RECT = np.array([[0.0, 0.0], [10.0, 0.0], [10.0, 6.0], [0.0, 6.0]])
+
+
+def test_a_hip_roof_over_a_rectangle_has_four_faces_and_the_ridge_a_half_span_up(library) -> None:
+    mesh, frame = frame_for(library)
+    tanp = math.tan(math.radians(45.0))
+    roof = build_roof(frame, RECT, [EdgePlane(tanp)] * 4, 3.0, tile='roof_tile_red', edge_material='oak_dark')
+    assert len(roof.faces) == 4
+    assert roof.ridge == pytest.approx(3.0 * tanp, abs=1e-6)
+    for _edge, pts in roof.faces:
+        assert float(np.cross(pts[1] - pts[0], pts[2] - pts[1])[1]) > 0  # every face looks up
+
+
+def test_a_gable_roof_has_two_faces_and_meets_its_walls_along_the_profile(library) -> None:
+    mesh, frame = frame_for(library)
+    planes = [EdgePlane(1.0), None, EdgePlane(1.0), None]
+    roof = build_roof(frame, RECT, planes, 0.0, tile='roof_tile_red', edge_material='oak_dark')
+    assert len(roof.faces) == 2
+    points, heights = gable_profile(RECT, planes, 1)
+    assert heights.max() == pytest.approx(3.0, abs=0.01)
+    assert heights[0] == pytest.approx(0.0, abs=1e-6) and heights[-1] == pytest.approx(0.0, abs=1e-6)
+    assert np.all(np.diff(heights[: len(heights) // 2 + 1]) >= -1e-9)  # rising to the middle
+
+
+def test_faces_cover_the_outline_once(library) -> None:
+    mesh, frame = frame_for(library)
+    roof = build_roof(frame, RECT, [EdgePlane(1.0)] * 4, 0.0, tile='roof_tile_red', edge_material='oak_dark')
+    area = 0.0
+    for _e, pts in roof.faces:
+        xz = pts[:, [0, 2]]
+        area += 0.5 * abs(float(np.sum(xz[:, 0] * np.roll(xz[:, 1], -1) - np.roll(xz[:, 0], -1) * xz[:, 1])))
+    assert area == pytest.approx(60.0, abs=1e-6)
+
+
+def test_an_irregular_outline_gets_a_roof_no_higher_than_its_inscribed_half_width(library) -> None:
+    mesh, frame = frame_for(library)
+    trapezoid = np.array([[0.0, 0.0], [12.0, 0.0], [10.0, 7.0], [1.0, 6.0]])
+    roof = build_roof(frame, trapezoid, [EdgePlane(1.0)] * 4, 0.0, tile='roof_tile_red', edge_material='oak_dark')
+    assert 2.0 < roof.ridge < 3.6
+    assert len(roof.faces) >= 3
+
+
+@pytest.mark.parametrize('kind', ['half_hip', 'gambrel'])
+def test_rectangle_roofs_close_with_gable_walls_and_stay_over_the_house(library, kind: str) -> None:
+    mesh, frame = frame_for(library)
+    roof = rectangle_roof(frame, x0=0.0, x1=9.0, z_back=-6.0, z_front=0.0, y_plate=5.0, over=0.45, gable_over=0.3, pitch=45.0,
+                          kind=kind, tile='roof_tile_red', edge_material='oak_dark', wall_material='plaster_cream')
+    positions = np.concatenate([p.positions for p in mesh.mesh().primitives])
+    assert 5.0 < positions[:, 1].max() < 5.0 + 6.0
+    assert positions[:, 0].min() >= -0.31 and positions[:, 0].max() <= 9.31
+    assert 'plaster_cream' in {p.extras['material'] for p in mesh.mesh().primitives}
+    assert roof.ridge > 2.0
+
+
+def test_a_gambrel_is_steep_below_and_shallow_above(library) -> None:
+    mesh, frame = frame_for(library)
+    planes = [EdgePlane(2.7), None, EdgePlane(2.7), None]
+    points, heights = gable_profile(RECT, planes, 1, knee=(1.2, 0.4))
+    mid = len(heights) // 2
+    steep = (heights[2] - heights[1]) / (np.linalg.norm(points[2] - points[1]))
+    shallow = (heights[mid] - heights[mid - 1]) / (np.linalg.norm(points[mid] - points[mid - 1]))
+    assert steep > 2.0 and shallow < 0.6

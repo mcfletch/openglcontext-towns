@@ -30,6 +30,7 @@ from opengl_towns.parts import (
 )
 from opengl_towns.rng import Stream
 from opengl_towns.roofline import quoins, roofline
+from opengl_towns.roofs import rectangle_roof
 
 __all__ = ['HouseSpec', 'build_house']
 
@@ -67,6 +68,8 @@ class HouseSpec:
     pots: float = 0.35
     gable_overhang: float = 0.3
     hip: bool = False
+    #: The roof's form when it is neither a plain gable nor a hip: ``half_hip`` or ``gambrel`` (ridge along x only).
+    roof_kind: str = 'gable'
     oriel: float | None = None
     arch: float | None = None
     arch_width: float = 3.2
@@ -317,17 +320,24 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     # ---- roof
     top = ys[-1]
     ztop = zf[-1]
-    roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_eave=top,
-                      ridge_axis=spec.ridge_axis, pitch=spec.pitch, eave_over=spec.eave_overhang,
-                      gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang,
-                      ridge_cap=spec.roof + '_ridge', cell=0.45, hip=spec.hip)
+    shaped = spec.roof_kind != 'gable' and spec.ridge_axis == 'x' and not spec.hip
+    if shaped:
+        built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_plate=top, over=spec.eave_overhang,
+                               gable_over=spec.gable_overhang, pitch=spec.pitch, kind=spec.roof_kind, tile=spec.roof,
+                               edge_material=spec.roof_edge, thick=spec.roof_thick, wall_material=plaster)
+        roof = {'ridge': built.ridge}
+    else:
+        roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W, z_back=zb, z_front=ztop,
+                          y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch, eave_over=spec.eave_overhang,
+                          gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang,
+                          ridge_cap=spec.roof + '_ridge', cell=0.45, hip=spec.hip)
     weathering = frame.weathering
     if weathering is not None:
         if spec.ridge_axis == 'x':
             weathering.set_roof(0.05 + 0.07 * weathering.age, top, top + roof['ridge'], (0.0, W), 0)
         else:
             weathering.set_roof(0.05 + 0.07 * weathering.age, top, top + roof['ridge'], (zb, ztop), 2)
-    for front in (() if spec.hip else (True, False)):
+    for front in (() if spec.hip or shaped else (True, False)):
         gable_infill(frame, plaster=plaster, timber=timber, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_eave=top,
                      ridge_axis=spec.ridge_axis, pitch=spec.pitch, front=front, stream=stream.child('gable', int(front)),
                      framed=True)
@@ -619,11 +629,18 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
         _massing_windows(frame, W, zf, zb, ys)
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream, zb, massing=True)
-    roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
-                      z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
-                      eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,
-                      ridge_cap=None, cell=30.0, hip=spec.hip)
-    if not spec.hip:
+    shaped = spec.roof_kind != 'gable' and spec.ridge_axis == 'x' and not spec.hip
+    if shaped:
+        built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_plate=top, over=spec.eave_overhang,
+                               gable_over=spec.gable_overhang, pitch=spec.pitch, kind=spec.roof_kind, tile=spec.roof,
+                               edge_material=spec.roof_edge, thick=spec.roof_thick, wall_material=spec.plaster)
+        roof = {'ridge': built.ridge}
+    else:
+        roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
+                          z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
+                          eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,
+                          ridge_cap=None, cell=30.0, hip=spec.hip)
+    if not spec.hip and not shaped:
         # the triangular end walls under the gables, so a far roof is not open at its ends
         for front in (True, False):
             gable_infill(frame, plaster=plaster, timber=spec.timber, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_eave=top,

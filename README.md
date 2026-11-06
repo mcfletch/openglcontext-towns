@@ -51,6 +51,7 @@ document that can be edited and read back with `--plan-file`.
 | `plan`, `fields`, `routing`, `streets`, `graph`, `blocks`, `plots`, `biography`, `town` | the plan and its stages |
 | `meshbuilder`, `materials`, `kit`, `textures`, `engine` | meshes, materials, the Poly Haven texture sets, the engine adapter |
 | `parts`, `house`, `gothic`, `church`, `props`, `dressing`, `yard`, `yards`, `outbuildings` | the building kit |
+| `roofs` | roofs grown from an outline: a plane per edge, the lowest wins; gable, hip, half-hip and gambrel |
 | `facades`, `rivers` | painted facade bays for distant houses; a river's course and width for the engine's water ribbon |
 | `roofline`, `lived` | gutters, downpipes, cornices and quoins; colonnades, outdoor kitchens, trade workshops, washing lines and ladders |
 | `landmarks`, `fortifications`, `waterworks`, `alleys`, `interior` | market, walls, wharves and bridges, covered lanes, rooms |

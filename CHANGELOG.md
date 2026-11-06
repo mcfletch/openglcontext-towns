@@ -18,3 +18,4 @@
 - Rivers drawn with the engine's `water_ribbon`; features that stand in water are moved to dry ground; bridges carrying houses are wide enough to hold them; grass colour varies more and flowers grow on open grass.
 - Gable ends closed on far houses, church porches and town halls.
 - `--mood dusk|night`: lit windows, and a light, sky and fog for the streamed viewer; crookedness by style; steeper fantasy roofs.
+- `roofs`: roofs grown from an outline; half-hip and gambrel houses.

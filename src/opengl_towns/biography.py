@@ -187,6 +187,12 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     if fitted is None:
         return None
     house = replace(house, depth=fitted)
+    if house.ridge_axis == 'x' and not house.hip and not thatched and kind != 'hovel':
+        shape = s.child('rkind').uniform()
+        if shape < 0.14:
+            house = replace(house, roof_kind='half_hip')
+        elif shape < 0.22:
+            house = replace(house, roof_kind='gambrel')
     wing_chance = {'merchant': 0.7, 'inn': 0.5, 'house': 0.45, 'shop': 0.4, 'tenement': 0.2}.get(kind, 0.0)
     if fitted >= 6.0 and width >= 5.2 and s.child('wing').chance(wing_chance):
         wing_depth = s.child('wing', 'd').uniform(3.0, 4.6)
