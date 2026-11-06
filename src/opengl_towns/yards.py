@@ -507,6 +507,10 @@ def block_square(mesh: MeshBuilder, polygon: np.ndarray, height: Ground, seed: i
             at = np.array([lo[0] + 2.5 + 3.4 * k, lo[1] + 1.6])
             if point_in_polygon(at, outline) and point_in_polygon(at + np.array([3.0, 1.9]), outline):
                 market_stall(frame, float(at[0]), y, float(at[1]), 0.0, s.child('stall', k))
+    for k, corner in enumerate(outline[:: max(1, len(outline) // 3)][:3]):          # trees at a few of the corners, in from the kerb
+        if s.child('corner', k).chance(0.7):
+            plant_tree(mesh, trees, lambda x, z: y, detail, corner + (middle - corner) * 0.1, 6.0 + 2.5 * s.child('corner', k, 'h').uniform(),
+                       s.child('corner-tree', k))
     lamp = outline[0] + (middle - outline[0]) * 0.12
     beam(frame, 'iron', np.array([lamp[0], y, lamp[1]]), np.array([lamp[0], y + 3.2, lamp[1]]), 0.1, 0.1, np.array([1.0, 0, 0]))
     frame.box('lamp', np.array([lamp[0] - 0.14, y + 3.2, lamp[1] - 0.14]), EYE, (0.28, 0.4, 0.28))
