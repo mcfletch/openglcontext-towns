@@ -15,6 +15,7 @@ from opengl_extrusions import Mesh
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.church import build_church
 from opengl_towns.dressing import blotch, ground_color, puddle
+from opengl_towns.fortifications import gatehouse, keep, town_hall, wall_run, wall_tower
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import points_in_polygon
 from opengl_towns.house import build_house, build_massing
@@ -155,6 +156,16 @@ class TownGeometry:
                 mesh.uv_offset = (0.0, 0.0)
                 with frame.active():
                     build_church(frame, stream)
+            elif f.kind == 'castle':
+                frame = Frame(mesh, (px, y - 0.5, pz), f.angle, Weathering(stream.child('age'), age=0.6, height=22.0, size=(13, 13)),
+                              detail=min(detail, 1))
+                with frame.active():
+                    keep(frame, stream)
+            elif f.kind in ('townhall', 'guildhall'):
+                frame = Frame(mesh, (px - f.size[0] / 2, y - 0.1, pz + f.size[1] / 2), f.angle,
+                              Weathering(stream.child('age'), age=0.55, height=12.0, size=(17, 10)), detail=min(detail, 1))
+                with frame.active():
+                    town_hall(frame, stream, width=f.size[0], depth=f.size[1])
             elif f.kind == 'market':
                 frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
                 if detail < 2:
@@ -169,6 +180,45 @@ class TownGeometry:
                 a, b, cc, d = [np.array([p[0], hs[i] + 0.02, p[1]]) for i, p in enumerate(pts)]
                 mesh.quad('cobble_grey', a, d, cc, b, cell=40.0)
                 mesh.color = saved
+
+    def wall(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
+        """The town wall: runs of curtain between towers, and a gatehouse where each road leaves."""
+        if not self.town.plan.world.walls:
+            return
+        x0, z0, x1, z1 = bounds
+        ring = self.town.streets.boundary
+        n = len(ring)
+        weathering = Weathering(Stream(self.seed, 'wall'), age=0.7, height=8.0, size=(40, 3))
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=min(detail, 1))
+        gates = self.town.streets.gates
+        with frame.active():
+            for i in range(n):
+                a, b = ring[i], ring[(i + 1) % n]
+                if max(a[0], b[0]) < x0 - 20 or min(a[0], b[0]) > x1 + 20 or max(a[1], b[1]) < z0 - 20 or min(a[1], b[1]) > z1 + 20:
+                    continue
+                ha, hb = float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))
+                length = float(np.linalg.norm(b - a))
+                # a gap in the wall where a road goes out, filled by the gatehouse
+                cuts = [0.0, 1.0]
+                for g in gates:
+                    t = float(np.dot(g - a, b - a)) / (length * length)
+                    if 0.0 < t < 1.0 and float(np.linalg.norm(a + t * (b - a) - g)) < 4.0:
+                        half = 8.0 / length
+                        cuts = sorted({0.0, max(0.0, t - half), min(1.0, t + half), 1.0})
+                for lo, hi in zip(cuts[0::1], cuts[1::1]):
+                    mid = (lo + hi) / 2
+                    if any(float(np.linalg.norm(a + mid * (b - a) - g)) < 9.0 for g in gates):
+                        continue
+                    pa, pb = a + lo * (b - a), a + hi * (b - a)
+                    wall_run(frame, pa, pb, float(self.height(pa[0], pa[1])), float(self.height(pb[0], pb[1])))
+                if i % 3 == 0:
+                    wall_tower(frame, a[0], a[1], ha)
+            for g in gates:
+                if x0 <= g[0] <= x1 and z0 <= g[1] <= z1:
+                    direction = -g / max(float(np.linalg.norm(g - np.array(self.town.plan.world.centre))), 1e-9)
+                    inward = np.array(self.town.plan.world.centre) - g
+                    inward /= max(float(np.linalg.norm(inward)), 1e-9)
+                    gatehouse(frame, g[0], g[1], float(self.height(g[0], g[1])), inward, Stream(self.seed, 'gate', int(g[0]), int(g[1])))
 
     # -- a region -----------------------------------------------------------------------
 
@@ -192,6 +242,7 @@ class TownGeometry:
                 self.building(far, spec, 2)
         for builder, detail in ((near, 0), (mid, 1), (far, 2)):
             self.landmarks(builder, bounds, detail) if _inside(self.town, bounds, focus, levels, detail) else None
+        self.wall(mid, bounds, 1)
         if ground:
             self.ground(far, bounds)
             self.ways(far, bounds)

@@ -60,7 +60,8 @@ class RollingTerrain:
         self.river_depth = river_depth
         self.tilt = tilt
         self.hill = hill
-        self.water_level = -0.4
+        #: The height below which the ground is under water; with no river there is no standing water.
+        self.water_level: float | None = -0.4 if river is not None else None
 
     def _banks(self, x: Array, z: Array) -> Array:
         h = (fractal_noise(self.seed, x, z, self.scale, 3) - 0.5) * 2.0 * self.relief
@@ -86,6 +87,8 @@ class RollingTerrain:
         return h
 
     def water(self, x: Array, z: Array) -> Array:
+        if self.water_level is None:
+            return np.zeros(np.broadcast(x, z).shape, dtype=bool)
         return self.height(x, z) < self.water_level
 
 

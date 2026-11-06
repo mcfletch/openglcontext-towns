@@ -62,6 +62,10 @@ def views_for(town: Town, region: float) -> tuple[View, ...]:
         d = -eye / max(float(np.linalg.norm(eye)), 1e-9)
         views.append(View('street', (eye[0], h(eye[0], eye[1]) + 1.75, eye[1]),
                           (eye[0] + d[0] * 50, h(eye[0] + d[0] * 50, eye[1] + d[1] * 50) + 4.0, eye[1] + d[1] * 50)))
+    for g in town.streets.gates[:1]:
+        inward = -g / max(float(np.linalg.norm(g)), 1e-9)
+        e = g + inward * 38.0
+        views.append(View('gate', (e[0], h(e[0], e[1]) + 1.8, e[1]), (g[0], h(g[0], g[1]) + 5.0, g[1])))
     for f in town.plan.of_kind('church', 'cathedral'):
         fx, fz = f.position
         front = np.array([math.sin(f.angle), math.cos(f.angle)])

@@ -123,7 +123,7 @@ def _kinds_for(original: np.ndarray, original_kinds: list[str], part: np.ndarray
     return kinds
 
 
-def subdivide(block: Block, fields: Fields, seed: int, max_depth: int = 6) -> list[Block]:
+def subdivide(block: Block, fields: Fields, seed: int, max_depth: int = 9) -> list[Block]:
     """Cut backland lanes through a block that is too deep or too long; returns the leaf blocks.
 
     A block deeper than two plots and a lane's width is cut along its long axis, so the new halves
