@@ -95,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
     export.add_argument('--mid', type=float, default=95.0, help='and nearer than this at reduced detail; the rest as massing')
+    export.add_argument('--overlay', action='store_true', help='draw the plan over the ground: wealth, streets, plots and zones')
     export.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
     plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style)
@@ -123,6 +124,10 @@ def main(argv: list[str] | None = None) -> int:
     views = views_for(town, r)
     focus = [(0.0, 0.0), *[(v.eye[0], v.eye[2]) for v in views if v.name != 'aerial']]
     mesh = geometry.region((-r, -r, r, r), focus, Levels(args.near, args.mid))
+    if args.overlay:
+        from opengl_towns.overlay import plan_overlay
+        from opengl_towns.tiles import _join
+        mesh = _join(mesh, plan_overlay(town, library, (-r, -r, r, r), lambda x, z: float(geometry.height(x, z)) + 0.15))
     write_scene(mesh, library, args.out, views=views)
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
         args.out, sum(len(p.indices) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,

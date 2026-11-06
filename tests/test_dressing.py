@@ -111,3 +111,11 @@ def test_region_detail_follows_the_nearest_of_several_viewers(library, fantasy_t
     two = geometry.region(bounds, [(0.0, 0.0), (70.0, 70.0)], levels, ground=False, props=False)
     count = lambda mesh: sum(len(p.indices) for p in mesh.primitives)  # noqa: E731
     assert count(two) > count(one)
+
+
+def test_plan_overlay_stays_inside_its_bounds(library, fantasy_town: Town) -> None:
+    bounds = (-50.0, -50.0, 50.0, 50.0)
+    mesh = plan_overlay(fantasy_town, library, bounds, flat)
+    pos = np.concatenate([p.positions for p in mesh.primitives])
+    # a line starting inside the bounds may run a block's length past them
+    assert np.abs(pos[:, [0, 2]]).max() < 50.0 + 40.0

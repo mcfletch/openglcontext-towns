@@ -74,8 +74,11 @@ def plan_overlay(town: Town, library: MaterialLibrary, bounds: tuple[float, floa
                 if x0 <= a[0] <= x1 and z0 <= a[1] <= z1:
                     _strip(mesh, 'overlay_line', a, b, 0.7 if kind != 'main' else 1.1, height, colour)
         for block in town.blocks:
-            for a, b in block.lanes:
-                _strip(mesh, 'overlay_line', a, b, 0.5, height, (0.6, 1.0, 0.6))
+            for lane in block.lanes:
+                dense = resample_polyline(np.array(lane, dtype='f8'), 4.0)
+                for a, b in zip(dense[:-1], dense[1:]):
+                    if x0 <= a[0] <= x1 and z0 <= a[1] <= z1:
+                        _strip(mesh, 'overlay_line', a, b, 0.5, height, (0.6, 1.0, 0.6))
     if 'plots' in layers:
         for plot in town.plots:
             poly = plot.polygon

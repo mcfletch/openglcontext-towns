@@ -25,6 +25,7 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--relief M` | how hilly the ground is, in metres |
 | `--river` | a river with bridges, wharves, cranes and boats |
 | `--thieves` | a quarter of narrow lanes, some roofed over or bridged between upper floors |
+| `--overlay` | draw the plan over the ground: wealth, streets, lanes, plots, zones and features |
 | `--plan-file F` | read the plan from a JSON file written by `oglc-town save` |
 
 `oglc-town plan out.png` draws the plan as a map and `oglc-town save plan.json` writes it as a
