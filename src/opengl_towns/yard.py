@@ -7,6 +7,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.gothic import facing
 from opengl_towns.parts import beam, gable_roof, prism
 from opengl_towns.props import blob
 from opengl_towns.rng import Stream
@@ -56,20 +57,50 @@ def stone_wall(frame: Frame, a: Sequence[float], b: Sequence[float], *, height: 
     frame.box('stone_dark', a3 - n * (pier / 2 + 0.05) - u * (pier / 2 + 0.05) + UP * (height + 0.3), axes, (pier + 0.1, 0.12, pier + 0.1))
 
 
+#: The well-head: its outer and inner radius and the height of its rim, and the roof's eave height, metres.
+WELL_OUTER, WELL_INNER, WELL_RIM, WELL_EAVE = 0.85, 0.6, 0.95, 2.5
+
+
 def well(frame: Frame, x: float, z: float, stream: Stream) -> None:
-    """A stone well-head with a timber frame, a windlass, a little roof and a bucket."""
-    prism(frame, 'stone_blocks', (x, 0.0, z), 0.85, 0.95, sides=10, cap=False)
-    prism(frame, 'stone_blocks', (x, 0.95, z), 0.62, 0.0, sides=10, cap=False)
-    frame.polygon('puddle', [np.array([x + 0.6 * math.cos(2 * math.pi * k / 10), 0.55,
-                                       z + 0.6 * math.sin(2 * math.pi * k / 10)]) for k in range(10)][::-1],
-                  u_axis=np.array([1.0, 0, 0]), v_up=np.array([0, 0, -1.0]))
-    for dx in (-0.85, 0.85):
-        beam(frame, 'oak_dark', np.array([x + dx, 0.9, z]), np.array([x + dx, 2.5, z]), 0.14, 0.14, np.array([0, 0, 1.0]))
-    beam(frame, 'oak_dark', np.array([x - 0.95, 2.0, z]), np.array([x + 0.95, 2.0, z]), 0.12, 0.14, np.array([0, 0, 1.0]))
-    prism(frame, 'oak_mid', (x, 2.0, z), 0.0, 0.0, sides=4, cap=False) if False else None
+    """A stone well-head with a timber frame, a windlass, a little roof and a bucket.
+
+    The well-head is a wall with a rim, faced inside and out; four posts carry plates along the roof's eaves, and the
+    windlass turns between two cross beams.
+    """
+    sides = 12
+    ring = [2 * math.pi * k / sides for k in range(sides)]
+
+    def at(radius: float, angle: float, y: float) -> np.ndarray:
+        return np.array([x + radius * math.cos(angle), y, z + radius * math.sin(angle)])
+
+    centre = np.array([x, WELL_RIM, z])
+    for a0, a1 in zip(ring, ring[1:] + [ring[0] + 2 * math.pi]):
+        facing(frame, 'stone_blocks', [at(WELL_OUTER, a0, 0.0), at(WELL_OUTER, a1, 0.0), at(WELL_OUTER, a1, WELL_RIM), at(WELL_OUTER, a0, WELL_RIM)],
+               centre + np.array([5.0 * math.cos((a0 + a1) / 2), 0.0, 5.0 * math.sin((a0 + a1) / 2)]), cell=2.0)
+        facing(frame, 'stone_blocks', [at(WELL_INNER, a0, 0.3), at(WELL_INNER, a1, 0.3), at(WELL_INNER, a1, WELL_RIM), at(WELL_INNER, a0, WELL_RIM)],
+               centre, cell=2.0)
+        facing(frame, 'stone_dark', [at(WELL_INNER, a0, WELL_RIM), at(WELL_INNER, a1, WELL_RIM), at(WELL_OUTER, a1, WELL_RIM), at(WELL_OUTER, a0, WELL_RIM)],
+               centre + np.array([0.0, 5.0, 0.0]), cell=2.0)
+    frame.polygon('puddle', [at(WELL_INNER - 0.02, a, 0.55) for a in ring][::-1], u_axis=np.array([1.0, 0, 0]), v_up=np.array([0, 0, -1.0]))
+    reach_x, reach_z = WELL_OUTER, 0.6
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            beam(frame, 'oak_dark', np.array([x + sx * reach_x, WELL_RIM - 0.05, z + sz * reach_z]),
+                 np.array([x + sx * reach_x, WELL_EAVE, z + sz * reach_z]), 0.14, 0.14, np.array([0, 0, 1.0]))
+    for sz in (-1, 1):                                  # plates along the eaves, which the roof rests on
+        beam(frame, 'oak_dark', np.array([x - reach_x - 0.1, WELL_EAVE, z + sz * reach_z]),
+             np.array([x + reach_x + 0.1, WELL_EAVE, z + sz * reach_z]), 0.12, 0.14, np.array([0, 0, 1.0]))
+    for sx in (-1, 1):                                  # cross beams the windlass turns in
+        beam(frame, 'oak_dark', np.array([x + sx * reach_x, 2.0, z - reach_z]), np.array([x + sx * reach_x, 2.0, z + reach_z]),
+             0.12, 0.14, np.array([1.0, 0, 0]))
+    beam(frame, 'oak_mid', np.array([x - reach_x - 0.15, 2.0, z]), np.array([x + reach_x + 0.15, 2.0, z]), 0.12, 0.12, np.array([0, 0, 1.0]))
     gable_roof(frame, tile='roof_tile_brown', edge='oak_dark', x0=x - 1.0, x1=x + 1.0, z_back=z - 0.7, z_front=z + 0.7,
-               y_eave=2.5, ridge_axis='x', pitch=38, eave_over=0.25, gable_over=0.2, thick=0.07,
+               y_eave=WELL_EAVE, ridge_axis='x', pitch=38, eave_over=0.25, gable_over=0.2, thick=0.07,
                ridge_cap='roof_tile_brown_ridge', cell=0.6)
+    height = 0.7 * math.tan(math.radians(38))           # the gable ends are boarded in
+    for end, outward in ((x - 1.0, -1.0), (x + 1.0, 1.0)):
+        facing(frame, 'oak_dark', [np.array([end, WELL_EAVE, z - 0.7]), np.array([end, WELL_EAVE, z + 0.7]), np.array([end, WELL_EAVE + height, z]),
+                                   np.array([end, WELL_EAVE + height, z])], np.array([end + outward * 5.0, WELL_EAVE, z]), cell=2.0)
     prism(frame, 'oak_mid', (x + 0.3, 1.2, z + 0.05), 0.14, 0.22, sides=8, radius_top=0.18)
     beam(frame, 'iron', np.array([x + 0.3, 1.42, z + 0.05]), np.array([x + 0.3, 2.0, z]), 0.02, 0.02, np.array([1.0, 0, 0]))
 

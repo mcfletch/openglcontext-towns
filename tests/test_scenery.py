@@ -216,3 +216,27 @@ def test_a_lane_is_roofed_over_only_where_houses_stand_along_both_sides_of_all_o
     assert sorted(calls) == [0.0, 5.0, 10.0]                        # both ends and the middle are asked
     geometry._facade_gap = lambda *a, **k: gap                      # type: ignore[method-assign, misc]
     assert geometry._covered_width(start, end, 0.0) == pytest.approx(3.8)
+
+
+def test_a_well_is_faced_inside_and_out_with_posts_that_reach_the_roof(library) -> None:
+    from opengl_towns.yard import WELL_EAVE, WELL_INNER, WELL_OUTER, WELL_RIM, well
+    mesh, frame = frame_for(library)
+    well(frame, 0.0, 0.0, Stream(1, 'w'))
+    arrays = mesh.chunks['stone_blocks'].arrays()
+    triangles = arrays['positions'][arrays['indices'].reshape(-1, 3)]
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    centres = triangles.mean(axis=1)
+    radial = (normals[:, 0] * centres[:, 0] + normals[:, 2] * centres[:, 2])
+    wall = np.hypot(centres[:, 0], centres[:, 2]) > 0.3
+    inner = wall & (np.hypot(centres[:, 0], centres[:, 2]) < (WELL_INNER + WELL_OUTER) / 2)
+    outer = wall & ~inner
+    assert (radial[outer] > 0).all() and (radial[inner] < 0).all()           # each wall faces the way it is seen from
+    rim = mesh.chunks['stone_dark'].arrays()
+    rim_normals = np.cross(*(rim['positions'][rim['indices'].reshape(-1, 3)][:, k] - rim['positions'][rim['indices'].reshape(-1, 3)][:, 0] for k in (1, 2)))
+    assert (rim_normals[:, 1] > 0).all()                                     # the rim is closed on top
+    wood = mesh.chunks['oak_dark'].arrays()['positions']
+    corners = {(round(float(px), 1), round(float(pz), 1)) for px, pz in wood[:, [0, 2]] if 0.7 < abs(px) < 0.95 and 0.5 < abs(pz) < 0.67}
+    assert len(corners) >= 4
+    for px, pz in corners:
+        column = wood[(np.abs(wood[:, 0] - px) < 0.1) & (np.abs(wood[:, 2] - pz) < 0.1)]
+        assert column[:, 1].max() >= WELL_EAVE - 1e-6 and column[:, 1].min() <= WELL_RIM

@@ -471,6 +471,12 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
 
 # --- roofs -----------------------------------------------------------------------------------------
 
+#: How far a ridge cap's crown stands above the ridge, and its half width at most, metres. The cap lies along the roof's own
+#: pitch, so the same distance clear of the tiles all the way down; it is narrower on a roof of small span.
+RIDGE_LIFT = 0.04
+RIDGE_HALF = 0.26
+
+
 def gable_roof(frame: Frame, *, tile: str, edge: str, x0: float, x1: float, z_back: float, z_front: float,
                y_eave: float, ridge_axis: str, pitch: float, eave_over: float = 0.45, gable_over: float = 0.3,
                thick: float = 0.11, ridge_cap: str | None = None, cell: float = 0.5,
@@ -515,7 +521,7 @@ def gable_roof(frame: Frame, *, tile: str, edge: str, x0: float, x1: float, z_ba
     quad(edge, (xe, H - drop, 0), (xe, ye - drop, -zo), (xe, ye, -zo), (xe, H, 0), cell=cell)
     quad(edge, (xe, ye - drop, zo), (xe, H - drop, 0), (xe, H, 0), (xe, ye, zo), cell=cell)
     if ridge_cap:
-        lift, wid = 0.1, 0.26
+        lift, wid = RIDGE_LIFT, min(RIDGE_HALF, half * 0.35)
         yl = H + lift - wid * tanp
         a, b = -gable_over - 0.02, length + gable_over + 0.02
         quad(ridge_cap, (b, yl, -wid), (a, yl, -wid), (a, H + lift, 0), (b, H + lift, 0), cell=cell)
@@ -553,7 +559,7 @@ def _hip_roof(frame: Frame, place: Callable[..., Any], tile: str, edge: str, len
     # soffit
     quad(edge, (xs0, ye - d, -zo), (xs1, ye - d, -zo), (xs1, ye - d, zo), (xs0, ye - d, zo), cell=1.5)
     if ridge_cap and length - 2 * a > 0.2:
-        lift, wid = 0.1, 0.26
+        lift, wid = RIDGE_LIFT, min(RIDGE_HALF, half * 0.35)
         yl = H + lift - wid * tanp
         quad(ridge_cap, (length - a, yl, -wid), (a, yl, -wid), (a, H + lift, 0), (length - a, H + lift, 0), cell=cell)
         quad(ridge_cap, (a, yl, wid), (length - a, yl, wid), (length - a, H + lift, 0), (a, H + lift, 0), cell=cell)

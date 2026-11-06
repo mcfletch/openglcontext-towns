@@ -95,3 +95,20 @@ def test_every_face_of_a_hip_roof_faces_up_and_out(library, ridge_axis: str) -> 
     assert (normals[:, 1] >= 0).all() and (normals[:, 1] > 1e-9).sum() >= 4
     # the slopes together cover the plan of the roof, less its overhang
     assert 0.5 * normals[:, 1].sum() >= 8.0 * 5.0
+
+
+@pytest.mark.parametrize('span', [1.4, 5.0])
+def test_a_ridge_cap_lies_close_over_the_tiles_whatever_the_span(library, span: float) -> None:
+    from opengl_towns.parts import gable_roof
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+    over, pitch = 0.3, 30.0
+    gable_roof(frame, tile='roof_tile_red', edge='roof_edge', x0=0.0, x1=8.0, z_back=-span, z_front=0.0, y_eave=3.0, ridge_axis='x',
+               pitch=pitch, eave_over=over, ridge_cap='roof_tile_red_ridge')
+    cap = mesh.chunks['roof_tile_red_ridge'].arrays()['positions']
+    half = span / 2
+    tan = math.tan(math.radians(pitch))
+    dz = np.abs(cap[:, 2] + half)
+    surface = 3.0 + half * tan - dz * tan                  # the tile plane, rising to the ridge at dz = 0
+    gap = cap[:, 1] - surface
+    assert gap.min() >= -1e-6 and gap.max() <= 0.06
