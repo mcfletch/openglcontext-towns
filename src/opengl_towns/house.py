@@ -58,6 +58,8 @@ class HouseSpec:
     lanterns: int = 0
     barrels: int = 0
     plinth: float = 0.5
+    #: Metres of stone footing below the front door's level, where the ground falls away.
+    foundation: float = 0.0
     eave_overhang: float = 0.5
     rear: bool = True
     notes: dict[str, str] = field(default_factory=dict)
@@ -91,6 +93,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         zf.append(acc)
     zb = -D
     plaster, timber, stone = spec.plaster, spec.timber, spec.stone
+    if spec.foundation > 0.01:
+        _foundation(frame, stone, W, D, spec.foundation, zf[0], zb)
     shutter = spec.shutters
     glass = 'glass'
     for i in range(n_storeys):
@@ -213,9 +217,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             jetty_underside(frame, timber, timber, 0.0, W, zf[i - 1] - 0.0, zf[i], y0, stream.child('jet', i),
                             bracket_xs=[b if 0.05 < b < W - 0.05 else (0.12 if b == 0 else W - 0.12) for b in brackets])
     # ---- climbing ivy over a bare stretch of the front wall, and a hung pot by the door
+    full = frame.detail == 0
     from opengl_towns.props import hanging_pot, ivy_patch
     ivy_stream = stream.child('ivy')
-    if ivy_stream.chance(spec.ivy):
+    if full and ivy_stream.chance(spec.ivy):
         top_ivy = min(ys[1] + 0.8, ys[-1] - 0.5) if n_storeys > 1 else ys[1]
         spans = sorted((o.s0 - 0.25, o.s1 + 0.25) for o in _front_openings)
         gaps, cursor = [], 0.0
@@ -227,7 +232,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             g0, g1 = max(gaps, key=lambda g: g[1] - g[0])
             ivy_patch(frame, (g0, 0.0, zf[0] + 0.0), (1, 0, 0), g1 - g0, top_ivy, (0, 0, 1), ivy_stream.child('p'))
     pot_stream = stream.child('pots')
-    if pot_stream.chance(spec.pots):
+    if full and pot_stream.chance(spec.pots):
         door_o = next((o for o in _front_openings if o.kind == 'door'), None)
         if door_o is not None:
             px = door_o.s1 + 0.55 if door_o.s1 + 0.7 < W else door_o.s0 - 0.55
@@ -274,10 +279,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             from opengl_towns.props import awning
             awning(frame, x0=shop.s0 - 0.1, x1=shop.s1 + 0.1, y=shop.t1 + 0.35, z=zf[0], material=spec.awning)
     from opengl_towns.props import bracket_lantern, barrel
-    for k in range(spec.lanterns):
+    for k in range(spec.lanterns if frame.detail == 0 else 0):
         bracket_lantern(frame, (W * (0.08 if k == 0 else 0.92), ys[1] - 0.6, zf[0]), (0, 0, 1))
     door_centre = next((o.s0 + o.s1 for o in _front_openings if o.kind == 'door'), 0.0) / 2
-    for k in range(spec.barrels):
+    for k in range(spec.barrels if frame.detail == 0 else 0):
         bs = stream.child('barrel', k)
         x = W * bs.uniform(0.05, 0.95)
         for _ in range(8):
@@ -285,7 +290,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 break
             x = W * bs.uniform(0.05, 0.95)
         barrel(frame, (x, 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
-    if spec.sign:
+    if spec.sign and frame.detail == 0:
         _hanging_sign(frame, W, ys[1] - 0.35, zf[0], stream.child('sign'))
     return {'ridge': ridge_y, 'eave': top}
 
@@ -352,3 +357,30 @@ def _passage(frame: Frame, o: Opening, z_back: float, z_front: float, plaster: s
         k += 0.7
     frame.quad('cobble_warm', (o.s0, 0.01, z_front), (o.s1, 0.01, z_front), (o.s1, 0.01, z_back), (o.s0, 0.01, z_back),
                cell=4.0)
+
+
+def _foundation(frame: Frame, stone: str, width: float, depth: float, drop: float, z_front: float, z_back: float) -> None:
+    """A stone footing under the whole footprint, down to where the ground is."""
+    frame.box(stone, np.array([-0.06, -drop, z_back - 0.06]), EYE, (width + 0.12, drop + 0.05, z_front - z_back + 0.12))
+
+
+def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:
+    """A building as walls and a roof only, for the far distance."""
+    W, D = spec.width, spec.depth
+    ys = [0.0]
+    for height in spec.storeys:
+        ys.append(ys[-1] + height)
+    top = ys[-1]
+    zf = 0.0
+    jet = sum(spec.jetty)
+    zb = -D
+    plaster = spec.plaster
+    corners = [(0.0, zf), (W, zf), (W, zb), (0.0, zb)]
+    # four walls, the front standing out at the jetty
+    for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
+        frame.quad(plaster, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
+    roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
+                      z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
+                      eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,
+                      ridge_cap=None, cell=30.0, hip=spec.hip)
+    return {'ridge': top + roof['ridge'], 'eave': top}

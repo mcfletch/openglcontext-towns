@@ -67,11 +67,14 @@ class Frame:
     """A building's local space placed in the world: points, directions and boxes go through its transform."""
 
     def __init__(self, mesh: MeshBuilder, origin: Sequence[float], yaw: float = 0.0,
-                 weathering: Weathering | None = None) -> None:
+                 weathering: Weathering | None = None, detail: int = 0) -> None:
         self.mesh = mesh
         self.origin = np.asarray(origin, dtype='f8')
         self.rotation = rotation_y(yaw)
         self.weathering = weathering
+        #: 0 builds everything, 1 leaves out what cannot be seen from fifty metres (greenery, stains,
+        #: patches, litter, sash and shutter detail), 2 is massing: walls and a roof.
+        self.detail = detail
 
     @contextmanager
     def active(self) -> Iterator['Frame']:

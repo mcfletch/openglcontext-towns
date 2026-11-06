@@ -68,6 +68,8 @@ def kit_library(textures: Path) -> MaterialLibrary:
     add('thatch_gold', 'reed_roof_04', scale=2.2)
     library.add(Material('thatch_edge', texture='reed_roof_04', diffuse='thatch_gold', scale=1.0, grain='v'))
     add('thatch_grey', 'reed_roof_03', scale=2.2)
+    library.add(Material('thatch_grey_ridge', texture='reed_roof_03', diffuse='thatch_grey', scale=1.4,
+                         tint=(0.9, 0.85, 0.75)))
     library.add(Material('thatch_gold_ridge', texture='reed_roof_04', diffuse='thatch_gold', scale=1.4,
                          tint=(0.9, 0.85, 0.75)))
     add('oak_dark', 'old_planks_02', scale=0.9)

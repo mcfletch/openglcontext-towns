@@ -81,3 +81,33 @@ def test_engine_writer_round_trips_the_scene(library, tmp_path) -> None:
     assert document['asset']['version'] == '2.0'
     assert len(document['meshes']) == len(mesh.chunks)
     assert (tmp_path / 'house.glb').read_bytes() == data
+
+
+def test_massing_walls_face_outward_and_the_house_is_far_cheaper(library) -> None:
+    from opengl_towns.house import build_massing
+    spec = HouseSpec(width=5.0, depth=8.0, jetty=(0.0, 0.5, 0.4))
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=30.0)
+    stream = Stream(1, 'm')
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
+    build_massing(frame, spec, stream)
+    arrays = mesh.chunks[spec.plaster].arrays()
+    positions, indices = arrays['positions'], arrays['indices'].reshape(-1, 3)
+    centre = np.array([2.5, 3.5, -4.0])
+    for tri in indices:
+        a, b, c = positions[tri]
+        assert np.dot(np.cross(b - a, c - a), (a + b + c) / 3 - centre) > 0
+    full = make(library, spec)
+    assert mesh.triangle_count() * 30 < full.triangle_count()
+
+
+def test_lower_detail_is_cheaper_and_still_a_house(library) -> None:
+    spec = HouseSpec(shop=True, dormers=1, flowers=True, oriel=0.5, barrels=2, lanterns=2)
+    counts = []
+    for detail in (0, 1):
+        mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=0.8 if detail == 0 else 3.0)
+        stream = Stream(1, 'house')
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, Weathering(stream.child('age'), age=0.5, height=8.0, size=(5, 8)), detail=detail)
+        with frame.active():
+            build_house(frame, spec, stream)
+        counts.append(mesh.triangle_count())
+    assert counts[1] < counts[0] * 0.7

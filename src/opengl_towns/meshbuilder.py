@@ -256,6 +256,19 @@ class MeshBuilder:
         self.chunks.setdefault(material, _Batch()).add(
             positions, normals, uvs, tangents, colors, fan)
 
+    # Corner index triples (along the box's three axes) of each face, lower left, lower right, upper right,
+    # upper left as seen from outside, and which axis runs across and which up it.
+    _FACE_CODES = 'xXyYzZ'
+    _FACE_CORNERS = np.array([
+        [(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)],
+        [(1, 0, 1), (1, 0, 0), (1, 1, 0), (1, 1, 1)],
+        [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)],
+        [(1, 1, 0), (0, 1, 0), (0, 1, 1), (1, 1, 1)],
+        [(1, 0, 0), (0, 0, 0), (0, 1, 0), (1, 1, 0)],
+        [(0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)]], dtype='f8')
+    _FACE_AXES = ((2, 1), (2, 1), (0, 2), (0, 2), (0, 1), (0, 1))
+    _FACE_QUADS = np.array([0, 1, 2, 0, 2, 3])
+
     def box(self, material: str, origin: Vec, axes: np.ndarray, size: Sequence[float], *,
             long_axis: int | None = None, cell: float | None = None,
             faces: str = 'xXyYzZ', color: tuple[float, float, float] | None = None) -> None:
@@ -263,39 +276,60 @@ class MeshBuilder:
 
         ``faces`` names the faces to emit: lower case is the face at the minimum
         of that axis, upper case the maximum. ``long_axis`` is the axis the grain
-        of the material follows; it is that axis on every side face.
+        of the material follows; it is that axis on every side face. All six faces are
+        made in one pass of array arithmetic.
         """
         origin = np.asarray(origin, dtype='f8')
-        ax = [unit_vector(axes[i]) * size[i] for i in range(3)]
         mat = self.materials[material]
-        corner = {(i, j, k): origin + i * ax[0] + j * ax[1] + k * ax[2]
-                  for i in (0, 1) for j in (0, 1) for k in (0, 1)}
-
-        def face(code: str, p0: tuple, p1: tuple, p2: tuple, p3: tuple, across: int, along: int) -> None:
-            if code not in faces:
-                return
-            if long_axis is not None and long_axis in (across, along):
-                grain_dir = unit_vector(ax[long_axis])
-                other = unit_vector(ax[across if long_axis == along else along])
-                # keep (u, v) right handed with the face normal
-                if mat.grain == 'v':
-                    u_dir, v_dir = other, grain_dir
-                else:
-                    u_dir, v_dir = grain_dir, other
-                handed = float(np.dot(np.cross(u_dir, v_dir), unit_vector(
-                    np.cross(corner[p1] - corner[p0], corner[p3] - corner[p0]))))
-                if handed < 0:
-                    u_dir = -u_dir
-                self.quad(material, corner[p0], corner[p1], corner[p2], corner[p3],
-                          cell=cell or self.cell, u_axis=u_dir, v_up=v_dir, color=color)
+        unit = np.array([unit_vector(axes[i]) for i in range(3)])
+        vectors = unit * np.asarray(size, dtype='f8')[:, None]
+        wanted = [i for i, code in enumerate(self._FACE_CODES) if code in faces]
+        if not wanted:
+            return
+        corners = self._FACE_CORNERS[wanted]                    # (f, 4, 3) indices
+        positions = origin + corners @ vectors                    # (f, 4, 3)
+        edge_u = positions[:, 1] - positions[:, 0]
+        edge_v = positions[:, 3] - positions[:, 0]
+        normals = np.cross(edge_u, edge_v)
+        normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+        across = np.array([self._FACE_AXES[i][0] for i in wanted])
+        along = np.array([self._FACE_AXES[i][1] for i in wanted])
+        u_dir = edge_u / np.maximum(np.linalg.norm(edge_u, axis=1, keepdims=True), 1e-12)
+        v_dir = edge_v / np.maximum(np.linalg.norm(edge_v, axis=1, keepdims=True), 1e-12)
+        if long_axis is not None:
+            on_face = (across == long_axis) | (along == long_axis)
+            grain = unit[long_axis]
+            other_axis = np.where(across == long_axis, along, across)
+            other = unit[other_axis]
+            if mat.grain == 'v':
+                gu, gv = other, np.tile(grain, (len(wanted), 1))
             else:
-                self.quad(material, corner[p0], corner[p1], corner[p2], corner[p3],
-                          cell=cell or self.cell, color=color)
-
-        # each face: lower-left, lower-right, upper-right, upper-left seen from outside
-        face('x', (0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0), 2, 1)
-        face('X', (1, 0, 1), (1, 0, 0), (1, 1, 0), (1, 1, 1), 2, 1)
-        face('y', (0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), 0, 2)
-        face('Y', (1, 1, 0), (0, 1, 0), (0, 1, 1), (1, 1, 1), 0, 2)
-        face('z', (1, 0, 0), (0, 0, 0), (0, 1, 0), (1, 1, 0), 0, 1)
-        face('Z', (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1), 0, 1)
+                gu, gv = np.tile(grain, (len(wanted), 1)), other
+            handed = np.sum(np.cross(gu, gv) * normals, axis=1)
+            gu = np.where((handed < 0)[:, None], -gu, gu)
+            u_dir = np.where(on_face[:, None], gu, u_dir)
+            v_dir = np.where(on_face[:, None], gv, v_dir)
+        flat_positions = positions.reshape(-1, 3)
+        u = np.sum(positions * u_dir[:, None, :], axis=2) / mat.scale + self.uv_offset[0]
+        v = -np.sum(positions * v_dir[:, None, :], axis=2) / mat.scale + self.uv_offset[1]
+        uvs = np.stack([u, v], axis=2).reshape(-1, 2)
+        if self.warp is not None:
+            flat_positions = self.warp(flat_positions)
+            warped = flat_positions.reshape(-1, 4, 3)
+            normals = np.cross(warped[:, 1] - warped[:, 0], warped[:, 3] - warped[:, 0])
+            normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+        vertex_normals = np.repeat(normals, 4, axis=0)
+        tangent = u_dir - normals * np.sum(normals * u_dir, axis=1, keepdims=True)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+        handed_t = np.sign(np.sum(np.cross(normals, tangent) * v_dir, axis=1, keepdims=True))
+        handed_t[handed_t == 0] = 1.0
+        tangents = np.repeat(np.concatenate([tangent, handed_t], axis=1), 4, axis=0)
+        if color is not None:
+            colors = np.tile(np.append(np.asarray(color, dtype='f8'), 1.0), (len(flat_positions), 1))
+        elif self.color is not None:
+            colors = np.concatenate([self.color(flat_positions, mat), np.ones((len(flat_positions), 1))], axis=1)
+        else:
+            colors = np.ones((len(flat_positions), 4))
+        count = len(wanted)
+        indices = (np.arange(count)[:, None] * 4 + self._FACE_QUADS[None, :]).reshape(-1)
+        self.chunks.setdefault(material, _Batch()).add(flat_positions, vertex_normals, uvs, tangents, colors, indices)

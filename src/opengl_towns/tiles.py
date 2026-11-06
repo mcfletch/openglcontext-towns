@@ -1,0 +1,267 @@
+"""A town as geometry: buildings, ways, ground and landmarks, built in regions at a chosen level of detail.
+
+:class:`TownGeometry` builds the part of a :class:`~opengl_towns.town.Town` inside a rectangle. Each
+building is built at the detail its distance from the viewer asks for: all of it near, the parts a
+person can see from fifty metres at mid distance, and walls and a roof beyond that.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+from opengl_extrusions import Mesh
+
+from opengl_towns.biography import BuildingSpec
+from opengl_towns.church import build_church
+from opengl_towns.dressing import blotch, ground_color, puddle
+from opengl_towns.frame import Frame, Weathering
+from opengl_towns.geometry import points_in_polygon
+from opengl_towns.house import build_house, build_massing
+from opengl_towns.landmarks import market_square
+from opengl_towns.materials import MaterialLibrary
+from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.rng import Stream
+from opengl_towns.town import Town
+
+__all__ = ['TownGeometry', 'Levels']
+
+#: Kerb-to-kerb widths of the ways, for the surface drawn over the ground.
+WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
+WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
+
+
+@dataclass(frozen=True)
+class Levels:
+    """How far from the viewer each level of detail is used, in metres."""
+
+    near: float = 70.0
+    mid: float = 190.0
+
+
+class TownGeometry:
+    """Builds the geometry of a town, by region."""
+
+    def __init__(self, town: Town, library: MaterialLibrary) -> None:
+        self.town = town
+        self.library = library
+        self.terrain = town.terrain
+        self.seed = town.seed
+        self._materials = {name: library[name] for name in library._materials}
+        # make the stages once, before any worker thread asks
+        _ = town.buildings, town.streets, town.blocks
+
+    def height(self, x: float | np.ndarray, z: float | np.ndarray) -> np.ndarray:
+        return self.terrain.height(np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8'))
+
+    def _builder(self, cell: float) -> MeshBuilder:
+        return MeshBuilder(self._materials, cell=cell)
+
+    # -- one building ---------------------------------------------------------
+
+    def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
+        """Build one building into ``mesh`` at ``detail``."""
+        h = spec.house
+        o = np.array(spec.origin)
+        c, s = math.cos(spec.yaw), math.sin(spec.yaw)
+        x_axis = np.array([c, -s])
+        z_axis = np.array([s, c])
+        corners = np.array([o, o + x_axis * h.width, o - z_axis * h.depth, o + x_axis * h.width - z_axis * h.depth])
+        heights = self.height(corners[:, 0], corners[:, 1])
+        base = float(np.mean(heights[:2]))
+        drop = max(0.0, base - float(heights.min())) + 0.12
+        from dataclasses import replace
+        house = replace(h, foundation=drop)
+        stream = Stream(self.seed, 'build', spec.id)
+        size = (house.width, house.depth)
+        weathering = Weathering(stream.child('age'), age=spec.wear, height=sum(house.storeys), size=size) if detail < 2 else None
+        frame = Frame(mesh, (float(o[0]), base, float(o[1])), spec.yaw, weathering, detail=detail)
+        mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
+        if detail >= 2:
+            build_massing(frame, house, stream)
+        elif weathering is not None:
+            with frame.active():
+                build_house(frame, house, stream)
+
+    # -- ground and ways ---------------------------------------------------------
+
+    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], cell: float = 8.0) -> None:
+        """Bare ground inside the town wall, draped over the terrain."""
+        x0, z0, x1, z1 = bounds
+        xs = np.arange(math.floor(x0 / cell) * cell, x1 + cell, cell)
+        zs = np.arange(math.floor(z0 / cell) * cell, z1 + cell, cell)
+        boundary = self.town.streets.boundary
+        saved = mesh.color
+        mesh.color = ground_color(self.seed + 11, 0.8)
+        for z in zs[:-1]:
+            for x in xs[:-1]:
+                centre = np.array([[x + cell / 2, z + cell / 2]])
+                if not points_in_polygon(centre, boundary)[0]:
+                    continue
+                pts = [(x, z), (x + cell, z), (x + cell, z + cell), (x, z + cell)]
+                hs = self.height(np.array([p[0] for p in pts]), np.array([p[1] for p in pts]))
+                a, b, cc, d = [np.array([p[0], hs[i] - 0.03, p[1]]) for i, p in enumerate(pts)]
+                mesh.quad('yard_mud', a, d, cc, b, cell=40.0)
+        mesh.color = saved
+
+    def ways(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
+        """The surface of every street and lane that passes through ``bounds``, draped on the ground."""
+        x0, z0, x1, z1 = bounds
+        pad = 12.0
+        saved = mesh.color
+        mesh.color = ground_color(self.seed + 17, 0.6)
+        lines = [(kind, pts) for _i, kind, pts in self.town.streets.lines]
+        for block in self.town.blocks:
+            for a, b in block.lanes:
+                lines.append(('lane', np.array([a, b])))
+        for kind, pts in lines:
+            if kind == 'edge':
+                continue
+            if pts[:, 0].max() < x0 - pad or pts[:, 0].min() > x1 + pad or pts[:, 1].max() < z0 - pad or pts[:, 1].min() > z1 + pad:
+                continue
+            width = WAY_WIDTH.get(kind, 5.0)
+            material = WAY_MATERIAL.get(kind, 'cobble_warm')
+            # sample finely enough to follow the ground, then lay a strip
+            dense = _resample(pts, 4.0)
+            direction = np.gradient(dense, axis=0)
+            direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
+            normal = np.stack([-direction[:, 1], direction[:, 0]], axis=1)
+            left = dense + normal * width / 2
+            right = dense - normal * width / 2
+            for k in range(len(dense) - 1):
+                if not (x0 - pad <= dense[k, 0] <= x1 + pad and z0 - pad <= dense[k, 1] <= z1 + pad):
+                    continue
+                hl = self.height(np.array([left[k, 0], left[k + 1, 0], right[k, 0], right[k + 1, 0]]),
+                                 np.array([left[k, 1], left[k + 1, 1], right[k, 1], right[k + 1, 1]])) + 0.012
+                mesh.quad(material, np.array([right[k, 0], hl[2], right[k, 1]]), np.array([left[k, 0], hl[0], left[k, 1]]),
+                          np.array([left[k + 1, 0], hl[1], left[k + 1, 1]]), np.array([right[k + 1, 0], hl[3], right[k + 1, 1]]),
+                          cell=40.0, u_axis=np.array([direction[k, 1], 0.0, -direction[k, 0]]),
+                          v_up=np.array([direction[k, 0], 0.0, direction[k, 1]]))
+        mesh.color = saved
+
+    # -- landmarks -----------------------------------------------------------------
+
+    def landmarks(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
+        x0, z0, x1, z1 = bounds
+        for f in self.town.plan.features:
+            px, pz = f.position
+            if not (x0 <= px <= x1 and z0 <= pz <= z1):
+                continue
+            stream = Stream(self.seed, 'feature', f.id)
+            y = float(self.height(px, pz))
+            if f.kind in ('church', 'cathedral'):
+                frame = Frame(mesh, (px, y - 0.05, pz), f.angle, Weathering(stream.child('age'), age=0.7, height=19.0, size=(13, 30)),
+                              detail=min(detail, 1))
+                mesh.uv_offset = (0.0, 0.0)
+                with frame.active():
+                    build_church(frame, stream)
+            elif f.kind == 'market':
+                frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
+                if detail < 2:
+                    market_square(frame, (px, pz), f.size, f.angle, lambda a, b: float(self.height(a, b)), stream)
+                saved = mesh.color
+                mesh.color = ground_color(self.seed + 23, 0.7)
+                half = np.array(f.size) / 2
+                c, s = math.cos(f.angle), math.sin(f.angle)
+                corners = [(-half[0], -half[1]), (half[0], -half[1]), (half[0], half[1]), (-half[0], half[1])]
+                pts = [(px + a * c - b * s, pz + a * s + b * c) for a, b in corners]
+                hs = self.height(np.array([p[0] for p in pts]), np.array([p[1] for p in pts]))
+                a, b, cc, d = [np.array([p[0], hs[i] + 0.02, p[1]]) for i, p in enumerate(pts)]
+                mesh.quad('cobble_grey', a, d, cc, b, cell=40.0)
+                mesh.color = saved
+
+    # -- a region -----------------------------------------------------------------------
+
+    def region(self, bounds: tuple[float, float, float, float], focus: tuple[float, float], levels: Levels = Levels(),
+               *, ground: bool = True, props: bool = True) -> Mesh:
+        """Everything inside ``bounds``, each building at the detail its distance from ``focus`` asks for."""
+        x0, z0, x1, z1 = bounds
+        near, mid = self._builder(1.0), self._builder(4.0)
+        far = self._builder(40.0)
+        fx, fz = focus
+        for spec in self.town.buildings:
+            ox, oz = spec.origin
+            if not (x0 <= ox < x1 and z0 <= oz < z1):
+                continue
+            distance = math.hypot(ox - fx, oz - fz)
+            if distance < levels.near:
+                self.building(near, spec, 0)
+            elif distance < levels.mid:
+                self.building(mid, spec, 1)
+            else:
+                self.building(far, spec, 2)
+        for builder, detail in ((near, 0), (mid, 1), (far, 2)):
+            self.landmarks(builder, bounds, detail) if _inside(self.town, bounds, focus, levels, detail) else None
+        if ground:
+            self.ground(far, bounds)
+            self.ways(far, bounds)
+        if props:
+            self.street_litter(near, bounds, focus, levels)
+        merged = near.mesh('near')
+        for other in (mid, far):
+            merged = _join(merged, other.mesh())
+        return merged
+
+    def street_litter(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: tuple[float, float],
+                      levels: Levels) -> None:
+        """Mud, puddles and litter along the ways near the viewer."""
+        from opengl_towns.dressing import scatter_street
+        x0, z0, x1, z1 = bounds
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+        saved = mesh.color
+        mesh.color = None
+        for ident, kind, pts in self.town.streets.lines:
+            dense = _resample(pts, 9.0)
+            for k, p in enumerate(dense):
+                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or math.hypot(p[0] - focus[0], p[1] - focus[1]) > levels.near:
+                    continue
+                s = Stream(self.seed, 'litter', ident, k)
+                width = WAY_WIDTH.get(kind, 5.0)
+                for j in range(2):
+                    q = p + np.array([s.uniform(-1, 1), s.uniform(-1, 1)]) * width * 0.35
+                    y = float(self.height(q[0], q[1]))
+                    sj = s.child('m', j)
+                    blotch(mesh, 'mud', q[0], q[1], y + 0.012, sj.uniform(0.5, 1.5), sj, stretch=(sj.uniform(1, 2.2), 1.0),
+                           angle=sj.uniform(0, 3), colour=(0.72, 0.68, 0.62))
+                if s.chance(0.25):
+                    puddle(mesh, p[0] + s.uniform(-1.5, 1.5), p[1] + s.uniform(-1.5, 1.5), float(self.height(p[0], p[1])) + 0.012,
+                           s.uniform(0.4, 1.0), s.child('pud'))
+        mesh.color = saved
+        del scatter_street, frame
+
+
+def _inside(town: Town, bounds, focus, levels, detail) -> bool:
+    return True
+
+
+def _resample(pts: np.ndarray, spacing: float) -> np.ndarray:
+    from opengl_towns.geometry import resample_polyline
+    return resample_polyline(np.asarray(pts, dtype='f8'), spacing)
+
+
+def _join(a: Mesh, b: Mesh) -> Mesh:
+    """Two meshes as one, primitives sharing a material combined."""
+    from opengl_extrusions import Primitive
+    names: list[str] = []
+    batches: dict[str, list[Primitive]] = {}
+    for mesh in (a, b):
+        for primitive in mesh.primitives:
+            name = primitive.extras['material']
+            if name not in batches:
+                names.append(name)
+                batches[name] = []
+            batches[name].append(primitive)
+    primitives = []
+    for index, name in enumerate(names):
+        parts = batches[name]
+        offset = 0
+        attrs: dict[str, list[np.ndarray]] = {}
+        indices = []
+        for part in parts:
+            for key, value in part.attributes.items():
+                attrs.setdefault(key, []).append(value)
+            indices.append(part.indices + np.uint32(offset))
+            offset += len(part.positions)
+        primitives.append(Primitive({k: np.concatenate(v) for k, v in attrs.items()}, np.concatenate(indices),
+                                    material=index, extras={'material': name}))
+    return Mesh(primitives, a.name, [{'name': n} for n in names])

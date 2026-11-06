@@ -99,7 +99,8 @@ def beam(frame: Frame, material: str, a: np.ndarray, b: np.ndarray, width: float
     across = np.cross(along, n)
     axes = np.stack([along, n, across])
     origin = a - along * extend - n * depth * 0.5 - across * width * 0.5
-    frame.box(material, origin, axes, (length, depth, width), long_axis=0)
+    # the face against the wall is never seen; at lower detail neither are the ends
+    frame.box(material, origin, axes, (length, depth, width), long_axis=0, faces='xXYzZ' if frame.detail == 0 else 'YzZ')
 
 
 def prism(frame: Frame, material: str, center: Sequence[float], radius: float, height: float,
@@ -136,7 +137,8 @@ def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, ope
     wall_panel(frame, plaster, wall, width, height, openings, inset=plaster_inset,
                reveal=0.14, reveal_material=plaster)
     n = wall.normal
-    _damage(frame, wall, width, height, openings, stream.child('damage'), foot)
+    if frame.detail == 0:
+        _damage(frame, wall, width, height, openings, stream.child('damage'), foot)
     depth_member = relief + plaster_inset + 0.06
     centre_d = (relief - plaster_inset - 0.06) / 2 + 0.0
     sill_h, plate_h = 0.2, 0.2
@@ -306,6 +308,19 @@ def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_m
     d = -reveal + 0.05
     w, h = o.s1 - o.s0, o.t1 - o.t0
     f = 0.055
+    if frame.detail >= 1:
+        frame.quad(glass, wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d),
+                   wall.at(o.s0, o.t1, d), cell=9.0)
+        for t in (o.t0 + f / 2, o.t1 - f / 2):
+            beam(frame, frame_mat, wall.at(o.s0, t, d + 0.02), wall.at(o.s1, t, d + 0.02), f, 0.07, n)
+        for s in (o.s0 + f / 2, o.s1 - f / 2):
+            beam(frame, frame_mat, wall.at(s, o.t0, d + 0.02), wall.at(s, o.t1, d + 0.02), f, 0.07, n)
+        if shutter_mat and shutters == 'open':
+            axes_s = np.stack([wall.right, wall.up, wall.normal])
+            sw = w / 2 * 0.98
+            frame.box(shutter_mat, wall.at(o.s0 - 0.03 - sw, o.t0, shutter_offset), axes_s, (sw, h, 0.035), long_axis=1)
+            frame.box(shutter_mat, wall.at(o.s1 + 0.03, o.t0, shutter_offset), axes_s, (sw, h, 0.035), long_axis=1)
+        return
     if greenery is None and flower_box:
         greenery = 'flowers'
     half_w = w / 2
