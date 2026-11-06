@@ -178,6 +178,11 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     root = BakedTile(whole, districts.geometric_error + 100.0, [], [apron, districts], refine=REFINE_ADD)
     path = write_tileset(root, str(directory), extras={'generator': 'opengl_towns', 'cell': c,
                                                       'cellErrors': list(cell_errors()), 'unit': 'metre'})
+    document = json.loads(Path(path).read_text())
+    document['asset']['extras'] = {'unit': 'metre'}
+    partial = Path(path).with_suffix('.part')
+    partial.write_text(json.dumps(document, indent=1))
+    partial.replace(path)
     if plan_json is not None:
         (directory / 'plan.json').write_text(plan_json)
     total = sum(f.stat().st_size for f in directory.rglob('*') if f.is_file()) / 1e6

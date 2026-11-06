@@ -41,6 +41,13 @@ beyond as walls and roofs. The same options choose the style, seed, river and re
 the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and `--look X,Z` place the camera, and
 `--tour M` walks it M metres a frame toward the look point.
 
+## Walking a town
+
+    python demos/walk_town.py --style fantasy --river
+
+`demos/walk_town.py` generates a town and opens it in the engine's window with the walker on the ground. It is `oglc-town view`
+written out as a script, for reading and changing.
+
 ## A town as 3D Tiles
 
     oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130

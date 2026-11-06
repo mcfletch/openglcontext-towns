@@ -14,3 +14,4 @@ htmlcov/
 # generated textures and scenes
 textures/
 *.glb
+samples/tiles-*/

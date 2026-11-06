@@ -1,0 +1,52 @@
+"""Generate a medieval town and walk about in it.
+
+    python demos/walk_town.py [--style fantasy] [--seed 4] [--river] [--mood day|dusk|night] [--fly]
+
+The town is made from the plan as the camera nears each square of it: buildings, roads, walls, market and river, with grass and
+flowers over the open ground. Walk with the arrow keys or ``W A S D``, look with the mouse, ``f`` to fly and ``g`` to hand the
+camera back to the free-fly navigator. ``oglc-town bake`` writes the same town as a 3D Tiles dataset for ``oglc-view``.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from opengl_towns.bin.town import sample_plan, views_for
+from opengl_towns.components import component_directory
+from opengl_towns.kit import kit_library
+from opengl_towns.streaming import TownTiles
+from opengl_towns.terrain import RollingTerrain
+from opengl_towns.textures import texture_directory
+from opengl_towns.tiles import TownGeometry
+from opengl_towns.town import Town
+from opengl_towns.viewer import view_town
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--style', default='fantasy', choices=('english', 'fantasy', 'german', 'breton', 'italian'))
+    parser.add_argument('--seed', type=int, default=4)
+    parser.add_argument('--relief', type=float, default=6.0, help='how hilly the ground is, metres')
+    parser.add_argument('--river', action='store_true')
+    parser.add_argument('--mood', default='day', choices=('day', 'dusk', 'night'))
+    parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls or street')
+    parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
+    parser.add_argument('--textures', type=Path, default=None)
+    args = parser.parse_args(argv)
+
+    plan = sample_plan(args.seed, 230.0, 1300, args.style).with_world(mood=args.mood)
+    river = None
+    if args.river:
+        import numpy as np
+        river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
+    town = Town(plan, RollingTerrain(args.seed + 100, relief=min(args.relief, 3.0) if river is not None else args.relief,
+                                     river=river, river_width=14.0))
+    library = kit_library(args.textures or texture_directory())
+    geometry = TownGeometry(town, library, component_directory=component_directory())
+    tiles = TownTiles(geometry, library)
+    view = {v.name: v for v in views_for(town, 105.0)}[args.camera]
+    view_town(tiles, start=tuple(view.eye), target=tuple(view.target), reach=200.0, mood=args.mood, walk=not args.fly)  # type: ignore[arg-type]
+
+
+if __name__ == '__main__':
+    main()

@@ -117,3 +117,16 @@ def test_a_cell_is_drawn_from_distant_to_full_as_the_camera_nears(baked) -> None
         chain = chain['children'][0]
         errors.append(chain['geometricError'])
     assert errors == sorted(errors, reverse=True) and errors[-1] == 0.0 and len(errors) == 3
+
+
+def test_a_baked_tileset_says_its_units_are_metres(baked) -> None:
+    _, result = baked
+    assert json.loads(result.tileset.read_text())['asset']['extras'] == {'unit': 'metre'}
+
+
+def test_the_walk_demo_script_describes_itself() -> None:
+    import subprocess
+    import sys
+    script = Path(__file__).resolve().parent.parent / 'demos' / 'walk_town.py'
+    done = subprocess.run([sys.executable, str(script), '--help'], capture_output=True, text=True, check=True)  # noqa: S603 the project's own script
+    assert '--style' in done.stdout and '--fly' in done.stdout
