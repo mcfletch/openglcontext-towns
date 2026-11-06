@@ -6,8 +6,8 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.gothic import arch_opening, arch_rect
-from opengl_towns.parts import WallFrame, beam, prism, wall_panel
+from opengl_towns.gothic import facing
+from opengl_towns.parts import beam, prism
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
 
@@ -16,12 +16,24 @@ __all__ = ['bridge', 'wharf', 'boat', 'crane']
 UP = np.array([0.0, 1.0, 0.0])
 
 
+#: A bridge deck's slab, parapet and the arch geometry, metres.
+DECK_SLAB = 0.55
+PARAPET_HEIGHT = 0.9
+PARAPET_THICKNESS = 0.45
+ARCH_RISE = 0.3
+PIER = 0.22
+#: How far the middle of a bridge without houses stands above the line between its ends, as a fraction of its length, and its limit.
+HUMP = 0.06
+HUMP_LIMIT = 1.2
+
+
 def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: float, width: float, water: float,
            stream: Stream, *, houses: bool = False) -> None:
-    """A stone bridge from ``a`` to ``b`` (x, z): arched side walls, a parapet, a cobbled deck, cutwaters.
+    """A stone bridge from ``a`` to ``b`` (x, z): solid arched side walls, a parapet and a cobbled deck.
 
-    With ``houses``, narrow timber houses stand along both sides of the roadway over the middle of the span,
-    their backs overhanging the water.
+    ``deck_a`` and ``deck_b`` are the levels of the roadway at the two ends, where it meets the road. A bridge without houses
+    arches up between them; one with houses (narrow timber houses along both sides of the roadway, their backs over the water) is
+    level at the higher end. The arches are segmental, each a vault the width of the bridge, and the walls close at the ends.
     """
     along = np.array([b[0] - a[0], 0.0, b[1] - a[1]])
     length = float(np.linalg.norm(along))
@@ -29,34 +41,87 @@ def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: fl
         return
     u = along / length
     side = np.cross(UP, u)
-    rise = max(deck_a, deck_b)
+    origin = np.array([a[0], 0.0, a[1]])
+    half = width / 2
+    if houses:
+        deck_a = deck_b = max(deck_a, deck_b)
+        hump = 0.0
+    else:
+        hump = min(HUMP_LIMIT, HUMP * length)
+
+    def deck(s: float) -> float:
+        return deck_a + (deck_b - deck_a) * s / length + hump * math.sin(math.pi * s / length)
+
+    def at(s: float, t: float, y: float) -> np.ndarray:
+        return origin + u * s + side * t + UP * y
+
     spans = max(1, round(length / 7.0))
     span = length / spans
-    base = water - 1.2
-    height = rise - base
+    pier = PIER * span
+    base = water - 1.0
+    spring = water - 0.2
+    arches = []
+    for k in range(spans):
+        s0, s1 = span * k + pier / 2, span * (k + 1) - pier / 2
+        crown_limit = min(deck(s0), deck(s1), deck((s0 + s1) / 2)) - DECK_SLAB - 0.1 - spring
+        rise = min((s1 - s0) * ARCH_RISE, max(crown_limit, 0.3))
+        arches.append((s0, s1, rise))
+
+    def intrados(arch: tuple[float, float, float], n: int = 10) -> list[tuple[float, float]]:
+        s0, s1, rise = arch
+        chord = s1 - s0
+        radius = (chord * chord / 4 + rise * rise) / (2 * rise)
+        centre_y = spring + rise - radius
+        middle = (s0 + s1) / 2
+        return [(s, centre_y + math.sqrt(max(radius * radius - (s - middle) ** 2, 0.0)))
+                for s in (s0 + chord * i / n for i in range(n + 1))]
+
+    def faces(points: list[np.ndarray], toward: np.ndarray, material: str, **keywords: object) -> None:
+        facing(frame, material, points, toward, **keywords)
+
+    def wall(sgn: int) -> None:
+        """One side wall: pier faces from the base and the stone over each arch, closed at the top by the deck."""
+        t = sgn * half
+        outside = at(length / 2, sgn * (half + 5.0), deck(length / 2))
+        cuts = [0.0] + [x for arch in arches for x in arch[:2]] + [length]
+        for s0, s1 in zip(cuts[::2], cuts[1::2]):      # the stone between arches, from the base up
+            steps = max(1, math.ceil((s1 - s0) / 1.2))
+            for i in range(steps):
+                sa, sb = s0 + (s1 - s0) * i / steps, s0 + (s1 - s0) * (i + 1) / steps
+                faces([at(sa, t, base), at(sb, t, base), at(sb, t, deck(sb)), at(sa, t, deck(sa))], outside, 'stone_warm', cell=3.0,
+                      u_axis=u, v_up=UP)
+        for arch in arches:                                              # and over each arch, from its curve up
+            curve = intrados(arch)
+            for (sa, ya), (sb, yb) in zip(curve[:-1], curve[1:]):
+                faces([at(sa, t, ya), at(sb, t, yb), at(sb, t, deck(sb)), at(sa, t, deck(sa))], outside, 'stone_warm', cell=3.0,
+                      u_axis=u, v_up=UP)
+
     for sgn in (-1, 1):
-        n_out = side * sgn
-        right = np.cross(UP, n_out)
-        start = np.array([a[0], 0.0, a[1]]) + n_out * width / 2
-        origin = start if float(np.dot(right, u)) > 0 else start + u * length
-        wf = WallFrame(origin + UP * base, right)
-        ops = [arch_rect(span * (k + 0.5) - span * 0.36, span * (k + 0.5) + span * 0.36, 0.0, 1.2, 1.0) for k in range(spans)]
-        wall_panel(frame, 'stone_warm', wf, length, height, ops, reveal=0.6)
-        for o in ops:
-            arch_opening(frame, wf, o.s0, o.s1, 0.0, 1.2, stone='stone_blocks', sharp=1.0, reveal=0.6, glass=None, mouldings=1)
-        frame.box('stone_blocks', wf.at(0.0, height, -0.55), np.stack([wf.right, wf.up, wf.normal]), (length, 1.0, 0.55))
-    # the deck
-    frame.quad('cobble_warm', tuple(np.array([a[0], deck_a + 0.02, a[1]]) - side * width / 2),
-               tuple(np.array([b[0], deck_b + 0.02, b[1]]) - side * width / 2),
-               tuple(np.array([b[0], deck_b + 0.02, b[1]]) + side * width / 2),
-               tuple(np.array([a[0], deck_a + 0.02, a[1]]) + side * width / 2), cell=3.0, u_axis=u, v_up=side)
+        wall(sgn)
+    for arch in arches:
+        curve = intrados(arch)
+        inside = at((arch[0] + arch[1]) / 2, 0.0, spring)
+        for (sa, ya), (sb, yb) in zip(curve[:-1], curve[1:]):             # the vault the arch is
+            faces([at(sa, -half, ya), at(sb, -half, yb), at(sb, half, yb), at(sa, half, ya)], inside, 'stone_blocks', cell=2.0)
+        for s in arch[:2]:                                                # and the pier faces below its springing
+            y = curve[0][1] if s == arch[0] else curve[-1][1]
+            faces([at(s, -half, base), at(s, half, base), at(s, half, y), at(s, -half, y)], inside, 'stone_blocks', cell=2.0)
+    outward = {0.0: -u, length: u}
+    for s, direction in outward.items():                                   # the ends, closed where no bank hides them
+        faces([at(s, -half, base), at(s, half, base), at(s, half, deck(s)), at(s, -half, deck(s))],
+              at(s, 0.0, deck(s)) + direction, 'stone_warm', cell=3.0)
+    steps = max(1, math.ceil(length / 1.5))
+    marks = [length * i / steps for i in range(steps + 1)]
+    for sa, sb in zip(marks[:-1], marks[1:]):                              # the roadway
+        faces([at(sa, -half, deck(sa)), at(sb, -half, deck(sb)), at(sb, half, deck(sb)), at(sa, half, deck(sa))],
+              at(sa, 0.0, deck(sa) + 5.0), 'cobble_warm', cell=3.0, u_axis=u, v_up=side)
+    for sgn in (-1, 1):                                                    # and the parapets along its edges
+        for sa, sb in zip(marks[:-1], marks[1:]):
+            centre = sgn * (half - PARAPET_THICKNESS / 2)
+            beam(frame, 'stone_blocks', at(sa, centre, deck(sa) + PARAPET_HEIGHT / 2), at(sb, centre, deck(sb) + PARAPET_HEIGHT / 2),
+                 PARAPET_THICKNESS, PARAPET_HEIGHT, UP, extend=0.02)
     if houses:
-        bridge_houses(frame, a, b, rise + 0.02, width, stream)
-    # the underside, so the arches show a soffit
-    frame.quad('stone_warm', tuple(np.array([a[0], water + 1.1, a[1]]) + side * width / 2),
-               tuple(np.array([b[0], water + 1.1, b[1]]) + side * width / 2),
-               tuple(np.array([b[0], water + 1.1, b[1]]) - side * width / 2),
-               tuple(np.array([a[0], water + 1.1, a[1]]) - side * width / 2), cell=4.0)
+        bridge_houses(frame, a, b, deck_a + 0.02, width, stream)
 
 
 def bridge_houses(frame: Frame, a: np.ndarray, b: np.ndarray, deck: float, width: float, stream: Stream,

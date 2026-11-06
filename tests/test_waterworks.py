@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from opengl_towns.frame import Frame
 from opengl_towns.meshbuilder import MeshBuilder
@@ -52,3 +53,59 @@ def test_terrain_without_a_river_has_no_water() -> None:
     terrain = RollingTerrain(3, relief=20.0)
     xs = np.linspace(-400, 400, 80)
     assert not terrain.water(xs, xs[::-1]).any()
+
+
+class _Band:
+    """Water between x = 10 and x = 20."""
+
+    def water(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
+        return (x > 10.0) & (x < 20.0)
+
+
+def _crossings(*lines: list[tuple[float, float]]) -> list[tuple[np.ndarray, np.ndarray, float]]:
+    from opengl_towns.streets import StreetNetwork, _find_bridges
+    net = StreetNetwork(lines=[('s%d' % i, 'street', np.array(points)) for i, points in enumerate(lines)])
+    return _find_bridges(net, _Band())  # type: ignore[arg-type] # only water() is read
+
+
+def test_ways_meeting_in_the_water_that_continue_each_other_are_one_bridge() -> None:
+    bridges = _crossings([(0.0, 0.0), (15.0, 0.0)], [(15.0, 0.0), (30.0, 0.0)])
+    assert len(bridges) == 1
+    start, end, _ = bridges[0]
+    assert min(start[0], end[0]) < 10.0 and max(start[0], end[0]) > 20.0
+
+
+def test_ways_leaving_a_point_in_the_water_the_same_way_are_one_bridge() -> None:
+    bridges = _crossings([(15.0, 0.0), (30.0, 0.0)], [(15.0, 0.0), (30.0, 3.0)])
+    assert len(bridges) == 1
+
+
+def test_ways_meeting_in_the_water_at_a_right_angle_keep_a_bridge_each() -> None:
+    bridges = _crossings([(15.0, 0.0), (30.0, 0.0)], [(15.0, 0.0), (15.0, 30.0)])
+    assert len(bridges) == 2
+
+
+def _positions(mesh: MeshBuilder, material: str) -> np.ndarray:
+    return mesh.chunks[material].arrays()['positions']
+
+
+def test_the_roadway_of_a_bridge_meets_the_road_at_each_end_and_arches_between(library) -> None:
+    mesh = builder(library)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+    bridge(frame, np.array([0.0, 0.0]), np.array([20.0, 0.0]), 1.0, 1.4, 6.0, -0.4, Stream(1, 'b'))
+    deck = _positions(mesh, 'cobble_warm')
+    at_start, at_end = deck[deck[:, 0] < 1e-6], deck[deck[:, 0] > 20.0 - 1e-6]
+    assert at_start[:, 1] == pytest.approx(1.0) and at_end[:, 1] == pytest.approx(1.4)
+    assert deck[:, 1].max() > 1.4 + 0.5
+
+
+def test_a_bridge_has_a_solid_wall_a_vault_and_a_parapet_the_width_of_the_bridge(library) -> None:
+    mesh = builder(library)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+    bridge(frame, np.array([0.0, 0.0]), np.array([20.0, 0.0]), 1.0, 1.0, 6.0, -0.4, Stream(1, 'b'))
+    walls = _positions(mesh, 'stone_warm')
+    assert {round(float(z), 3) for z in walls[:, 2]} >= {-3.0, 3.0}
+    stone = _positions(mesh, 'stone_blocks')
+    assert stone[:, 2].min() < -2.9 and stone[:, 2].max() > 2.9           # vaults and parapets reach across and along
+    assert stone[:, 1].max() > 1.0 + 0.8                                     # a parapet stands over the roadway
+    assert walls[:, 1].min() == pytest.approx(-1.4)                          # and the walls go down below the water

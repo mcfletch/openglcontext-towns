@@ -4,8 +4,10 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from opengl_extrusions import Primitive
 
 from opengl_towns.frame import Frame
+from opengl_towns.meshbuilder import rotation_y
 from opengl_towns.parts import beam, prism
 from opengl_towns.props import blob, ivy_patch
 from opengl_towns.rng import Stream
@@ -77,8 +79,16 @@ def fountain(frame: Frame, x: float, y: float, z: float, stream: Stream, *, radi
     prism(frame, 'stone_dark', (x, y + 2.0, z), 0.12, 0.1, sides=6)
 
 
+#: How many different stones of each material are made; every rock is one of them, turned and sized.
+STONES = 8
+
+
 def rock(frame: Frame, x: float, y: float, z: float, radius: float, stream: Stream, material: str = 'stone_rubble') -> None:
-    """A boulder: a dome of three jittered rings, flattened and half sunk in the ground, with a smaller one against it."""
+    """A boulder of ``radius`` metres at (x, y, z) sunk part way into the ground, with a smaller one against it.
+
+    Each is a stone of the engine's ``natural.stone``: flat discs pressed into a sphere, then lumped and grained. The stones are
+    built once and placed as many times as there are rocks.
+    """
     for k in range(2):
         s = stream.child('lump', k)
         r = radius * (1.0 if k == 0 else s.uniform(0.4, 0.65))
@@ -86,25 +96,27 @@ def rock(frame: Frame, x: float, y: float, z: float, radius: float, stream: Stre
         _boulder(frame, material, x + ox, y, z + oz, r, s)
 
 
+def _stone(material: str, variant: int) -> Primitive:
+    """Stone number ``variant`` of ``material``, about the origin and about a metre in radius."""
+    from OpenGLContext.scenegraph import natural
+    rng = np.random.default_rng(Stream('stone', material, variant).integer(0, 2 ** 31 - 1))
+    geometry = natural.stone(rng, (1.0, rng.uniform(0.75, 1.0), rng.uniform(0.9, 1.2)), divisions=2)
+    return Primitive({'POSITION': geometry.positions, 'NORMAL': geometry.normals, 'TEXCOORD_0': geometry.texcoords,
+                      'TANGENT': geometry.tangents}, np.asarray(geometry.indices, dtype='u4'))
+
+
 def _boulder(frame: Frame, material: str, x: float, y: float, z: float, r: float, stream: Stream) -> None:
-    sides = 8
-    height = r * stream.uniform(0.7, 1.1)
-    phase = stream.uniform(0.0, math.tau)
-    rings = ((-0.25, 1.0), (0.3, 0.92), (0.72, 0.62), (1.0, 0.0))
-    shape = [[stream.child('v', i, j).uniform(0.78, 1.22) for j in range(sides)] for i in range(len(rings))]
-    stretch = (stream.uniform(0.8, 1.25), stream.uniform(0.8, 1.25))
-    grid: list[list[tuple[float, float, float]]] = []
-    for i, (rise, spread) in enumerate(rings):
-        ring = []
-        for j in range(sides):
-            a = phase + math.tau * j / sides
-            rad = r * spread * shape[i][j]
-            ring.append((x + math.cos(a) * rad * stretch[0], y + rise * height - 0.1 * r * shape[i][j], z + math.sin(a) * rad * stretch[1]))
-        grid.append(ring)
-    for i in range(len(rings) - 1):
-        for j in range(sides):
-            j1 = (j + 1) % sides
-            frame.quad(material, grid[i][j1], grid[i][j], grid[i + 1][j], grid[i + 1][j1], cell=2.0)
+    variant = stream.integer(0, STONES - 1)
+    yaw = stream.uniform(0.0, math.tau)
+    centre = (x, y + 0.15 * r, z)
+    component = frame.cached(('stone', material, variant), lambda f: f.mesh.add_primitive(material, _stone(material, variant)))
+    if component is not None:
+        frame.place(component, centre, yaw, r)
+        return
+    matrix = np.eye(4)
+    matrix[:3, :3] = rotation_y(frame.yaw + yaw) * r
+    matrix[:3, 3] = frame.point(centre)
+    frame.mesh.add_primitive(material, _stone(material, variant), matrix)
 
 
 def rock_cluster(frame: Frame, x: float, y: float, z: float, spread: float, stream: Stream, count: int = 4) -> None:

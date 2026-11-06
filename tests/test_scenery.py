@@ -171,3 +171,25 @@ def test_open_ground_beside_a_street_gets_walls_hedges_and_fences(library) -> No
     mesh = geometry._builder(1.0)
     geometry.verge_boundaries(mesh, (-120.0, -120.0, 120.0, 120.0), (0.0, 0.0), Levels(200.0, 300.0))
     assert mesh.triangle_count() > 200
+
+
+def test_a_rock_is_the_engines_scraped_stone_sunk_in_the_ground(library) -> None:
+    from opengl_towns.scenery import rock
+    mesh, frame = frame_for(library)
+    rock(frame, 3.0, 1.0, -2.0, 0.8, Stream(7, 'rk'))
+    pos = extent(mesh)
+    assert mesh.triangle_count() > 500                              # a mesh of its own facets, not an eight-sided dome
+    assert pos[:, 1].min() < 1.0 < pos[:, 1].max()                  # half buried
+    assert 0.5 < pos[:, 1].max() - 1.0 < 1.6
+    assert np.ptp(pos[:, 0]) < 2.6 and np.ptp(pos[:, 2]) < 2.6
+
+
+def test_rocks_of_one_variant_are_one_built_component(library) -> None:
+    from opengl_towns.components import ComponentCache
+    from opengl_towns.scenery import rock
+    cache = ComponentCache({n: library[n] for n in library._materials})
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0, components=cache)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+    for k in range(40):
+        rock(frame, 4.0 * k, 0.0, 0.0, 0.6, Stream(8, 'rk', k))
+    assert 1 <= len(cache._made) <= 12

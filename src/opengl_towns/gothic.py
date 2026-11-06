@@ -14,7 +14,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.parts import Opening, WallFrame, beam
 
-__all__ = ['pointed_arch', 'arch_height', 'arch_opening', 'lancet_window', 'gothic_doorway', 'arch_rect']
+__all__ = ['pointed_arch', 'arch_height', 'arch_opening', 'lancet_window', 'gothic_doorway', 'arch_rect', 'facing']
 
 Point2 = tuple[float, float]
 
@@ -57,8 +57,8 @@ def arch_rect(s0: float, s1: float, t0: float, t_spring: float, sharp: float = 1
     return Opening(s0, t0, s1, apex, 'arch')
 
 
-def _facing(frame: Frame, material: str, pts: Sequence[np.ndarray], toward: np.ndarray, **kw: object) -> None:
-    """A quad wound so that it faces ``toward``."""
+def facing(frame: Frame, material: str, pts: Sequence[np.ndarray], toward: np.ndarray, **kw: object) -> None:
+    """A quad of four corners wound so that it faces the point ``toward``."""
     a, b, c, d = pts
     normal = np.cross(b - a, d - a)
     if float(np.dot(normal, toward - a)) < 0:
@@ -93,12 +93,12 @@ def arch_opening(frame: Frame, wall: WallFrame, s0: float, s1: float, t0: float,
     # the quads above can leave a sliver where the curve is vertical; that is behind the reveal
     centre = wall.at((s0 + s1) / 2, (t0 + apex) / 2, -reveal / 2)
     for (sa, ta), (sb, tb) in zip(pts[:-1], pts[1:]):
-        _facing(frame, stone, [wall.at(sa, ta, 0), wall.at(sb, tb, 0), wall.at(sb, tb, -reveal),
+        facing(frame, stone, [wall.at(sa, ta, 0), wall.at(sb, tb, 0), wall.at(sb, tb, -reveal),
                                wall.at(sa, ta, -reveal)], centre, cell=2.0)
     for s in (s0, s1):
-        _facing(frame, stone, [wall.at(s, t0, 0), wall.at(s, t_spring, 0), wall.at(s, t_spring, -reveal),
+        facing(frame, stone, [wall.at(s, t0, 0), wall.at(s, t_spring, 0), wall.at(s, t_spring, -reveal),
                                wall.at(s, t0, -reveal)], centre, cell=2.0)
-    _facing(frame, stone, [wall.at(s0, t0, 0), wall.at(s1, t0, 0), wall.at(s1, t0, -reveal), wall.at(s0, t0, -reveal)],
+    facing(frame, stone, [wall.at(s0, t0, 0), wall.at(s1, t0, 0), wall.at(s1, t0, -reveal), wall.at(s0, t0, -reveal)],
             centre, cell=2.0)
     # mouldings: rings around the head, stepping out from the wall
     for ring in range(mouldings):

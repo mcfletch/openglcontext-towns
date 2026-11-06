@@ -80,7 +80,12 @@ so buildings, footpaths and props follow the ground the road lies on, and a ston
 unless a building stands at the edge. The ground mesh is sunk 0.22 m under a road's surface. A building whose footprint
 lies over a way is not built, and its plot is left as open ground. A dusk or night town has wet cobbles on every street.
 Along open ground beside a street there are low walls, hedges and fences in runs with gaps for gates; unbuilt plots grow brambles or
-hold a ruin or a few boulders, and trees stand in the verge.
+hold a ruin or a few boulders, and trees stand in the verge. A boulder is one of eight stones of the engine's `natural.stone` for its
+material, built once and placed with a turn and a size.
+
+A bridge is a stone structure: side walls over segmental arches, a vault the width of the bridge under each, and a parapet along the
+roadway. The roadway meets each road a hand's breadth over its crown and arches up between them; a bridge carrying houses is level.
+Ways that meet in the water and continue each other are one bridge, and ways that leave a meeting point the same way share one deck.
 
 ## Kinds of building
 

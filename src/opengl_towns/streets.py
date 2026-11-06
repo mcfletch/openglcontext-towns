@@ -262,7 +262,57 @@ def _find_bridges(net: StreetNetwork, terrain: Terrain) -> list[tuple[np.ndarray
             lo, hi = max(0, k - 2), min(len(dense) - 1, j + 2)
             found.append((dense[lo].copy(), dense[hi].copy(), widths.get(kind, 5.0)))
             k = j + 1
-    return found
+    return _merge_bridges(found)
+
+
+#: Spans meeting at a point within this many degrees of straight on or of the same heading are one span.
+BRIDGE_MERGE_DEGREES = 25.0
+
+
+def _merge_bridges(spans: list[tuple[np.ndarray, np.ndarray, float]]) -> list[tuple[np.ndarray, np.ndarray, float]]:
+    """``spans`` with each pair that meets at an end made one.
+
+    Ways that meet in the water give a span each. Two that continue each other make one longer span, and two that leave the
+    meeting point the same way make one, the longer, so a junction in a river does not leave overlapping decks.
+    """
+    spans = list(spans)
+    limit = math.cos(math.radians(BRIDGE_MERGE_DEGREES))
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(spans)):
+            for j in range(i + 1, len(spans)):
+                joined = _joined(spans[i], spans[j], limit)
+                if joined is not None:
+                    spans[i] = joined
+                    del spans[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    return spans
+
+
+def _joined(first: tuple[np.ndarray, np.ndarray, float], second: tuple[np.ndarray, np.ndarray, float],
+            limit: float) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """The one span two spans that meet at an end make, or None where they do not meet or part at an angle."""
+    width = max(first[2], second[2])
+    ends_first, ends_second = (first[0], first[1]), (second[0], second[1])
+    for p in (0, 1):
+        for q in (0, 1):
+            if float(np.linalg.norm(ends_first[p] - ends_second[q])) > 1.0:
+                continue
+            away_first, away_second = ends_first[1 - p] - ends_first[p], ends_second[1 - q] - ends_second[q]
+            length_first, length_second = float(np.linalg.norm(away_first)), float(np.linalg.norm(away_second))
+            if min(length_first, length_second) < 1e-6:
+                continue
+            cosine = float(np.dot(away_first, away_second)) / (length_first * length_second)
+            if cosine < -limit:
+                return ends_first[1 - p].copy(), ends_second[1 - q].copy(), width
+            if cosine > limit:
+                longer = ends_first if length_first >= length_second else ends_second
+                return longer[0], longer[1], width
+    return None
 
 
 def _adjacency(net: StreetNetwork) -> dict[tuple[float, float], list[tuple[tuple[float, float], float]]]:

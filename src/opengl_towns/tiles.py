@@ -56,6 +56,9 @@ FAR_EXTENT = 1200
 #: How crooked a style's buildings stand: the lean and wobble that old timber settles into.
 IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'italian': 1.2}
 
+#: How far a bridge's roadway stands above the road's centre where they meet, metres: over the crown of a main street.
+BRIDGE_LIFT = 0.14
+
 #: The width of a bridge with houses on it: a 5 m roadway and houses up to 4.7 m deep on each side, with a little to spare.
 BRIDGE_HOUSE_WIDTH = 15.0
 
@@ -427,11 +430,12 @@ class TownGeometry:
                 mid = (a + b) / 2
                 if not (x0 <= mid[0] <= x1 and z0 <= mid[1] <= z1):
                     continue
-                deck = max(float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))) + 0.35
+                # the roadway meets each road a hand's breadth above its crown
+                deck_a, deck_b = (float(self.height(p[0], p[1])) + BRIDGE_LIFT for p in (a, b))
                 houses = float(np.linalg.norm(b - a)) > 20.0 and self.town.plan.world.year < 1500
                 # a bridge that carries houses is wide enough to hold them: a roadway and a house depth to each side
                 deck_width = max(width + 1.2, BRIDGE_HOUSE_WIDTH) if houses else width + 1.2
-                bridge(frame, a, b, deck, deck, deck_width, self.water_level, Stream(self.seed, 'bridge', k), houses=houses)
+                bridge(frame, a, b, deck_a, deck_b, deck_width, self.water_level, Stream(self.seed, 'bridge', k), houses=houses)
 
     def waterfront(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """Wharves with cranes, stacked goods and moored boats where the bank is inside the wall."""
