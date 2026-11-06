@@ -78,7 +78,10 @@ A town's streets follow one of two layouts. A radial town has routes from its ga
 at a fixed distance from the market and a street between two routes that are far apart; the routes follow the ground
 (`opengl_towns.routing`) and a ring is left out where the ground would send it a long way round. A grid town has straight streets
 turned a little from the compass, the four round the market main streets, stopping at a landmark's ground, and every second
-one stopping at a river. A way that ends within 4 m of another is taken onto it, so the two make a junction.
+one stopping at a river. A way that ends within 5 m of another is taken onto it, so the two make a junction. A street runs along
+each bank of a river, 4 m back from the water, so a street that reaches the river ends on it; a way that crosses the river is a
+bridge. A stretch of way that ends in nothing (no other way, no gate, no landmark's entrance, not within 8 m of the wall or in
+water) is cut back to the last place it meets another way, and a way that meets none is left out.
 
 Buildings are fitted to the lots the blocks give them. A lot too narrow to build on joins its neighbour, a plot that runs into
 those either side at a corner is narrowed from that end, and a building that would stand over a road or another building loses its

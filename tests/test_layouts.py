@@ -106,3 +106,16 @@ def test_a_plot_with_no_building_is_a_fenced_yard_with_a_gate(library) -> None:
     assert across.min() < 1.0 and across.max() > plot.width - 1.0           # the street side is fenced end to end
     middle = plot.width / 2
     assert not np.any(np.abs(across - middle) < 0.1) or len(across) > 20      # with a gap, not a solid run
+
+
+def test_a_river_has_a_street_along_each_bank_and_no_street_ends_in_the_water() -> None:
+    river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
+    terrain = RollingTerrain(105, relief=3.0, river=river, river_width=10.0)
+    for style in ('italian', 'english'):
+        town = Town(sample_plan(5, 230.0, 1300, style, 0), terrain)
+        quays = [pts for ident, _k, pts in town.streets.lines if ident.startswith('quay')]
+        assert {i[-1] for i, _k, _p in town.streets.lines if i.startswith('quay')} == {'l', 'r'}, style
+        for pts in quays:
+            assert not terrain.water(pts[:, 0], pts[:, 1]).any()
+        for _i, _k, pts in town.streets.lines:
+            assert not terrain.water(pts[[0, -1], 0], pts[[0, -1], 1]).any(), style

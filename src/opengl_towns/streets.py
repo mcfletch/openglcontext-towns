@@ -7,7 +7,7 @@ and round a pond. Every choice comes from the hash random source at a structural
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -20,7 +20,7 @@ from opengl_towns.rng import Stream
 from opengl_towns.routing import CostGrid
 from opengl_towns.terrain import Terrain
 
-__all__ = ['LAYOUT_BY_STYLE', 'StreetNetwork', 'generate_streets', 'join_ways']
+__all__ = ['LAYOUT_BY_STYLE', 'StreetNetwork', 'generate_streets', 'join_ways', 'prune_dead_ends']
 
 #: The street layout of each style: ``radial`` is routes from the gates to the market with rings crossing them, ``grid`` a planned grid.
 LAYOUT_BY_STYLE = {'italian': 'grid'}
@@ -63,6 +63,34 @@ def _boundary(plan: TownPlan, terrain: Terrain, centre: np.ndarray, radius: floa
             r *= 0.92
         ring.append(centre + r * np.array([math.cos(a), math.sin(a)]))
     return np.array(ring)
+
+
+#: How far from the water's edge the street along a river runs, metres: the embankment, and half the street.
+QUAY_SETBACK = 4.0
+
+
+def _quays(add: Callable[..., None], terrain: Terrain, boundary: np.ndarray) -> None:
+    """A street along each bank of a river where it runs through the town, for the streets that reach the water to end on.
+
+    A way that ran into the water would stop at a wall and a drop; these carry the traffic along the bank to a bridge.
+    """
+    from opengl_towns.rivers import river_course
+    low, high = boundary.min(axis=0), boundary.max(axis=0)
+    course = river_course(terrain, (float(low[0]), float(low[1]), float(high[0]), float(high[1])), step=8.0, reach=0.0)
+    if course is None:
+        return
+    points, widths = course
+    centre = points[:, [0, 2]]
+    direction = np.gradient(centre, axis=0)
+    direction /= np.maximum(np.linalg.norm(direction, axis=1, keepdims=True), 1e-9)
+    normal = np.stack([-direction[:, 1], direction[:, 0]], axis=1)
+    for side in (-1.0, 1.0):
+        line = centre + normal * side * (widths / 2.0 + QUAY_SETBACK)[:, None]
+        usable = points_in_polygon(line, boundary) & ~terrain.water(line[:, 0], line[:, 1]) & (widths > 1.0)
+        edge = np.diff(np.concatenate([[False], usable, [False]]).astype(int))
+        for n, (a, b) in enumerate(zip(np.flatnonzero(edge == 1), np.flatnonzero(edge == -1))):
+            if b - a >= 4:
+                add('street', line[a:b], 'quay%d%s' % (n, 'l' if side < 0 else 'r'))
 
 
 def _angle_of(points: np.ndarray, core: np.ndarray) -> float:
@@ -311,7 +339,14 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
 
     if layout != 'grid':
         _radial_streets(net, grid, add, core, boundary, radius, market_r, world.density)
-    net.lines = join_ways(net.lines)
+    _quays(add, terrain, boundary)
+    anchors = [*net.gates, core]
+    for f in plan.features:
+        if f.kind in ('market', 'well', 'cross', 'gate', 'bridge'):
+            continue
+        p = np.array(f.position, dtype='f8')
+        anchors.extend([p, p + np.array([math.sin(f.angle), math.cos(f.angle)]) * (max(f.size) * 0.5 + 4.0)])
+    net.lines = prune_dead_ends(join_ways(net.lines, 5.0), boundary, anchors, terrain.water)
     net.bridges = _find_bridges(net, terrain)
     return net
 
@@ -369,6 +404,70 @@ def join_ways(lines: list[tuple[str, str, np.ndarray]], reach: float = JOIN_REAC
             theirs = lines[j][2]
             if not (np.allclose(theirs[segment], nearest) or np.allclose(theirs[segment + 1], nearest)):
                 lines[j] = (lines[j][0], lines[j][1], np.insert(theirs, segment + 1, nearest, axis=0))
+    return lines
+
+
+#: How near the wall, or an anchor, the end of a way is to count as ending somewhere, metres.
+END_REACH = 8.0
+
+
+def _crossing(a: np.ndarray, b: np.ndarray, starts: np.ndarray, ends: np.ndarray) -> np.ndarray | None:
+    """Where the segment a-b first crosses any of the segments ``starts``-``ends`` from a, or None."""
+    r = b - a
+    s = ends - starts
+    denom = r[0] * s[:, 1] - r[1] * s[:, 0]
+    ok = np.abs(denom) > 1e-9
+    d = starts - a
+    t = np.where(ok, (d[:, 0] * s[:, 1] - d[:, 1] * s[:, 0]) / np.where(ok, denom, 1.0), -1.0)
+    u = np.where(ok, (d[:, 0] * r[1] - d[:, 1] * r[0]) / np.where(ok, denom, 1.0), -1.0)
+    hit = ok & (t > 1e-6) & (t <= 1.0 + 1e-9) & (u >= -1e-9) & (u <= 1.0 + 1e-9)
+    if not bool(hit.any()):
+        return None
+    return np.asarray(a + r * float(t[hit].min()))
+
+
+def prune_dead_ends(lines: list[tuple[str, str, np.ndarray]], boundary: np.ndarray, anchors: Sequence[np.ndarray] = (),
+                    wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` without the stretches of way that lead nowhere.
+
+    An end is somewhere where it touches another way, comes within :data:`END_REACH` of the wall, or comes within it of an
+    anchor (a gate, a landmark's entrance). Any other end is cut back to the last place the way meets another, and a way that
+    meets none is dropped; so is an end that stands in water, where ``wet`` says. Cutting one way back can leave another's end in nothing, so it repeats until nothing changes.
+    """
+    from opengl_towns.geometry import distance_to_polyline
+    wall = np.vstack([boundary, boundary[:1]])
+    lines = [(i, k, np.array(p, dtype='f8')) for i, k, p in lines]
+    for _ in range(8):
+        changed = False
+        kept: list[tuple[str, str, np.ndarray]] = []
+        for index, (ident, kind, pts) in enumerate(lines):
+            others = [p for j, (_i, _k, p) in enumerate(lines) if j != index]
+            starts = np.concatenate([p[:-1] for p in others]) if others else np.zeros((0, 2))
+            ends = np.concatenate([p[1:] for p in others]) if others else np.zeros((0, 2))
+            for end in (-1, 0):
+                if len(pts) < 2:
+                    break
+                tip = pts[end][None, :]
+                somewhere = float(distance_to_polyline(tip, wall)[0]) < END_REACH or any(
+                    float(np.linalg.norm(tip[0] - a)) < END_REACH for a in anchors)
+                if not somewhere and len(starts):
+                    somewhere = min(float(distance_to_polyline(tip, p)[0]) for p in others) < 0.05
+                if somewhere and not (wet is not None and bool(wet(tip[:, 0], tip[:, 1])[0])):
+                    continue
+                walked = pts if end == -1 else pts[::-1]
+                cut = None
+                for k in range(len(walked) - 2, -1, -1):
+                    hit = _crossing(walked[k], walked[k + 1], starts, ends) if len(starts) else None
+                    if hit is not None:
+                        cut = np.vstack([walked[:k + 1], hit])
+                        break
+                changed = True
+                pts = np.zeros((0, 2)) if cut is None else (cut if end == -1 else cut[::-1])
+            if len(pts) >= 2:
+                kept.append((ident, kind, pts))
+        lines = kept
+        if not changed:
+            break
     return lines
 
 

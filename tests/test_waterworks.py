@@ -130,3 +130,25 @@ def test_a_way_ending_far_from_any_other_is_left_alone() -> None:
 def test_a_way_that_already_meets_another_is_not_moved() -> None:
     _, ending = _joined([(0.0, 0.0), (20.0, 0.0)], [(10.0, 6.0), (10.0, 0.0)])
     assert ending[-1] == pytest.approx([10.0, 0.0])
+
+
+def _pruned(*lines: list[tuple[float, float]], anchors: tuple[tuple[float, float], ...] = ()) -> list[np.ndarray]:
+    from opengl_towns.streets import prune_dead_ends
+    ring = np.array([[-100.0, -100.0], [100.0, -100.0], [100.0, 100.0], [-100.0, 100.0]])
+    kept = prune_dead_ends([('w%d' % i, 'street', np.array(points)) for i, points in enumerate(lines)], ring, [np.array(a) for a in anchors])
+    return [pts for _i, _k, pts in kept]
+
+
+def test_a_street_that_ends_in_nothing_is_cut_back_to_where_it_meets_another() -> None:
+    along, across, spur = _pruned([(-99.0, 0.0), (99.0, 0.0)], [(-99.0, 10.0), (99.0, 10.0)], [(0.0, 0.0), (0.0, 20.0), (0.0, 40.0)])
+    assert spur[-1] == pytest.approx([0.0, 10.0])                    # it stops where it crosses the street at 10
+
+
+def test_a_street_that_meets_nothing_at_all_is_dropped() -> None:
+    kept = _pruned([(-99.0, 0.0), (99.0, 0.0)], [(-20.0, 30.0), (20.0, 30.0)])
+    assert len(kept) == 1
+
+
+def test_a_street_ending_at_the_wall_or_an_anchor_is_left_alone() -> None:
+    kept = _pruned([(-50.0, 0.0), (99.0, 0.0)], [(0.0, 0.0), (0.0, 60.0)], anchors=((0.0, 60.0),))
+    assert len(kept) == 2 and kept[0][-1] == pytest.approx([99.0, 0.0]) and kept[1][-1] == pytest.approx([0.0, 60.0])
