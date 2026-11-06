@@ -21,6 +21,7 @@ from opengl_towns.parts import EYE, beam
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, blob, crate
 from opengl_towns.rng import Stream
+from opengl_towns.scenery import fountain
 from opengl_towns.terrain import Ground
 from opengl_towns.trees import TreeCatalogue, place_tree
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
@@ -436,7 +437,7 @@ class _null:
 
 def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height: Ground, seed: int, detail: int, *, radius: float = 5.0,
                   trees: TreeCatalogue | None = None) -> None:
-    """A little square: a paved disc with a kerb, benches round a tree or a well, and a lamp post."""
+    """A little square: a paved disc with a kerb, benches round a tree, a fountain or a well, and a lamp post."""
     s = Stream(seed, 'pocket', int(centre[0]), int(centre[1]))
     y = float(height(centre[0], centre[1])) + 0.1
     saved = mesh.warp, mesh.color
@@ -453,8 +454,11 @@ def pocket_square(mesh: MeshBuilder, centre: np.ndarray, height: Ground, seed: i
     finally:
         mesh.warp, mesh.color = saved
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
-    if s.child('centre').chance(0.5):
+    middle = s.child('centre').choice(('tree', 'fountain', 'well'), (4.0, 3.0, 3.0))
+    if middle == 'tree':
         _tree(mesh, trees, height, detail, centre, 7.0 + 2.0 * s.uniform(), s.child('tree'))
+    elif middle == 'fountain':
+        fountain(frame, float(centre[0]), y, float(centre[1]), s.child('fountain'), radius=min(1.9, radius * 0.38))
     else:
         well(frame, float(centre[0]), float(centre[1]), s.child('well'))
     for k in range(3):

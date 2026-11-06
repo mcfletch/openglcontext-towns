@@ -45,6 +45,17 @@ def test_pocket_square_builds_within_its_radius(library) -> None:
     assert np.abs(pos[:, [0, 2]] - np.array([10.0, 20.0])).max() < 7.0
 
 
+def test_some_pocket_squares_have_a_fountain_at_the_middle(library) -> None:
+    centre = np.array([10.0, 20.0])
+    with_water = 0
+    for seed in range(1, 25):
+        mesh = MeshBuilder(library)
+        pocket_square(mesh, centre, flat, seed, 0, radius=5.0)
+        names = {p.extras['material'] for p in mesh.mesh().primitives}
+        with_water += 'puddle' in names
+    assert 0 < with_water < 24
+
+
 def test_bunting_hangs_between_its_ends(library) -> None:
     mesh = MeshBuilder(library)
     frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)

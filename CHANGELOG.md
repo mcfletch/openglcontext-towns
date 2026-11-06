@@ -18,6 +18,7 @@
 - Rivers drawn with the engine's `water_ribbon`; features that stand in water are moved to dry ground; bridges carrying houses are wide enough to hold them; grass colour varies more and flowers grow on open grass.
 - Gable ends closed on far houses, church porches and town halls.
 - Street furniture: lamp posts with light pools at dusk along main streets, planters, barrels and crates beside doors; ruins and rock clusters on unbuilt plots; stone embankments with steps along rivers through the town; plank walkways across lanes.
+- Pocket squares may have a fountain; boulders are jittered domes; ruins carry ivy patches; `spikes/scenery.py` renders each piece.
 - `--mood dusk|night`: lit windows, and a light, sky and fog for the streamed viewer; crookedness by style; steeper fantasy roofs.
 - `roofs`: roofs grown from an outline; half-hip and gambrel houses.
 - Awnings are cloth sheets pinned where tied, written with the `cloth` hook and made `Cloth` nodes in streamed tiles; the engine simulates them.

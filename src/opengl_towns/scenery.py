@@ -7,7 +7,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.parts import beam, prism
-from opengl_towns.props import blob
+from opengl_towns.props import blob, ivy_patch
 from opengl_towns.rng import Stream
 
 __all__ = ['lamp_post', 'planter', 'fountain', 'rock', 'rock_cluster', 'ruin', 'plank_walk', 'embankment']
@@ -55,34 +55,54 @@ def planter(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stre
 
 def fountain(frame: Frame, x: float, y: float, z: float, stream: Stream, *, radius: float = 1.7) -> None:
     """A stone fountain: an eight-sided basin with a kerb and water, a pedestal, a bowl and a jet."""
-    prism(frame, 'stone_blocks', (x, y, z), radius, 0.62, sides=8, cap=False)
-    prism(frame, 'stone_dark', (x, y + 0.62, z), radius + 0.08, 0.1, sides=8)
-    prism(frame, 'puddle', (x, y + 0.5, z), radius - 0.12, 0.02, sides=8)
-    prism(frame, 'stone_blocks', (x, y + 0.5, z), 0.3, 1.0, sides=8, radius_top=0.22)
-    prism(frame, 'stone_blocks', (x, y + 1.45, z), 0.62, 0.22, sides=8, radius_top=0.82)
-    prism(frame, 'puddle', (x, y + 1.62, z), 0.7, 0.02, sides=8)
+    sides = stream.choice((6, 8, 10))
+    prism(frame, 'stone_blocks', (x, y, z), radius, 0.62, sides=sides, cap=False)
+    prism(frame, 'stone_dark', (x, y + 0.62, z), radius + 0.08, 0.1, sides=sides)
+    prism(frame, 'puddle', (x, y + 0.5, z), radius - 0.12, 0.02, sides=sides)
+    prism(frame, 'stone_blocks', (x, y + 0.5, z), 0.3, 1.0, sides=sides, radius_top=0.22)
+    prism(frame, 'stone_blocks', (x, y + 1.45, z), 0.62, 0.22, sides=sides, radius_top=0.82)
+    prism(frame, 'puddle', (x, y + 1.62, z), 0.7, 0.02, sides=sides)
     prism(frame, 'stone_blocks', (x, y + 1.5, z), 0.1, 0.55, sides=6, radius_top=0.07)
     prism(frame, 'stone_dark', (x, y + 2.0, z), 0.12, 0.1, sides=6)
-    del stream
 
 
 def rock(frame: Frame, x: float, y: float, z: float, radius: float, stream: Stream, material: str = 'stone_rubble') -> None:
-    """An angular rock: a flattened, jittered prism with a second block against it, half sunk in the ground."""
-    sides = stream.integer(5, 8)
-    squash = stream.uniform(0.45, 0.8)
+    """A boulder: a dome of three jittered rings, flattened and half sunk in the ground, with a smaller one against it."""
     for k in range(2):
-        r = radius * (1.0 if k == 0 else stream.uniform(0.4, 0.65))
-        ox, oz = (0.0, 0.0) if k == 0 else (stream.uniform(-0.6, 0.6) * radius, stream.uniform(-0.6, 0.6) * radius)
-        top = r * 0.55 * stream.uniform(0.6, 1.0)
-        prism(frame, material, (x + ox, y - r * 0.25, z + oz), r, r * squash * 1.6, sides=sides, radius_top=top)
+        s = stream.child('lump', k)
+        r = radius * (1.0 if k == 0 else s.uniform(0.4, 0.65))
+        ox, oz = (0.0, 0.0) if k == 0 else (s.uniform(-0.7, 0.7) * radius, s.uniform(-0.7, 0.7) * radius)
+        _boulder(frame, material, x + ox, y, z + oz, r, s)
+
+
+def _boulder(frame: Frame, material: str, x: float, y: float, z: float, r: float, stream: Stream) -> None:
+    sides = 8
+    height = r * stream.uniform(0.7, 1.1)
+    phase = stream.uniform(0.0, math.tau)
+    rings = ((-0.25, 1.0), (0.3, 0.92), (0.72, 0.62), (1.0, 0.0))
+    shape = [[stream.child('v', i, j).uniform(0.78, 1.22) for j in range(sides)] for i in range(len(rings))]
+    stretch = (stream.uniform(0.8, 1.25), stream.uniform(0.8, 1.25))
+    grid: list[list[tuple[float, float, float]]] = []
+    for i, (rise, spread) in enumerate(rings):
+        ring = []
+        for j in range(sides):
+            a = phase + math.tau * j / sides
+            rad = r * spread * shape[i][j]
+            ring.append((x + math.cos(a) * rad * stretch[0], y + rise * height - 0.1 * r * shape[i][j], z + math.sin(a) * rad * stretch[1]))
+        grid.append(ring)
+    for i in range(len(rings) - 1):
+        for j in range(sides):
+            j1 = (j + 1) % sides
+            frame.quad(material, grid[i][j1], grid[i][j], grid[i + 1][j], grid[i + 1][j1], cell=2.0)
 
 
 def rock_cluster(frame: Frame, x: float, y: float, z: float, spread: float, stream: Stream, count: int = 4) -> None:
+    """``count`` boulders scattered within ``spread`` metres of (x, z)."""
     for k in range(count):
         s = stream.child('r', k)
         a = s.uniform(0.0, math.tau)
         d = s.uniform(0.0, spread)
-        rock(frame, x + math.cos(a) * d, y, z + math.sin(a) * d, s.uniform(0.3, 0.9), s, s.choice(('stone_rubble', 'stone_granite')))
+        rock(frame, x + math.cos(a) * d, y, z + math.sin(a) * d, s.uniform(0.45, 1.2), s, s.choice(('stone_rubble', 'stone_granite')))
 
 
 def ruin(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream, *, width: float = 6.5, depth: float = 5.0) -> None:
@@ -111,10 +131,8 @@ def ruin(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream,
         sk = stream.child('beam', k)
         a = origin + u * sk.uniform(1.0, width - 1.0) + n * sk.uniform(1.0, depth - 1.0)
         beam(frame, 'oak_weathered', a + UP * 0.15, a + u * sk.uniform(-1.8, 1.8) + n * sk.uniform(-1.8, 1.8) + UP * sk.uniform(0.15, 0.9), 0.18, 0.14, UP)
-    for k in range(5):
-        sk = stream.child('ivy', k)
-        p = origin + u * sk.uniform(0.0, width) + UP * sk.uniform(0.4, 2.2)
-        blob(frame, sk.choice(('ivy', 'ivy_light', 'leaf')), tuple(p), sk.uniform(0.3, 0.55), squash=0.8)
+    ivy_patch(frame, origin + n * 0.26 + u * 0.3, u, width * 0.45, 2.0, n, stream.child('ivy'), density=0.8)
+    ivy_patch(frame, origin + n * 0.3 + u * 0.1, n, depth * 0.5, 1.8, -u, stream.child('ivy2'), density=0.6)
 
 
 def plank_walk(frame: Frame, a: np.ndarray, b: np.ndarray, y: float, stream: Stream, *, width: float = 1.15) -> None:

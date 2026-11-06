@@ -123,8 +123,8 @@ def hanging_pot(frame: Frame, base: Sequence[float], direction: Sequence[float],
              (ex, by - 0.02, ez), 0.065)
 
 
-def ivy_patch(frame: Frame, origin: Sequence[float], right: Sequence[float], width: float, height: float,
-              normal: Sequence[float], stream: Stream, *, density: float = 1.0) -> None:
+def ivy_patch(frame: Frame, origin: Sequence[float] | np.ndarray, right: Sequence[float] | np.ndarray, width: float, height: float,
+              normal: Sequence[float] | np.ndarray, stream: Stream, *, density: float = 1.0) -> None:
     """Ivy over a stretch of wall: flattened clumps of leaf, thickest at the foot and thinning upward."""
     o = np.asarray(origin, dtype='f8')
     r = np.asarray(right, dtype='f8')
