@@ -5,10 +5,11 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = ['View', 'camera_names', 'render_views']
+__all__ = ['View', 'camera_names', 'render_views', 'starting_view']
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,19 @@ class View:
     eye: tuple[float, float, float]
     target: tuple[float, float, float]
     fov_degrees: float = 55.0
+
+
+#: The cameras a walker starts at, in the order they are preferred.
+STARTING_VIEWS = ('street', 'market')
+
+
+def starting_view(views: Sequence[View]) -> View | None:
+    """The view a walker should start at: a street camera, else the market, else the first view, None for none."""
+    by_name = {view.name: view for view in views}
+    for name in STARTING_VIEWS:
+        if name in by_name:
+            return by_name[name]
+    return views[0] if views else None
 
 
 def camera_names(glb: str | Path) -> list[str]:

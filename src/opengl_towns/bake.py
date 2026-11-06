@@ -27,6 +27,9 @@ from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_no
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.streaming import TownTiles
 
+#: A position in metres.
+Point = tuple[float, float, float]
+
 __all__ = ['bake_town', 'Baked', 'band_errors']
 
 #: What a viewer's screen-space error is measured in: a tile is replaced by its children once ``error * VIEW_SCALE / distance`` exceeds
@@ -113,7 +116,7 @@ def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, e
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,
               progress: Callable[[str], None] | None = None, plan_json: str | None = None, simulate_cloth: bool = False,
-              near: float = 25.0, mid: float = 60.0) -> Baked:
+              near: float = 25.0, mid: float = 60.0, camera: tuple[Point, Point] | None = None) -> Baked:
     """Write the town as a 3D Tiles dataset in ``directory`` and return what was written.
 
     ``extent`` is how far from the origin, metres, cells are made; it defaults to the town's wall radius with a margin. A viewer draws
@@ -121,17 +124,18 @@ def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, ex
     screen-space error of 16 pixels; the rest is walls and roofs. The
     working directory is ``directory/tiles`` while it runs, which is what the pictures' relative paths are read against. Awnings are
     written as the draped sheets they are authored as; with ``simulate_cloth`` they carry the hook that makes the engine step each
-    as a soft body, which costs the physics service a frame's time for every awning in view.
+    as a soft body, which costs the physics service a frame's time for every awning in view. ``camera`` is the eye and the point looked at, in
+    metres, that a viewer opens the dataset at (``asset.extras.camera``); without it the viewer opens over the middle of the dataset.
     """
     directory = directory.resolve()
     (directory / 'tiles').mkdir(parents=True, exist_ok=True)
     with _working_in(directory / 'tiles'):
-        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid))
+        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid), camera)
 
 
 def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: float | None,
           progress: Callable[[str], None] | None, plan_json: str | None, simulate_cloth: bool,
-          errors: tuple[float, float, float]) -> Baked:
+          errors: tuple[float, float, float], camera: tuple[Point, Point] | None = None) -> Baked:
     from OpenGLContext_editor.bake.bounds import BoundingBox
     from OpenGLContext_editor.bake.tileset import REFINE_ADD, REFINE_REPLACE, BakedTile, write_tileset
 
@@ -209,10 +213,12 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     whole = BoundingBox.joined([districts.bounds, apron.bounds])
     assert whole is not None
     root = BakedTile(whole, districts.geometric_error + 100.0, [], [apron, districts], refine=REFINE_ADD)
-    path = write_tileset(root, str(directory), extras={'generator': 'opengl_towns', 'cell': c,
-                                                      'cellErrors': list(reversed(errors)), 'unit': 'metre'})
+    extras: dict[str, Any] = {'unit': 'metre'}
+    if camera is not None:
+        extras['camera'] = {'eye': [float(v) for v in camera[0]], 'target': [float(v) for v in camera[1]]}
+    path = write_tileset(root, str(directory))
     document = json.loads(Path(path).read_text())
-    document['asset']['extras'] = {'unit': 'metre'}
+    document['asset']['extras'] = extras
     partial = Path(path).with_suffix('.part')
     partial.write_text(json.dumps(document, indent=1))
     partial.replace(path)

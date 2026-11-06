@@ -162,3 +162,16 @@ def test_the_bands_are_replaced_at_the_distances_asked_for() -> None:
     assert full == 0.0
     assert abs(walking * VIEW_SCALE / SSE - 40.0) < 1e-6 and abs(distant * VIEW_SCALE / SSE - 100.0) < 1e-6
     assert 0.0 < walking < distant < 3.0
+
+
+def test_a_baked_tileset_carries_the_camera_it_opens_at(library, tmp_path) -> None:
+    from opengl_towns.bake import bake_town
+    from opengl_towns.streaming import TownTiles
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+    geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=4.0)), library)
+    tiles = TownTiles(geometry, library, cell=48.0)
+    result = bake_town(tiles, library, tmp_path, extent=40.0, camera=((1.0, 2.5, 30.0), (1.0, 2.5, 10.0)))
+    extras = json.loads(result.tileset.read_text())['asset']['extras']
+    assert extras == {'unit': 'metre', 'camera': {'eye': [1.0, 2.5, 30.0], 'target': [1.0, 2.5, 10.0]}}

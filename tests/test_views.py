@@ -34,3 +34,13 @@ def test_a_shot_names_a_camera_above_the_ground(town: Town) -> None:
     view = _shot(town, 'pano=10,25,30/0,5,-40')
     ground = float(town.terrain.height(np.array(10.0), np.array(30.0)))
     assert view.name == 'pano' and abs(view.eye[1] - ground - 25.0) < 1e-6 and view.target[2] == -40.0
+
+
+def test_a_walker_starts_on_the_street_camera_else_the_market(town: Town) -> None:
+    from opengl_towns.views import View, starting_view
+    views = {name: View(name, (1.0, 2.0, 3.0), (4.0, 5.0, 6.0)) for name in ('aerial', 'market', 'street')}
+    assert starting_view(list(views.values())).name == 'street'
+    assert starting_view([views['aerial'], views['market']]).name == 'market'
+    assert starting_view([views['aerial']]).name == 'aerial'
+    assert starting_view([]) is None
+    assert starting_view(views_for(town, 105.0)).name in ('street', 'market')

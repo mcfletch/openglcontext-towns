@@ -28,7 +28,7 @@ from opengl_towns.terrain import RollingTerrain
 from opengl_towns.textures import texture_directory
 from opengl_towns.tiles import TownGeometry
 from opengl_towns.town import Town
-from opengl_towns.views import View
+from opengl_towns.views import View, starting_view
 
 __all__ = ['main', 'sample_plan', 'views_for']
 
@@ -201,8 +201,13 @@ def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
     geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
     tiles = TownTiles(geometry, library, cell=args.cell)
     out = Path(args.out)
+    start = starting_view(views_for(town, min(args.extent or 105.0, 130.0)))
+    camera = None
+    if start is not None:
+        ground = float(geometry.height(start.eye[0], start.eye[2])) + 1.75
+        camera = ((start.eye[0], ground, start.eye[2]), (start.target[0], ground, start.target[2]))
     baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
-                      plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid)
+                      plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid, camera=camera)
     print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen it with: oglc-view %s' % (
         baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, baked.tileset))
     return 0

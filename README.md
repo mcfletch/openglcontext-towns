@@ -64,6 +64,10 @@ draws (`opengl_towns.consolidate`). The country beyond the town and the river ar
 they are written with the tile's other triangles, one primitive for each fabric; `--simulate-cloth` writes each as a node tagged for the
 engine to step as a soft body, which costs a draw and the physics service a frame's time for every awning in view. The baker needs the `openglcontext-editor` package.
 
+The tileset names the camera a viewer opens at (`asset.extras.camera`, an eye and a target in metres): standing on a main street
+about 70 m from the market, else in the market, at eye height above the graded road, so the walk starts in the town. `--eye` and
+`--look-at` on `oglc-view` open elsewhere.
+
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
 
