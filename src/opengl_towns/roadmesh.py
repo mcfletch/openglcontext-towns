@@ -35,6 +35,9 @@ PAD = 12.0
 #: The fall of a way, rise over run, past which a row of it is laid as steps, and the rise and the tread of each step, metres.
 STEP_GRADE = 0.2
 RISE = 0.19
+#: How high a handrail stands over the treads beside it, metres.
+RAIL = 0.95
+UP3 = np.array([0.0, 1.0, 0.0])
 TREAD = 0.34
 #: A junction lies this much above the ways that meet in it, so that where they overlap one of them is on top.
 JUNCTION_LIFT = 0.004
@@ -132,6 +135,26 @@ def _steps(mesh: MeshBuilder, right_0: np.ndarray, right_1: np.ndarray, left_0: 
         top, bottom = (level, before) if rising else (before, level)
         mesh.quad(material, *_facing(at(t_riser, 'right', bottom), at(t_riser, 'left', bottom), at(t_riser, 'left', top), at(t_riser, 'right', top),
                                      -along if rising else along), cell=40.0)
+    for edge, a, b, ha, hb in (('right', right_0, right_1, hr_0, hr_1), ('left', left_0, left_1, hl_0, hl_1)):
+        inward = np.array([(left_0[0] + left_1[0] - right_0[0] - right_1[0]) / 2.0, 0.0, (left_0[2] + left_1[2] - right_0[2] - right_1[2]) / 2.0])
+        inward = inward / max(float(np.linalg.norm(inward)), 1e-9) * (0.12 if edge == 'right' else -0.12)
+        _rail(mesh, np.array([a[0], ha + RAIL, a[2]]) + inward, np.array([b[0], hb + RAIL, b[2]]) + inward)
+
+
+def _rail(mesh: MeshBuilder, a: np.ndarray, b: np.ndarray, material: str = 'oak_dark') -> None:
+    """A handrail from ``a`` to ``b``: a timber 6 cm square, and a post 8 cm square under each end down to the tread."""
+    along = b - a
+    length = float(np.linalg.norm(along))
+    if length < 1e-6:
+        return
+    along = along / length
+    side = cross(UP3, along)
+    side = side / max(float(np.linalg.norm(side)), 1e-9)
+    up = cross(side, along)
+    axes = np.stack([along, up, side])
+    mesh.box(material, a - side * 0.03 - up * 0.03, axes, (length, 0.06, 0.06))
+    for end in (a, b):
+        mesh.box(material, np.array([end[0] - 0.04, end[1] - RAIL, end[2] - 0.04]), np.eye(3), (0.08, RAIL, 0.08))
 
 
 def _fan(mesh: MeshBuilder, polygon: np.ndarray, height: Heights, wet: Wet, bounds: tuple[float, float, float, float], material: str) -> None:

@@ -44,3 +44,21 @@ def test_the_flight_climbs_the_height_the_ground_does(library) -> None:
     triangles = steps(laid(library, 0.6))
     top, bottom = float(triangles[:, :, 1].max()), float(triangles[:, :, 1].min())
     assert 11.0 < top - bottom < 13.0
+
+
+def rails(mesh: MeshBuilder) -> np.ndarray:
+    chunk = mesh.chunks.get('oak_dark')
+    if chunk is None:
+        return np.zeros((0, 3))
+    return chunk.arrays()['positions']
+
+
+def test_a_flight_has_a_handrail_along_each_side_at_a_hand_height_and_a_gentle_road_has_none(library) -> None:
+    assert len(rails(laid(library, STEP_GRADE * 0.8))) == 0
+    points = rails(laid(library, 0.6))
+    assert len(points) > 0
+    # the two sides of a way 5 m wide: rails stand at both edges, within 0.5 m of them
+    assert {round(float(z) / 2.5) for z in points[:, 2]} >= {-1, 1}
+    ground = 0.6 * points[:, 0]
+    above = points[:, 1] - ground
+    assert 0.8 <= float(above.max()) <= 1.4 and float(above.min()) > -0.4

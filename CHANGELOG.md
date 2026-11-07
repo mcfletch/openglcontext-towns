@@ -74,3 +74,4 @@
 - A row of a way that falls more than 20% is laid as flat treads and risers of at most 19 cm (`roadmesh._steps`), where it was a ramp of up to 99%.
 - Hedges lie on the ground: street hedges were built in a frame already lifted to the ground and so floated by the height of the ground (up to 3 m at relief 6, 55 m on a mountainside), and a hedge's core was one box at one height whatever the slope under it; yard hedges follow the ground and not the yard's flat platform.
 - `opengl_towns.story`: the edit log of a town (`TownState`, `Edit`, `find_buildings`, `describe_building`) and `demos/tell_story.py`, which plays a log and exports the town before and after.
+- Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).
