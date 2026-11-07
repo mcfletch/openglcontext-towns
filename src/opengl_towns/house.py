@@ -12,6 +12,7 @@ from opengl_towns.civic import cupola, entrance_steps
 from opengl_towns.facades import BAY
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
+    DOOR_REVEAL,
     EYE,
     Opening,
     WallFrame,
@@ -120,6 +121,16 @@ class HouseSpec:
     clock: bool = False
     #: The trade a shop or house carries: a sign on the wall and goods or tools on the footpath (:data:`opengl_towns.trades.TRADES`).
     trade: str = ''
+    #: A lean-to annex against the back wall: how deep it is in metres (0 for none), the share of the back wall it covers, and the end it
+    #: stands at (-1 left, 1 right, 0 in the middle).
+    annex_depth: float = 0.0
+    annex_span: float = 0.6
+    annex_side: int = 1
+    #: A bow window on the ground floor, as the position of its middle along the front (0 left to 1 right); None for none. It is left
+    #: out where it would stand on the door.
+    bay: float | None = None
+    #: How deep the doorway is set back into a stone ground floor, metres (0 for a door in the wall's plane).
+    recess: float = 0.0
     #: A small gabled porch over the door, on posts.
     porch: bool = False
     #: Whether the ground floor has an entrance door; a bay carried on brackets has none.
@@ -145,6 +156,16 @@ def _windows(spec: HouseSpec, storey: int, width: float, stream: Stream, *, fron
         c = width * (k + 0.5) / count
         wins.append(Opening(c - ww / 2, t0, c + ww / 2, t0 + wh))
     return wins
+
+
+def _bay_opening(spec: HouseSpec, width: float, openings: list[Opening]) -> Opening | None:
+    """The ground-floor bow window's opening, or None where it would stand on the door."""
+    bay_width = 2.0
+    s0 = max(0.4, min(width - bay_width - 0.4, (spec.bay or 0.5) * width - bay_width / 2))
+    bay = Opening(s0, 0.5, s0 + bay_width, 1.9, 'oriel')
+    if any(o.kind == 'door' and o.overlaps(bay.s0, 0, bay.s1, 9, 0.35) for o in openings):
+        return None
+    return bay
 
 
 def _arcade_openings(width: float, storey: float, door_x: float) -> list[Opening]:
@@ -233,8 +254,15 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                     lo, hi = _reach(stair, W)
                     openings = [o for o in openings if o is door_o or o.s1 < lo or o.s0 > hi]
             _front_openings = openings
+        if i == 0 and spec.bay is not None and not spec.arcade:
+            bay_o = _bay_opening(spec, W, openings)
+            if bay_o is not None:
+                openings = [o for o in openings if not o.overlaps(bay_o.s0, 0, bay_o.s1, 9, 0.3)]
+                openings.append(bay_o)
+                _front_openings = openings
+        recessed = i == 0 and flat and spec.recess > 0.0
         if flat:
-            wall_panel(frame, wall_mat, fw, W, h, openings, reveal=0.2, door_reveal=0.38)
+            wall_panel(frame, wall_mat, fw, W, h, openings, reveal=0.2, door_reveal=spec.recess if recessed else 0.38)
             if i > 0:
                 # a string course where the floors meet
                 frame.box(trim, fw.at(-0.04, -0.08, 0.0), np.stack([fw.right, fw.up, fw.normal]), (W + 0.08, 0.16, 0.1))
@@ -247,7 +275,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             if o.kind == 'door':
                 hood = (not flat and i == 0 and stream.child('hood').chance(0.5))
                 door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step',
-                     canopy=(spec.roof, spec.roof_edge) if hood else None)
+                     canopy=(spec.roof, spec.roof_edge) if hood else None, reveal=spec.recess if recessed else DOOR_REVEAL)
                 if flat:
                     arched_doorway(frame, fw, o, stone='stone_blocks')
             elif o.kind == 'shop':
@@ -255,7 +283,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             elif o.kind == 'arch_way':
                 _archway_front(frame, fw, o, timber, stone)
             elif o.kind == 'oriel':
-                oriel(frame, fw, o.s0, o.s1, o.t0, o.t1, stream.child('oriel'), timber=timber, plaster=plaster,
+                oriel(frame, fw, o.s0, o.s1, o.t0, o.t1, stream.child('oriel', i), timber=timber, plaster=plaster,
                       glass=glass, tile=spec.roof, edge='roof_edge')
             else:
                 frame_reveal = 0.2 if flat else 0.14
@@ -504,7 +532,8 @@ def _wing_spec(spec: HouseSpec) -> HouseSpec:
                    ridge_axis='z', chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0,
                    oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=spec.foundation + 0.2, pots=0.0,
                    ivy=min(spec.ivy, 0.2), hip=False, back_door=True, style=spec.style[:len(storeys)],
-                   trade='', arcade=False, porch=False, civic=False, clock=False, cross_wing=0.0, cross_wing_proj=0.0)
+                   trade='', arcade=False, porch=False, civic=False, clock=False, cross_wing=0.0, cross_wing_proj=0.0,
+                   annex_depth=0.0, bay=None, recess=0.0)
 
 
 def _build_wing(frame: Frame, spec: HouseSpec, stream: Stream, z_back: float, *, massing: bool) -> None:
@@ -531,7 +560,8 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
                   roof_kind='gable', hip=False, chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0,
                   barrels=0, oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=0.0,
                   pots=0.0, ivy=0.0, back_door=False, entrance=False, turret=0, front_gable=0.0, plinth=0.0, style=styles,
-                  trade='', arcade=False, porch=False, civic=False, clock=False, cross_wing=0.0, cross_wing_proj=0.0, ground='plaster', stone_storeys=0)
+                  trade='', arcade=False, porch=False, civic=False, clock=False, cross_wing=0.0, cross_wing_proj=0.0, ground='plaster', stone_storeys=0,
+                  annex_depth=0.0, bay=None, recess=0.0)
     bay_frame = Frame(frame.mesh, frame.point((x0, ys[k], zf[k] + proj)), 0.0, None, detail=frame.detail)
     bay_frame.rotation = frame.rotation
     if massing:

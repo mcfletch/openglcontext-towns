@@ -6,8 +6,10 @@ colliders see the same plan the walls make.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
+from opengl_towns.annexes import lean_to_annex
 from opengl_towns.frame import Frame
 from opengl_towns.house import HouseSpec, build_house, build_massing
 from opengl_towns.rng import Stream
@@ -30,12 +32,19 @@ def cross_wing_spec(spec: HouseSpec) -> HouseSpec:
                    dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0, oriel=None, arch=None, balcony=None,
                    ext_stair=False, wing=0.0, wing_depth=0.0, front_gable=0.0, turret=0, entrance=False, back_door=False,
                    cross_wing=0.0, cross_wing_proj=0.0, pots=0.0, flowers=False, trade='', arcade=False, porch=False, civic=False,
-                   clock=False)
+                   clock=False, annex_depth=0.0, bay=None, recess=0.0)
 
 
 def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bool = False) -> dict[str, float]:
     """Build the house and its volumes into ``frame``; returns the roof's ridge height and the top of its walls."""
     build = build_massing if massing else build_house
+    result = _volumes(frame, spec, stream, build, massing)
+    if spec.annex_depth > 0.8:
+        lean_to_annex(frame, spec, stream.child('annex'), massing=massing)
+    return result
+
+
+def _volumes(frame: Frame, spec: HouseSpec, stream: Stream, build: Callable[..., dict[str, float]], massing: bool) -> dict[str, float]:
     if spec.cross_wing <= 0.0 or spec.cross_wing_proj < 0.8:
         return build(frame, spec, stream)
     placed = Frame(frame.mesh, frame.point((0.0, 0.0, -spec.cross_wing_proj)), frame.yaw, None, detail=frame.detail)

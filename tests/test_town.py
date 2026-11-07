@@ -157,7 +157,8 @@ def test_ordinary_houses_share_designs_and_fit_their_plots() -> None:
     unique = {fingerprint(replaced(b.house, notes={}), round(b.wear, 3)) for b in pooled.buildings}
     alone = {fingerprint(replaced(b.house, notes={}), round(b.wear, 3)) for b in single.buildings}
     assert len(pooled.buildings) == len(single.buildings)
-    assert len(unique) < len(alone) * 0.85
+    # a design with an annex and the same design without one (a plot with no room behind it) are two designs
+    assert len(unique) < len(alone) * 0.9
     original = {b.id: b for b in single.buildings}
     for b in pooled.buildings:
         assert b.house.width <= original[b.id].house.width + 1e-9 and b.house.depth <= original[b.id].house.depth + 1e-9

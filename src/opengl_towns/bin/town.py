@@ -22,7 +22,7 @@ from opengl_towns.church import church_origin, church_proportions
 from opengl_towns.components import component_directory
 from opengl_towns.files import write_text
 from opengl_towns.geometry import point_in_polygon
-from opengl_towns.plan import Feature, TownPlan, World
+from opengl_towns.plan import Feature, TownPlan, World, Zone
 from opengl_towns.rng import Stream
 from opengl_towns.terrain import RollingTerrain
 from opengl_towns.textures import texture_directory
@@ -50,6 +50,13 @@ def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: s
         plan = plan.with_feature(Feature('parish-%d' % k, 'church', (at * math.cos(around), at * math.sin(around)),
                                          size=(10.0, s.uniform(20.0, 26.0)), angle=s.uniform(0, 2 * math.pi), name='Parish %d' % k))
     return plan
+
+
+def thieves_quarter(radius: float) -> Zone:
+    """A thieves' quarter in a town of this wall radius: a ring on the west side, 55 m across at 230 m and scaling with the town."""
+    reach = 55.0 * radius / 230.0
+    ring = tuple((-radius * 0.38 + reach * math.cos(a), radius * 0.3 + reach * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
+    return Zone('thieves-quarter', 'thieves', ring)
 
 
 def _shot(town: Town, text: str) -> View:
@@ -119,7 +126,8 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
     for building in sorted(town.buildings, key=lambda b: float(np.linalg.norm(np.array(b.origin) - np.array(centre)))):
         house = building.house
         for label, wanted in (('civic', house.civic), ('arcade', house.arcade), ('smithy', house.trade == 'smithy'), ('bakery', house.trade == 'bakery'),
-                              ('tavern', house.trade == 'tavern'), ('crosswing', house.cross_wing > 0.0), ('porch', house.porch)):
+                              ('tavern', house.trade == 'tavern'), ('crosswing', house.cross_wing > 0.0), ('porch', house.porch),
+                              ('bay', house.bay is not None), ('recess', house.recess > 0.0)):
             if not wanted or label in seen or float(np.linalg.norm(np.array(building.origin) - np.array(centre))) > region * 1.3:
                 continue
             seen.add(label)
@@ -307,10 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style, args.parishes, args.density)
     river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
     if args.thieves:
-        from opengl_towns.plan import Zone
-        reach = 55 * args.radius / 230.0
-        ring = tuple((-args.radius * 0.38 + reach * math.cos(a), args.radius * 0.3 + reach * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
-        plan = plan.with_zone(Zone('thieves-quarter', 'thieves', ring))
+        plan = plan.with_zone(thieves_quarter(args.radius))
     plan = plan.with_world(mood=args.mood, **({'layout': args.layout} if args.layout else {}))
     town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width))
     started = time.time()

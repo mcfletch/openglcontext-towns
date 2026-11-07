@@ -239,8 +239,50 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
                         cross_wing_proj=s.child('xwing', 'p').uniform(1.6, 2.8), balcony=None, oriel=None)
     if kind == 'inn':
         house = _inn_form(house, s.child('inn-form'), fitted, width)
+    # the depth the plot allows behind the front, which the annex may use beyond the main block's own
+    available = _fit_depth(plot, corner, inward, width, plot.depth, 3.0) or fitted
+    house = _outgrowths(house, kind, plot, s.child('outgrowth'), width, w, crowd, available)
     spec = BuildingSpec(plot.id, kind, house, (float(corner[0]), float(corner[1])), yaw, years, wear, plot)
+    if house.annex_depth > 0.0 and not _annex_inside(spec):
+        spec = replace(spec, house=replace(house, annex_depth=0.0))
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
+
+
+#: The chance by kind of a lean-to annex on the back of a house that has no rear wing.
+ANNEX_CHANCE = {'hovel': 0.35, 'tenement': 0.25, 'house': 0.3, 'shop': 0.3, 'merchant': 0.2}
+
+
+def _outgrowths(house: HouseSpec, kind: str, plot: Plot, s: Stream, width: float, wealth: float, crowd: float, available: float) -> HouseSpec:
+    """A house with the small volumes its plot and its household give it: a lean-to annex on the back, a bow window on the ground floor,
+    and the doorway of a stone ground floor set back into the wall.
+    """
+    open_ground = 1.0 - crowd
+    # the annex stands in what the plot has behind the house and, beyond that, takes depth from the main block, which keeps 4.6 m
+    spare = max(0.0, available - house.depth)
+    room = spare + max(0.0, house.depth - 4.6)
+    if (house.wing == 0.0 and house.cross_wing == 0.0 and house.arch is None and not house.arcade and room >= 1.9
+            and s.child('annex').chance(ANNEX_CHANCE.get(kind, 0.0) * open_ground)):
+        depth = min(room, s.child('annex', 'd').uniform(2.0, 2.8))
+        taken = max(0.0, depth - spare)
+        house = replace(house, depth=house.depth - taken, annex_depth=depth, annex_span=s.child('annex', 'w').uniform(0.45, 0.85),
+                        annex_side=s.child('annex', 's').choice((-1, 0, 1), (1.0, 0.6, 1.0)), back_door=False)
+    if (kind in ('house', 'merchant', 'tenement') and plot.kind in ('main', 'street') and width >= 5.2 and not house.shop and not house.trade
+            and not house.arcade and house.arch is None and house.cross_wing == 0.0 and not house.ext_stair and house.entrance
+            and s.child('bay').chance(0.3 + 0.35 * wealth)):
+        # on the side of the front away from the door
+        house = replace(house, bay=0.72 if house.door_x < 0.4 else 0.27)
+    flat_ground = house.stone_storeys >= 1 or house.facade == 'stone'
+    if kind in ('house', 'merchant', 'civic', 'inn') and flat_ground and house.entrance and not house.arcade and s.child('recess').chance(0.4):
+        house = replace(house, recess=s.child('recess', 'd').uniform(0.6, 0.9))
+    return house
+
+
+def _annex_inside(spec: BuildingSpec) -> bool:
+    """Whether the annex's footprint lies inside the building's plot, to a tenth of its size."""
+    assert spec.plot is not None
+    annex = footprints(spec)[1]
+    shrunk = annex + (annex.mean(axis=0) - annex) * 0.1
+    return all(point_in_polygon(p, spec.plot.polygon) for p in shrunk)
 
 
 def _inn_form(house: HouseSpec, s: Stream, depth: float, width: float) -> HouseSpec:
@@ -370,7 +412,7 @@ INFILL = ('hovel', 'tenement', 'house', 'shop')
 def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[BuildingSpec]:
     """Have ordinary houses share designs: houses of one kind, width and height are copies of one of ``designs`` patterns.
 
-    A group is a kind, a width to the metre, a number of storeys, thatch or tile, a ridge direction and roof form, and which of a wing, a gable bay and a turret the house has. A design is the first house (by plot id) of its group, made as wide and deep as the narrowest and shallowest house of the
+    A group is a kind, a width to the metre, a number of storeys, thatch or tile, a ridge direction and roof form, and which of a wing, a gable bay, a turret and an annex the house has. A design's bow window and recessed door are the lead's, and its annex as deep as the shallowest in the group. A design is the first house (by plot id) of its group, made as wide and deep as the narrowest and shallowest house of the
     group so it fits every plot, and a wing as long and as deep as the smallest in the group, and the smallest jetties. ``specs`` come in frontage order; a
     house takes the next pattern when the one before it on the same run of frontage has the pattern it would have taken, so
     neighbours differ. Placement, plot and orientation stay each house's own.
@@ -385,7 +427,7 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
         h = spec.house
         group = (spec.kind, round(h.width), len(h.storeys), h.roof.startswith('thatch'), h.ridge_axis, h.hip, h.roof_kind,
                  h.wing_side if h.wing > 0.0 else 9, h.front_gable > 0.0, h.turret, h.trade, h.arcade, h.porch,
-                 h.cross_wing_side if h.cross_wing > 0.0 else 9)
+                 h.cross_wing_side if h.cross_wing > 0.0 else 9, h.annex_depth > 0.0)
         pattern = Stream(seed, 'pattern', spec.id).integer(0, designs - 1)
         run = (spec.plot.block, spec.plot.kind)
         if last_by_run.get(run) == (group, pattern):
@@ -407,6 +449,9 @@ def pool_designs(specs: list[BuildingSpec], seed: int, designs: int) -> list[Bui
             house = replace(house, cross_wing_proj=depth - MIN_DEPTH)
             if house.cross_wing_proj < 0.8:
                 house = replace(house, cross_wing=0.0, cross_wing_proj=0.0)
+        if house.annex_depth > 0.0:
+            # an annex stands in the depth the shallowest plot of the group leaves behind its house
+            house = replace(house, annex_depth=min(b.house.annex_depth for b in group_specs))
         sides = {b.house.wing_side for b in group_specs}
         if any(b.house.wing <= 0.0 for b in group_specs) or len(sides) > 1:
             house = replace(house, wing=0.0, wing_depth=0.0, back_door=True)
@@ -449,6 +494,15 @@ def footprints(spec: BuildingSpec) -> list[np.ndarray]:
         wide = max(3.2, h.width * h.cross_wing)
         x0, x1 = (0.0, wide) if h.cross_wing_side < 0 else (h.width - wide, h.width)
         out.append(rect(x0, x1, -h.depth, front))
+    if h.annex_depth > 0.8:
+        from opengl_towns.annexes import annex_span_x
+        a0, a1 = annex_span_x(h)
+        out.append(rect(a0, a1, -h.depth - h.annex_depth, -h.depth))
+    if h.bay is not None:
+        # the bow window's projection stands in front of the ground floor
+        wide = 2.0
+        b0 = max(0.4, min(h.width - wide - 0.4, h.bay * h.width - wide / 2))
+        out.append(rect(b0, b0 + wide, 0.0, 0.7))
     return out
 
 
@@ -500,9 +554,10 @@ def _smaller(spec: BuildingSpec, *, set_back: bool = False) -> Iterator[Building
     # on crowded ground a lot is built on whatever its shape: houses may be shallower and narrower there
     crowd = spec.plot.crowding if spec.plot is not None else 0.0
     least_depth, least_width = MIN_DEPTH - crowd, MIN_WIDTH - crowd
-    if h.wing > 0.0 or h.cross_wing > 0.0:
-        base = replace(spec, house=replace(h, wing=0.0, wing_depth=0.0, back_door=True if h.wing > 0.0 else h.back_door,
-                                           cross_wing=0.0, cross_wing_proj=0.0))
+    if h.wing > 0.0 or h.cross_wing > 0.0 or h.annex_depth > 0.0 or h.bay is not None:
+        # the volumes that stand out of the box go first: the annex, the bay and the wings
+        base = replace(spec, house=replace(h, wing=0.0, wing_depth=0.0, back_door=True if h.wing > 0.0 or h.annex_depth > 0.0 else h.back_door,
+                                           cross_wing=0.0, cross_wing_proj=0.0, annex_depth=0.0, bay=None))
         yield base
     if set_back:
         for by in (0.4, 0.8, 1.2, 1.6, *((2.0, 2.4, 3.0) if crowd > 0.0 else ())):
