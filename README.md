@@ -83,6 +83,12 @@ sky, light and haze in `asset.extras.environment` (`opengl_towns.moods`); `tiles
 `oglc-view samples/tiles-fantasy/tileset-night.json`. The sky, light and haze are the hour's; lit windows, lamp glow, light pools and wet paving are
 in the tiles of the `--mood` they were baked at, so a night town to walk is baked with `--mood night`.
 
+The light of a night town's lamps (the posts along the main streets and streets) and lit windows is baked into the tiles' vertex colours
+(`opengl_towns.nightlight`): each vertex within 15 m of a lamp, or 9 m of a house's lit windows, is brightened in the lamp's warm colour by
+the cosine of its angle to the lamp and a falloff to nothing at that reach, so a street has pools of light on its cobbles and on the
+walls beside the lamps and is dark between them. The engine lights a frame with eight lamps at most, which a street does not fit in. The
+light has no shadow and no highlight; a lamp lights the tiles beside its own, since each tile reads the lamps within reach of its edge.
+
 `oglc-view` opens the dataset at the camera the root names (`asset.extras.camera`).
 
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and

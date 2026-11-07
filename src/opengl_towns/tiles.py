@@ -39,6 +39,7 @@ from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder, rotation_y
+from opengl_towns.nightlight import LAMP, WINDOW, Emitter, light_mesh
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
@@ -877,7 +878,7 @@ class TownGeometry:
         merged = near.mesh('near')
         for other in (mid, far):
             merged = _join(merged, other.mesh())
-        return merged
+        return light_mesh(merged, self.light_sources(bounds))
 
     def _on_bridge(self, p: np.ndarray) -> bool:
         """Whether (x, z) lies on a bridge deck or within three metres of its ends."""
@@ -887,6 +888,53 @@ class TownGeometry:
             if float(np.linalg.norm(a + ab * t - p)) < width / 2 + 3.0:
                 return True
         return False
+
+    def _lamp_sites(self, bounds: tuple[float, float, float, float], pad: float = 0.0
+                    ) -> list[tuple[str, int, np.ndarray, np.ndarray, np.ndarray]]:
+        """Where lamp posts stand along the main streets and streets whose centre lies within ``pad`` metres of ``bounds``: each as its
+        way's name, its number along the way, the point on the way, the lamp's own point beside the way and the direction away from it.
+        """
+        x0, z0, x1, z1 = bounds
+        sites = []
+        for ident, kind, pts in self.town.streets.lines:
+            if kind not in ('main', 'street'):
+                continue
+            dense = _resample(pts, 22.0)
+            for k in range(1, len(dense) - 1):
+                p = dense[k]
+                if not (x0 - pad <= p[0] < x1 + pad and z0 - pad <= p[1] < z1 + pad):
+                    continue
+                tangent = dense[k + 1] - dense[k - 1]
+                tangent /= max(float(np.linalg.norm(tangent)), 1e-9)
+                side = 1.0 if k % 2 == 0 else -1.0
+                normal = np.array([-tangent[1], tangent[0]]) * side
+                q = p + normal * (self.way_width.get(kind, 5.0) / 2 + 0.45)
+                if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
+                        or self._on_bridge(q)):
+                    continue
+                sites.append((ident, k, p, q, normal))
+        return sites
+
+    def light_sources(self, bounds: tuple[float, float, float, float]) -> list[Emitter]:
+        """The lamps and lit windows that light a tile at night: those within reach of ``bounds``, so that a lamp beside a tile lights its
+        edge; none by day.
+        """
+        if self.town.plan.world.mood == 'day':
+            return []
+        reach = max(LAMP.radius, WINDOW.radius)
+        x0, z0, x1, z1 = bounds
+        sources = []
+        for _ident, _k, _p, q, _normal in self._lamp_sites(bounds, reach):
+            sources.append(replace(LAMP, position=(float(q[0]), float(self.height(q[0], q[1])) + 3.0, float(q[1]))))
+        for spec in self.town.buildings:
+            if spec.house.lit <= 0.0 or spec.plot is None or Stream(self.seed, 'pool', spec.id).uniform() > 0.7:
+                continue
+            p0, p1 = spec.plot.front
+            at = (p0 + p1) / 2 - spec.plot.inward * 0.8
+            if not (x0 - reach <= at[0] < x1 + reach and z0 - reach <= at[1] < z1 + reach):
+                continue
+            sources.append(replace(WINDOW, position=(float(at[0]), float(self.height(at[0], at[1])) + 1.9, float(at[1]))))
+        return sources
 
     def light_pools(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
         """A warm pool of light on the street in front of each building that has lit windows."""
@@ -917,28 +965,15 @@ class TownGeometry:
         saved = mesh.color
         mesh.color = None
         dusk = self.town.plan.world.mood != 'day'
-        for ident, kind, pts in self.town.streets.lines:
-            if kind not in ('main', 'street'):
+        for ident, k, p, q, normal in self._lamp_sites(bounds):
+            if _distance(focus, p[0], p[1]) > levels.mid:
                 continue
-            dense = _resample(pts, 22.0)
-            for k in range(1, len(dense) - 1):
-                p = dense[k]
-                if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.mid:
-                    continue
-                tangent = dense[k + 1] - dense[k - 1]
-                tangent /= max(float(np.linalg.norm(tangent)), 1e-9)
-                side = 1.0 if k % 2 == 0 else -1.0
-                normal = np.array([-tangent[1], tangent[0]]) * side
-                q = p + normal * (self.way_width.get(kind, 5.0) / 2 + 0.45)
-                if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
-                        or self._on_bridge(q)):
-                    continue
-                y = float(self.height(q[0], q[1]))
-                lamp_post(frame, float(q[0]), y, float(q[1]), math.atan2(-normal[0], -normal[1]), Stream(self.seed, 'lamp', ident, k))
-                if dusk:
-                    mesh.quad('light_pool', (q[0] - 3.0, y + 0.06, q[1] - 3.0), (q[0] - 3.0, y + 0.06, q[1] + 3.0),
-                              (q[0] + 3.0, y + 0.06, q[1] + 3.0), (q[0] + 3.0, y + 0.06, q[1] - 3.0), cell=40.0,
-                              uv=[(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
+            y = float(self.height(q[0], q[1]))
+            lamp_post(frame, float(q[0]), y, float(q[1]), math.atan2(-normal[0], -normal[1]), Stream(self.seed, 'lamp', ident, k))
+            if dusk:
+                mesh.quad('light_pool', (q[0] - 3.0, y + 0.06, q[1] - 3.0), (q[0] - 3.0, y + 0.06, q[1] + 3.0),
+                          (q[0] + 3.0, y + 0.06, q[1] + 3.0), (q[0] + 3.0, y + 0.06, q[1] - 3.0), cell=40.0,
+                          uv=[(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)])
         for spec in self.town.buildings:
             o = np.array(spec.origin)
             if not (x0 <= o[0] < x1 and z0 <= o[1] < z1) or _distance(focus, o[0], o[1]) > levels.near:

@@ -47,3 +47,4 @@
 - A way's edges no longer double back where a sharp junction trims its corner past the first bend vertex; the vertex under the junction is dropped.
 - `--no-reflections` (`World.reflections`): the river shows the sky and not the town. The river's reflection is a second draw of the town, 46% of a frame's time in a profile of the fantasy sample, and 645 shapes a frame against 329 without it.
 - `consolidate` joins materials of one texture whatever their UV scale, grain or sidedness (a group with a two-sided surface is two-sided): a full tile is 40 to 43 shapes where it was 47 to 51.
+- Night: the light of the lamps along the streets and of lit windows is baked into the vertex colours of the tiles near them (`nightlight`): warm pools on the cobbles and walls, dark between lamps.
