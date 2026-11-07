@@ -17,6 +17,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.meshbuilder import Vec, unit_vector
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['surround', 'WallFrame', 'Opening', 'wall_panel', 'beam', 'prism', 'window', 'door', 'gable_roof',
            'chimney', 'timber_frame', 'jetty_underside', 'gable_infill', 'dormer', 'EYE']
@@ -46,7 +47,7 @@ class WallFrame:
         self.origin = np.asarray(origin, dtype='f8')
         self.right = unit_vector(right)
         self.up = unit_vector(up)
-        self.normal = np.cross(self.right, self.up)
+        self.normal = cross(self.right, self.up)
 
     def at(self, s: float, t: float, d: float = 0.0) -> np.ndarray:
         return self.origin + self.right * s + self.up * t + self.normal * d
@@ -97,7 +98,7 @@ def beam(frame: Frame, material: str, a: np.ndarray, b: np.ndarray, width: float
     if length < 1e-4:
         return
     n = unit_vector(normal - along * float(np.dot(normal, along)))
-    across = np.cross(along, n)
+    across = cross(along, n)
     axes = np.stack([along, n, across])
     origin = a - along * extend - n * depth * 0.5 - across * width * 0.5
     # the face against the wall is never seen; at lower detail neither are the ends

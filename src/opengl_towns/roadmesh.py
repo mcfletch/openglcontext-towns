@@ -15,6 +15,7 @@ import numpy as np
 
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.roadnet import Kerb, Paving, RoadSurface, Way
+from opengl_towns.vecmath import cross
 
 __all__ = ['mesh_roads', 'LIFT', 'KERB_HEIGHT', 'KERB_WIDTH', 'ROW', 'CROWN']
 
@@ -62,7 +63,7 @@ def _inside(point: np.ndarray, bounds: tuple[float, float, float, float]) -> boo
 
 def _up(p0: np.ndarray, p1: np.ndarray, p2: np.ndarray, p3: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """The four corners of a quad, in the order that faces it up."""
-    if float(np.cross(p1 - p0, p3 - p0)[1]) < 0.0:
+    if float(cross(p1 - p0, p3 - p0)[1]) < 0.0:
         return p0, p3, p2, p1
     return p0, p1, p2, p3
 
@@ -105,7 +106,7 @@ def _fan(mesh: MeshBuilder, polygon: np.ndarray, height: Heights, wet: Wet, boun
     lifted = np.column_stack([points[:, 0], height(points[:, 0], points[:, 1]) + LIFT + JUNCTION_LIFT, points[:, 1]])
     for a, b in zip(range(1, len(lifted)), list(range(2, len(lifted))) + [1]):
         corners = [lifted[0], lifted[a], lifted[b]]
-        if float(np.cross(corners[1] - corners[0], corners[2] - corners[0])[1]) < 0.0:
+        if float(cross(corners[1] - corners[0], corners[2] - corners[0])[1]) < 0.0:
             corners = [corners[0], corners[2], corners[1]]
         mesh.polygon(material, corners, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
 
@@ -149,6 +150,6 @@ def _stone(mesh: MeshBuilder, material: str, p: np.ndarray, q: np.ndarray, outwa
 
 def _facing(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray, toward: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """The corners of a quad in the order whose front faces along ``toward``."""
-    if float(np.dot(np.cross(b - a, d - a), toward)) < 0.0:
+    if float(np.dot(cross(b - a, d - a), toward)) < 0.0:
         return a, d, c, b
     return a, b, c, d

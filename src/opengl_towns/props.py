@@ -11,6 +11,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.leafcards import CLUMPS, card_uv
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['blob', 'barrel', 'crate', 'lantern', 'awning', 'flower_box', 'bracket_lantern', 'hanging_pot', 'ivy_patch']
 
@@ -103,7 +104,7 @@ def bracket_lantern(frame: Frame, base: Sequence[float], direction: Sequence[flo
     d = np.asarray(direction, dtype='f8')
     d /= np.linalg.norm(d)
     ex, ez = bx + d[0] * length, bz + d[2] * length
-    axes = np.stack([d, np.array([0, 1.0, 0]), np.cross(d, np.array([0, 1.0, 0]))])
+    axes = np.stack([d, np.array([0, 1.0, 0]), cross(d, np.array([0, 1.0, 0]))])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]
     frame.box('iron', np.array([bx, by, bz]) - axes[2] * 0.015, axes, (length, 0.03, 0.03))
@@ -146,7 +147,7 @@ def hanging_pot(frame: Frame, base: Sequence[float], direction: Sequence[float],
     d = np.asarray(direction, dtype='f8')
     d /= np.linalg.norm(d)
     ex, ez = bx + d[0] * 0.5, bz + d[2] * 0.5
-    axes = np.stack([d, np.array([0, 1.0, 0]), np.cross(d, np.array([0, 1.0, 0]))])
+    axes = np.stack([d, np.array([0, 1.0, 0]), cross(d, np.array([0, 1.0, 0]))])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]
     frame.box('iron', np.array([bx, by, bz]) - axes[2] * 0.012, axes, (0.5, 0.025, 0.025))

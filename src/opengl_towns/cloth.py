@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from opengl_towns.vecmath import cross
+
 __all__ = ['ClothSheet', 'awning_sheet', 'hanging_sheet', 'transform_sheet']
 
 
@@ -33,7 +35,7 @@ class ClothSheet:
         """Smooth vertex normals, from the triangles."""
         tri = self.indices.reshape(-1, 3)
         p = self.positions
-        face = np.cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
+        face = cross(p[tri[:, 1]] - p[tri[:, 0]], p[tri[:, 2]] - p[tri[:, 0]])
         normals = np.zeros_like(p)
         for k in range(3):
             np.add.at(normals, tri[:, k], face)

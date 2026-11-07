@@ -25,6 +25,7 @@ from opengl_towns.rng import Stream
 from opengl_towns.scenery import fountain
 from opengl_towns.terrain import Ground
 from opengl_towns.trees import TreeCatalogue, place_tree
+from opengl_towns.vecmath import cross
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
 
 __all__ = ['footpath', 'dress_yard', 'yard_kind', 'pocket_square', 'plant_tree', 'FOOTPATH_RISE']
@@ -68,7 +69,7 @@ def _box(frame: Frame, material: str, a: np.ndarray, b: np.ndarray, y0: float, y
     if length < 0.05 or y1 - y0 < 0.01:
         return
     u = np.array([b[0] - a[0], 0.0, b[1] - a[1]]) / length
-    axes = np.stack([u, UP, np.cross(u, UP)])
+    axes = np.stack([u, UP, cross(u, UP)])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]
     frame.box(material, np.array([a[0], y0, a[1]]) - axes[2] * thickness / 2, axes, (length, y1 - y0, thickness), cell=40.0)
@@ -182,7 +183,7 @@ def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: St
 def _quad_up(mesh: MeshBuilder, material: str, pts: list[tuple[float, float, float]], **kw: object) -> None:
     """A quad over the ground, wound so that it faces up whichever way the corners run."""
     a, b, c, d = (np.array(p, dtype='f8') for p in pts)
-    if float(np.cross(b - a, d - a)[1]) < 0:
+    if float(cross(b - a, d - a)[1]) < 0:
         a, b, c, d = b, a, d, c
     mesh.quad(material, a, b, c, d, **kw)  # type: ignore[arg-type]
 
@@ -204,16 +205,16 @@ def footpath(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, width: float
         length = float(np.linalg.norm(along))
         if length > 0.1:
             u = np.array([along[0], 0.0, along[1]]) / length
-            n = np.cross(u, UP)
+            n = cross(u, UP)
             if float(np.dot(n, np.array([out[0], 0.0, out[1]]))) < 0:
                 n = -n
-            axes = np.stack([u, UP, np.cross(u, UP)])
+            axes = np.stack([u, UP, cross(u, UP)])
             # a kerb stone along the outer edge, standing out toward the street
             edge = np.array([q0[0], y - FOOTPATH_RISE - 0.04, q0[1]])
-            side = np.cross(u, UP)
+            side = cross(u, UP)
             if float(np.dot(side, np.array([out[0], 0.0, out[1]]))) < 0:
                 edge = edge + side * 0.18 * 0.0
-            mesh.box('stone_dark', edge - (np.cross(u, UP) * (0.0 if float(np.dot(np.cross(u, UP), np.array([out[0], 0, out[1]]))) > 0 else 0.18)),
+            mesh.box('stone_dark', edge - (cross(u, UP) * (0.0 if float(np.dot(cross(u, UP), np.array([out[0], 0, out[1]]))) > 0 else 0.18)),
                      axes, (length, FOOTPATH_RISE + 0.06, 0.18), cell=40.0)
     finally:
         mesh.warp = saved

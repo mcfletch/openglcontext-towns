@@ -84,7 +84,7 @@ class Frame:
     @contextmanager
     def active(self) -> Iterator[Frame]:
         """Install this frame's displacement and dirt on the builder while building."""
-        saved = (self.mesh.warp, self.mesh.color)
+        saved = (self.mesh.warp, self.mesh.color, self.mesh.defer_colors)
         weathering = self.weathering
         if weathering is not None:
             inverse = self.rotation.T
@@ -142,10 +142,12 @@ class Frame:
                 return np.stack([np.clip(red, 0, 1), np.clip(green, 0, 1), np.clip(blue, 0, 1)], axis=1)
 
             self.mesh.color = color
+            self.mesh.defer_colors = True
         try:
             yield self
         finally:
-            self.mesh.warp, self.mesh.color = saved
+            self.mesh.flush_colors()
+            self.mesh.warp, self.mesh.color, self.mesh.defer_colors = saved
 
     def point(self, local: Vec) -> np.ndarray:
         return self.origin + self.rotation @ np.asarray(local, dtype='f8')

@@ -9,6 +9,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.gothic import arch_opening, arch_rect
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_infill, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['wall_run', 'wall_tower', 'gatehouse', 'clock_gate', 'keep', 'town_hall']
 
@@ -33,7 +34,7 @@ def wall_run(frame: Frame, a: np.ndarray, b: np.ndarray, base_a: float, base_b: 
     if length < 0.5:
         return
     u = along / length
-    out = np.cross(UP, u)           # the wall's outer side, for a ring wound counter-clockwise in (x, z)
+    out = cross(UP, u)           # the wall's outer side, for a ring wound counter-clockwise in (x, z)
     axes = np.stack([u, UP, -out])  # right-handed, so a box built from the outer face runs inward
     foot = min(base_a, base_b) - 0.3
     top = max(base_a, base_b) + height
@@ -255,7 +256,7 @@ PARAPET_THICKNESS = 0.3
 def _facing_quad(frame: Frame, material: str, points: list[np.ndarray], toward: np.ndarray, cell: float = 2.0,
                  u_axis: np.ndarray | None = None) -> None:
     """A quad wound so that its front is toward ``toward``; with ``u_axis`` its texture runs along that horizontal direction and up the wall."""
-    if float(np.dot(np.cross(points[1] - points[0], points[3] - points[0]), toward)) < 0.0:
+    if float(np.dot(cross(points[1] - points[0], points[3] - points[0]), toward)) < 0.0:
         points = [points[0], points[3], points[2], points[1]]
     extra = {} if u_axis is None else {'u_axis': tuple(float(v) for v in u_axis), 'v_up': (0.0, 1.0, 0.0)}
     frame.quad(material, *[tuple(float(v) for v in p) for p in points], cell=cell, **extra)
@@ -278,7 +279,7 @@ def wall_stair(frame: Frame, tip: np.ndarray, heading: np.ndarray, *, base: floa
     rise = (top - base) / steps
     foot = base - 0.4
     start = face + along * clear
-    depth_axis = np.cross(along, UP)
+    depth_axis = cross(along, UP)
     # a box takes its axes right-handed: its depth runs inward when that axis does, and outward from the open side otherwise
     spans_inward = float(np.dot(depth_axis, inward)) > 0.0
     axes = np.stack([along, UP, depth_axis])

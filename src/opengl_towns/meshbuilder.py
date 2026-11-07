@@ -18,6 +18,7 @@ from opengl_extrusions import Mesh, Primitive
 
 from opengl_towns.cloth import transform_sheet
 from opengl_towns.materials import Material
+from opengl_towns.vecmath import cross, norm, unit
 
 __all__ = ['MeshBuilder', 'unit_vector', 'rotation_y']
 
@@ -29,9 +30,7 @@ ColorFn = Callable[[np.ndarray, Material], np.ndarray]
 
 
 def unit_vector(vector: Sequence[float] | np.ndarray) -> np.ndarray:
-    array = np.asarray(vector, dtype='f8')
-    length = float(np.linalg.norm(array))
-    return array / length if length > 1e-12 else array
+    return unit(vector)
 
 
 def rotation_y(angle: float) -> np.ndarray:
@@ -82,6 +81,10 @@ class MeshBuilder:
         self.chunks: dict[str, _Batch] = {}
         self.warp = warp
         self.color = color
+        #: Whether ``color`` is applied to a building's vertices once, at :meth:`flush_colors`, rather than to each primitive as it is
+        #: added: one call for each material instead of one for each box, with the same colours.
+        self.defer_colors = False
+        self._deferred: list[tuple[ColorFn, str, _Batch, int]] = []
         self.cell = cell
         #: Added to every texture coordinate, so two buildings of one material do not repeat.
         self.uv_offset = (0.0, 0.0)
@@ -89,6 +92,23 @@ class MeshBuilder:
         self.cloths: list[Any] = []
         #: Parts built once and placed many times (:class:`~opengl_towns.components.ComponentCache`), or None to build each in place.
         self.components: Any = components
+
+    def flush_colors(self) -> None:
+        """Apply ``color`` to the vertices added while :attr:`defer_colors` was set: one call for each function and material over all of its
+        vertices at once."""
+        pending, self._deferred = self._deferred, []
+        groups: dict[tuple[int, str], list[tuple[ColorFn, _Batch, int]]] = {}
+        for function, material, batch, index in pending:
+            groups.setdefault((id(function), material), []).append((function, batch, index))
+        for (_key, material), items in groups.items():
+            function = items[0][0]
+            positions = np.concatenate([batch.positions[index] for _f, batch, index in items])
+            shaded = function(positions, self.materials[material])
+            start = 0
+            for _f, batch, index in items:
+                count = len(batch.positions[index])
+                batch.colors[index][:, :3] = shaded[start:start + count]
+                start += count
 
     def triangle_count(self) -> int:
         return sum(len(i) for chunk in self.chunks.values() for i in chunk.indices) // 3
@@ -114,19 +134,22 @@ class MeshBuilder:
         p0, p1, p2, p3 = (np.asarray(p, dtype='f8') for p in (p0, p1, p2, p3))
         edge_u = p1 - p0
         edge_v = p3 - p0
-        normal = unit_vector(np.cross(edge_u, edge_v))
+        normal = unit_vector(cross(edge_u, edge_v))
         cell = cell or self.cell
-        nu = max(1, math.ceil(float(np.linalg.norm(edge_u)) / cell)) if self.warp else 1
-        nv = max(1, math.ceil(float(np.linalg.norm(edge_v)) / cell)) if self.warp else 1
+        nu = max(1, math.ceil(float(norm(edge_u)) / cell)) if self.warp else 1
+        nv = max(1, math.ceil(float(norm(edge_v)) / cell)) if self.warp else 1
         if fade is not None:
             nv = max(nv, 3)
-        s = np.linspace(0.0, 1.0, nu + 1)
-        t = np.linspace(0.0, 1.0, nv + 1)
-        # bilinear surface (p2 may differ from p1 + p3 - p0 for trapezoids)
-        grid = ((1 - s)[:, None, None] * (1 - t)[None, :, None] * p0
-                + s[:, None, None] * (1 - t)[None, :, None] * p1
-                + s[:, None, None] * t[None, :, None] * p2
-                + (1 - s)[:, None, None] * t[None, :, None] * p3)
+        if nu == 1 and nv == 1:
+            grid = np.array([[p0, p3], [p1, p2]])              # the four corners, indexed by (s, t)
+        else:
+            s = np.linspace(0.0, 1.0, nu + 1)
+            t = np.linspace(0.0, 1.0, nv + 1)
+            # bilinear surface (p2 may differ from p1 + p3 - p0 for trapezoids)
+            grid = ((1 - s)[:, None, None] * (1 - t)[None, :, None] * p0
+                    + s[:, None, None] * (1 - t)[None, :, None] * p1
+                    + s[:, None, None] * t[None, :, None] * p2
+                    + (1 - s)[:, None, None] * t[None, :, None] * p3)
         self._emit(material, grid, normal, u_axis, v_up, offset, flip_uv, color, fade, uv, shade)
 
     def _emit(self, material: str, grid: np.ndarray, normal: np.ndarray,
@@ -160,16 +183,16 @@ class MeshBuilder:
         elif nu * nv > 1:
             normals = self._grid_normals(grid, normal)
         else:
-            flat = unit_vector(np.cross(grid[-1, 0] - grid[0, 0], grid[0, -1] - grid[0, 0]))
+            flat = unit_vector(cross(grid[-1, 0] - grid[0, 0], grid[0, -1] - grid[0, 0]))
             normals = np.tile(flat if np.linalg.norm(flat) else normal, (len(positions), 1))
         tangent = axis_u - normals * np.sum(normals * axis_u, axis=1, keepdims=True)
         tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
-        handed = np.sign(np.sum(np.cross(normals, tangent) * axis_v, axis=1, keepdims=True))
+        handed = np.sign(np.sum(cross(normals, tangent) * axis_v, axis=1, keepdims=True))
         handed[handed == 0] = 1.0
         tangents = np.concatenate([tangent, handed], axis=1)
         if color is not None:
             colors = np.tile(np.append(np.asarray(color, dtype='f8'), 1.0), (len(positions), 1))
-        elif self.color is not None:
+        elif self.color is not None and not self.defer_colors:
             colors = np.concatenate(
                 [self.color(positions, mat), np.ones((len(positions), 1))], axis=1)
         else:
@@ -183,14 +206,16 @@ class MeshBuilder:
         i11 = index[1:, 1:].ravel()
         i01 = index[:-1, 1:].ravel()
         triangles = np.stack([i00, i10, i11, i00, i11, i01], axis=1).reshape(-1)
-        self.chunks.setdefault(material, _Batch()).add(
-            positions, normals, uvs, tangents, colors, triangles)
+        batch = self.chunks.setdefault(material, _Batch())
+        batch.add(positions, normals, uvs, tangents, colors, triangles)
+        if color is None and self.color is not None and self.defer_colors:
+            self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
 
     @staticmethod
     def _grid_normals(grid: np.ndarray, reference: np.ndarray) -> np.ndarray:
         du = np.gradient(grid, axis=0)
         dv = np.gradient(grid, axis=1)
-        normals = np.cross(du, dv).reshape(-1, 3)
+        normals = cross(du, dv).reshape(-1, 3)
         length = np.linalg.norm(normals, axis=1, keepdims=True)
         normals = np.where(length > 1e-12, normals / np.maximum(length, 1e-12), reference)
         flip = np.sum(normals * reference, axis=1, keepdims=True) < 0
@@ -261,30 +286,32 @@ class MeshBuilder:
                 color: tuple[float, float, float] | None = None) -> None:
         """A planar convex polygon as a triangle fan, counter-clockwise seen from the front."""
         pts = np.asarray(points, dtype='f8')
-        normal = unit_vector(np.cross(pts[1] - pts[0], pts[2] - pts[0]))
+        normal = unit_vector(cross(pts[1] - pts[0], pts[2] - pts[0]))
         mat = self.materials[material]
         axis_u = unit_vector(u_axis if u_axis is not None else pts[1] - pts[0])
         if v_up is None:
-            v_up = np.cross(normal, axis_u)
+            v_up = cross(normal, axis_u)
         axis_v = unit_vector(v_up)
         u = pts @ axis_u / mat.scale + offset[0] + self.uv_offset[0]
         v = -(pts @ axis_v) / mat.scale + offset[1] + self.uv_offset[1]
         uvs = np.stack([u, v], axis=1)
         positions = self.warp(pts) if self.warp is not None else pts
-        flat = unit_vector(np.cross(positions[1] - positions[0], positions[2] - positions[0]))
+        flat = unit_vector(cross(positions[1] - positions[0], positions[2] - positions[0]))
         normals = np.tile(flat, (len(pts), 1))
         tangent = unit_vector(axis_u - flat * float(np.dot(flat, axis_u)))
-        handed = 1.0 if float(np.dot(np.cross(flat, tangent), axis_v)) >= 0 else -1.0
+        handed = 1.0 if float(np.dot(cross(flat, tangent), axis_v)) >= 0 else -1.0
         tangents = np.tile(np.append(tangent, handed), (len(pts), 1))
         if color is not None:
             colors = np.tile(np.append(np.asarray(color, dtype='f8'), 1.0), (len(pts), 1))
-        elif self.color is not None:
+        elif self.color is not None and not self.defer_colors:
             colors = np.concatenate([self.color(positions, mat), np.ones((len(pts), 1))], axis=1)
         else:
             colors = np.ones((len(pts), 4))
         fan = np.array([[0, i, i + 1] for i in range(1, len(pts) - 1)]).reshape(-1)
-        self.chunks.setdefault(material, _Batch()).add(
-            positions, normals, uvs, tangents, colors, fan)
+        batch = self.chunks.setdefault(material, _Batch())
+        batch.add(positions, normals, uvs, tangents, colors, fan)
+        if color is None and self.color is not None and self.defer_colors:
+            self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
 
     # Corner index triples (along the box's three axes) of each face, lower left, lower right, upper right,
     # upper left as seen from outside, and which axis runs across and which up it.
@@ -311,7 +338,9 @@ class MeshBuilder:
         """
         origin = np.asarray(origin, dtype='f8')
         mat = self.materials[material]
-        unit = np.array([unit_vector(axes[i]) for i in range(3)])
+        axes = np.asarray(axes, dtype='f8')
+        lengths = np.sqrt(np.einsum('ij,ij->i', axes, axes))
+        unit = np.where(lengths[:, None] > 1e-12, axes / np.maximum(lengths, 1e-12)[:, None], axes)
         vectors = unit * np.asarray(size, dtype='f8')[:, None]
         wanted = [i for i, code in enumerate(self._FACE_CODES) if code in faces]
         if not wanted:
@@ -320,7 +349,7 @@ class MeshBuilder:
         positions = origin + corners @ vectors                    # (f, 4, 3)
         edge_u = positions[:, 1] - positions[:, 0]
         edge_v = positions[:, 3] - positions[:, 0]
-        normals = np.cross(edge_u, edge_v)
+        normals = cross(edge_u, edge_v)
         normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
         across = np.array([self._FACE_AXES[i][0] for i in wanted])
         along = np.array([self._FACE_AXES[i][1] for i in wanted])
@@ -335,7 +364,7 @@ class MeshBuilder:
                 gu, gv = other, np.tile(grain, (len(wanted), 1))
             else:
                 gu, gv = np.tile(grain, (len(wanted), 1)), other
-            handed = np.sum(np.cross(gu, gv) * normals, axis=1)
+            handed = np.sum(cross(gu, gv) * normals, axis=1)
             gu = np.where((handed < 0)[:, None], -gu, gu)
             u_dir = np.where(on_face[:, None], gu, u_dir)
             v_dir = np.where(on_face[:, None], gv, v_dir)
@@ -346,20 +375,23 @@ class MeshBuilder:
         if self.warp is not None:
             flat_positions = self.warp(flat_positions)
             warped = flat_positions.reshape(-1, 4, 3)
-            normals = np.cross(warped[:, 1] - warped[:, 0], warped[:, 3] - warped[:, 0])
+            normals = cross(warped[:, 1] - warped[:, 0], warped[:, 3] - warped[:, 0])
             normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
         vertex_normals = np.repeat(normals, 4, axis=0)
         tangent = u_dir - normals * np.sum(normals * u_dir, axis=1, keepdims=True)
         tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
-        handed_t = np.sign(np.sum(np.cross(normals, tangent) * v_dir, axis=1, keepdims=True))
+        handed_t = np.sign(np.sum(cross(normals, tangent) * v_dir, axis=1, keepdims=True))
         handed_t[handed_t == 0] = 1.0
         tangents = np.repeat(np.concatenate([tangent, handed_t], axis=1), 4, axis=0)
         if color is not None:
             colors = np.tile(np.append(np.asarray(color, dtype='f8'), 1.0), (len(flat_positions), 1))
-        elif self.color is not None:
+        elif self.color is not None and not self.defer_colors:
             colors = np.concatenate([self.color(flat_positions, mat), np.ones((len(flat_positions), 1))], axis=1)
         else:
             colors = np.ones((len(flat_positions), 4))
         count = len(wanted)
         indices = (np.arange(count)[:, None] * 4 + self._FACE_QUADS[None, :]).reshape(-1)
-        self.chunks.setdefault(material, _Batch()).add(flat_positions, vertex_normals, uvs, tangents, colors, indices)
+        batch = self.chunks.setdefault(material, _Batch())
+        batch.add(flat_positions, vertex_normals, uvs, tangents, colors, indices)
+        if color is None and self.color is not None and self.defer_colors:
+            self._deferred.append((self.color, material, batch, len(batch.colors) - 1))

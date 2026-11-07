@@ -11,6 +11,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, beam, prism
 from opengl_towns.props import barrel, blob
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['market_stall', 'market_cross', 'market_square']
 
@@ -22,7 +23,7 @@ def _timber(frame: Frame, a: np.ndarray, b: np.ndarray, size: float, material: s
     direction = b - a
     if float(np.linalg.norm(direction)) < 1e-4:
         return
-    side = np.cross(direction, UP)
+    side = cross(direction, UP)
     if float(np.linalg.norm(side)) < 1e-6:
         side = np.array([1.0, 0.0, 0.0])
     beam(frame, material, a, b, size, size, side)
@@ -174,7 +175,7 @@ def bunting(frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream, *, sag: 
     if length < 1.0:
         return
     along = span / length
-    side = np.cross(along, UP)
+    side = cross(along, UP)
     side = side / max(float(np.linalg.norm(side)), 1e-9)
     colours = ('flower_red', 'flower_yellow', 'awning_blue', 'awning_green', 'trim_white', 'flower_pink')
     points = [a + span * t - UP * sag * 4.0 * t * (1.0 - t) for t in np.linspace(0.0, 1.0, flags + 1)]

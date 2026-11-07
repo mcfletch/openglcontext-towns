@@ -3,6 +3,11 @@
     oglc-town export town.glb --seed 4 --radius 230 --region 110
     oglc-view town.glb --camera market
 
+``gallery`` writes a directory holding every kind of building in the town as its full, medium and far builds side by side, a camera each:
+
+    oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --count 500
+    oglc-view samples/gallery/gallery.glb
+
 ``export`` plans the town, builds the region around the market (buildings near the first camera in
 full detail, farther ones simpler) and writes it with named cameras: ``aerial``, ``market``,
 ``street``, ``church``. ``plan`` draws the plan as a picture, and ``save`` writes the plan as JSON.
@@ -276,7 +281,7 @@ def _view(town: Town, args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='oglc-town', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('export', 'plan', 'save', 'view', 'bake'):
+    for name in ('export', 'plan', 'save', 'view', 'bake', 'gallery'):
         p = sub.add_parser(name)
         p.add_argument('out', type=Path, nargs='?' if name == 'view' else None, default=None,
                        help='the file to write' if name != 'view' else 'unused')
@@ -297,6 +302,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
         p.add_argument('--river-width', type=float, default=20.0, help='the river\'s width in metres; the Thames at London is about 250')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
+    gallery = sub.choices['gallery']
+    gallery.add_argument('--count', type=int, default=500, help='how many buildings: one of each kind first, then repeats')
+    gallery.add_argument('--columns', type=int, default=10, help='how many cells (a building in three levels of detail) in a row')
     view = sub.choices['view']
     view.add_argument('--near', type=float, default=70.0, help='tiles nearer than this are built in full')
     view.add_argument('--mid', type=float, default=140.0, help='and nearer than this as a walker sees them; the rest as walls and roofs')
@@ -355,6 +363,8 @@ def main(argv: list[str] | None = None) -> int:
         return _view(town, args)
     if args.command == 'bake':
         return _bake(town, plan, args)
+    if args.command == 'gallery':
+        return _gallery(town, args, started)
     from OpenGLContext.loaders.gltf.writer import SceneNode
 
     from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, write_scene
@@ -387,6 +397,19 @@ def main(argv: list[str] | None = None) -> int:
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (
         args.out, sum(len(p.indices if p.indices is not None else p.positions) // 3 for p in mesh.primitives), Path(args.out).stat().st_size / 1e6,
         time.time() - started, ', '.join(v.name for v in views)))
+    return 0
+
+
+def _gallery(town: Town, args: argparse.Namespace, started: float) -> int:
+    """Write the building gallery of ``town`` into the directory ``args.out`` (:mod:`opengl_towns.gallery`)."""
+    from opengl_towns.gallery import build_gallery
+    from opengl_towns.kit import kit_library
+    from opengl_towns.tiles import TownGeometry
+    library = kit_library(texture_directory())
+    geometry = TownGeometry(town, library, component_directory=component_directory())
+    gallery = build_gallery(geometry, library, args.out, count=args.count, columns=args.columns, progress=print)
+    print('%s: %d buildings, %.0f MB, %.0f s; open it with: oglc-view %s' % (
+        gallery.path, len(gallery.entries), gallery.path.stat().st_size / 1e6, time.time() - started, gallery.path))
     return 0
 
 

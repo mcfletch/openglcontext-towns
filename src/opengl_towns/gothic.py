@@ -13,6 +13,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.parts import Opening, WallFrame, beam
+from opengl_towns.vecmath import cross
 
 __all__ = ['pointed_arch', 'arch_height', 'arch_opening', 'lancet_window', 'gothic_doorway', 'arch_rect', 'facing']
 
@@ -60,7 +61,7 @@ def arch_rect(s0: float, s1: float, t0: float, t_spring: float, sharp: float = 1
 def facing(frame: Frame, material: str, pts: Sequence[np.ndarray], toward: np.ndarray, **kw: object) -> None:
     """A quad of four corners wound so that it faces the point ``toward``."""
     a, b, c, d = pts
-    normal = np.cross(b - a, d - a)
+    normal = cross(b - a, d - a)
     if float(np.dot(normal, toward - a)) < 0:
         a, b, c, d = b, a, d, c
     frame.quad(material, a, b, c, d, **kw)

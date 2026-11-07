@@ -11,6 +11,7 @@ from opengl_towns.gothic import facing
 from opengl_towns.parts import beam, gable_roof, prism
 from opengl_towns.props import blob
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['fence', 'well', 'trough', 'cart', 'haystack', 'woodpile', 'tree', 'stone_wall', 'hitching_rail']
 
@@ -47,7 +48,7 @@ def stone_wall(frame: Frame, a: Sequence[float], b: Sequence[float], *, height: 
     if length < 1e-3:
         return
     u = along / length
-    n = np.cross(u, UP)
+    n = cross(u, UP)
     axes = np.stack([u, UP, n])
     frame.box(stone, a3 - n * thickness / 2, axes, (length, height, thickness), long_axis=None)
     frame.box('stone_dark', a3 - n * (thickness / 2 + 0.04) + UP * height, axes, (length, 0.14, thickness + 0.08))
@@ -119,9 +120,9 @@ def trough(frame: Frame, x: float, z: float, length: float = 2.0, angle: float =
 
 def _wheel(frame: Frame, centre: np.ndarray, radius: float, axis: np.ndarray, thickness: float = 0.07) -> None:
     n = 14
-    a = np.cross(axis, UP)
+    a = cross(axis, UP)
     a /= np.linalg.norm(a)
-    b = np.cross(axis, a)
+    b = cross(axis, a)
     ring = [centre + a * radius * math.cos(2 * math.pi * k / n) + b * radius * math.sin(2 * math.pi * k / n)
             for k in range(n)]
     half = axis * thickness / 2

@@ -11,6 +11,7 @@ from opengl_towns.gothic import facing
 from opengl_towns.parts import beam, prism
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['bridge', 'road_gaps', 'wharf', 'boat', 'crane', 'QUAY_STEP_RISE', 'QUAY_STEP_TREAD']
 
@@ -80,7 +81,7 @@ def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: fl
     if length < 2.0:
         return
     u = along / length
-    side = np.cross(UP, u)
+    side = cross(UP, u)
     origin = np.array([a[0], 0.0, a[1]])
     half = width / 2
     if houses:
@@ -358,7 +359,7 @@ def wharf(frame: Frame, shore: np.ndarray, out: np.ndarray, y_deck: float, water
     the middle of the quay's landward edge.
     """
     out3 = np.array([out[0], 0.0, out[1]])
-    along = np.cross(UP, out3)
+    along = cross(UP, out3)
     base = np.array([shore[0], y_deck, shore[1]]) - along * length / 2
     axes = np.stack([along, UP, out3])      # along x up = out, so the box runs from the bank over the water
     frame.box('oak_mid', base - UP * 0.12, axes, (length, 0.12, reach), long_axis=2, cell=4.0)

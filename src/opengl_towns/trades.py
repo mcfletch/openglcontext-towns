@@ -5,8 +5,6 @@ goods or tools on the footpath, within a metre of the frontage so the way stays 
 """
 from __future__ import annotations
 
-import math
-
 import numpy as np
 
 from opengl_towns.frame import Frame

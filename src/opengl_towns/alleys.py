@@ -11,6 +11,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, timber_frame, window
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['lane_bridge', 'covered_lane']
 
@@ -26,7 +27,7 @@ def lane_bridge(frame: Frame, centre: np.ndarray, direction: np.ndarray, y: floa
     """
     d = np.array([direction[0], 0.0, direction[1]])
     d /= np.linalg.norm(d)
-    across = np.cross(UP, d)
+    across = cross(UP, d)
     base = np.array([centre[0], y, centre[1]])
     axes = np.stack([d, UP, across])
     if np.linalg.det(axes) < 0:
@@ -45,7 +46,7 @@ def lane_bridge(frame: Frame, centre: np.ndarray, direction: np.ndarray, y: floa
         right = axes[2]
         face_dir = d * side
         # a wall frame whose outward normal is ``face_dir``: right = up x face_dir
-        right = np.cross(UP, face_dir)
+        right = cross(UP, face_dir)
         origin_w = base + d * (length / 2) * side - right * span / 2
         wf = WallFrame(origin_w, right)
         ops = [Opening(span * 0.35, 0.8, span * 0.65, 1.7)] if stream.child('win', side).chance(0.7) else []
@@ -67,7 +68,7 @@ def covered_lane(frame: Frame, start: np.ndarray, end: np.ndarray, y: float, str
     if length < 2.0:
         return
     d /= length
-    across = np.cross(UP, d)
+    across = cross(UP, d)
     axes = np.stack([d, UP, across])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]

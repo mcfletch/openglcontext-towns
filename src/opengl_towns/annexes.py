@@ -7,6 +7,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.house import HouseSpec
 from opengl_towns.parts import Opening, WallFrame, beam, door, wall_panel, window
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['annex_span_x', 'lean_to_annex']
 
@@ -38,7 +39,7 @@ def _heights(spec: HouseSpec) -> tuple[float, float]:
 def _facing(frame: Frame, material: str, points: list[tuple[float, float, float]], outward: tuple[float, float, float]) -> None:
     """A polygon wound so that its front is toward ``outward``."""
     p = np.asarray(points, dtype='f8')
-    if float(np.dot(np.cross(p[1] - p[0], p[2] - p[0]), outward)) < 0.0:
+    if float(np.dot(cross(p[1] - p[0], p[2] - p[0]), outward)) < 0.0:
         points = points[::-1]
     frame.polygon(material, points)
 

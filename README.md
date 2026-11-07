@@ -53,7 +53,20 @@ the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and 
 `demos/walk_town.py` generates a town and opens it in the engine's window with the walker on the ground. It is `oglc-town view`
 written out as a script, for reading and changing. `--radius`, `--density`, `--thieves` and `--parishes` set the size and character of
 the town, and `--camera` starts at one of the plan's views, among them a building of each kind the town has: civic, arcade, smithy,
-bakery, tavern, crosswing, porch, bay and recess.
+bakery, tavern, inn, crosswing, porch, bay and recess.
+
+## Reviewing buildings
+
+    oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500
+    oglc-view samples/gallery/gallery.glb
+
+`oglc-town gallery` builds a few hundred of a town's buildings once and stands each as three builds in a row on flat ground: the full build,
+the medium build of the walking tiles and the far build of the distant ones (`opengl_towns.gallery`). It takes a few minutes where a
+baked town takes much longer, and it shows a difference between the levels (a missing tower, another pattern of timbers, another tone) from
+one camera. There is a camera for each building (`PageUp` and `PageDown` step through them), named by its number, its kind and its
+trade, and `gallery.json` lists them with the building's id, signature and triangles in each build. The selection takes one building of
+each distinct look in turn (kind, trade, arcade, turret, wings, annex, roof and storeys among them), so the rarest are in before any look
+repeats.
 
 ## A town as 3D Tiles
 

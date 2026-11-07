@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.vecmath import cross
 
 __all__ = ['EdgePlane', 'Roof', 'gable_profile', 'build_roof', 'rectangle_roof']
 
@@ -130,7 +131,7 @@ def build_roof(frame: Frame, poly: np.ndarray, planes: list[EdgePlane | None], b
         for piece in pieces:
             z = base_y + _heights(piece, poly, [p if k == i else None for k, p in enumerate(planes)], knee)
             pts = np.column_stack([piece[:, 0], z, piece[:, 1]])
-            area_y = float(np.cross(pts[1] - pts[0], pts[2] - pts[1])[1])
+            area_y = float(cross(pts[1] - pts[0], pts[2] - pts[1])[1])
             if abs(area_y) < 1e-9:
                 continue
             if area_y < 0:
@@ -204,7 +205,7 @@ def rectangle_roof(frame: Frame, *, x0: float, x1: float, z_back: float, z_front
             side = 1.0 if edge == 1 else -1.0
             # the ring's winding is the sum over all its edges: its first three points can lie on one line
             around = np.array(ring)
-            normal = np.cross(around - around.mean(axis=0), np.roll(around, -1, axis=0) - around.mean(axis=0)).sum(axis=0)
+            normal = cross(around - around.mean(axis=0), np.roll(around, -1, axis=0) - around.mean(axis=0)).sum(axis=0)
             if float(normal[0]) * side < 0:
                 ring = ring[::-1]
             frame.polygon(wall_material, ring, u_axis=np.array([0.0, 0.0, 1.0]))

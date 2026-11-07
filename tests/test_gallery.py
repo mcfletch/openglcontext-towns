@@ -1,0 +1,70 @@
+"""The building gallery: every building of a sample town as its full, medium and far builds side by side, with a camera for each."""
+from __future__ import annotations
+
+import json
+import struct
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from opengl_towns.gallery import SLOT, build_gallery, cell_origin, select_buildings, signature
+from opengl_towns.terrain import RollingTerrain
+from opengl_towns.tiles import TownGeometry
+from opengl_towns.town import Town
+
+from .test_town import small_plan
+
+
+@pytest.fixture(scope='module')
+def town() -> Town:
+    return Town(small_plan(), RollingTerrain(3, relief=4.0))
+
+
+def test_the_selection_is_the_count_asked_and_spreads_over_the_kinds_of_building(town: Town) -> None:
+    chosen = select_buildings(town.buildings, 40)
+    assert len(chosen) == 40 and len({b.id for b in chosen}) == 40
+    available = {signature(b) for b in town.buildings}
+    seen = {signature(b) for b in chosen}
+    assert len(seen) >= min(len(available), 40) * 0.8                 # nearly every distinct kind of building is in
+
+
+def test_a_selection_larger_than_the_town_is_the_town(town: Town) -> None:
+    assert len(select_buildings(town.buildings, 10 ** 6)) == len(town.buildings)
+
+
+def test_the_selection_is_the_same_each_time(town: Town) -> None:
+    assert [b.id for b in select_buildings(town.buildings, 25)] == [b.id for b in select_buildings(town.buildings, 25)]
+
+
+def test_cells_do_not_overlap() -> None:
+    origins = [cell_origin(k, columns=5) for k in range(20)]
+    for a in range(len(origins)):
+        for b in range(a + 1, len(origins)):
+            assert abs(origins[a][0] - origins[b][0]) >= 3 * SLOT - 1e-6 or abs(origins[a][1] - origins[b][1]) >= SLOT - 1e-6
+
+
+def glb_json(path: Path) -> dict:
+    data = path.read_bytes()
+    length = struct.unpack('<I', data[12:16])[0]
+    return json.loads(data[20:20 + length])
+
+
+def test_a_gallery_has_a_camera_for_each_building_and_three_builds_of_each(town: Town, library, tmp_path: Path) -> None:
+    geometry = TownGeometry(town, library)
+    result = build_gallery(geometry, library, tmp_path, count=5)
+    document = glb_json(tmp_path / 'gallery.glb')
+    cameras = [n for n in document['nodes'] if 'camera' in n]
+    assert len(cameras) == 5 == len(result.entries)
+    index = json.loads((tmp_path / 'gallery.json').read_text())
+    assert [e['camera'] for e in index] == [n['name'] for n in cameras]
+    # the three builds stand in a row at the camera's target: the full house, the medium one and the far one
+    xs = [np.array(e['at']) for e in index]
+    assert all(len(e['at']) == 3 for e in index) and len(xs) == 5
+
+
+def test_the_far_builds_are_cheaper_than_the_full_one(town: Town, library, tmp_path: Path) -> None:
+    result = build_gallery(TownGeometry(town, library), library, tmp_path, count=4)
+    for entry in result.entries:
+        high, mid, low = entry['triangles']
+        assert high > mid >= low > 0

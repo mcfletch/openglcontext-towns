@@ -19,7 +19,7 @@ from opengl_towns.alleys import covered_lane, lane_bridge
 from opengl_towns.biography import BuildingSpec, footprints
 from opengl_towns.church import build_church, church_origin, church_proportions
 from opengl_towns.cloth import ClothSheet
-from opengl_towns.components import ComponentCache, fingerprint
+from opengl_towns.components import Component, ComponentCache, fingerprint
 from opengl_towns.compose import build_building
 from opengl_towns.dressing import ground_color, meadow_color
 from opengl_towns.fortifications import (
@@ -48,6 +48,7 @@ from opengl_towns.roads import SINK, RoadGrading, way_widths
 from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, rock_cluster, ruin
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
+from opengl_towns.vecmath import cross
 from opengl_towns.waterworks import barge, boat, bridge, wharf
 from opengl_towns.yards import (
     FOOTPATH_RISE,
@@ -187,15 +188,10 @@ class TownGeometry:
         for primitive in build_interior(spec, self.library, self.seed).primitives:
             mesh.add_primitive(primitive.extras['material'], primitive, matrix)
 
-    def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
-        """Build one building into ``mesh`` at ``detail``.
-
-        The building is made in its own frame, once for each distinct description (its house, its age, its style, the detail), and
-        placed where it stands; the footpath and the yard, which follow the ground, are made in place.
-        """
+    def house_component(self, spec: BuildingSpec, detail: int, drop: float) -> Component:
+        """The building's own build at ``detail``, in its own frame: its walls, roof and volumes with their weathering, without the footpath
+        or the yard. ``drop`` is how far its footing goes down to the ground. Built once for each distinct description."""
         h = spec.house
-        o = np.array(spec.origin)
-        base, drop = self.floor_level(spec)
         house = replace(h, foundation=math.ceil(drop / 0.25) * 0.25)
         irregularity = IRREGULARITY.get(self.town.plan.world.style, 1.4)
         wear = round(spec.wear, 3)
@@ -213,7 +209,17 @@ class TownGeometry:
                 build_building(local, house, stream, massing=detail >= MASSING_DETAIL)
             frame.mesh.uv_offset = (0.0, 0.0)
 
-        component = self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
+        return self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
+
+    def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
+        """Build one building into ``mesh`` at ``detail``.
+
+        The building is made in its own frame, once for each distinct description (its house, its age, its style, the detail), and
+        placed where it stands; the footpath and the yard, which follow the ground, are made in place.
+        """
+        o = np.array(spec.origin)
+        base, drop = self.floor_level(spec)
+        component = self.house_component(spec, detail, drop)
         matrix = np.eye(4)
         matrix[:3, :3] = rotation_y(spec.yaw)
         matrix[:3, 3] = (float(o[0]), base, float(o[1]))
@@ -1107,7 +1113,7 @@ class TownGeometry:
 def _face(mesh: MeshBuilder, material: str, bottom_a: np.ndarray, top_a: np.ndarray, bottom_b: np.ndarray, top_b: np.ndarray,
           facing: np.ndarray) -> None:
     """A vertical face between two columns, wound to look along ``facing`` (a horizontal unit vector)."""
-    right = np.cross(-facing, UP)
+    right = cross(-facing, UP)
     if float(np.dot(bottom_b - bottom_a, right)) < 0:
         bottom_a, top_a, bottom_b, top_b = bottom_b, top_b, bottom_a, top_a
     mesh.quad(material, bottom_a, bottom_b, top_b, top_a, cell=40.0)

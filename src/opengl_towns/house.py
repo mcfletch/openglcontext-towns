@@ -36,6 +36,7 @@ from opengl_towns.rng import Stream
 from opengl_towns.roofline import quoins, roofline
 from opengl_towns.roofs import rectangle_roof
 from opengl_towns.trades import trade_front, trade_sign
+from opengl_towns.vecmath import cross
 
 __all__ = ['HouseSpec', 'build_house']
 
@@ -610,11 +611,11 @@ def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], str
             t = np.array([-nz, 0.0, nx])
             pts = [c - t * 0.24 - UP * 0.42, c + t * 0.24 - UP * 0.42, c + t * 0.24 + UP * 0.42, c - t * 0.24 + UP * 0.42]
             outward = np.array([nx, 0.0, nz])
-            if float(np.dot(np.cross(pts[1] - pts[0], pts[2] - pts[1]), outward)) < 0:
+            if float(np.dot(cross(pts[1] - pts[0], pts[2] - pts[1]), outward)) < 0:
                 pts = pts[::-1]
             frame.quad(_pane(spec, stream.child('pane', storey, k)), *[tuple(p) for p in pts], cell=0.5)
             rim = [p + outward * 0.012 for p in (c - t * 0.3 - UP * 0.5, c + t * 0.3 - UP * 0.5, c + t * 0.3 + UP * 0.5, c - t * 0.3 + UP * 0.5)]
-            if float(np.dot(np.cross(rim[1] - rim[0], rim[2] - rim[1]), outward)) < 0:
+            if float(np.dot(cross(rim[1] - rim[0], rim[2] - rim[1]), outward)) < 0:
                 rim = rim[::-1]
             frame.quad('oak_dark', *[tuple(p - outward * 0.004) for p in rim], cell=0.5)
     prism(frame, spec.roof, (x, y1, z), r + 0.42, r * 2.6, sides, radius_top=0.04)

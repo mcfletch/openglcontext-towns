@@ -11,6 +11,7 @@ from opengl_towns.meshbuilder import rotation_y
 from opengl_towns.parts import beam, prism
 from opengl_towns.props import blob, ivy_patch
 from opengl_towns.rng import Stream
+from opengl_towns.vecmath import cross
 
 __all__ = ['lamp_post', 'planter', 'fountain', 'rock', 'rock_cluster', 'ruin', 'plank_walk', 'embankment']
 
@@ -145,7 +146,7 @@ def ruin(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream,
             if 0.4 < t < 0.55 and k == 0:
                 height = min(height, 0.9)           # a window sill left where the opening was
             p = start + direction * (i * length / columns)
-            normal = np.cross(direction, UP)
+            normal = cross(direction, UP)
             frame.box('stone_rubble', p - normal * 0.25, np.stack([direction, UP, normal]), (length / columns + 0.02, height, 0.5), cell=2.0)
     for k in range(7):
         sk = stream.child('rubble', k)
@@ -166,7 +167,7 @@ def plank_walk(frame: Frame, a: np.ndarray, b: np.ndarray, y: float, stream: Str
     if length < 1.0:
         return
     u = along / length
-    n = np.cross(UP, u)
+    n = cross(UP, u)
     axes = np.stack([u, UP, n])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]
@@ -191,7 +192,7 @@ def embankment(frame: Frame, a: np.ndarray, b: np.ndarray, y_low: float, y_top: 
     if length < 0.2 or y_top - y_low < 0.1:
         return
     u = along / length
-    axes = np.stack([u, UP, np.cross(u, UP)])
+    axes = np.stack([u, UP, cross(u, UP)])
     if np.linalg.det(axes) < 0:
         axes[2] = -axes[2]
     frame.box('stone_rubble', a3 + UP * y_low - axes[2] * thickness / 2, axes, (length + 0.05, y_top - y_low, thickness), cell=2.0)
