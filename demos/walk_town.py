@@ -34,21 +34,39 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--parishes', type=int, default=0, help='this many smaller parish churches')
     parser.add_argument('--no-reflections', action='store_true', help='the river shows the sky and not the town: about twice the frame rate beside a river')
     parser.add_argument('--river', action='store_true')
+    parser.add_argument('--squalor', type=float, default=0.0, help='0 to 1: the grime, patched stalls and crowding of a poor town')
+    parser.add_argument('--darkness', type=float, default=0.0, help='0 to 1: the soot and muted colours of a grim town')
+    parser.add_argument('--tilt', type=float, default=0.0, help='the slope of the ground under the whole town, rise over run: 0.5 is a mountainside')
+    parser.add_argument('--max-slope', type=float, default=0.45, help='the steepest ground a plot may stand on, rise over run (1.0 with --tilt 0.5)')
+    parser.add_argument('--story', action='store_true', help='tell the built-in story of demos/tell_story.py first: dusk, a gibbet, a fire, a ruin')
     parser.add_argument('--mood', default='day', choices=('day', 'dusk', 'night'))
     parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls, street, or a kind of building this town has (civic, arcade, smithy, bakery, tavern, inn, crosswing, porch, bay, recess, annex, alley, wallsteps, gate)')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
     parser.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
 
-    plan = sample_plan(args.seed, args.radius, 1300, args.style, args.parishes, args.density).with_world(mood=args.mood, reflections=not args.no_reflections)
+    plan = sample_plan(args.seed, args.radius, 1300, args.style, args.parishes, args.density).with_world(
+        mood=args.mood, reflections=not args.no_reflections, squalor=args.squalor, darkness=args.darkness, max_slope=args.max_slope)
     if args.thieves:
         plan = plan.with_zone(thieves_quarter(args.radius))
+    if args.story:
+        from tell_story import STORY
+
+        from opengl_towns.story import Edit, TownState, building_locator
+        state = TownState(plan)
+        for entry in STORY:
+            if entry['kind'] in ('burn', 'collapse', 'restore', 'repaint'):
+                ground = RollingTerrain(args.seed + 100, relief=args.relief, tilt=(0.0, args.tilt))
+                state = TownState(state.plan, state.log, building_locator(Town(state.plan, ground)))
+            state = state.apply(Edit(entry['kind'], entry['target'], entry['params']))
+        plan = state.plan
+        args.mood = plan.world.mood
     river = None
     if args.river:
         import numpy as np
         river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
     town = Town(plan, RollingTerrain(args.seed + 100, relief=min(args.relief, 3.0) if river is not None else args.relief,
-                                     river=river, river_width=14.0))
+                                     river=river, river_width=14.0, tilt=(0.0, args.tilt)))
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library, component_directory=component_directory())
     tiles = TownTiles(geometry, library)

@@ -49,6 +49,9 @@ the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and 
 
     python demos/walk_town.py --style fantasy --river
     python demos/walk_town.py --style fantasy --radius 320 --density 3 --thieves --camera recess
+    python demos/walk_town.py --tilt 0.5 --max-slope 1.0 --radius 160     # a mountainside, its roads stepped
+    python demos/walk_town.py --squalor 0.8 --darkness 0.7 --mood dusk    # a poor, sooty town with jumbled stalls
+    python demos/walk_town.py --story                                     # dusk falls, a gibbet, a house burns, another falls
 
 `demos/walk_town.py` generates a town and opens it in the engine's window with the walker on the ground. It is `oglc-town view`
 written out as a script, for reading and changing. `--radius`, `--density`, `--thieves` and `--parishes` set the size and character of

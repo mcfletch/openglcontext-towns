@@ -76,4 +76,5 @@
 - `opengl_towns.story`: the edit log of a town (`TownState`, `Edit`, `find_buildings`, `describe_building`) and `demos/tell_story.py`, which plays a log and exports the town before and after.
 - `story.find_path`, `story.tool_definitions` and `story.call_tool`: the road path between two places, and the edits and queries as JSON-Schema tools an LLM harness can register and call.
 - Building state: `HouseSpec.state` (`burnt`, `ruin`), `opengl_towns.ruins`, the story edits `burn`, `collapse` and `restore`, and `story.building_locator`; the built-in story burns one house and brings another down.
+- `demos/walk_town.py` takes `--squalor`, `--darkness`, `--tilt`, `--max-slope` and `--story`.
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).
