@@ -113,6 +113,8 @@ class Levels:
 #: The detail from which a house is one painted massing model, its framing, shutters and doors a picture on the wall: past the near level.
 MASSING_DETAIL = 1
 
+#: How long a piece of the town wall is built at a time, metres at most: a run that meets open water stops at the piece before it.
+WALL_PIECE = 8.0
 #: How far above the street a string of bunting is tied to the walls either side of it, metres.
 FESTOON_HEIGHT = 4.8
 
@@ -800,8 +802,14 @@ class TownGeometry:
         side = max((1, -1), key=room)
         wall_stair(frame, tip, heading, base=base, top=top, side=side, clear=self.way_width['street'] / 2.0 + 0.3)
 
+    def _open_water(self, x: float, z: float, reach: float = 20.0) -> bool:
+        """Whether the point and the points ``reach`` metres either side of it along both axes are all water: the sea or a wide river, not a stream a
+        wall can stand across."""
+        around = [(0.0, 0.0), (reach, 0.0), (-reach, 0.0), (0.0, reach), (0.0, -reach)]
+        return bool(all(self.terrain.water(np.array([x + dx]), np.array([z + dz]))[0] for dx, dz in around))
+
     def wall(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
-        """The town wall: runs of curtain between towers, and a gatehouse where each road leaves."""
+        """The town wall: runs of curtain between towers, and a gatehouse where each road leaves. It stops at open water."""
         if not self.town.plan.world.walls:
             return
         x0, z0, x1, z1 = bounds
@@ -828,15 +836,21 @@ class TownGeometry:
                     mid = (lo + hi) / 2
                     if any(float(np.linalg.norm(a + mid * (b - a) - g)) < 9.0 for g in gates):
                         continue
-                    pa, pb = a + lo * (b - a), a + hi * (b - a)
-                    wall_run(frame, pa, pb, float(self.height(pa[0], pa[1])), float(self.height(pb[0], pb[1])))
-                if i % 3 == 0:
+                    # in pieces of a few metres, so that a run which reaches the shore ends there
+                    pieces = max(1, math.ceil((hi - lo) * length / WALL_PIECE))
+                    for k in range(pieces):
+                        pa = a + (lo + (hi - lo) * k / pieces) * (b - a)
+                        pb = a + (lo + (hi - lo) * (k + 1) / pieces) * (b - a)
+                        if any(self._open_water(*p) for p in (pa, pb)):
+                            continue
+                        wall_run(frame, pa, pb, float(self.height(pa[0], pa[1])), float(self.height(pb[0], pb[1])))
+                if i % 3 == 0 and not self._open_water(a[0], a[1]):
                     wall_tower(frame, a[0], a[1], ha)
             for tip, heading in self.town.streets.wall_ends:
                 if x0 - 14.0 <= tip[0] <= x1 + 14.0 and z0 - 14.0 <= tip[1] <= z1 + 14.0:
                     self._wall_steps(frame, tip, heading)
             for gate_index, g in enumerate(gates):
-                if x0 <= g[0] <= x1 and z0 <= g[1] <= z1:
+                if x0 <= g[0] <= x1 and z0 <= g[1] <= z1 and not self._open_water(g[0], g[1]):
                     inward = np.array(self.town.plan.world.centre) - g
                     inward /= max(float(np.linalg.norm(inward)), 1e-9)
                     build = clock_gate if gate_index == 0 else gatehouse

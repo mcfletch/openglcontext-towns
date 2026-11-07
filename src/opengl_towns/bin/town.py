@@ -57,6 +57,18 @@ def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: s
     return plan
 
 
+#: How wide the sea is, metres, from the shore out; it is a river of that width running along the coast, and how deep it is cut.
+SEA_WIDTH = 700.0
+SEA_DEPTH = 12.0
+
+
+def sea_course(shore: float) -> tuple[np.ndarray, float, float]:
+    """The ``river``, ``river_width`` and ``river_depth`` of a terrain whose sea lies to the +z side of the town with its shore ``shore`` metres
+    from the middle: a channel deep enough that the water begins within a few metres of the shore and not a hundred out."""
+    middle = shore + SEA_WIDTH / 2.0
+    return np.array([[-2500.0, middle], [2500.0, middle]]), SEA_WIDTH, SEA_DEPTH
+
+
 def thieves_quarter(radius: float) -> Zone:
     """A thieves' quarter in a town of this wall radius: a ring on the west side, 55 m across at 230 m and scaling with the town."""
     reach = 55.0 * radius / 230.0
@@ -304,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--no-reflections', action='store_true',
                        help='the river shows the sky and not the town: a reflection is a second draw of the town, about half of a frame beside a river')
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
+        p.add_argument('--coast', type=float, default=None, metavar='Z', help='a sea to the +z side of the town, its shore Z metres from the middle (inside the wall for a harbour); replaces --river')
         p.add_argument('--gorge', type=float, default=0.0, help='with --river, a gorge this many metres deep: the town on both lips and the river in the bottom')
         p.add_argument('--river-width', type=float, default=20.0, help='the river\'s width in metres; the Thames at London is about 250')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
@@ -351,11 +364,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style, args.parishes, args.density)
     river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
+    river_width, river_depth = args.river_width, 3.0
+    if args.coast is not None:
+        river, river_width, river_depth = sea_course(args.coast)
     if args.thieves:
         plan = plan.with_zone(thieves_quarter(args.radius))
     plan = plan.with_world(mood=args.mood, reflections=not args.no_reflections, squalor=args.squalor, darkness=args.darkness, max_slope=args.max_slope,
                            **({'layout': args.layout} if args.layout else {}))
-    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width, gorge=args.gorge,
+    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if river is None else min(args.relief, 3.0), river=river, river_width=river_width, river_depth=river_depth, gorge=args.gorge,
                                      tilt=(0.0, args.tilt)))
     started = time.time()
     if args.command == 'save':

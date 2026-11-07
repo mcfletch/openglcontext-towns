@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from opengl_towns.bin.town import sample_plan, thieves_quarter, views_for
+from opengl_towns.bin.town import sample_plan, sea_course, thieves_quarter, views_for
 from opengl_towns.components import component_directory
 from opengl_towns.kit import kit_library
 from opengl_towns.streaming import TownTiles
@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--parishes', type=int, default=0, help='this many smaller parish churches')
     parser.add_argument('--no-reflections', action='store_true', help='the river shows the sky and not the town: about twice the frame rate beside a river')
     parser.add_argument('--river', action='store_true')
+    parser.add_argument('--coast', type=float, default=None, metavar='Z', help='a sea to the +z side, its shore Z metres from the middle of town (50 puts a harbour inside the wall); replaces --river')
     parser.add_argument('--gorge', type=float, default=0.0, help='with --river, a gorge this many metres deep with the town on both lips (25 is a good one)')
     parser.add_argument('--river-width', type=float, default=14.0, help='the river\'s width in metres, rim to rim for a gorge (40 with --gorge 25)')
     parser.add_argument('--squalor', type=float, default=0.0, help='0 to 1: the grime, patched stalls and crowding of a poor town')
@@ -64,11 +65,14 @@ def main(argv: list[str] | None = None) -> None:
         plan = state.plan
         args.mood = plan.world.mood
     river = None
+    river_width, river_depth = args.river_width, 3.0
     if args.river:
         import numpy as np
         river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
+    if args.coast is not None:
+        river, river_width, river_depth = sea_course(args.coast)
     town = Town(plan, RollingTerrain(args.seed + 100, relief=min(args.relief, 3.0) if river is not None else args.relief,
-                                     river=river, river_width=args.river_width, gorge=args.gorge, tilt=(0.0, args.tilt)))
+                                     river=river, river_width=river_width, river_depth=river_depth, gorge=args.gorge, tilt=(0.0, args.tilt)))
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library, component_directory=component_directory())
     tiles = TownTiles(geometry, library)

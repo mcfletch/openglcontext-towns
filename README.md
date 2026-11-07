@@ -101,6 +101,18 @@ between the rims. Plots are built on the lips, none on the walls; a plot is refu
 slope limit. Roads that descend the wall are laid as flights of steps, the bridges cross at the lip and the quays stand at the bottom.
 `docs/review/gorge_town.png` is the town of that command from the air.
 
+## Coast towns
+
+    oglc-town export coast.glb --style fantasy --seed 4 --radius 230 --coast 50 --region 85
+    python demos/walk_town.py --coast 50
+
+`--coast Z` puts a sea 700 m wide to the +z side of the town with its shore Z metres from the middle (the water begins a few metres past
+that; a value inside the wall, such as 50 in a town of radius 230, makes a harbour). It is a river as wide as the sea and cut 12 m deep
+(`bin.town.sea_course`), so the engine's moving water, reflections, boats and the wharf and quay code apply to it. A building with any corner of
+its footprint under water is left out, and the wall is built in pieces of at most 8 m that stop where either end is over open water (all of the
+points 20 m to each side wet), so it ends at the shore. Wharves are laid only where the bank stands more than a metre over the water; the flat
+bank at the shore of this sea (1.3 m) has boats and a small jetty and no quay wall yet. `docs/review/coast_town.png` is the town of that command.
+
 ## Hillside towns
 
     oglc-town export hill.glb --style fantasy --seed 4 --radius 160 --tilt 0.5 --max-slope 1.0 --relief 6 --region 60

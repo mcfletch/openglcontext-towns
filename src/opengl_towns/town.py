@@ -18,6 +18,7 @@ from opengl_towns.biography import (
     _capped_pitch,
     clear_of_roads,
     derive_building,
+    footprints,
     pool_designs,
     resolve_overlaps,
     space_civic,
@@ -230,7 +231,14 @@ class Town:
         standing = {p.id for p in self.plots}
         placed = [_apply_override(b, self.plan.override_for(b.id)) for b in arranged if b.id in standing]
         # buildings are resized after their roofs are pitched; the roof is capped for the size each one ends at
-        return [replace(b, house=replace(b.house, pitch=_capped_pitch(b.house))) for b in placed]
+        sized = [replace(b, house=replace(b.house, pitch=_capped_pitch(b.house))) for b in placed]
+        return [b for b in sized if not self._in_water(b)]
+
+    def _in_water(self, spec: BuildingSpec) -> bool:
+        """Whether any corner of the ground ``spec`` occupies is under water: a plot is judged at its middle and corners, a building stands where its
+        frontage puts it."""
+        corners = np.concatenate(footprints(spec))
+        return bool(self.terrain.water(corners[:, 0], corners[:, 1]).any())
 
     #: How near the middle of town, metres, a civic hall stands at the farthest.
     CIVIC_REACH = 130.0
