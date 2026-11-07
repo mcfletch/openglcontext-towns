@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--density', type=float, default=1.0, help='how tightly the town is built: 1 open, 3 packed with almost no green')
     parser.add_argument('--thieves', action='store_true', help='a thieves\' quarter of narrow lanes, built close whatever the density')
     parser.add_argument('--parishes', type=int, default=0, help='this many smaller parish churches')
+    parser.add_argument('--no-reflections', action='store_true', help='the river shows the sky and not the town: about twice the frame rate beside a river')
     parser.add_argument('--river', action='store_true')
     parser.add_argument('--mood', default='day', choices=('day', 'dusk', 'night'))
     parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls, street, or a kind of building this town has (civic, arcade, smithy, bakery, tavern, crosswing, porch, bay, recess, annex, alley, wallsteps, gate)')
@@ -39,7 +40,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
 
-    plan = sample_plan(args.seed, args.radius, 1300, args.style, args.parishes, args.density).with_world(mood=args.mood)
+    plan = sample_plan(args.seed, args.radius, 1300, args.style, args.parishes, args.density).with_world(mood=args.mood, reflections=not args.no_reflections)
     if args.thieves:
         plan = plan.with_zone(thieves_quarter(args.radius))
     river = None

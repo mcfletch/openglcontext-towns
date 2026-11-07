@@ -179,12 +179,13 @@ def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool 
 RIVER_STYLE = FLOWING.varied(name='river', amplitude=0.15, wavelength=3.4, speed=2.0, steepness=FLOWING.steepness * 1.8, ripple=3.0)
 
 
-def river_mesh(terrain: object, bounds: tuple[float, float, float, float]) -> PBRMesh | None:
+def river_mesh(terrain: object, bounds: tuple[float, float, float, float], *, reflect: bool = True) -> PBRMesh | None:
     """The engine's moving river surface over ``bounds``, or None for terrain with no river.
 
     It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the town's ``river`` style (``FLOWING`` with
     higher, tighter, faster waves), meshed flat with the wave left to the card, drawn with the engine's water material: reflective,
-    transparent over a bed that the ground draws, and moving.
+    transparent over a bed that the ground draws, and moving. With ``reflect`` false it shows the sky and not the town: a reflection is a
+    second draw of the town, which is about half of a frame spent beside a river.
     """
     from OpenGLContext.scenegraph.water import water_ribbon
 
@@ -198,7 +199,7 @@ def river_mesh(terrain: object, bounds: tuple[float, float, float, float]) -> PB
         return None
     # glTF holds the geometry and the material, not the style: the tag says this sheet is water and spells out how it moves
     river.appearance.material.hook = {
-        'kind': 'water', 'material': 'engine',
+        'kind': 'water', 'material': 'engine', 'reflect': reflect,
         'style': {'style': 'flowing', 'amplitude': float(RIVER_STYLE.amplitude), 'wavelength': float(RIVER_STYLE.wavelength),
                   'speed': float(RIVER_STYLE.speed), 'steepness': float(RIVER_STYLE.steepness), 'ripple': float(RIVER_STYLE.ripple),
                   'flow': [float(v) for v in RIVER_STYLE.flow]}}

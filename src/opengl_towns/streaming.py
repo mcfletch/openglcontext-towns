@@ -97,7 +97,8 @@ class TownTiles:
             else:
                 nodes = scene_shapes(with_still_cloth(mesh, cloths), self._cache)
             # one ribbon for the whole river rides with the apron tile, so no two tiles draw the same water
-            river = river_mesh(self.geometry.terrain, self._water_bounds(key)) if key == self.APRON else None
+            river = (river_mesh(self.geometry.terrain, self._water_bounds(key), reflect=self.geometry.town.plan.world.reflections)
+                     if key == self.APRON else None)
             if river is not None:
                 from OpenGLContext.scenegraph.shape import Shape
                 nodes.append(Shape(geometry=river, appearance=river.appearance))

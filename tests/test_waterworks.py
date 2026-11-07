@@ -271,3 +271,20 @@ def test_the_river_is_written_as_water_with_its_style_and_loads_moving() -> None
     style = bodies[0].style
     assert style.amplitude == pytest.approx(RIVER_STYLE.amplitude) and style.ripple == pytest.approx(RIVER_STYLE.ripple)
     assert style.speed == pytest.approx(RIVER_STYLE.speed) and style.moving()
+
+
+def test_the_rivers_reflection_of_the_town_can_be_left_out() -> None:
+    from OpenGLContext.loaders import gltf
+    from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
+
+    from opengl_towns.engine import river_mesh
+    from opengl_towns.plan import World
+    from opengl_towns.terrain import RollingTerrain
+    terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
+    assert World().reflections is True
+    for reflect in (True, False):
+        mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0), reflect=reflect)
+        assert mesh is not None
+        scene = gltf.load_gltf(write_glb([SceneNode(mesh=mesh, name='river')]))
+        body, = scene.hook_data['water']
+        assert bool(body.mesh.appearance.material.reflector.enabled) is reflect

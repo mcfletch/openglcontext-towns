@@ -45,3 +45,5 @@
 - Where a road stops at the wall away from a gate it ends at a landing and a flight of stone steps up to the wall walk (`fortifications.wall_stair`).
 - A way shorter than the corners at its ends has no kerb of its own, which had left a pair of stripes across a junction.
 - A way's edges no longer double back where a sharp junction trims its corner past the first bend vertex; the vertex under the junction is dropped.
+- `--no-reflections` (`World.reflections`): the river shows the sky and not the town. The river's reflection is a second draw of the town, 46% of a frame's time in a profile of the fantasy sample, and 645 shapes a frame against 329 without it.
+- `consolidate` joins materials of one texture whatever their UV scale, grain or sidedness (a group with a two-sided surface is two-sided): a full tile is 40 to 43 shapes where it was 47 to 51.

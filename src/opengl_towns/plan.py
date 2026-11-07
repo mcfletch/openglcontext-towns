@@ -35,6 +35,8 @@ class World:
     centre: Point = (0.0, 0.0)
     radius: float = 240.0
     walls: bool = True
+    #: Whether the river mirrors the town. Each reflection is a second draw of the town, about half of a frame beside a river.
+    reflections: bool = True
     #: How tightly the town is built. 1 is the open town: gardens behind the houses, open lots, trees along the streets. Up to 3 the
     #: streets lie closer, plots narrow, houses rise a storey or two, front and back yards shrink to paved courts and every lot is built on;
     #: at 3 the only open ground is a major road or a public square. Values outside 1 to 3 are held to it.

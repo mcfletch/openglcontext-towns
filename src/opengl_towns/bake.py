@@ -215,7 +215,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
         nodes = grown
         say('level %d: %d groups' % (level, len(nodes)))
     apron_mesh, _ = tiles.build(tiles.APRON)
-    water = river_mesh(tiles.geometry.terrain, tiles._water_bounds(tiles.APRON))
+    water = river_mesh(tiles.geometry.terrain, tiles._water_bounds(tiles.APRON), reflect=tiles.geometry.town.plan.world.reflections)
     from OpenGLContext.loaders.gltf.writer import SceneNode
     _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [SceneNode(mesh=water, name='river')] if water is not None else [], casts_shadow=False)
     count += 1
