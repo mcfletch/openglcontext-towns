@@ -81,7 +81,8 @@ def scene_nodes(mesh: Mesh, cache: MaterialCache, *, join: bool = True, casts_sh
     Without ``casts_shadow`` the nodes say they are left out of the shadow maps, which a tile too far off to be seen shadowed need not draw.
     With ``shadow_proxy`` the tile's shadow is one more node, ``shadow_proxy``, holding every triangle of the solid materials and drawn
     into the shadow maps only; those materials' own nodes cast nothing. A cut-out material (leaves, grass) keeps casting by itself,
-    since the proxy has no alpha test.
+    since the proxy has no alpha test. A cut-out material is drawn and walked through: its nodes say ``OGLC_collides: false``, so a
+    collision mesh built from the tile leaves out weeds, grass and leaves.
     """
     nodes = []
     proxied: list[Primitive] = []
@@ -90,11 +91,13 @@ def scene_nodes(mesh: Mesh, cache: MaterialCache, *, join: bool = True, casts_sh
         material = cache.library[name]
         node = PBRMesh(**cast('dict[str, Any]', primitive.arrays()), solid=not (material.double_sided or material.mask),
                        appearance=cache.appearance(name))
-        extras = None if casts_shadow else {'OGLC_castsShadow': False}
+        extras: dict[str, Any] = {} if casts_shadow else {'OGLC_castsShadow': False}
         if shadow_proxy and casts_shadow and not material.mask:
             extras = {'OGLC_castsShadow': False}
             proxied.append(primitive)
-        nodes.append(SceneNode(mesh=node, name=name, extras=extras))
+        if material.mask:
+            extras['OGLC_collides'] = False
+        nodes.append(SceneNode(mesh=node, name=name, extras=extras or None))
     if proxied:
         parts = [p.arrays() for p in proxied]
         offsets = np.cumsum([0] + [len(a['positions']) for a in parts[:-1]])
@@ -117,7 +120,7 @@ def scene_shapes(mesh: Mesh, cache: MaterialCache, *, join: bool = True) -> list
         material = cache.library[name]
         appearance = cache.appearance(name)
         geometry = PBRMesh(**cast('dict[str, Any]', primitive.arrays()), solid=not (material.double_sided or material.mask), appearance=appearance)
-        shapes.append(Shape(geometry=geometry, appearance=appearance))
+        shapes.append(Shape(geometry=geometry, appearance=appearance, collides=not material.mask))
     return shapes
 
 

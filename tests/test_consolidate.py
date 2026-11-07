@@ -81,3 +81,23 @@ def test_a_shadow_proxy_is_one_node_of_every_solid_triangle_and_the_drawn_nodes_
     assert all((n.extras or {}).get('OGLC_castsShadow') is False for n in drawn if n.name not in masked)
     triangles = lambda node: len(node.mesh.indices) // 3  # noqa: E731 - a local shorthand
     assert triangles(proxies[0]) == sum(triangles(n) for n in drawn if n.name not in masked)
+
+
+def test_cut_out_cards_are_walked_through_and_solid_materials_are_not(textures) -> None:
+    """Weeds, grass and leaves are drawn as cut-out cards; a collision mesh made from the tile must leave them out."""
+    from opengl_towns.engine import MaterialCache, scene_nodes, scene_shapes
+    from opengl_towns.kit import kit_library
+    from opengl_towns.materials import Material
+    library = kit_library(textures)
+    library.add(Material('weed_card', texture='plaster_white', mask=True, double_sided=True, metallic=0.0, roughness=0.9))
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+    frame.box('weed_card', np.array([0.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    frame.box('oak_mid', np.array([4.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    built = mesh.mesh()
+    for proxy in (False, True):
+        nodes = scene_nodes(built, MaterialCache(library), shadow_proxy=proxy)
+        by_name = {n.name.split(':')[-1]: (n.extras or {}).get('OGLC_collides', True) for n in nodes if n.name != 'shadow_proxy'}
+        assert by_name == {'weed_card': False, 'oak_mid': True}
+    shapes = scene_shapes(built, MaterialCache(library))
+    assert sorted(bool(s.collides) for s in shapes) == [False, True]
