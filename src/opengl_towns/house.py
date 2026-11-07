@@ -787,6 +787,8 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     jet = zfs[len(spec.storeys)]
     zb = -D
     plaster = spec.plaster
+    stone_walls = spec.facade == 'stone' and spec.stone in frame.mesh.materials
+    ends = spec.stone if stone_walls else plaster                  # what the walls and the gable ends are made of when they are not painted
     tone = plaster[8:] if plaster.startswith('plaster_') else ''
     painted = spec.facade != 'stone' and 'facade_%s_panel' % tone in frame.mesh.materials
     if painted:
@@ -814,8 +816,9 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
                    (0.1 + 0.5 * W / bays + 0.5, 2.05, zfs[1] + 0.03), (0.1 + 0.5 * W / bays - 0.5, 2.05, zfs[1] + 0.03), cell=2.0)
     else:
         corners = [(0.0, zf), (W, zf), (W, zb), (0.0, zb)]
+        wall = ends
         for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
-            frame.quad(plaster, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
+            frame.quad(wall, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
         _massing_windows(frame, W, zf, zb, ys)
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream, zb, massing=True)
@@ -827,7 +830,7 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     if shaped:
         built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_plate=top, over=spec.eave_overhang,
                                gable_over=spec.gable_overhang, pitch=spec.pitch, kind=spec.roof_kind, tile=spec.roof,
-                               edge_material=spec.roof_edge, thick=spec.roof_thick, wall_material=spec.plaster)
+                               edge_material=spec.roof_edge, thick=spec.roof_thick, wall_material=ends)
         roof = {'ridge': built.ridge}
     else:
         roof = gable_roof(frame, tile=spec.roof, edge=spec.roof_edge, thick=spec.roof_thick, x0=0.0, x1=W,
@@ -837,7 +840,7 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     if not spec.hip and not shaped:
         # the triangular end walls under the gables, so a far roof is not open at its ends
         for front in (True, False):
-            gable_infill(frame, plaster=plaster, timber=spec.timber, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_eave=top,
+            gable_infill(frame, plaster=ends, timber=spec.timber, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_eave=top,
                          ridge_axis=spec.ridge_axis, pitch=spec.pitch, front=front, stream=stream.child('gable', int(front)),
                          framed=False)
     if spec.chimney != 'none':

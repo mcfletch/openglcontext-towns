@@ -60,3 +60,16 @@ def test_a_coarse_building_keeps_its_turret(library) -> None:
     assert wide > narrow + 0.5                              # it stands out past the right-hand wall
     assert abs(wide - full_reach) < 0.5
     assert with_turret >= without and abs(with_turret - full_top) < 1.0
+
+
+def test_a_stone_house_is_stone_in_the_coarse_build(library) -> None:
+    """Massing walls a stone building in its stone, where it had painted every wall that was not timber in the plaster colour."""
+    from opengl_towns.frame import Frame
+    from opengl_towns.house import HouseSpec, build_massing
+    from opengl_towns.rng import Stream
+    spec = HouseSpec(width=9.0, depth=8.0, storeys=(3.0, 2.8, 2.6), jetty=(0.0, 0.0, 0.0), facade='stone', stone='stone_rubble', plaster='plaster_ochre',
+                     chimney='none', door_x=0.7, ext_stair=False, wing=0.0, ivy=0.0, pots=0.0, dormers=0, ridge_axis='x')
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    build_massing(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1), spec, Stream(1, 'h'))
+    names = {p.extras['material'] for p in mesh.mesh().primitives}
+    assert 'stone_rubble' in names and 'plaster_ochre' not in names

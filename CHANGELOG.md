@@ -60,3 +60,4 @@
 - Coarse buildings keep their corner turret, and the painted facade of a far house follows the house's own wall style (`facades.STYLES`: braced panels, close studs, a grid) where it was one X-braced bay for every house.
 - `oglc-town gallery`: about 500 of a town's buildings, one of each look first, each as its full, medium and far build in a row with a camera for each, in minutes instead of a bake's hours (`opengl_towns.gallery`, `TownGeometry.house_component`).
 - The river is baked as stretches of about 100 m that reflect the town only within 150 m of the viewer (`engine.river_meshes`, `reflectionRange`); the reflection, which was half a frame beside a river, is paid for along the near part of the river only. Needs an engine with `PlanarReflector.range` and `TilesTerrain.advance`, which also makes the waves of a streamed river move.
+- A stone building is stone in the coarse builds, walls and gable ends, where the far version was a plaster-coloured box.
