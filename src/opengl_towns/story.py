@@ -1,0 +1,197 @@
+"""The edit log of a town: how a story changes the environment it is told in.
+
+A :class:`TownState` is a plan and an ordered log of :class:`Edit` records. Applying an edit returns a new state; the same log applied to
+the same plan gives the same plan, so a saved game is a plan file and a log. Each edit also says which part of the world it changes
+(:meth:`TownState.touched`, :meth:`TownState.cells`), so that a viewer builds again only the tiles that part overlaps. The edits are the
+ones a plan already holds, as an LLM harness can name them: place, remove and rename a feature, set the world's settings, add a zone and
+repaint a building. A bad edit raises :class:`EditError` with a message that says what to change. :func:`find_buildings` and
+:func:`describe_building` answer what a story needs to know about the town.
+"""
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, fields, replace
+from typing import Any
+
+from opengl_towns.plan import Feature, TownPlan, World, Zone
+from opengl_towns.town import Town
+
+__all__ = ['Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building']
+
+Bounds = tuple[float, float, float, float]
+
+
+class EditError(ValueError):
+    """An edit that cannot be applied, said so that the caller can change it."""
+
+
+@dataclass(frozen=True)
+class Edit:
+    """One change: its ``kind`` (a key of :data:`EDITS`), the ``target`` it changes (a feature, a zone or a building id) and its ``params``."""
+
+    kind: str
+    target: str
+    params: dict[str, Any]
+
+
+def _feature(plan: TownPlan, target: str) -> Feature:
+    found = plan.feature(target)
+    if found is None:
+        raise EditError('no feature %r in the plan; the features are %s' % (target, ', '.join(f.id for f in plan.features) or 'none'))
+    return found
+
+
+def _place(plan: TownPlan, edit: Edit) -> TownPlan:
+    for needed in ('kind', 'position'):
+        if needed not in edit.params:
+            raise EditError("placing %r needs a %r (and may give 'size', 'angle', 'name' and 'asset')" % (edit.target, needed))
+    p = edit.params
+    feature = Feature(edit.target, str(p['kind']), (float(p['position'][0]), float(p['position'][1])),
+                      (float(p['size'][0]), float(p['size'][1])) if 'size' in p else (24.0, 24.0), float(p.get('angle', 0.0)),
+                      str(p.get('name', '')), p.get('asset'))
+    return (plan.without(edit.target) if plan.feature(edit.target) else plan).with_feature(feature)
+
+
+def _remove(plan: TownPlan, edit: Edit) -> TownPlan:
+    _feature(plan, edit.target)
+    return plan.without(edit.target)
+
+
+def _rename(plan: TownPlan, edit: Edit) -> TownPlan:
+    feature = _feature(plan, edit.target)
+    if 'name' not in edit.params:
+        raise EditError("renaming %r needs a 'name'" % edit.target)
+    return plan.without(edit.target).with_feature(replace(feature, name=str(edit.params['name'])))
+
+
+def _set_world(plan: TownPlan, edit: Edit) -> TownPlan:
+    names = {f.name for f in fields(World)}
+    for name in edit.params:
+        if name not in names:
+            raise EditError('the world has no setting %r; the settings are %s' % (name, ', '.join(sorted(names))))
+    return plan.with_world(**edit.params)
+
+
+def _add_zone(plan: TownPlan, edit: Edit) -> TownPlan:
+    for needed in ('kind', 'polygon'):
+        if needed not in edit.params:
+            raise EditError("a zone needs a %r (and may give 'strength')" % needed)
+    polygon = tuple((float(x), float(z)) for x, z in edit.params['polygon'])
+    if len(polygon) < 3:
+        raise EditError('a zone polygon needs at least 3 points')
+    zone = Zone(edit.target, str(edit.params['kind']), polygon, float(edit.params.get('strength', 1.0)))
+    return replace(plan, zones=(*(z for z in plan.zones if z.id != edit.target), zone))
+
+
+def _repaint(plan: TownPlan, edit: Edit) -> TownPlan:
+    if not edit.params:
+        raise EditError('repainting %r needs the fields to change, such as plaster, roof or shutters' % edit.target)
+    return plan.with_override(edit.target, **edit.params)
+
+
+#: The edits, by name.
+EDITS: dict[str, Callable[[TownPlan, Edit], TownPlan]] = {
+    'place': _place, 'remove': _remove, 'rename': _rename, 'set_world': _set_world, 'add_zone': _add_zone, 'repaint': _repaint,
+}
+
+
+def _around(position: tuple[float, float], size: tuple[float, float], margin: float = 2.0) -> Bounds:
+    reach = math.hypot(size[0], size[1]) / 2.0 + margin
+    return (position[0] - reach, position[1] - reach, position[0] + reach, position[1] + reach)
+
+
+@dataclass(frozen=True)
+class TownState:
+    """A plan and the edits made to it, in order. ``locate(building_id)`` says where a building stands (its bounds), for the edits that change one."""
+
+    plan: TownPlan
+    log: tuple[Edit, ...] = ()
+    locate: Callable[[str], Bounds | None] | None = None
+
+    def apply(self, edit: Edit) -> TownState:
+        """The state after ``edit``; this one is unchanged."""
+        handler = EDITS.get(edit.kind)
+        if handler is None:
+            raise EditError('no edit %r; the edits are %s' % (edit.kind, ', '.join(EDITS)))
+        return replace(self, plan=handler(self.plan, edit), log=(*self.log, edit))
+
+    def apply_all(self, edits: tuple[Edit, ...] | list[Edit]) -> TownState:
+        state = self
+        for edit in edits:
+            state = state.apply(edit)
+        return state
+
+    def touched(self, edit: Edit) -> Bounds | None:
+        """The ``(x0, z0, x1, z1)`` in metres that ``edit`` changes, or None where it changes the whole world (the hour, the settings)."""
+        if edit.kind == 'set_world':
+            return None
+        if edit.kind == 'add_zone':
+            points = edit.params.get('polygon', [])
+            if not points:
+                return None
+            xs, zs = [float(p[0]) for p in points], [float(p[1]) for p in points]
+            return (min(xs), min(zs), max(xs), max(zs))
+        if edit.kind == 'place':
+            size = edit.params.get('size', (24.0, 24.0))
+            return _around((float(edit.params['position'][0]), float(edit.params['position'][1])), (float(size[0]), float(size[1])))
+        if edit.kind in ('remove', 'rename'):
+            feature = self.plan.feature(edit.target)
+            return _around(feature.position, feature.size) if feature is not None else None
+        if edit.kind == 'repaint':
+            return self.locate(edit.target) if self.locate is not None else None
+        return None
+
+    def cells(self, edit: Edit, cell: float) -> set[tuple[int, int]] | None:
+        """The ``(ix, iz)`` of the tiles ``cell`` metres square that ``edit`` changes, or None for every tile."""
+        bounds = self.touched(edit)
+        if bounds is None:
+            return None
+        x0, z0, x1, z1 = bounds
+        return {(ix, iz) for ix in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1) for iz in range(math.floor(z0 / cell), math.floor(z1 / cell) + 1)}
+
+    def log_json(self) -> list[dict[str, Any]]:
+        return [{'kind': e.kind, 'target': e.target, 'params': e.params} for e in self.log]
+
+    @classmethod
+    def from_json(cls, plan: TownPlan, text: str, locate: Callable[[str], Bounds | None] | None = None) -> TownState:
+        """The state of ``plan`` after the log in ``text`` (what :meth:`log_json` wrote)."""
+        return cls(plan, locate=locate).apply_all([Edit(e['kind'], e['target'], e['params']) for e in json.loads(text)])
+
+
+def find_buildings(town: Town, *, kind: str | None = None, trade: str | None = None, near: tuple[float, float] | None = None,
+                   radius: float | None = None) -> list[dict[str, Any]]:
+    """The buildings of ``town`` of a ``kind`` or a ``trade``, within ``radius`` metres of ``near``: each as its id, kind, trade, position, width,
+    storeys and distance from ``near``, nearest first, or by id without a ``near``."""
+    found = []
+    for spec in town.buildings:
+        if (kind and spec.kind != kind) or (trade and spec.house.trade != trade):
+            continue
+        distance = math.hypot(spec.origin[0] - near[0], spec.origin[1] - near[1]) if near is not None else 0.0
+        if radius is not None and near is not None and distance > radius:
+            continue
+        found.append({'id': spec.id, 'kind': spec.kind, 'trade': spec.house.trade, 'position': [float(spec.origin[0]), float(spec.origin[1])],
+                      'width': float(spec.house.width), 'storeys': len(spec.house.storeys), 'distance': distance})
+    return sorted(found, key=(lambda b: (b['distance'], b['id'])) if near is not None else (lambda b: b['id']))
+
+
+def describe_building(town: Town, building_id: str) -> dict[str, Any]:
+    """What a story needs to know of a building: what it is, its size, how many storeys, its doors and the features that make it itself."""
+    spec = town.building(building_id)
+    if spec is None:
+        raise EditError('no building %r; find_buildings lists them' % building_id)
+    house = spec.house
+    doors = ['front']
+    if house.back_door:
+        doors.append('back')
+    if house.arch is not None:
+        doors.append('carriage arch')
+    if house.ext_stair:
+        doors.append('first floor by an outside stair')
+    marks = [name for name, on in (('arcade', house.arcade), ('civic hall', house.civic), ('turret', bool(house.turret)), ('clock', house.clock),
+                                   ('porch', house.porch), ('cross wing', house.cross_wing > 0.0), ('rear wing', house.wing > 0.0),
+                                   ('annex', house.annex_depth > 0.0), ('bay window', house.bay is not None)) if on]
+    return {'id': spec.id, 'kind': spec.kind, 'trade': house.trade, 'position': [float(spec.origin[0]), float(spec.origin[1])], 'yaw': float(spec.yaw),
+            'width': float(house.width), 'depth': float(house.depth), 'storeys': len(house.storeys), 'roof': house.roof, 'walls': house.plaster,
+            'doors': doors, 'features': marks, 'years': float(spec.years)}

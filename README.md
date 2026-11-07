@@ -97,6 +97,20 @@ to 0.1 to 1.5) is the steepest ground a plot is built on; at the default a slope
 steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain_steps.png`)
 (`plans/2026-11-07-story-toybox.md`, section 1). `docs/review/mountainside_town.png` is the town of that command.
 
+## Telling a story to a town
+
+    python demos/tell_story.py --view
+
+`opengl_towns.story` is the edit log of a town: a `TownState` is a plan and an ordered list of `Edit` records (`place`, `remove`, `rename`,
+`set_world`, `add_zone`, `repaint`), and the same log on the same plan gives the same plan, so a saved game is `plan.json` and a log
+(`TownState.log_json`, `from_json`). Each edit names the area it changes (`touched`) and the 48 m tiles that area overlaps (`cells`), so a
+viewer builds those again and no others; an edit to the hour or a setting is the whole world. A bad edit raises `EditError` saying what
+to change. `find_buildings` (by kind, trade and nearness) and `describe_building` (kind, size, storeys, doors, features) answer what a
+story needs to know. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall and market have) is kept in the plan and
+draws nothing. `demos/tell_story.py` plays a log, prints each edit's area and tiles, and exports the town before and after;
+`docs/review/story_before_after.png` is the market before and after the built-in story (dusk with darkness 0.3, which darkens the town and
+jumbles the stalls).
+
 ## A town as 3D Tiles
 
     oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130

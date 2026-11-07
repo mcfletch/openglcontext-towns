@@ -1,0 +1,89 @@
+"""The edit log of a town: a story changes the environment, deterministically, and each change says which part of the world it touches."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from opengl_towns.story import Edit, EditError, TownState, describe_building, find_buildings
+from opengl_towns.terrain import RollingTerrain
+from opengl_towns.town import Town
+
+from .test_town import small_plan
+
+
+@pytest.fixture(scope='module')
+def town() -> Town:
+    return Town(small_plan(), RollingTerrain(3, relief=4.0))
+
+
+def test_a_state_is_a_plan_and_a_log_and_editing_it_returns_a_new_state() -> None:
+    state = TownState(small_plan())
+    edited = state.apply(Edit('rename', 'c', {'name': 'St Aldric'}))
+    assert state.log == () and len(edited.log) == 1
+    assert edited.plan.feature('c').name == 'St Aldric' and state.plan.feature('c').name != 'St Aldric'
+
+
+def test_the_edits_place_remove_rename_set_the_world_add_a_zone_and_repaint_a_building() -> None:
+    state = TownState(small_plan())
+    state = state.apply(Edit('place', 'gibbet', {'kind': 'gibbet', 'position': [12.0, -8.0], 'size': [3.0, 3.0], 'angle': 0.5}))
+    assert state.plan.feature('gibbet').position == (12.0, -8.0)
+    state = state.apply(Edit('remove', 'gibbet', {}))
+    assert state.plan.feature('gibbet') is None
+    state = state.apply(Edit('set_world', 'world', {'mood': 'night', 'darkness': 0.8}))
+    assert state.plan.world.mood == 'night' and state.plan.world.darkness == 0.8
+    state = state.apply(Edit('add_zone', 'plague', {'kind': 'slum', 'polygon': [[0, 0], [30, 0], [30, 30], [0, 30]], 'strength': 0.9}))
+    assert any(z.id == 'plague' and z.kind == 'slum' for z in state.plan.zones)
+    state = state.apply(Edit('repaint', 'pabc', {'plaster': 'plaster_pink'}))
+    assert state.plan.override_for('pabc')['plaster'] == 'plaster_pink'
+
+
+def test_the_same_log_on_the_same_plan_gives_the_same_plan_and_a_log_round_trips_through_json() -> None:
+    log = (Edit('rename', 'c', {'name': 'A'}), Edit('set_world', 'world', {'mood': 'dusk'}), Edit('rename', 'c', {'name': 'B'}))
+    one = TownState(small_plan()).apply_all(log)
+    two = TownState(small_plan()).apply_all(log)
+    assert one.plan == two.plan and one.plan.feature('c').name == 'B'
+    again = TownState.from_json(small_plan(), json.dumps(one.log_json()))
+    assert again.plan == one.plan and again.log == one.log
+
+
+def test_a_bad_edit_says_what_was_wrong_in_words_a_caller_can_act_on() -> None:
+    state = TownState(small_plan())
+    with pytest.raises(EditError, match="no edit 'explode'; the edits are"):
+        state.apply(Edit('explode', 'c', {}))
+    with pytest.raises(EditError, match="no feature 'ghost'"):
+        state.apply(Edit('rename', 'ghost', {'name': 'x'}))
+    with pytest.raises(EditError, match='position'):
+        state.apply(Edit('place', 'x', {'kind': 'gibbet'}))
+    with pytest.raises(EditError, match="the world has no setting 'weather'"):
+        state.apply(Edit('set_world', 'world', {'weather': 'rain'}))
+
+
+def test_each_edit_names_the_bounds_it_changes_so_only_those_tiles_are_built_again() -> None:
+    state = TownState(small_plan())
+    x0, z0, x1, z1 = state.touched(Edit('place', 'g', {'kind': 'gibbet', 'position': [10.0, 20.0], 'size': [4.0, 6.0]}))
+    assert x0 <= 8.0 and x1 >= 12.0 and z0 <= 17.0 and z1 >= 23.0           # it holds the feature
+    assert x1 - x0 < 20.0 and z1 - z0 < 20.0                                 # and is local to it
+    assert state.touched(Edit('rename', 'c', {'name': 'x'})) is not None
+    assert state.touched(Edit('set_world', 'world', {'mood': 'night'})) is None              # the whole world
+    x0, z0, x1, z1 = state.touched(Edit('add_zone', 'z', {'kind': 'slum', 'polygon': [[0, 0], [30, 0], [30, 20], [0, 20]]}))
+    assert (x0, z0, x1, z1) == (0.0, 0.0, 30.0, 20.0)
+
+
+def test_the_cells_a_change_touches_are_the_cells_that_overlap_its_bounds() -> None:
+    state = TownState(small_plan())
+    cells = state.cells(Edit('add_zone', 'z', {'kind': 'slum', 'polygon': [[0, 0], [30, 0], [30, 20], [0, 20]]}), cell=24.0)
+    assert cells == {(0, 0), (1, 0)}
+    assert state.cells(Edit('set_world', 'world', {'mood': 'night'}), cell=24.0) is None
+
+
+def test_the_queries_find_buildings_by_kind_and_nearness_and_describe_one(town: Town) -> None:
+    houses = find_buildings(town, kind='house')
+    assert houses and all(b['kind'] == 'house' for b in houses)
+    near = find_buildings(town, near=(0.0, 0.0), radius=40.0)
+    assert near == sorted(near, key=lambda b: b['distance']) and all(b['distance'] <= 40.0 for b in near)
+    spec = town.buildings[0]
+    said = describe_building(town, spec.id)
+    assert said['id'] == spec.id and said['storeys'] == len(spec.house.storeys) and 'doors' in said and said['width'] > 2.0
+    with pytest.raises(EditError, match='no building'):
+        describe_building(town, 'nope')
