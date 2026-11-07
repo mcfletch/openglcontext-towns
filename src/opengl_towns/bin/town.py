@@ -140,6 +140,28 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
                 if town.building_at(float(eye[0]), float(eye[1])) is None:
                     break
             views.append(View(label, (eye[0], h(eye[0], eye[1]) + 1.7, eye[1]), (front[0], h(front[0], front[1]) + 4.0, front[1])))
+    # the back of the nearest house with a lean-to annex, from behind it
+    for building in sorted(town.buildings, key=lambda b: float(np.linalg.norm(np.array(b.origin) - np.array(centre)))):
+        house = building.house
+        if house.annex_depth <= 0.0 or float(np.linalg.norm(np.array(building.origin) - np.array(centre))) > region * 1.3:
+            continue
+        from opengl_towns.annexes import annex_span_x
+        x0, x1 = annex_span_x(house)
+        c, sn = math.cos(building.yaw), math.sin(building.yaw)
+        x_axis, z_axis = np.array([c, -sn]), np.array([sn, c])
+        back = np.array(building.origin) + x_axis * (x0 + x1) / 2 - z_axis * (house.depth + house.annex_depth / 2)
+        eye = back - z_axis * 9.0
+        for reach in (9.0, 7.0, 12.0, 15.0):
+            eye = back - z_axis * reach
+            if town.building_at(float(eye[0]), float(eye[1])) is None:
+                break
+        views.append(View('annex', (eye[0], h(eye[0], eye[1]) + 1.7, eye[1]), (back[0], h(back[0], back[1]) + 1.5, back[1])))
+        break
+    # the steps up the wall where a road stops at it, from the road
+    if town.streets.wall_ends:
+        tip, heading = town.streets.wall_ends[0]
+        e = tip - heading * 13.0
+        views.append(View('wallsteps', (e[0], h(e[0], e[1]) + 1.8, e[1]), (tip[0], h(tip[0], tip[1]) + 4.0, tip[1])))
     for a, b, _width in town.streets.bridges[:1]:
         axis = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
         mid = (a + b) / 2

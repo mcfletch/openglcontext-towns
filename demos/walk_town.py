@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--parishes', type=int, default=0, help='this many smaller parish churches')
     parser.add_argument('--river', action='store_true')
     parser.add_argument('--mood', default='day', choices=('day', 'dusk', 'night'))
-    parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls, street, or a kind of building this town has (civic, arcade, smithy, bakery, tavern, crosswing, porch, bay, recess)')
+    parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls, street, or a kind of building this town has (civic, arcade, smithy, bakery, tavern, crosswing, porch, bay, recess, annex, alley, wallsteps, gate)')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
     parser.add_argument('--textures', type=Path, default=None)
     args = parser.parse_args(argv)
