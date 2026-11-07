@@ -17,7 +17,11 @@ STONE = 'stone_warm'
 DRESSED = 'stone_blocks'
 
 
-def wall_run(frame: Frame, a: np.ndarray, b: np.ndarray, base_a: float, base_b: float, *, height: float = 7.0,
+#: How high the curtain wall stands above the ground at its foot, metres.
+WALL_HEIGHT = 7.0
+
+
+def wall_run(frame: Frame, a: np.ndarray, b: np.ndarray, base_a: float, base_b: float, *, height: float = WALL_HEIGHT,
              thickness: float = 2.2) -> None:
     """A length of curtain wall from ``a`` to ``b`` (x, z), its foot following the ground at each end.
 
@@ -236,3 +240,74 @@ def town_hall(frame: Frame, stream: Stream, *, width: float = 17.0, depth: float
             beam(frame, 'oak_dark', np.array([cx + sx * 0.8, ridge - 0.3, cz + sz * 0.8]), np.array([cx + sx * 0.8, ridge + 2.2, cz + sz * 0.8]), 0.18, 0.18, np.array([1.0, 0, 0]))
     prism(frame, 'gold', (cx, ridge + 0.9, cz), 0.5, 0.8, sides=8, radius_top=0.38)
     prism(frame, 'roof_slate', (cx, ridge + 2.2, cz), 1.25, 2.4, sides=8, radius_top=0.04)
+
+
+#: A step's rise and tread, metres, and the width of a wall stair between its parapet and the wall.
+STEP_RISE = 0.19
+STEP_TREAD = 0.3
+STAIR_WIDTH = 1.3
+#: How deep the landing at the road's end is, metres, and the parapet's height above the treads and its thickness.
+LANDING_DEPTH = 5.0
+PARAPET_HEIGHT = 0.9
+PARAPET_THICKNESS = 0.3
+
+
+def _facing_quad(frame: Frame, material: str, points: list[np.ndarray], toward: np.ndarray, cell: float = 2.0) -> None:
+    """A quad wound so that its front is toward ``toward``."""
+    if float(np.dot(np.cross(points[1] - points[0], points[3] - points[0]), toward)) < 0.0:
+        points = [points[0], points[3], points[2], points[1]]
+    frame.quad(material, *[tuple(float(v) for v in p) for p in points], cell=cell)
+
+
+def wall_stair(frame: Frame, tip: np.ndarray, heading: np.ndarray, *, base: float, top: float, side: int = 1, clear: float = 2.0,
+               thickness: float = 2.2, width: float = STAIR_WIDTH) -> None:
+    """Steps up the inner face of the wall from where a road ends at it to the wall walk.
+
+    ``tip`` is the point (x, z) on the wall's line the road was heading for and ``heading`` its unit direction toward the wall, so that
+    the inner face stands ``thickness / 2`` back along ``-heading``. A landing of flagstones, ``clear`` metres either side of the road's
+    line and one step above the ground, fills the road's end; a flight climbs along the face from beside the landing, ``side`` (1 or -1)
+    choosing which way, from ``base`` at the foot to ``top``, the wall walk. Under each tread is a block of stone down to below the foot,
+    and a parapet follows the flight's open side.
+    """
+    inward = -np.array([heading[0], 0.0, heading[1]])
+    along = np.array([heading[1], 0.0, -heading[0]]) * side
+    face = np.array([tip[0], 0.0, tip[1]]) + inward * (thickness / 2)
+    steps = max(1, round((top - base) / STEP_RISE))
+    rise = (top - base) / steps
+    foot = base - 0.4
+    start = face + along * clear
+    depth_axis = np.cross(along, UP)
+    # a box takes its axes right-handed: its depth runs inward when that axis does, and outward from the open side otherwise
+    spans_inward = float(np.dot(depth_axis, inward)) > 0.0
+    axes = np.stack([along, UP, depth_axis])
+    for k in range(steps):
+        y = base + rise * (k + 1)
+        at = start + along * (k * STEP_TREAD)
+        origin = at + (inward * 0.0 if spans_inward else inward * width) + UP * foot
+        frame.box('stone_blocks', origin, axes, (STEP_TREAD, y - foot - 0.02, width), cell=3.0)
+        a, b = at + UP * y, at + along * STEP_TREAD + UP * y
+        _facing_quad(frame, 'stone_step', [a, b, b + inward * width, a + inward * width], UP, cell=1.2)
+    # the landing, from the face to the road's end and across it
+    lift = UP * (base + 0.12)
+    _facing_quad(frame, 'flagstone', [face - along * clear + lift, face + along * clear + lift,
+                                       face + along * clear + inward * LANDING_DEPTH + lift, face - along * clear + inward * LANDING_DEPTH + lift], UP)
+    # the parapet along the flight's open side, as high above the treads as a hand rail, on the line of the open edge
+    length = steps * STEP_TREAD
+    outer = start + inward * width
+
+    def point(s: float, thick: float, y: float) -> np.ndarray:
+        return outer + along * s + inward * thick + UP * y
+
+    def crest(s: float) -> float:
+        return base + (top - base) * s / length + rise + PARAPET_HEIGHT
+
+    ends = (0.0, length)
+    t = PARAPET_THICKNESS
+    _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, foot), point(ends[1], 0.0, foot), point(ends[1], 0.0, crest(ends[1])),
+                                         point(ends[0], 0.0, crest(ends[0]))], -inward)
+    _facing_quad(frame, 'stone_blocks', [point(ends[0], t, foot), point(ends[1], t, foot), point(ends[1], t, crest(ends[1])),
+                                         point(ends[0], t, crest(ends[0]))], inward)
+    _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, crest(ends[0])), point(ends[1], 0.0, crest(ends[1])),
+                                         point(ends[1], t, crest(ends[1])), point(ends[0], t, crest(ends[0]))], UP, cell=1.0)
+    _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, foot), point(ends[0], t, foot), point(ends[0], t, crest(ends[0])),
+                                         point(ends[0], 0.0, crest(ends[0]))], -along)

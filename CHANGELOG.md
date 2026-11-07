@@ -42,3 +42,5 @@
 - Houses with volumes outside the plain box: lean-to annexes on the back wall (a fifth of houses), bow windows on the ground floor, and recessed doorways in stone ground floors; designs that share a pattern share these; a building that must shrink loses them first.
 - Roads are laid from one graph of the streets and lanes: offset surfaces trimmed at junctions, one border, kerb stones, square-ended dead ends (`TownGeometry.ways` uses `roadmesh.mesh_roads`).
 - `demos/walk_town.py` takes `--radius`, `--density`, `--thieves` and `--parishes`; `--camera` includes a bow window and a recessed door.
+- Where a road stops at the wall away from a gate it ends at a landing and a flight of stone steps up to the wall walk (`fortifications.wall_stair`).
+- A way shorter than the corners at its ends has no kerb of its own, which had left a pair of stripes across a junction.

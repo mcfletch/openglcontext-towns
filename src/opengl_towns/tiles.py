@@ -22,9 +22,18 @@ from opengl_towns.cloth import ClothSheet
 from opengl_towns.components import ComponentCache, fingerprint
 from opengl_towns.compose import build_building
 from opengl_towns.dressing import ground_color, meadow_color
-from opengl_towns.fortifications import clock_gate, gatehouse, keep, town_hall, wall_run, wall_tower
+from opengl_towns.fortifications import (
+    WALL_HEIGHT,
+    clock_gate,
+    gatehouse,
+    keep,
+    town_hall,
+    wall_run,
+    wall_stair,
+    wall_tower,
+)
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.geometry import centroid, point_in_polygon, points_in_polygon
+from opengl_towns.geometry import centroid, distance_to_polyline, point_in_polygon, points_in_polygon
 from opengl_towns.groundtex import BLOCK, GroundPainter
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
@@ -751,6 +760,27 @@ class TownGeometry:
                 ya, yb = float(self.height(a[0], a[1])) + FESTOON_HEIGHT, float(self.height(b[0], b[1])) + FESTOON_HEIGHT
                 bunting(frame, np.array([a[0], ya, a[1]]), np.array([b[0], yb, b[1]]), Stream(self.seed, 'flags', ident, k))
 
+    def _wall_steps(self, frame: Frame, tip: np.ndarray, heading: np.ndarray) -> None:
+        """Steps up the wall where a road stops at it: the flight runs along the wall to the side no building or tower stands on."""
+        ring = self.town.streets.boundary
+        k = int(np.argmin([float(distance_to_polyline(tip[None, :], np.array([ring[i], ring[(i + 1) % len(ring)]]))[0]) for i in range(len(ring))]))
+        a, b = ring[k], ring[(k + 1) % len(ring)]
+        top = max(float(self.height(a[0], a[1])), float(self.height(b[0], b[1]))) + WALL_HEIGHT
+        face = tip - heading * 1.9
+        base = float(self.height(face[0], face[1]))
+        along = np.array([heading[1], -heading[0]])
+        towers = [ring[i] for i in range(0, len(ring), 3)]
+
+        def room(candidate: int) -> tuple[int, float]:
+            """How many of three places along the flight are clear of buildings and towers, and how far the nearest tower is from them."""
+            spots = [face - heading * 0.8 + along * candidate * reach for reach in (3.0, 7.0, 11.0)]
+            nearest = min(float(np.linalg.norm(p - t)) for p in spots for t in towers) if towers else 99.0
+            free = sum(self.town.building_at(float(p[0]), float(p[1])) is None and all(float(np.linalg.norm(p - t)) > 5.5 for t in towers) for p in spots)
+            return free, nearest
+
+        side = max((1, -1), key=room)
+        wall_stair(frame, tip, heading, base=base, top=top, side=side, clear=self.way_width['street'] / 2.0 + 0.3)
+
     def wall(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """The town wall: runs of curtain between towers, and a gatehouse where each road leaves."""
         if not self.town.plan.world.walls:
@@ -783,6 +813,9 @@ class TownGeometry:
                     wall_run(frame, pa, pb, float(self.height(pa[0], pa[1])), float(self.height(pb[0], pb[1])))
                 if i % 3 == 0:
                     wall_tower(frame, a[0], a[1], ha)
+            for tip, heading in self.town.streets.wall_ends:
+                if x0 - 14.0 <= tip[0] <= x1 + 14.0 and z0 - 14.0 <= tip[1] <= z1 + 14.0:
+                    self._wall_steps(frame, tip, heading)
             for gate_index, g in enumerate(gates):
                 if x0 <= g[0] <= x1 and z0 <= g[1] <= z1:
                     inward = np.array(self.town.plan.world.centre) - g

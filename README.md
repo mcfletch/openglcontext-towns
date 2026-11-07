@@ -143,6 +143,11 @@ Along open ground beside a street there are low walls, hedges and fences in runs
 hold a ruin or a few boulders, and trees stand in the verge of streets and, less often, of lanes. A boulder is one of eight stones of the engine's `natural.stone` for its
 material, built once and placed with a turn and a size.
 
+A road that reaches the wall away from a gate stops 6 m short of it (`streets.stand_off_wall`) and ends at a flagstone landing and a flight of
+stone steps up the wall's inner face to the wall walk (`fortifications.wall_stair`): 0.19 m rises and 0.3 m treads along the wall, a solid
+block of stone under each tread, and a parapet along the open side. The flight runs to the side with room for it, away from buildings
+and towers.
+
 A bridge is a stone structure: side walls over segmental arches, a vault the width of the bridge under each, and a parapet along the
 roadway. The roadway meets each road a hand's breadth over its crown and arches up between them; a bridge carrying houses is level.
 Ways that meet in the water and continue each other are one bridge, and ways that leave a meeting point the same way share one deck.
