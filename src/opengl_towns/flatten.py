@@ -16,7 +16,7 @@ import numpy as np
 from opengl_extrusions import Mesh, Primitive
 from PIL import Image
 
-from opengl_towns.consolidate import _mean_colour, effective_tint
+from opengl_towns.consolidate import effective_tint
 from opengl_towns.materials import Material, MaterialLibrary
 
 __all__ = ['FLAT', 'flatten_far', 'PAINTED']
@@ -27,16 +27,30 @@ FLAT = 'far_flat'
 PAINTED = ('ground_',)
 
 _PICTURES: dict[Path, np.ndarray] = {}
+_MEANS: dict[Path, np.ndarray] = {}
+
+
+def _linear(stored: np.ndarray) -> np.ndarray:
+    """sRGB values in 0 to 1 as linear light, the space a vertex colour is in."""
+    return np.where(stored <= 0.04045, stored / 12.92, ((stored + 0.055) / 1.055) ** 2.4)
 
 
 def _picture(path: Path) -> np.ndarray:
-    """A picture as float RGB rows, reduced to at most 256 on a side."""
+    """A picture as float RGB rows in linear light, reduced to at most 256 on a side."""
     if path not in _PICTURES:
         with Image.open(path) as image:
             image = image.convert('RGB')
             image.thumbnail((256, 256), Image.Resampling.BOX)
-            _PICTURES[path] = np.asarray(image, dtype='f4') / 255.0
+            _PICTURES[path] = _linear(np.asarray(image, dtype='f4') / 255.0).astype('f4')
     return _PICTURES[path]
+
+
+def _mean_linear(path: Path) -> np.ndarray:
+    """The average colour of a picture in linear light: a texture is stored as sRGB and a vertex colour is linear, so the mean is taken
+    after the conversion, and a mid grey of 0.5 stored is 0.21 here."""
+    if path not in _MEANS:
+        _MEANS[path] = _picture(path).reshape(-1, 3).astype('f8').mean(axis=0)
+    return _MEANS[path]
 
 
 def _colours(primitive: Primitive, material: Material, library: MaterialLibrary) -> np.ndarray:
@@ -54,7 +68,7 @@ def _colours(primitive: Primitive, material: Material, library: MaterialLibrary)
         rows = np.clip(np.floor(uv[:, 1] * picture.shape[0]).astype(int), 0, picture.shape[0] - 1)
         cols = np.clip(np.floor(uv[:, 0] * picture.shape[1]).astype(int), 0, picture.shape[1] - 1)
         return picture[rows, cols] * tint
-    return (_mean_colour(path) * tint).astype('f4')[None, :].repeat(count, axis=0)
+    return (_mean_linear(path) * tint).astype('f4')[None, :].repeat(count, axis=0)
 
 
 def flatten_far(mesh: Mesh, library: MaterialLibrary, keep: Sequence[str]) -> Mesh:

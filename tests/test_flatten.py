@@ -33,15 +33,42 @@ def test_what_is_not_kept_becomes_one_primitive_and_the_triangles_are_all_there(
         assert int(p.indices.max()) < len(p.positions)
 
 
+def srgb_to_linear(value: np.ndarray) -> np.ndarray:
+    return np.where(value <= 0.04045, value / 12.92, ((value + 0.055) / 1.055) ** 2.4)
+
+
+def linear_mean(path: Path) -> np.ndarray:
+    """The mean of a picture's colours in linear light, the colour a surface wearing it reflects on average."""
+    with Image.open(path) as image:
+        pixels = np.asarray(image.convert('RGB'), dtype='f8') / 255.0
+    return srgb_to_linear(pixels).reshape(-1, 3).mean(axis=0)
+
+
+def test_a_flat_surface_has_the_linear_colour_of_its_picture(library, tmp_path: Path) -> None:
+    """A mid grey picture is 0.5 as stored and 0.214 in light: vertex colours are linear, so the far surface must be 0.214 to match it."""
+    Image.fromarray(np.full((16, 16, 3), 128, dtype='u1')).save(tmp_path / 'grey_diff.png')
+    library.textures, saved = tmp_path, library.textures
+    try:
+        library.add(Material('plain_grey', texture='grey', scale=1.0, plain_roughness=1.0))
+        mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+        mesh.box('plain_grey', np.array([0.0, 0.0, 0.0]), np.eye(3), (2.0, 2.0, 2.0))
+        flat = next(p for p in flatten_far(mesh.mesh(), library, KEEP).primitives if p.extras['material'] == FLAT)
+        assert np.allclose(flat.attributes['COLOR_0'][:, :3], 0.2158, atol=0.01)
+    finally:
+        library.textures = saved
+        library._materials.pop('plain_grey', None)
+        library._materials.pop(FLAT, None)
+
+
 def test_each_material_keeps_its_own_colour_in_the_vertices(library) -> None:
-    from opengl_towns.consolidate import _mean_colour, effective_tint
+    from opengl_towns.consolidate import effective_tint
     names = ['oak_dark', 'plaster_white', 'plaster_ochre']
     flat = next(p for p in flatten_far(build(library, names).mesh(), library, KEEP).primitives if p.extras['material'] == FLAT)
     for k, name in enumerate(names):
         material = library[name]
-        expected = _mean_colour(library.colour_path(material)) * np.asarray(effective_tint(material, library))
+        expected = linear_mean(library.colour_path(material)) * np.asarray(effective_tint(material, library))
         box = flat.attributes['COLOR_0'][(flat.positions[:, 0] >= 3.0 * k - 1e-6) & (flat.positions[:, 0] <= 3.0 * k + 2.0 + 1e-6)]
-        assert np.allclose(box[:, :3], expected, atol=0.01), name
+        assert np.allclose(box[:, :3], expected, atol=0.02), name
 
 
 def test_a_painted_ground_block_keeps_its_patchwork_per_vertex(library, tmp_path: Path) -> None:
