@@ -620,7 +620,7 @@ class TownGeometry:
                 valid = []
                 for q in edge:
                     valid.append(x0 <= q[0] < x1 and z0 <= q[1] < z1 and _distance(focus, q[0], q[1]) <= levels.near + 20.0
-                                 and self.town.building_at(q[0], q[1]) is None and not self._reserved_at(q[0], q[1])
+                                 and self.town.building_at(q[0], q[1]) is None and not self._reserved_at(q[0], q[1]) and not self._in_square(q)
                                  and not self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0] and not self._on_bridge(q)
                                  and not self._on_road(q[0], q[1]))
                 for k in range(1, len(edge)):
@@ -647,6 +647,10 @@ class TownGeometry:
                         else:
                             hedge(frame, a, b, self.height, s.child('h'), self.plants)
                     k = end + 2
+
+    def _in_square(self, p: np.ndarray) -> bool:
+        """Whether (x, z) lies in a block that is a public square."""
+        return any(point_in_polygon(p, block.polygon) for block in self.town.squares)
 
     def _covered_width(self, start: np.ndarray, end: np.ndarray, y: float) -> float | None:
         """The width of a roof over the lane from ``start`` to ``end`` (x, z), None unless houses tall enough stand along both sides of its ends and middle."""

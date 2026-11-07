@@ -143,3 +143,14 @@ def test_a_square_is_paved_to_a_kerb_with_something_in_the_middle(library) -> No
     paving = mesh.chunks['flagstone'].arrays()['positions']
     assert paving[:, 0].min() >= 0.0 and paving[:, 0].max() <= 20.0 and np.allclose(paving[:, 1], paving[0, 1])
     assert mesh.triangle_count() > 80                                          # the middle, benches and a lamp as well
+
+
+def test_nothing_is_fenced_across_a_public_square(library) -> None:
+    from opengl_towns.geometry import centroid
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 0), RollingTerrain(104, relief=6.0))
+    geometry = TownGeometry(town, library)
+    assert town.squares
+    middle = centroid(town.squares[0].polygon)
+    assert geometry._in_square(middle) and not geometry._in_square(middle + np.array([400.0, 400.0]))
