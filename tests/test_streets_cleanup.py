@@ -10,7 +10,7 @@ def line(ident: str, kind: str, *points: tuple[float, float], spacing: float = 3
     pts = np.array(points, dtype='f8')
     seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
     s = np.concatenate([[0.0], np.cumsum(seg)])
-    t = np.arange(0.0, s[-1] + 1e-9, spacing)
+    t = np.unique(np.append(np.arange(0.0, s[-1] + 1e-9, spacing), s[-1]))
     return ident, kind, np.stack([np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])], axis=1)
 
 
@@ -224,3 +224,65 @@ def test_straightening_that_would_put_a_way_in_the_water_is_not_done() -> None:
     pond = lambda x, z: (np.asarray(x) > 12.0) & (np.asarray(x) < 28.0) & (np.asarray(z) < 7.5)  # noqa: E731 - the pond the way stays dry of
     assert len(straighten([bend], tolerance=4.0, wet=pond)[0][2]) == len(bend[2])
     assert len(straighten([bend], tolerance=4.0)[0][2]) < len(bend[2])
+
+
+WALL = np.array([[-100.0, -100.0], [100.0, -100.0], [100.0, 100.0], [-100.0, 100.0]])
+
+
+def test_a_road_that_reaches_the_wall_without_a_gate_stops_short_of_it() -> None:
+    from opengl_towns.streets import stand_off_wall
+    lines = [line('s1', 'street', (0, 0), (0, 100)), line('s2', 'street', (-100, 50), (100, 50))]
+    out, ends = stand_off_wall(lines, WALL, gates=[np.array([0.0, -100.0])])
+    got = {i: p for i, _k, p in out}
+    assert np.isclose(got['s1'][-1][1], 94.0, atol=0.3) and np.isclose(got['s1'][-1][0], 0.0, atol=0.3)    # 6 m short of the wall at y = 100
+    assert len(ends) == 3                                                                                  # three roads reached it, without gates
+    assert all(float(np.linalg.norm(point - np.clip(point, -100, 100))) < 1e-9 for point, _heading in ends)
+
+
+def test_a_road_that_reaches_the_wall_at_a_gate_is_left_alone() -> None:
+    from opengl_towns.streets import stand_off_wall
+    lines = [line('s1', 'street', (0, 0), (0, 100))]
+    out, ends = stand_off_wall(lines, WALL, gates=[np.array([0.0, 100.0])])
+    assert np.allclose(out[0][2][-1], (0.0, 100.0)) and ends == []
+
+
+def test_a_road_that_stays_inside_is_left_alone() -> None:
+    from opengl_towns.streets import stand_off_wall
+    lines = [line('s1', 'street', (0, 0), (0, 60))]
+    out, ends = stand_off_wall(lines, WALL, gates=[])
+    assert np.allclose(out[0][2], lines[0][2]) and ends == []
+
+
+def wavering(ident: str, kind: str, amplitude: float, apart: float = 0.0):
+    x = np.arange(-60.0, 61.0, 6.0)
+    return ident, kind, np.stack([x, apart + amplitude * np.where(np.arange(len(x)) % 2 == 0, 1.0, -1.0)], axis=1)
+
+
+def test_a_main_way_is_straightened_further_than_a_street_and_a_street_further_than_a_lane() -> None:
+    from opengl_towns.streets import straighten
+    lines = [wavering('m1', 'main', 3.0), wavering('s1', 'street', 3.0, 60.0), wavering('l1', 'lane', 3.0, 120.0)]
+    kept = {i: len(p) for i, _k, p in straighten(lines)}
+    assert kept['m1'] < kept['s1'] <= kept['l1']
+    assert kept['m1'] <= 3                                                    # a main way of that wander is a straight line
+
+
+def test_ways_named_chaotic_are_left_as_they_wander() -> None:
+    from opengl_towns.streets import straighten
+    lines = [wavering('s1', 'street', 1.5), wavering('s2', 'street', 1.5, 60.0)]
+    kept = {i: len(p) for i, _k, p in straighten(lines, chaotic={'s2'})}
+    assert kept['s1'] < kept['s2'] == len(lines[1][2])
+
+
+def test_a_main_way_is_squared_at_angles_a_lane_is_left_at() -> None:
+    from opengl_towns.streets import square_junctions
+    a = np.radians(72.0)
+    make = lambda kind: [line('main', 'main', (-120, 0), (120, 0)), line('x', kind, (60 * np.cos(a), 60 * np.sin(a)), (0, 0), spacing=4.0)]  # noqa: E731 - one road at a shallow angle
+    squared_main = {i: p for i, _k, p in square_junctions(make('main'))}['x']
+    squared_lane = {i: p for i, _k, p in square_junctions(make('lane'))}['x']
+    assert arrival(squared_main) > 80.0 and arrival(squared_lane) < 75.0
+
+
+def test_a_chaotic_way_is_not_squared() -> None:
+    from opengl_towns.streets import square_junctions
+    lines = acute(35.0)
+    assert np.allclose({i: p for i, _k, p in square_junctions(lines, chaotic={'s1'})}['s1'], lines[1][2])

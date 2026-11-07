@@ -39,6 +39,9 @@ class StreetNetwork:
     grid: CostGrid | None = None
     #: Spans where a way crosses water: (start, end, width of the way), in x, z.
     bridges: list[tuple[np.ndarray, np.ndarray, float]] = field(default_factory=list)
+    #: The ways that reach the town wall where there is no gate and stop short of it: the point on the wall and the way's heading
+    #: toward it. Each ends in steps up to the wall walk.
+    wall_ends: list[tuple[np.ndarray, np.ndarray]] = field(default_factory=list)
 
     def polylines(self) -> list[tuple[np.ndarray, str]]:
         return [(pts, kind) for _id, kind, pts in self.lines]
@@ -351,7 +354,10 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
     net.lines = prune_dead_ends(join_ways(net.lines, 5.0), boundary, anchors, terrain.water, planned)
     # a town has one bridge where a river is crossed and no street a block's depth from another: cut what does not, then tidy the ends
     net.lines = join_ways(collapse_parallels(regularise(drop_crowded_bridges(net.lines, terrain.water), boundary=boundary, wet=terrain.water)), 9.0)
-    net.lines = prune_dead_ends(join_ways(remove_slivers(square_junctions(straighten(net.lines, wet=terrain.water)), keep=planned), 5.0), boundary, anchors, terrain.water, planned)
+    chaotic = _chaotic(net.lines, fields)
+    net.lines = prune_dead_ends(join_ways(remove_slivers(square_junctions(straighten(net.lines, wet=terrain.water, chaotic=chaotic), chaotic), keep=planned),
+                                          5.0), boundary, anchors, terrain.water, planned)
+    net.lines, net.wall_ends = stand_off_wall(net.lines, boundary, net.gates)
     net.bridges = _find_bridges(net, terrain)
     return net
 
@@ -716,24 +722,26 @@ def regularise(lines: list[tuple[str, str, np.ndarray]], *, boundary: np.ndarray
     return lines
 
 
-#: A way that meets another at less than this many degrees from along it is bent in its last stretch to arrive square.
-SQUARE_BELOW = 70.0
+#: A way that meets another at less than this many degrees from along it is bent in its last stretch to arrive square, by the
+#: kind of the way bent: a main way is made nearly square, a lane is left to meet as it will.
+SQUARE_BELOW_BY_KIND = {'main': 88.0, 'street': 80.0, 'lane': 65.0}
 #: The stretch of a way, metres, that is bent to meet another squarely; a way shorter than twice this is left as it is.
 SQUARE_TAIL = 22.0
 
 
-def square_junctions(lines: list[tuple[str, str, np.ndarray]]) -> list[tuple[str, str, np.ndarray]]:
+def square_junctions(lines: list[tuple[str, str, np.ndarray]], chaotic: Collection[str] = ()) -> list[tuple[str, str, np.ndarray]]:
     """``lines`` with each way that runs into the side of another at a sharp angle bent so that it arrives at a right angle.
 
     Roads are laid to meet squarely where they can, and the bend is further along the road, not at the junction: the last
-    :data:`SQUARE_TAIL` metres are a smooth curve from the way's own heading to the right angle, ending where the way ended.
+    :data:`SQUARE_TAIL` metres are a smooth curve from the way's own heading to the right angle, ending where the way ended. How
+    sharp an angle is bent depends on the kind of the way (:data:`SQUARE_BELOW_BY_KIND`); ways named in ``chaotic`` are not.
     """
     lines = [(i, k, np.array(p, dtype='f8')) for i, k, p in lines]
     for index, (ident, kind, pts) in enumerate(lines):
         for end in (-1, 0):
             pts = lines[index][2]
             walked = pts if end == -1 else pts[::-1]
-            if len(walked) < 3:
+            if len(walked) < 3 or ident in chaotic:
                 continue
             tip = walked[-1]
             target = None
@@ -757,7 +765,7 @@ def square_junctions(lines: list[tuple[str, str, np.ndarray]]) -> list[tuple[str
                 continue
             back = walked[-1 - int(np.searchsorted(along, 6.0))]
             arrive = (tip - back) / max(float(np.linalg.norm(tip - back)), 1e-9)
-            if math.degrees(math.acos(min(1.0, abs(float(np.dot(arrive, target)))))) >= SQUARE_BELOW:
+            if math.degrees(math.acos(min(1.0, abs(float(np.dot(arrive, target)))))) >= SQUARE_BELOW_BY_KIND.get(kind, 80.0):
                 continue
             k0 = len(walked) - 1 - int(np.searchsorted(along, SQUARE_TAIL))
             start = walked[k0]
@@ -849,14 +857,17 @@ def collapse_parallels(lines: list[tuple[str, str, np.ndarray]]) -> list[tuple[s
     return out
 
 
-#: How far a way may stray from the straight line between two vertices, metres, before it keeps the vertex between them.
-STRAIGHTEN = 2.5
+#: How far a way may stray from the straight line between two vertices, metres, before it keeps the vertex between them, by kind:
+#: a main way is laid nearly straight, a lane follows the ground.
+STRAIGHTEN_BY_KIND = {'main': 8.0, 'street': 4.0, 'lane': 1.5}
 
 
-def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float = STRAIGHTEN,
-               wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> list[tuple[str, str, np.ndarray]]:
-    """``lines`` with each way's wandering taken out: vertices that lie within ``tolerance`` metres of the line between the ones
-    either side are dropped. The ends and the vertices where another way meets one stay, and rings (the market's, and any way that
+def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float | None = None,
+               wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+               chaotic: Collection[str] = ()) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with each way's wandering taken out: vertices that lie within ``tolerance`` metres (:data:`STRAIGHTEN_BY_KIND`
+    where it is not given) of the line between the ones either side are dropped. Ways named in ``chaotic`` (alleys, and the ways of a
+    thieves' quarter or a poor one) keep every bend. The ends and the vertices where another way meets one stay, and rings (the market's, and any way that
     closes on itself) are as they were, and so are the quays, which follow the bank. A way that straightening would take into
     water, where ``wet`` says, is left as it was.
     """
@@ -864,7 +875,7 @@ def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float = STRA
     out: list[tuple[str, str, np.ndarray]] = []
     for index, (ident, kind, pts) in enumerate(lines):
         pts = np.asarray(pts, dtype='f8')
-        if len(pts) < 3 or ident.startswith(('market-ring', 'quay')) or float(np.linalg.norm(pts[0] - pts[-1])) < 1e-6:
+        if len(pts) < 3 or ident in chaotic or ident.startswith(('market-ring', 'quay')) or float(np.linalg.norm(pts[0] - pts[-1])) < 1e-6:
             out.append((ident, kind, pts))
             continue
         others = [np.asarray(p, dtype='f8') for j, (_i, _k, p) in enumerate(lines) if j != index]
@@ -875,7 +886,7 @@ def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float = STRA
         marks = sorted(pinned)
         kept = [pts[0]]
         for a, b in zip(marks[:-1], marks[1:]):
-            simple = simplify_polyline(pts[a:b + 1], tolerance)
+            simple = simplify_polyline(pts[a:b + 1], tolerance if tolerance is not None else STRAIGHTEN_BY_KIND.get(kind, 4.0))
             kept.extend(simple[1:])
         straight = np.array(kept)
         if wet is not None:
@@ -886,3 +897,58 @@ def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float = STRA
                 straight = pts
         out.append((ident, kind, straight))
     return out
+
+
+#: How far short of the wall a way that reaches it without a gate stops, metres.
+WALL_STANDOFF = 6.0
+
+
+def stand_off_wall(lines: list[tuple[str, str, np.ndarray]], boundary: np.ndarray, gates: Sequence[np.ndarray],
+                   standoff: float = WALL_STANDOFF) -> tuple[list[tuple[str, str, np.ndarray]], list[tuple[np.ndarray, np.ndarray]]]:
+    """``lines`` with each way that reaches the wall away from a gate cut back ``standoff`` metres, and where each one met it.
+
+    A road does not run into a wall: at a gate it goes through, and elsewhere it stops at something, here the foot of steps up to
+    the wall walk. The second value is, for each way cut back, the point on the wall it reached and its heading toward it.
+    """
+    from opengl_towns.geometry import distance_to_polyline
+    wall = np.vstack([boundary, boundary[:1]])
+    out: list[tuple[str, str, np.ndarray]] = []
+    ends: list[tuple[np.ndarray, np.ndarray]] = []
+    for ident, kind, pts in lines:
+        pts = np.asarray(pts, dtype='f8')
+        for end in (-1, 0):
+            walked = pts if end == -1 else pts[::-1]
+            tip = walked[-1]
+            if len(walked) < 2 or float(distance_to_polyline(tip[None, :], wall)[0]) > 2.0:
+                continue
+            if any(float(np.linalg.norm(tip - g)) < 6.0 for g in gates):
+                continue
+            steps = np.linalg.norm(np.diff(walked, axis=0), axis=1)
+            along = np.concatenate([[0.0], np.cumsum(steps[::-1])])
+            if along[-1] < standoff + 6.0:
+                continue
+            at = int(np.searchsorted(along, standoff))
+            before = walked[-1 - at]
+            after = walked[-at] if at > 0 else tip
+            share = (standoff - along[at - 1]) / max(along[at] - along[at - 1], 1e-9) if at > 0 else 0.0
+            new_tip = after + (before - after) * share
+            cut = np.vstack([walked[:len(walked) - at], new_tip]) if at > 0 else walked
+            heading = (tip - new_tip) / max(float(np.linalg.norm(tip - new_tip)), 1e-9)
+            ends.append((tip.copy(), heading))
+            pts = cut if end == -1 else cut[::-1]
+        out.append((ident, kind, pts))
+    return out, ends
+
+
+#: A way through ground this poor, 0 to 1, or through a thieves' quarter, is laid as it fell, not relaxed.
+CHAOTIC_WEALTH = 0.2
+
+
+def _chaotic(lines: list[tuple[str, str, np.ndarray]], fields: Fields) -> set[str]:
+    """The ids of the ways that run through a thieves' quarter or poor ground, from the field at each way's middle."""
+    ids: set[str] = set()
+    for ident, _kind, pts in lines:
+        middle = np.asarray(pts, dtype='f8')[len(pts) // 2][None, :]
+        if fields.zone_kind_at(middle)[0] == 'thieves' or float(fields.wealth(middle)[0]) < CHAOTIC_WEALTH:
+            ids.add(ident)
+    return ids

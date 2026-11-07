@@ -23,6 +23,9 @@ from opengl_towns.rng import Stream, hash_u64
 __all__ = ['Block', 'blocks_from_faces', 'subdivide', 'HALF_WIDTH']
 
 #: Half the width of each kind of way: how far a block's edge stands back from its centreline.
+#: A block in a crowded quarter is cut across when it is wider than this, metres.
+DENSE_BLOCK = 26.0
+
 HALF_WIDTH = {'main': 4.6, 'street': 3.3, 'lane': 1.7, 'wall': 4.5, 'edge': 1.0}
 
 
@@ -146,20 +149,25 @@ def subdivide(block: Block, fields: Fields, seed: int, max_depth: int = 9) -> li
     if block.depth >= max_depth or block.area <= 450.0:
         return [block]
     long_cut = size[1] > 2.0 * depth_plot + 7.0
-    if not long_cut and size[0] <= 40.0 + 20.0 * wealth:
+    # a thieves' quarter and a poor one are built close, with a lane to every few houses
+    crowded = fields.zone_kind_at(centre[None, :])[0] == 'thieves' or wealth < 0.2
+    if not long_cut and size[0] <= (DENSE_BLOCK if crowded else 40.0 + 20.0 * wealth):
         return [block]
     lane_half = HALF_WIDTH['lane'] * (0.8 + 0.5 * (1.0 - age))
     parts: list[Block] | None = None
     # a cut can leave a piece too thin to inset; try other angles and positions before settling for none
     for attempt in range(6):
         s = stream.child('try', attempt)
-        tilt = s.uniform(-0.28, 0.28) * (1.0 - 0.12 * attempt)
+        # a lane is laid straight, down the middle of the block behind both rows of houses; it is only tilted or moved when the
+        # straight cut leaves a piece too thin to build on
+        tilt = s.uniform(-0.28, 0.28) * 0.25 * attempt
         c, sn = math.cos(tilt), math.sin(tilt)
+        spread = 0.04 + 0.04 * attempt
         if long_cut:
-            offset = s.uniform(-0.18, 0.18) * size[1]
+            offset = s.uniform(-spread, spread) * size[1]
             point, direction = centre + axes[1] * offset, axes[0] * c + axes[1] * sn
         else:
-            offset = s.uniform(-0.2, 0.2) * size[0]
+            offset = s.uniform(-spread, spread) * size[0]
             point, direction = centre + axes[0] * offset, axes[1] * c - axes[0] * sn
         result = split_polygon(polygon, point, direction)
         if result is None:
