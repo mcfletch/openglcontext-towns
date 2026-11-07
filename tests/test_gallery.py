@@ -68,3 +68,10 @@ def test_the_far_builds_are_cheaper_than_the_full_one(town: Town, library, tmp_p
     for entry in result.entries:
         high, mid, low = entry['triangles']
         assert high > mid >= low > 0
+
+
+def test_a_gallery_can_be_written_to_a_relative_directory(town: Town, library, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = build_gallery(TownGeometry(town, library), library, Path('out/review'), count=2)
+    assert (tmp_path / 'out' / 'review' / 'gallery.glb').exists() and len(result.entries) == 2
+    assert not (tmp_path / 'out' / 'review' / 'out').exists()

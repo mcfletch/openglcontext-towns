@@ -92,6 +92,7 @@ def build_gallery(geometry: TownGeometry, library: Any, directory: Path, *, coun
     camera looks at and the triangles of the three builds.
     """
     say = progress or (lambda text: None)
+    directory = directory.resolve()                              # the writer changes directory while it works
     chosen = select_buildings(geometry.town.buildings, count)
     meshes = {level: MeshBuilder(geometry._materials, cell=CELLS[level]) for level in LEVELS}
     ground = meshes[0]
