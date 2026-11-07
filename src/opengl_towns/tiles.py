@@ -47,6 +47,7 @@ from opengl_towns.rng import Stream
 from opengl_towns.roadmesh import mesh_roads
 from opengl_towns.roads import SINK, RoadGrading, way_widths
 from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, rock_cluster, ruin
+from opengl_towns.storyprops import barricade, gibbet
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
 from opengl_towns.vecmath import cross
@@ -535,6 +536,12 @@ class TownGeometry:
                               Weathering(stream.child('age'), age=0.55, height=12.0, size=(17, 10)), detail=min(detail, 1))
                 with frame.active():
                     town_hall(frame, stream, width=f.size[0], depth=f.size[1])
+            elif f.kind in ('barricade', 'gibbet'):
+                frame = Frame(mesh, (px, y, pz), f.angle, None, detail=detail)
+                if f.kind == 'barricade':
+                    barricade(frame, f.size[0], stream)
+                else:
+                    gibbet(frame, stream)
             elif f.kind == 'market':
                 frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
                 if detail < 2:

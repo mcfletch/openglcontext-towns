@@ -139,7 +139,7 @@ runs one: an edit returns the new state and a sentence, a query returns the answ
 message saying what to change. `burn` leaves a building's walls standing blackened under the rafters of a roof that is gone, `collapse` leaves its first storey as a roofless
 shell with rubble inside, and `restore` puts it back (`HouseSpec.state`, `opengl_towns.ruins`). A building's id comes from its plot, and an
 edit to the world or its zones can change the plots, so the edits that name a building follow the ones that change the map.
-`building_locator(town)` is the `locate` of a `TownState` that gives those edits their bounds. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall and market have) is kept in the plan and
+`building_locator(town)` is the `locate` of a `TownState` that gives those edits their bounds. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall, market, barricade and gibbet have; a barricade's `size` is its width across the street and its `angle` turns it to lie across the way) is kept in the plan and
 draws nothing. `demos/tell_story.py` plays a log, prints each edit's area and tiles, and exports the town before and after;
 `docs/review/story_before_after.png` is the market before and after the built-in story (dusk with darkness 0.3, which darkens the town and
 jumbles the stalls).

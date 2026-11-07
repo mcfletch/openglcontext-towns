@@ -83,4 +83,5 @@
 - `MeshBuilder` makes boxes and plain quads in groups (`batched`, on by default): a building at full detail takes 25 ms, from 81 ms, with identical triangles. `Weathering` calls its `flush` before it changes (`set_roof`), so waiting boxes are made under the values they were asked for.
 - `trades.trade_board`: a painted board on the front of a trade's building, facing the street, with the trade's picture; the trade street has a camera in front of each building and `walk_trades.py --camera`.
 - `oglc-town --coast` and `walk_town.py --coast`: a town on the shore of a sea. A building with a corner under water is left out, and the wall stops at open water.
+- `storyprops`: the `barricade` and `gibbet` features a story places are drawn (the built-in story's gibbet drew nothing).
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).

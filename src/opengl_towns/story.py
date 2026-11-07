@@ -251,7 +251,7 @@ def find_path(town: Town, start: tuple[float, float], goal: tuple[float, float])
 
 
 _PARAMS = {
-    'place': ({'kind': 'a kind of feature the tile builder has a model for, such as church, castle, townhall, guildhall or market', 'position': '[x, z] in metres',
+    'place': ({'kind': 'a kind of feature the tile builder has a model for: church, castle, townhall, guildhall, market, barricade (size[0] is its width across a street) or gibbet', 'position': '[x, z] in metres',
                'size': '[width, depth] in metres', 'angle': 'radians', 'name': 'its name'}, ('kind', 'position')),
     'remove': ({}, ()),
     'rename': ({'name': 'the new name'}, ('name',)),
@@ -310,11 +310,11 @@ def call_tool(state: TownState, town: Town, name: str, arguments: dict[str, Any]
             return after, '%s %s done; the change is over %s' % (name, edit.target, where) + ('; the town is now called %s' % edit.params['name'] if name == 'rename' else '')
         if name == 'find_buildings':
             near = tuple(arguments['near']) if arguments.get('near') else None
-            return state, find_buildings(town, kind=arguments.get('kind'), trade=arguments.get('trade'), near=near, radius=arguments.get('radius'))  # type: ignore[arg-type]
+            return state, find_buildings(town, kind=arguments.get('kind'), trade=arguments.get('trade'), near=near, radius=arguments.get('radius'))
         if name == 'describe_building':
             return state, describe_building(town, str(arguments.get('id', '')))
         if name == 'path':
-            return state, find_path(town, tuple(arguments['start']), tuple(arguments['goal']))  # type: ignore[arg-type]
+            return state, find_path(town, tuple(arguments['start']), tuple(arguments['goal']))
     except (EditError, KeyError) as error:
         return state, str(error.args[0] if isinstance(error, EditError) else 'the call needs %s' % error)
     return state, 'no tool %r; the tools are %s' % (name, ', '.join(t['name'] for t in tool_definitions()))
