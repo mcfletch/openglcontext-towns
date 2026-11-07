@@ -464,7 +464,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 break
             x = W * bs.uniform(0.05, 0.95)
         barrel(frame, (x, 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
-    if spec.sign and frame.detail == 0:
+    if spec.sign and not spec.trade and frame.detail == 0:
         _hanging_sign(frame, W, ys[1] - 0.35, zf[0], stream.child('sign'))
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream.child('wing'), zb, massing=False)

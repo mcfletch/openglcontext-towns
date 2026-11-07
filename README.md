@@ -180,7 +180,10 @@ against the back wall (one storey, under a single slope that meets the wall belo
 bow window on the ground floor beside the door, and a stone ground floor often has its doorway set back 0.6 to 0.9 m into the wall
 (`annexes.lean_to_annex`, `HouseSpec.annex_depth`, `bay` and `recess`). Crowded ground has no annexes. Inns take one of four shapes: a coaching inn with a carriageway through the front and a wing along each side of the yard, a galleried inn, a corner inn with a stair turret, or the plain block. Shops and some houses carry a
 trade: a bakery, butcher, chandler, potter, draper, smithy (a glowing forge behind an open front, an anvil and a quench barrel
-outside) or tavern (a bush sign, a table and benches, barrels), each with its own sign on an iron arm and goods on the footpath.
+outside) or tavern (a table and benches, barrels), each with a blade board on an iron arm, square to the wall so it is seen along the
+street: 0.7 m across and 0.8 m tall, with the trade's picture on both faces (`trades.pictogram`: a loaf, cleaver, candle, pot, anvil, bolts of cloth,
+a mug or, for an inn, a key), and goods on the footpath. `docs/review/trade_signs.png` shows the eight. `walk_town.py --camera inn` stands in front of the
+nearest inn.
 `opengl_towns.compose` builds a building from its volumes and `biography.footprints` lists them, so clearance from roads, overlap
 tests and the walker's colliders follow the plan the walls make.
 

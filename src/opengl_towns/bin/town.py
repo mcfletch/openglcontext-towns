@@ -126,7 +126,7 @@ def views_for(town: Town, region: float, centre: tuple[float, float] = (0.0, 0.0
     for building in sorted(town.buildings, key=lambda b: float(np.linalg.norm(np.array(b.origin) - np.array(centre)))):
         house = building.house
         for label, wanted in (('civic', house.civic), ('arcade', house.arcade), ('smithy', house.trade == 'smithy'), ('bakery', house.trade == 'bakery'),
-                              ('tavern', house.trade == 'tavern'), ('crosswing', house.cross_wing > 0.0), ('porch', house.porch),
+                              ('tavern', house.trade == 'tavern'), ('inn', house.trade == 'inn'), ('crosswing', house.cross_wing > 0.0), ('porch', house.porch),
                               ('bay', house.bay is not None), ('recess', house.recess > 0.0)):
             if not wanted or label in seen or float(np.linalg.norm(np.array(building.origin) - np.array(centre))) > region * 1.3:
                 continue

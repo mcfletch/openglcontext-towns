@@ -98,7 +98,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     # --- what it is
     if force_kind is not None:
         kind = force_kind
-    elif width >= 9.0 and plot.kind == 'main' and c < 0.62 and s.child('inn').chance(0.45):
+    elif width >= 7.6 and plot.kind == 'main' and c < 0.7 and s.child('inn').chance(0.5):
         kind = 'inn'
     elif width >= 8.8 and plot.kind == 'main' and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
         kind = 'civic'
@@ -638,7 +638,9 @@ def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stre
     if kind == 'shop':
         table = [(name, weight * (0.35 if (name == 'smithy' and c > 0.5) or (name == 'draper' and c < 0.3) else 1.0)) for name, weight in SHOP_TRADES]
         trade = s.child('trade').choice([t[0] for t in table], [t[1] for t in table])
-    elif kind == 'inn' or kind in ('house', 'tenement') and on_street and s.child('ale').chance(0.05):
+    elif kind == 'inn':
+        trade = 'inn'
+    elif kind in ('house', 'tenement') and on_street and s.child('ale').chance(0.05):
         trade = 'tavern'
     if trade:
         house = replace(house, trade=trade)
