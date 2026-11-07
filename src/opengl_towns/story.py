@@ -15,6 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 from typing import Any
 
+import numpy as np
+
 from opengl_towns.plan import Feature, TownPlan, World, Zone
 from opengl_towns.town import Town
 
@@ -212,11 +214,25 @@ def describe_building(town: Town, building_id: str) -> dict[str, Any]:
             'doors': doors, 'features': marks, 'years': float(spec.years)}
 
 
+def _barricade_line(feature: Feature) -> tuple[np.ndarray, np.ndarray]:
+    """The two ends, (x, z), of the line a barricade closes: its width, turned by its angle, about its position."""
+    half = feature.size[0] / 2.0
+    along = np.array([math.cos(feature.angle), -math.sin(feature.angle)])
+    centre = np.array(feature.position, dtype='f8')
+    return centre - along * half, centre + along * half
+
+
+def _crosses(a: np.ndarray, b: np.ndarray, p: np.ndarray, q: np.ndarray) -> bool:
+    """Whether the segment ``a`` to ``b`` crosses the segment ``p`` to ``q``."""
+    def side(u: np.ndarray, v: np.ndarray, w: np.ndarray) -> float:
+        return float((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]))
+    return side(a, b, p) * side(a, b, q) < 0.0 and side(p, q, a) * side(p, q, b) < 0.0
+
+
 def find_path(town: Town, start: tuple[float, float], goal: tuple[float, float]) -> dict[str, Any]:
     """The way along the town's roads from ``start`` to ``goal`` (x, z): the points of the road graph it passes, joined to the two ends, and its length in metres."""
     import heapq
 
-    import numpy as np
     graph = town.road_graph
     points = np.asarray(graph.points, dtype='f8')
     neighbours = graph.neighbours()
@@ -225,6 +241,10 @@ def find_path(town: Town, start: tuple[float, float], goal: tuple[float, float])
         return int(np.argmin(np.hypot(points[:, 0] - p[0], points[:, 1] - p[1])))
 
     first, last = nearest(start), nearest(goal)
+    barricades = [_barricade_line(f) for f in town.plan.of_kind('barricade')]
+
+    def blocked(a: int, b: int) -> bool:
+        return any(_crosses(points[a], points[b], p, q) for p, q in barricades)
     best = {first: 0.0}
     came: dict[int, int] = {}
     queue = [(0.0, first)]
@@ -235,12 +255,14 @@ def find_path(town: Town, start: tuple[float, float], goal: tuple[float, float])
         if cost > best.get(node, math.inf):
             continue
         for other in neighbours[node]:
+            if barricades and blocked(node, other):
+                continue
             step = cost + float(np.hypot(*(points[node] - points[other])))
             if step < best.get(other, math.inf):
                 best[other], came[other] = step, node
                 heapq.heappush(queue, (step, other))
     if last not in best:
-        raise EditError('no road joins %s to %s' % (start, goal))
+        raise EditError('no road joins %s to %s%s' % (start, goal, '; a barricade closes the way' if barricades else ''))
     nodes = [last]
     while nodes[-1] != first:
         nodes.append(came[nodes[-1]])

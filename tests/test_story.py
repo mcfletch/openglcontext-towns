@@ -120,3 +120,25 @@ def test_a_path_follows_the_roads_between_two_places(town: Town) -> None:
     assert way['points'][0] == pytest.approx(list(a), abs=25.0) and len(way['points']) >= 2
     assert all(len(p) == 2 for p in way['points'])
     assert find_path(town, a, a)['length'] < 25.0
+
+
+def test_a_barricade_across_the_way_makes_a_path_go_round_or_fail(town: Town) -> None:
+    import math
+
+    from opengl_towns.plan import Feature
+    from opengl_towns.story import find_path
+    a, b = town.buildings[0].origin, town.buildings[len(town.buildings) // 2].origin
+    way = find_path(town, a, b)
+    points = way['points']
+    assert len(points) >= 4
+    k = len(points) // 2
+    mid = ((points[k][0] + points[k + 1][0]) / 2, (points[k][1] + points[k + 1][1]) / 2)
+    dx, dz = points[k + 1][0] - points[k][0], points[k + 1][1] - points[k][1]
+    angle = math.atan2(-dx, -dz)                                           # local x, the barricade's width, runs across the road
+    blocked = Town(town.plan.with_feature(Feature('wall-of-carts', 'barricade', mid, (30.0, 1.5), angle)), town.terrain)
+    try:
+        round_it = find_path(blocked, a, b)
+    except EditError as error:
+        assert 'barricade' in str(error)
+        return
+    assert round_it['length'] > way['length'] + 1.0

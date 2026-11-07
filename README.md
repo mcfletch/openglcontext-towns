@@ -133,7 +133,7 @@ steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain
 (`TownState.log_json`, `from_json`). Each edit names the area it changes (`touched`) and the 48 m tiles that area overlaps (`cells`), so a
 viewer builds those again and no others; an edit to the hour or a setting is the whole world. A bad edit raises `EditError` saying what
 to change. `find_buildings` (by kind, trade and nearness) and `describe_building` (kind, size, storeys, doors, features) answer what a
-story needs to know, and `find_path(town, start, goal)` gives the way along the roads and its length. `tool_definitions()` lists the edits and
+story needs to know, and `find_path(town, start, goal)` gives the way along the roads and its length, round any barricade a story has placed (or an `EditError` saying a barricade closes the way). `tool_definitions()` lists the edits and
 queries as tools (a `name`, a `description` and a JSON Schema `input_schema`) for an LLM harness to register, and `call_tool(state, town, name, arguments)`
 runs one: an edit returns the new state and a sentence, a query returns the answer, and a call that cannot be made returns the state unchanged and a
 message saying what to change. `burn` leaves a building's walls standing blackened under the rafters of a roof that is gone, `collapse` leaves its first storey as a roofless
