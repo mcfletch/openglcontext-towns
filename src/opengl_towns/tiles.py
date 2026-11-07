@@ -68,6 +68,9 @@ IRREGULARITY = {'fantasy': 2.2, 'german': 1.7, 'english': 1.5, 'breton': 1.3, 'i
 #: The share of plots without a building that are put to use as a garden, an orchard or a work yard; the rest are left to ruin or scrub.
 LOT_USED = 0.9
 
+#: The ways that have trees in their verge, and the share of the places along each that has one.
+LANE_TREES = {'main': 0.35, 'street': 0.35, 'lane': 0.15}
+
 #: The height of a roofed-over lane's ceiling above the lane, metres.
 COVERED_CLEARANCE = 2.6
 
@@ -951,7 +954,7 @@ class TownGeometry:
         """Trees standing in the verge of streets and lanes, leaning over them, now and then along the way."""
         x0, z0, x1, z1 = bounds
         for ident, kind, pts in self.town.streets.lines:
-            if kind not in ('main', 'street'):
+            if kind not in LANE_TREES:
                 continue
             dense = _resample(pts, 26.0)
             for k in range(1, len(dense) - 1):
@@ -959,7 +962,7 @@ class TownGeometry:
                 if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.mid:
                     continue
                 s = Stream(self.seed, 'street-tree', ident, k)
-                if s.uniform() > 0.35:
+                if s.uniform() > LANE_TREES[kind]:
                     continue
                 tangent = dense[k + 1] - dense[k - 1]
                 tangent /= max(float(np.linalg.norm(tangent)), 1e-9)

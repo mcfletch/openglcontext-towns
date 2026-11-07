@@ -7,7 +7,7 @@ and round a pond. Every choice comes from the hash random source at a structural
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -346,7 +346,7 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
             continue
         p = np.array(f.position, dtype='f8')
         anchors.extend([p, p + np.array([math.sin(f.angle), math.cos(f.angle)]) * (max(f.size) * 0.5 + 4.0)])
-    net.lines = prune_dead_ends(join_ways(net.lines, 5.0), boundary, anchors, terrain.water)
+    net.lines = prune_dead_ends(join_ways(net.lines, 5.0), boundary, anchors, terrain.water, {road.id for road in plan.roads})
     net.bridges = _find_bridges(net, terrain)
     return net
 
@@ -427,12 +427,14 @@ def _crossing(a: np.ndarray, b: np.ndarray, starts: np.ndarray, ends: np.ndarray
 
 
 def prune_dead_ends(lines: list[tuple[str, str, np.ndarray]], boundary: np.ndarray, anchors: Sequence[np.ndarray] = (),
-                    wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> list[tuple[str, str, np.ndarray]]:
+                    wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+                    keep: Collection[str] = ()) -> list[tuple[str, str, np.ndarray]]:
     """``lines`` without the stretches of way that lead nowhere.
 
     An end is somewhere where it touches another way, comes within :data:`END_REACH` of the wall, or comes within it of an
     anchor (a gate, a landmark's entrance). Any other end is cut back to the last place the way meets another, and a way that
-    meets none is dropped; so is an end that stands in water, where ``wet`` says. Cutting one way back can leave another's end in nothing, so it repeats until nothing changes.
+    meets none is dropped; so is an end that stands in water, where ``wet`` says. A way named in ``keep`` (one the plan draws) is
+    left as it is. Cutting one way back can leave another's end in nothing, so it repeats until nothing changes.
     """
     from opengl_towns.geometry import distance_to_polyline
     wall = np.vstack([boundary, boundary[:1]])
@@ -441,6 +443,9 @@ def prune_dead_ends(lines: list[tuple[str, str, np.ndarray]], boundary: np.ndarr
         changed = False
         kept: list[tuple[str, str, np.ndarray]] = []
         for index, (ident, kind, pts) in enumerate(lines):
+            if ident in keep:
+                kept.append((ident, kind, pts))
+                continue
             others = [p for j, (_i, _k, p) in enumerate(lines) if j != index]
             starts = np.concatenate([p[:-1] for p in others]) if others else np.zeros((0, 2))
             ends = np.concatenate([p[1:] for p in others]) if others else np.zeros((0, 2))

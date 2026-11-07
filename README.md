@@ -88,7 +88,7 @@ turned a little from the compass, the four round the market main streets, stoppi
 one stopping at a river. A way that ends within 5 m of another is taken onto it, so the two make a junction. A street runs along
 each bank of a river, 4 m back from the water, so a street that reaches the river ends on it; a way that crosses the river is a
 bridge. A stretch of way that ends in nothing (no other way, no gate, no landmark's entrance, not within 8 m of the wall or in
-water) is cut back to the last place it meets another way, and a way that meets none is left out.
+water) is cut back to the last place it meets another way, and a way that meets none is left out; a road the plan draws is kept as drawn.
 
 Buildings are fitted to the lots the blocks give them. A lot too narrow to build on joins its neighbour, a plot that runs into
 those either side at a corner is narrowed from that end, and a building that would stand over a road or another building loses its
@@ -108,7 +108,7 @@ so buildings, footpaths and props follow the ground the road lies on, and a ston
 unless a building stands at the edge. The ground mesh is sunk 0.22 m under a road's surface. A building whose footprint
 lies over a way is not built, and its plot is left as open ground. A dusk or night town has wet cobbles on every street.
 Along open ground beside a street there are low walls, hedges and fences in runs with gaps for gates; unbuilt plots grow brambles or
-hold a ruin or a few boulders, and trees stand in the verge. A boulder is one of eight stones of the engine's `natural.stone` for its
+hold a ruin or a few boulders, and trees stand in the verge of streets and, less often, of lanes. A boulder is one of eight stones of the engine's `natural.stone` for its
 material, built once and placed with a turn and a size.
 
 A bridge is a stone structure: side walls over segmental arches, a vault the width of the bridge under each, and a parapet along the

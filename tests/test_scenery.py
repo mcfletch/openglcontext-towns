@@ -1,6 +1,8 @@
 """Street furniture, ruins, rocks, plank walks and canal banks."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -240,3 +242,23 @@ def test_a_well_is_faced_inside_and_out_with_posts_that_reach_the_roof(library) 
     for px, pz in corners:
         column = wood[(np.abs(wood[:, 0] - px) < 0.1) & (np.abs(wood[:, 2] - pz) < 0.1)]
         assert column[:, 1].max() >= WELL_EAVE - 1e-6 and column[:, 1].min() <= WELL_RIM
+
+
+def test_lanes_have_trees_in_their_verge_now_and_then(library, monkeypatch) -> None:
+    from opengl_towns import tiles as tiles_module
+    from opengl_towns.geometry import distance_to_polyline
+    from opengl_towns.plan import Road
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import Levels, TownGeometry
+    from opengl_towns.town import Town
+
+    from .test_town import small_plan
+    lane = Road('lane-a', tuple((-120.0 + 12.0 * k, 160.0 + 3.0 * math.sin(k)) for k in range(21)), 'lane')
+    geometry = TownGeometry(Town(small_plan().with_road(lane), RollingTerrain(3, relief=2.0)), library)
+    planted: list[np.ndarray] = []
+    monkeypatch.setattr(tiles_module, 'plant_tree', lambda mesh, trees, height, detail, at, size, stream: planted.append(np.asarray(at)))
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    geometry.street_trees(mesh, (-300.0, -300.0, 300.0, 300.0), (0.0, 0.0), Levels(500.0, 500.0))
+    line = np.array(lane.points)
+    beside = [p for p in planted if float(distance_to_polyline(p[None, :], line)[0]) < 3.2]
+    assert beside and all(geometry.town.building_at(p[0], p[1]) is None for p in beside)

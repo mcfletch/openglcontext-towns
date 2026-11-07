@@ -152,3 +152,12 @@ def test_a_street_that_meets_nothing_at_all_is_dropped() -> None:
 def test_a_street_ending_at_the_wall_or_an_anchor_is_left_alone() -> None:
     kept = _pruned([(-50.0, 0.0), (99.0, 0.0)], [(0.0, 0.0), (0.0, 60.0)], anchors=((0.0, 60.0),))
     assert len(kept) == 2 and kept[0][-1] == pytest.approx([99.0, 0.0]) and kept[1][-1] == pytest.approx([0.0, 60.0])
+
+
+def test_a_way_the_plan_draws_is_not_pruned() -> None:
+    from opengl_towns.streets import prune_dead_ends
+    ring = np.array([[-100.0, -100.0], [100.0, -100.0], [100.0, 100.0], [-100.0, 100.0]])
+    drawn = ('drawn', 'lane', np.array([[-20.0, 30.0], [20.0, 30.0]]))
+    kept = prune_dead_ends([drawn], ring, keep={'drawn'})
+    assert len(kept) == 1 and kept[0][2] == pytest.approx(drawn[2])
+    assert prune_dead_ends([drawn], ring) == []
