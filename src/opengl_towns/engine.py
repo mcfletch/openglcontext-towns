@@ -176,6 +176,8 @@ def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool 
 
 #: The wave style of a town's river: the engine's ``FLOWING`` with crests half again as high, a ripple a few metres across instead
 #: of eleven, and faster, so a river seen from its bank reads as moving water.
+#: The fewest frames the river's reflection of the town goes without a draw: each draw is a second draw of the town.
+RIVER_REFLECTION_REST = 3
 RIVER_STYLE = FLOWING.varied(name='river', amplitude=0.15, wavelength=3.4, speed=2.0, steepness=FLOWING.steepness * 1.8, ripple=3.0)
 
 
@@ -199,7 +201,7 @@ def river_mesh(terrain: object, bounds: tuple[float, float, float, float], *, re
         return None
     # glTF holds the geometry and the material, not the style: the tag says this sheet is water and spells out how it moves
     river.appearance.material.hook = {
-        'kind': 'water', 'material': 'engine', 'reflect': reflect,
+        'kind': 'water', 'material': 'engine', 'reflect': reflect, 'reflectionRest': RIVER_REFLECTION_REST,
         'style': {'style': 'flowing', 'amplitude': float(RIVER_STYLE.amplitude), 'wavelength': float(RIVER_STYLE.wavelength),
                   'speed': float(RIVER_STYLE.speed), 'steepness': float(RIVER_STYLE.steepness), 'ripple': float(RIVER_STYLE.ripple),
                   'flow': [float(v) for v in RIVER_STYLE.flow]}}

@@ -288,3 +288,17 @@ def test_the_rivers_reflection_of_the_town_can_be_left_out() -> None:
         scene = gltf.load_gltf(write_glb([SceneNode(mesh=mesh, name='river')]))
         body, = scene.hook_data['water']
         assert bool(body.mesh.appearance.material.reflector.enabled) is reflect
+
+
+def test_the_river_rests_between_draws_of_its_reflection_of_the_town() -> None:
+    from OpenGLContext.loaders import gltf
+    from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
+
+    from opengl_towns.engine import RIVER_REFLECTION_REST, river_mesh
+    from opengl_towns.terrain import RollingTerrain
+    terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
+    mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
+    assert mesh is not None and RIVER_REFLECTION_REST >= 2
+    scene = gltf.load_gltf(write_glb([SceneNode(mesh=mesh, name='river')]))
+    body, = scene.hook_data['water']
+    assert body.mesh.appearance.material.reflector.rest == RIVER_REFLECTION_REST
