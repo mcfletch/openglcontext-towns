@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 from OpenGLContext import atomicfiles
 
-from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_nodes, with_still_cloth
+from opengl_towns.engine import MaterialCache, cloth_nodes, river_meshes, scene_nodes, with_still_cloth
 from opengl_towns.flatten import flatten_far
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.moods import MOODS, environment
@@ -215,9 +215,9 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
         nodes = grown
         say('level %d: %d groups' % (level, len(nodes)))
     apron_mesh, _ = tiles.build(tiles.APRON)
-    water = river_mesh(tiles.geometry.terrain, tiles._water_bounds(tiles.APRON), reflect=tiles.geometry.town.plan.world.reflections)
+    water = river_meshes(tiles.geometry.terrain, tiles._water_bounds(tiles.APRON), reflect=tiles.geometry.town.plan.world.reflections)
     from OpenGLContext.loaders.gltf.writer import SceneNode
-    _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [SceneNode(mesh=water, name='river')] if water is not None else [], casts_shadow=False)
+    _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [SceneNode(mesh=sheet, name='river-%d' % k) for k, sheet in enumerate(water)], casts_shadow=False)
     count += 1
     low, high = _box(apron_mesh, (-reach, -reach, reach, reach))
     apron = BakedTile(BoundingBox(low, high), 0.0, ['tiles/apron.glb'], [], refine=REFINE_REPLACE)

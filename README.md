@@ -178,7 +178,7 @@ Ways that meet in the water and continue each other are one bridge, and ways tha
 
 `RollingTerrain(river=...)` cuts a channel along a polyline with level banks `bank_height` metres above the water (1.7 m by default,
 between five and six feet), blending into the hills over three times the channel's half width. Bridge decks stand at the height of the
-road meeting them, so an arch has about a metre of headroom over the water. A wharf (`waterworks.wharf`) is a timber quay with its deck
+road meeting them, so an arch has about a metre of headroom over the water. The river is written as stretches of about 100 m, each a sheet of water with its own bounds and a `reflectionRange` of 150 m (`engine.river_meshes`): a stretch reflects the town, a second draw of it, only for a viewer within that range, and is flat water showing the sky elsewhere. A wharf (`waterworks.wharf`) is a timber quay with its deck
 0.9 m over the water, and where the bank behind it is higher than the deck a flight of stone steps (19 cm rises, 34 cm treads) leads
 down to the middle of its landward edge. A walled town leaves out the wharves and boats where the bank stands less than a metre over the
 water (`tiles.LOW_BANK`): the wall shuts the river in and a boat has nowhere to go from there.

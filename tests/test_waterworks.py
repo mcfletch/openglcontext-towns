@@ -358,3 +358,28 @@ def test_no_quay_is_built_on_a_low_bank_in_a_walled_town(monkeypatch, library) -
 
 def test_a_low_bank_in_an_open_town_still_has_quays(monkeypatch, library) -> None:
     assert _wharves(_town_with_a_river(0.5, walls=False), monkeypatch, library) != []
+
+
+def test_a_river_is_made_in_segments_that_each_reflect_only_near_a_viewer() -> None:
+    from opengl_towns.engine import RIVER_REFLECTION_RANGE, SEGMENT, river_mesh, river_meshes
+    terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
+    bounds = (-300.0, -100.0, 300.0, 200.0)
+    segments = river_meshes(terrain, bounds)
+    assert len(segments) >= 4
+    for mesh in segments:
+        assert mesh.appearance.material.hook['reflectionRange'] == RIVER_REFLECTION_RANGE
+        span = np.ptp(np.asarray(mesh.positions, dtype='f8')[:, [0, 2]], axis=0)
+        assert float(np.hypot(*span)) <= SEGMENT * 1.6
+    whole = river_mesh(terrain, bounds)
+    assert whole is not None
+    ends = np.asarray(whole.positions, dtype='f8')[:, [0, 2]]
+    covered = np.concatenate([np.asarray(m.positions, dtype='f8')[:, [0, 2]] for m in segments])
+    assert covered[:, 0].min() <= ends[:, 0].min() + 1.0 and covered[:, 0].max() >= ends[:, 0].max() - 1.0
+    assert river_meshes(terrain, (1000.0, 1000.0, 1100.0, 1100.0)) == []
+
+
+def test_segments_with_the_reflection_off_stay_off() -> None:
+    from opengl_towns.engine import river_meshes
+    terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
+    for mesh in river_meshes(terrain, (-300.0, -100.0, 300.0, 200.0), reflect=False):
+        assert mesh.appearance.material.hook['reflect'] is False

@@ -178,34 +178,67 @@ def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool 
 #: of eleven, and faster, so a river seen from its bank reads as moving water.
 #: The fewest frames the river's reflection of the town goes without a draw: each draw is a second draw of the town.
 RIVER_REFLECTION_REST = 3
+#: How far from the viewer a stretch of river may be for it to reflect the town, and the length of the stretches the river is made of, metres.
+#: Beyond the range a stretch is flat water showing the sky: only the river near the viewer pays for a second draw of the town.
+RIVER_REFLECTION_RANGE = 150.0
+SEGMENT = 100.0
 RIVER_STYLE = FLOWING.varied(name='river', amplitude=0.15, wavelength=3.4, speed=2.0, steepness=FLOWING.steepness * 1.8, ripple=3.0)
 
 
-def river_mesh(terrain: object, bounds: tuple[float, float, float, float], *, reflect: bool = True) -> PBRMesh | None:
-    """The engine's moving river surface over ``bounds``, or None for terrain with no river.
-
-    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the town's ``river`` style (``FLOWING`` with
-    higher, tighter, faster waves), meshed flat with the wave left to the card, drawn with the engine's water material: reflective,
-    transparent over a bed that the ground draws, and moving. With ``reflect`` false it shows the sky and not the town: a reflection is a
-    second draw of the town, which is about half of a frame spent beside a river.
-    """
+def _river_ribbon(points: np.ndarray, widths: np.ndarray, reflect: bool) -> PBRMesh | None:
     from OpenGLContext.scenegraph.water import water_ribbon
-
-    from opengl_towns.rivers import river_course
-    course = river_course(terrain, bounds)
-    if course is None:
-        return None
-    points, widths = course
     river = water_ribbon(points, widths, RIVER_STYLE, on_gpu=True)
     if river is None:
         return None
     # glTF holds the geometry and the material, not the style: the tag says this sheet is water and spells out how it moves
     river.appearance.material.hook = {
         'kind': 'water', 'material': 'engine', 'reflect': reflect, 'reflectionRest': RIVER_REFLECTION_REST,
+        'reflectionRange': RIVER_REFLECTION_RANGE,
         'style': {'style': 'flowing', 'amplitude': float(RIVER_STYLE.amplitude), 'wavelength': float(RIVER_STYLE.wavelength),
                   'speed': float(RIVER_STYLE.speed), 'steepness': float(RIVER_STYLE.steepness), 'ripple': float(RIVER_STYLE.ripple),
                   'flow': [float(v) for v in RIVER_STYLE.flow]}}
     return river
+
+
+def river_mesh(terrain: object, bounds: tuple[float, float, float, float], *, reflect: bool = True) -> PBRMesh | None:
+    """The engine's moving river surface over ``bounds`` as one sheet, or None for terrain with no river.
+
+    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the town's ``river`` style (``FLOWING`` with
+    higher, tighter, faster waves), meshed flat with the wave left to the card, drawn with the engine's water material: reflective,
+    transparent over a bed that the ground draws, and moving. With ``reflect`` false it shows the sky and not the town: a reflection is a
+    second draw of the town, which is about half of a frame spent beside a river. :func:`river_meshes` is the river as it is baked.
+    """
+    from opengl_towns.rivers import river_course
+    course = river_course(terrain, bounds)
+    if course is None:
+        return None
+    return _river_ribbon(course[0], course[1], reflect)
+
+
+def river_meshes(terrain: object, bounds: tuple[float, float, float, float], *, reflect: bool = True,
+                 segment: float = SEGMENT) -> list[PBRMesh]:
+    """The river over ``bounds`` as stretches of about ``segment`` metres, each a sheet of water with bounds of its own.
+
+    A stretch reflects the town only for a viewer within :data:`RIVER_REFLECTION_RANGE` of it (the water hook's ``reflectionRange``), so
+    the reflection, a second draw of the town, is paid for along the part of the river that can be seen close and not along the
+    whole of it. Neighbouring stretches share a point of the course so that the sheets meet. An empty list is a terrain with no river.
+    """
+    from opengl_towns.rivers import river_course
+    course = river_course(terrain, bounds)
+    if course is None:
+        return []
+    points, widths = course
+    gaps = np.linalg.norm(np.diff(points[:, [0, 2]], axis=0), axis=1)
+    run = max(2, int(round(segment / max(float(np.mean(gaps)) if len(gaps) else segment, 1e-6))) + 1)
+    out: list[PBRMesh] = []
+    start = 0
+    while start < len(points) - 1:
+        stop = min(start + run, len(points))
+        mesh = _river_ribbon(points[start:stop], widths[start:stop], reflect)
+        if mesh is not None:
+            out.append(mesh)
+        start = stop - 1
+    return out
 
 
 def write_scene(mesh: Mesh, library: MaterialLibrary, path: str | Path, *, views: Sequence[View] = (),
