@@ -53,7 +53,7 @@ def glb_json(path: Path) -> dict:
 def test_a_gallery_has_a_camera_for_each_building_and_three_builds_of_each(town: Town, library, tmp_path: Path) -> None:
     geometry = TownGeometry(town, library)
     result = build_gallery(geometry, library, tmp_path, count=5)
-    document = glb_json(tmp_path / 'gallery-00.glb')
+    document = glb_json(tmp_path / 'tiles' / 'block-00.glb')
     cameras = [n for n in document['nodes'] if 'camera' in n]
     assert len(cameras) == 5 == len(result.entries)
     index = json.loads((tmp_path / 'gallery.json').read_text())
@@ -73,14 +73,32 @@ def test_the_far_builds_are_cheaper_than_the_full_one(town: Town, library, tmp_p
 def test_a_gallery_can_be_written_to_a_relative_directory(town: Town, library, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     result = build_gallery(TownGeometry(town, library), library, Path('out/review'), count=2)
-    assert (tmp_path / 'out' / 'review' / 'gallery-00.glb').exists() and len(result.entries) == 2
+    assert (tmp_path / 'out' / 'review' / 'tileset.json').exists() and len(result.entries) == 2
     assert not (tmp_path / 'out' / 'review' / 'out').exists()
 
 
-def test_a_large_gallery_is_several_files_each_with_its_own_cameras(town: Town, library, tmp_path: Path) -> None:
+def test_a_large_gallery_is_a_tileset_of_blocks_each_with_its_own_cameras(town: Town, library, tmp_path: Path) -> None:
     result = build_gallery(TownGeometry(town, library), library, tmp_path, count=7, per_file=3)
-    assert [p.name for p in result.files] == ['gallery-00.glb', 'gallery-01.glb', 'gallery-02.glb']
+    assert [p.name for p in result.files] == ['block-00.glb', 'block-01.glb', 'block-02.glb']
+    tileset = json.loads((tmp_path / 'tileset.json').read_text())
+    children = tileset['root']['children']
+    assert [c['content']['uri'] for c in children] == ['tiles/block-00.glb', 'tiles/block-01.glb', 'tiles/block-02.glb']
     index = json.loads((tmp_path / 'gallery.json').read_text())
-    assert [e['file'] for e in index] == ['gallery-00.glb'] * 3 + ['gallery-01.glb'] * 3 + ['gallery-02.glb']
+    assert [e['file'] for e in index] == ['tiles/block-00.glb'] * 3 + ['tiles/block-01.glb'] * 3 + ['tiles/block-02.glb']
     cameras = [len([n for n in glb_json(p)['nodes'] if 'camera' in n]) for p in result.files]
     assert cameras == [3, 3, 1]
+
+
+def test_each_entry_has_the_command_that_stands_in_front_of_its_building(town: Town, library, tmp_path: Path) -> None:
+    build_gallery(TownGeometry(town, library), library, tmp_path, count=4, per_file=2)
+    for entry in json.loads((tmp_path / 'gallery.json').read_text()):
+        eye = ','.join('%g' % v for v in entry['eye'])
+        assert entry['view'].startswith('oglc-view ') and entry['view'].endswith('--look-at ' + ','.join('%g' % v for v in entry['target']))
+        assert '--eye ' + eye in entry['view']
+
+
+def test_the_blocks_stand_in_one_world_without_overlapping(town: Town, library, tmp_path: Path) -> None:
+    build_gallery(TownGeometry(town, library), library, tmp_path, count=12, per_file=4, columns=4)
+    index = json.loads((tmp_path / 'gallery.json').read_text())
+    spots = {(round(e['at'][0]), round(e['at'][2])) for e in index}
+    assert len(spots) == 12                                       # no two buildings share a cell

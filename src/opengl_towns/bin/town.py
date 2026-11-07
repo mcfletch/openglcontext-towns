@@ -6,7 +6,7 @@
 ``gallery`` writes a directory holding every kind of building in the town as its full, medium and far builds side by side, a camera each:
 
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --count 500
-    oglc-view samples/gallery/gallery-00.glb
+    oglc-view samples/gallery/tileset.json
 
 ``export`` plans the town, builds the region around the market (buildings near the first camera in
 full detail, farther ones simpler) and writes it with named cameras: ``aerial``, ``market``,
@@ -245,7 +245,7 @@ def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
     baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
                       plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid, camera=camera,
                       mood=plan.world.mood)
-    print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen the first with: oglc-view %s' % (
+    print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen it with: oglc-view %s' % (
         baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, baked.tileset))
     return 0
 
@@ -408,7 +408,7 @@ def _gallery(town: Town, args: argparse.Namespace, started: float) -> int:
     library = kit_library(texture_directory())
     geometry = TownGeometry(town, library, component_directory=component_directory())
     gallery = build_gallery(geometry, library, args.out, count=args.count, columns=args.columns, progress=print)
-    print('%s: %d buildings, %.0f MB, %.0f s; open the first with: oglc-view %s' % (
+    print('%s: %d buildings, %.0f MB, %.0f s; open it with: oglc-view %s' % (
         gallery.path, len(gallery.entries), gallery.path.stat().st_size / 1e6, time.time() - started, gallery.path))
     return 0
 

@@ -133,7 +133,7 @@ def test_towns_have_arcades_civic_halls_porches_and_several_trades() -> None:
     assert any(b.kind == 'merchant' for b in town.buildings)
 
 
-def test_civic_halls_stand_apart_and_arcades_are_on_the_main_streets() -> None:
+def test_civic_halls_stand_apart_and_arcades_are_on_the_main_streets_and_round_the_square() -> None:
     from opengl_towns.bin.town import sample_plan
     from opengl_towns.terrain import RollingTerrain
     from opengl_towns.town import Town
@@ -142,7 +142,8 @@ def test_civic_halls_stand_apart_and_arcades_are_on_the_main_streets() -> None:
     for i, a in enumerate(halls):
         for b in halls[i + 1:]:
             assert float(np.linalg.norm(a - b)) >= 45.0
-    assert all(b.plot is not None and b.plot.kind == 'main' for b in town.buildings if b.house.arcade)
+    assert all(b.plot is not None and (b.plot.kind == 'main' or (b.plot.kind == 'street' and b.plot.centrality > 0.5))
+               for b in town.buildings if b.house.arcade)
 
 
 def test_the_town_offers_a_view_of_each_special_kind_of_building_it_has() -> None:

@@ -4,8 +4,8 @@ A baked town takes a long time to make and shows each building in one level of d
 chosen buildings once, in the three levels a tileset draws (full, the medium level of the walking tiles and the far level of the
 distant ones), and stands the three of each in a row on flat ground, so differences between the levels (a tower the far build lacks, a
 different pattern of timbers, a different tone) can be seen from one camera. ``PageUp`` and ``PageDown`` in ``oglc-view`` step through
-the cameras. The gallery is several files of fifty buildings, since the viewer does not load one of a few hundred megabytes;
-``gallery.json`` lists each camera with the file and the building it shows.
+the cameras of a tile. The gallery is a 3D Tiles dataset of blocks of fifty buildings, so the viewer streams it as the camera moves;
+``gallery.json`` lists each building with its camera and the ``oglc-view`` command that stands in front of it.
 """
 from __future__ import annotations
 
@@ -19,14 +19,16 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from OpenGLContext import atomicfiles
 from OpenGLContext.loaders.gltf.writer import camera_node
 
-from opengl_towns.bake import FAR_KEEP, SharedTextures, _write
+from opengl_towns.bake import FAR_KEEP, SharedTextures, _working_in, _write
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.engine import scene_nodes
 from opengl_towns.files import write_text
 from opengl_towns.flatten import flatten_far
 from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.moods import environment
 from opengl_towns.tiles import CELLS, TownGeometry
 
 __all__ = ['SLOT', 'CELL_DEPTH', 'Gallery', 'build_gallery', 'cell_origin', 'select_buildings', 'signature']
@@ -88,37 +90,59 @@ class Gallery:
 
 def build_gallery(geometry: TownGeometry, library: Any, directory: Path, *, count: int = 500, columns: int = 10, per_file: int = 50,
                   progress: Callable[[str], None] | None = None) -> Gallery:
-    """Write ``gallery-NN.glb`` files of ``per_file`` buildings each, and ``gallery.json``: ``count`` of the town's buildings, three builds
-    of each, a camera for each.
+    """Write ``directory/tileset.json``, a 3D Tiles dataset with a tile of ``per_file`` buildings in each block, and ``gallery.json``.
 
-    A file of a few hundred buildings is too large for the viewer to load, so the gallery is several; each holds a block of cells with a
-    camera over each. Returns the entries of ``gallery.json``, each the camera's name, the file it is in, the building's id, kind,
-    trade and signature, the point the camera looks at and the triangles of the three builds.
+    The blocks stand side by side in one world, so a viewer streams them as the camera moves and no tile is larger than a city's. Each
+    building is three builds in a row (full, medium, far); ``gallery.json`` lists every building with the camera that looks at them
+    and the ``oglc-view`` command that stands there. Returns the entries.
     """
+    from OpenGLContext_editor.bake.bounds import BoundingBox
+    from OpenGLContext_editor.bake.tileset import REFINE_ADD, BakedTile, write_tileset
+
     say = progress or (lambda text: None)
     directory = directory.resolve()                              # the writer changes directory while it works
     chosen = select_buildings(geometry.town.buildings, count)
-    directory.mkdir(parents=True, exist_ok=True)
-    textures = SharedTextures(library, directory / 'textures')
+    tiles = directory / 'tiles'
+    tiles.mkdir(parents=True, exist_ok=True)
+    textures = SharedTextures(library, tiles / 'textures')
     entries: list[dict[str, Any]] = []
-    files = [chosen[start:start + per_file] for start in range(0, len(chosen), per_file)]
-    for number, block in enumerate(files):
-        path = directory / ('gallery-%02d.glb' % number)
-        entries.extend(_write_block(geometry, library, textures, path, block, first=number * per_file, columns=columns))
-        say('%d/%d buildings' % (min((number + 1) * per_file, len(chosen)), len(chosen)))
+    blocks: list[BakedTile] = []
+    paths: list[Path] = []
+    for number, start in enumerate(range(0, len(chosen), per_file)):
+        block = chosen[start:start + per_file]
+        path = tiles / ('block-%02d.glb' % number)
+        made, low, high = _write_block(geometry, library, textures, path, block, first=start, columns=columns)
+        entries.extend(made)
+        blocks.append(BakedTile(BoundingBox(low, high), 0.0, ['tiles/' + path.name], [], refine=REFINE_ADD))
+        paths.append(path)
+        say('%d/%d buildings' % (min(start + per_file, len(chosen)), len(chosen)))
+    whole = BoundingBox.joined([b.bounds for b in blocks])
+    assert whole is not None
+    root = BakedTile(whole, 1000.0, [], blocks, refine=REFINE_ADD)
+    tileset = Path(write_tileset(root, str(directory)))
+    document = json.loads(tileset.read_text())
+    first = entries[0] if entries else None
+    document['asset']['extras'] = {'unit': 'metre', 'memory': 1536, 'environment': environment('day'),
+                                   **({'camera': {'eye': first['eye'], 'target': first['target']}} if first else {})}
+    for entry in entries:
+        entry['view'] = 'oglc-view %s --eye %s --look-at %s' % (tileset, ','.join('%g' % v for v in entry['eye']), ','.join('%g' % v for v in entry['target']))
+    atomicfiles.write_text(str(tileset), json.dumps(document, indent=1))
     write_text(directory / 'gallery.json', json.dumps(entries, indent=1))
-    return Gallery(directory / 'gallery-00.glb', entries, [directory / ('gallery-%02d.glb' % n) for n in range(len(files))])
+    return Gallery(tileset, entries, paths)
 
 
 def _write_block(geometry: TownGeometry, library: Any, textures: SharedTextures, path: Path, block: Sequence[BuildingSpec], *, first: int,
-                 columns: int) -> list[dict[str, Any]]:
-    """One file of the gallery: ``block`` laid out from the origin, three builds of each, a camera for each."""
+                 columns: int) -> tuple[list[dict[str, Any]], np.ndarray, np.ndarray]:
+    """One tile of the gallery: ``block`` laid out where its numbers put it in the world, three builds of each, a camera for each.
+
+    Returns the entries, and the corners of the tile's bounds.
+    """
     meshes = {level: MeshBuilder(geometry._materials, cell=CELLS[level]) for level in LEVELS}
     ground = meshes[0]
     entries: list[dict[str, Any]] = []
     cameras = []
     for index, spec in enumerate(block):
-        x0, z0 = cell_origin(index, columns)
+        x0, z0 = cell_origin(first + index, columns)
         house = spec.house
         triangles = []
         for step, level in enumerate(LEVELS):
@@ -129,15 +153,19 @@ def _write_block(geometry: TownGeometry, library: Any, textures: SharedTextures,
             triangles.append(int(component.triangle_count))
         centre = x0 + 1.5 * SLOT
         name = '%03d_%s' % (first + index, spec.kind + ('_' + house.trade if house.trade else ''))
-        cameras.append(camera_node(name, (centre, CAMERA_HEIGHT, z0 + CAMERA_DISTANCE), (centre, 4.0, z0), yfov=math.radians(CAMERA_FOV)))
-        entries.append({'camera': name, 'file': path.name, 'id': spec.id, 'kind': spec.kind, 'trade': house.trade,
-                        'signature': [str(v) for v in signature(spec)], 'at': [centre, 4.0, z0], 'triangles': triangles})
-    rows = (len(block) + columns - 1) // columns
-    x1, z1 = columns * (3 * SLOT + CELL_GAP), -(rows - 1) * CELL_DEPTH - CELL_DEPTH
-    ground.quad('flagstone', (-SLOT, -0.02, CELL_DEPTH), (x1, -0.02, CELL_DEPTH), (x1, -0.02, z1), (-SLOT, -0.02, z1), cell=40.0,
+        eye, target = [centre, CAMERA_HEIGHT, z0 + CAMERA_DISTANCE], [centre, 4.0, z0]
+        cameras.append(camera_node(name, tuple(eye), tuple(target), yfov=math.radians(CAMERA_FOV)))
+        entries.append({'camera': name, 'file': 'tiles/' + path.name, 'id': spec.id, 'kind': spec.kind, 'trade': house.trade,
+                        'signature': [str(v) for v in signature(spec)], 'at': target, 'eye': eye, 'target': target, 'triangles': triangles})
+    rows = {cell_origin(first + k, columns)[1] for k in range(len(block))}
+    x_low, x_high = -SLOT, columns * (3 * SLOT + CELL_GAP)
+    z_high, z_low = max(rows) + CELL_DEPTH, min(rows) - CELL_DEPTH
+    ground.quad('flagstone', (x_low, -0.02, z_high), (x_high, -0.02, z_high), (x_high, -0.02, z_low), (x_low, -0.02, z_low), cell=40.0,
                 u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
     medium = flatten_far(meshes[1].mesh(), library, FAR_KEEP[1])
     far = flatten_far(meshes[2].mesh(), library, FAR_KEEP[2])
-    extra = [*scene_nodes(medium, textures, casts_shadow=False), *scene_nodes(far, textures, casts_shadow=False), *cameras]
+    # the textures are named relative to the tile's directory, and the image nodes made here read them from the directory they are made in
+    with _working_in(path.parent):
+        extra = [*scene_nodes(medium, textures, casts_shadow=False), *scene_nodes(far, textures, casts_shadow=False), *cameras]
     _write(ground.mesh(), [], textures, path, extra)
-    return entries
+    return entries, np.array([x_low, -0.02, z_low]), np.array([x_high, 25.0, z_high])

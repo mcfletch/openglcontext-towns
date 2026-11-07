@@ -100,7 +100,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         kind = force_kind
     elif width >= 7.6 and plot.kind == 'main' and c < 0.7 and s.child('inn').chance(0.5):
         kind = 'inn'
-    elif width >= 8.8 and plot.kind == 'main' and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
+    elif width >= 8.8 and plot.kind in ('main', 'street') and 0.25 < c < 0.95 and w > (0.15 if c > 0.5 else 0.25) and s.child('civic').chance(0.55 if c > 0.5 else 0.2):
         kind = 'civic'
     elif w < 0.10 * (1.0 - crowd):
         kind = 'hovel'
@@ -656,8 +656,10 @@ def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stre
                         balcony=None, arch=None, door_x=0.5 - 0.5 / max(house.width, 4.0), chimney='ridge', dormers=0, civic=True,
                         clock=s.child('clock').chance(0.55), style=('panel',) * n, lanterns=2, barrels=0, awning=None, shop=False,
                         sign=False, wing=0.0, wing_depth=0.0, back_door=True, ext_stair=False, plinth=0.0)
-    arcade_chance = {'civic': 0.55, 'merchant': 0.3, 'inn': 0.2}.get(kind, 0.0)
-    if plot.kind == 'main' and house.width >= 7.5 and len(house.storeys) >= 2 and not house.ext_stair and s.child('arcade').chance(arcade_chance):
+    arcade_chance = {'civic': 0.55, 'merchant': 0.6 if c > 0.5 else 0.3, 'inn': 0.2}.get(kind, 0.0)
+    # the streets round the square are arcaded as the main road is
+    if (plot.kind == 'main' or (plot.kind == 'street' and c > 0.5)) and house.width >= 7.5 and len(house.storeys) >= 2 and not house.ext_stair \
+            and s.child('arcade').chance(arcade_chance):
         jetty = (-2.4, 2.4, *([0.0] * (len(house.jetty) - 2)))
         storeys = (max(house.storeys[0], 3.5), *house.storeys[1:])
         house = replace(house, arcade=True, jetty=jetty[:len(house.jetty)], storeys=storeys, arch=None, entrance=True, shop=False, sign=False,

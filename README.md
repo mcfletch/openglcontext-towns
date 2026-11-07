@@ -58,13 +58,13 @@ bakery, tavern, inn, crosswing, porch, bay and recess.
 ## Reviewing buildings
 
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500
-    oglc-view samples/gallery/gallery-00.glb
+    oglc-view samples/gallery/tileset.json
 
-`oglc-town gallery` builds a few hundred of a town's buildings once, in files of fifty (`gallery-00.glb` and on; the viewer does not load one of several hundred megabytes) and stands each as three builds in a row on flat ground: the full build,
+`oglc-town gallery` builds a few hundred of a town's buildings once, as a 3D Tiles dataset with a tile for each block of fifty (`samples/gallery/tileset.json`), which the viewer streams as the camera moves and stands each as three builds in a row on flat ground: the full build,
 the medium build of the walking tiles and the far build of the distant ones (`opengl_towns.gallery`). It takes a few minutes where a
 baked town takes much longer, and it shows a difference between the levels (a missing tower, another pattern of timbers, another tone) from
-one camera. There is a camera for each building (`PageUp` and `PageDown` step through them), named by its number, its kind and its
-trade, and `gallery.json` lists them with the building's id, signature and triangles in each build. The selection takes one building of
+one camera. `gallery.json` lists every building with its number, kind, trade, signature and the triangles of each build, and the `oglc-view`
+command (`--eye` and `--look-at`) that stands in front of it; each tile also carries the cameras of its own buildings. The selection takes one building of
 each distinct look in turn (kind, trade, arcade, turret, wings, annex, roof and storeys among them), so the rarest are in before any look
 repeats.
 
