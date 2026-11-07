@@ -82,7 +82,9 @@ its sign and front facing a cobbled street, and walks it from one end (`--fly` t
 town and a sooty one (`plans/2026-11-07-squalor-and-darkness.md`). Squalor raises the dirt that rises up a building's walls (`Weathering.squalor`);
 darkness darkens every colour of a building's walls, roofs and beams toward a third of itself (`Weathering.soot`), lamps and glass excepted.
 The ground and the streets darken and squalor browns them with mud, and the cloth of stalls and awnings is darkened and dusted (`opengl_towns.grime`, applied to each
-tile's vertex colours). Sky, haze, props and the unbuilt lots do not follow either setting yet. `demos/walk_trades.py --darkness 1 --squalor 0.8` shows
+tile's vertex colours). Market stalls stand crooked and unevenly spaced, with crates and barrels left in the aisles, as the setting rises (`landmarks.stall_layout`,
+`jumble` = the larger of squalor and 0.6 of darkness; `docs/review/market_tidy_and_jumbled.png` compares a tidy market with one at 1).
+The draped cloth of a stall's awning, the sky and haze, props and the unbuilt lots do not follow either setting yet. `demos/walk_trades.py --darkness 1 --squalor 0.8` shows
 it; `docs/review/trade_street_dark.png` is the street of the first picture with darkness 1.
 
 ## A town as 3D Tiles

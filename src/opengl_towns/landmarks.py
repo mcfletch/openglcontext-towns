@@ -3,17 +3,18 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 
 from opengl_towns.cloth import awning_sheet, hanging_sheet
 from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE, beam, prism
-from opengl_towns.props import barrel, blob
+from opengl_towns.props import barrel, blob, crate
 from opengl_towns.rng import Stream
 from opengl_towns.vecmath import cross
 
-__all__ = ['market_stall', 'market_cross', 'market_square']
+__all__ = ['market_stall', 'market_cross', 'market_square', 'stall_layout', 'Stall']
 
 UP = np.array([0.0, 1.0, 0.0])
 
@@ -131,11 +132,33 @@ def market_cross(frame: Frame, x: float, y: float, z: float) -> None:
     frame.box('stone_blocks', np.array([x - 0.35, y + 4.35, z - 0.1]), EYE, (0.7, 0.18, 0.2))
 
 
-def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, float], angle: float, height: Callable[[float, float], float],
-                  stream: Stream) -> None:
-    """A square with a cross at its middle and stalls packed in back-to-back rows with narrow aisles."""
-    cx, cz = centre
-    market_cross(frame, cx, float(height(cx, cz)), cz)
+@dataclass(frozen=True)
+class Stall:
+    """One stall of a market square: where it stands relative to the square's centre, which way it faces, and what is left in front of it."""
+
+    x: float
+    z: float
+    yaw: float
+    width: float
+    #: The stall's row (its z in the square's own frame), before any shift.
+    row_z: float
+    #: How far the stall was moved along its row and across it from its place in the row.
+    offset: tuple[float, float]
+    left_post: bool
+    #: The pair of row and side, and the number along the row: the stall's identity, for its own stream.
+    key: tuple[int, int, int]
+    #: Things left in the aisle in front of it: ``(kind, x, z)`` relative to the square's centre, kind ``crate`` or ``barrel``.
+    clutter: tuple[tuple[str, float, float], ...] = ()
+
+
+def stall_layout(size: tuple[float, float], angle: float, stream: Stream, *, jumble: float = 0.0) -> list[Stall]:
+    """The stalls of a market square ``size`` metres across, turned ``angle``, in back-to-back rows with narrow aisles.
+
+    At ``jumble`` 0 the rows are straight and every stall faces its aisle. As it rises to 1 each stall is turned up to 0.35 radians and
+    moved up to 0.45 m along its row and 0.3 m across it, the widths vary more, more stalls are missing, and crates and barrels are left in
+    the aisles in front of them. The layout is the same for the same stream.
+    """
+    jumble = min(max(jumble, 0.0), 1.0)
     c, s = math.cos(angle), math.sin(angle)
     margin = 3.0
     row_depth = 1.9
@@ -143,6 +166,8 @@ def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, 
     pitch = 2 * row_depth + aisle
     rows = max(1, int((size[1] - 2 * margin + aisle) / pitch))
     z0 = -((rows * pitch - aisle) / 2)
+    gap_chance = 0.07 + 0.25 * jumble
+    stalls: list[Stall] = []
     for r in range(rows):
         for side in (0, 1):
             # the two rows of a pair stand back to back, their fronts to the aisles either side
@@ -152,19 +177,48 @@ def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, 
             end = size[0] / 2 - margin
             k = 0
             while a < end - 1.6:
-                w = round(stream.child('w', r, side, k).uniform(2.4, 3.5) / 0.3) * 0.3
+                spread = 0.6 + 0.3 * jumble
+                w = round(stream.child('w', r, side, k).uniform(2.4 - spread * 0.5 * jumble, 3.5 + spread * jumble) / 0.3) * 0.3
                 if a + w > end:
                     break
                 px = a + w / 2
-                if math.hypot(px, zc) < 6.0 or stream.child('gap', r, side, k).chance(0.07):
+                if math.hypot(px, zc) < 6.0 or stream.child('gap', r, side, k).chance(gap_chance):
                     a += w
                     k += 1
                     continue
-                wx, wz = cx + px * c - zc * s, cz + px * s + zc * c
-                market_stall(frame, wx, float(height(wx, wz)), wz, facing, stream.child('s', r, side, k), width=w, depth=row_depth,
-                             left_post=(k == 0 or stream.child('gap', r, side, k - 1).chance(0.07)))
+                jitter = stream.child('jitter', r, side, k)
+                along, across = jitter.uniform(-0.45, 0.45) * jumble, jitter.uniform(-0.3, 0.3) * jumble
+                turn = jitter.uniform(-0.35, 0.35) * jumble
+                lx, lz = px + along, zc + across
+                clutter = []
+                if jumble > 0.0 and jitter.chance(0.55 * jumble):
+                    toward = 1.0 if side == 0 else -1.0
+                    kx, kz = lx + jitter.uniform(-w / 2, w / 2), zc + toward * (row_depth / 2 + 0.55 + 0.4 * jitter.uniform())
+                    clutter.append((jitter.choice(('crate', 'barrel')), kx * c - kz * s, kx * s + kz * c))
+                stalls.append(Stall(lx * c - lz * s, lx * s + lz * c, facing + turn, w, zc, (along, across),
+                                    k == 0 or stream.child('gap', r, side, k - 1).chance(gap_chance), (r, side, k), tuple(clutter)))
                 a += w
                 k += 1
+    return stalls
+
+
+def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, float], angle: float, height: Callable[[float, float], float],
+                  stream: Stream, *, jumble: float = 0.0) -> None:
+    """A square with a cross at its middle and stalls packed in back-to-back rows with narrow aisles, straight at ``jumble`` 0 and
+    jumbled toward 1 (:func:`stall_layout`)."""
+    cx, cz = centre
+    market_cross(frame, cx, float(height(cx, cz)), cz)
+    row_depth = 1.9
+    for stall in stall_layout(size, angle, stream, jumble=jumble):
+        wx, wz = cx + stall.x, cz + stall.z
+        market_stall(frame, wx, float(height(wx, wz)), wz, stall.yaw, stream.child('s', *stall.key), width=stall.width, depth=row_depth,
+                     left_post=stall.left_post)
+        for kind, kx, kz in stall.clutter:
+            px, pz = cx + kx, cz + kz
+            if kind == 'barrel':
+                barrel(frame, (px, float(height(px, pz)), pz), 0.3, 0.8)
+            else:
+                crate(frame, (px, float(height(px, pz)), pz), (0.6, 0.5, 0.5))
 
 
 def bunting(frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream, *, sag: float = 0.7, flags: int = 18) -> None:

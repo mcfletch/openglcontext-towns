@@ -149,6 +149,9 @@ class TownGeometry:
         self.painter = GroundPainter(library.textures, town.seed, self._ways, self._built_mask, crowding=self._crowding_at)
         self.terrain = town.terrain
         self.seed = town.seed
+        squalor, darkness = town.plan.world.grime
+        #: How jumbled the market's stalls are: they stand crooked and strewn with crates in a squalid town and in a dark one.
+        self._jumble = max(squalor, 0.6 * darkness)
         self._materials = {name: library[name] for name in library._materials}
         #: Parts built once and placed wherever they stand: buildings, stalls, barrels, leaf clumps, lamp posts, planters. With a
         #: ``component_directory`` they are kept on disk, so a second run reads them instead of building them.
@@ -533,7 +536,7 @@ class TownGeometry:
             elif f.kind == 'market':
                 frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
                 if detail < 2:
-                    market_square(frame, (px, pz), f.size, f.angle, lambda a, b: float(self.height(a, b)), stream)
+                    market_square(frame, (px, pz), f.size, f.angle, lambda a, b: float(self.height(a, b)), stream, jumble=self._jumble)
                 saved = mesh.color
                 mesh.color = ground_color(self.seed + 23, 0.7)
                 half = np.array(f.size) / 2
