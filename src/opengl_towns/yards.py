@@ -50,6 +50,8 @@ def plant_tree(mesh: MeshBuilder, trees: TreeCatalogue | None, height: Ground, d
 
 
 MAX_RAISE = 1.0
+#: The yards that are planted, which crowded ground has none of.
+GREEN_YARDS = ('garden', 'kitchen', 'orchard')
 #: A yard less deep than this, metres, is a paved or beaten strip with a boundary and no garden.
 SMALL_YARD = 3.2
 #: The widest a hedge's shrub card may be, metres, so a hedge stays on its line.
@@ -261,18 +263,26 @@ def _rect(spec: BuildingSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray, float
 
 
 def yard_kind(spec: BuildingSpec, seed: int) -> str:
-    """What the yard behind ``spec``'s building is: ``garden``, ``kitchen``, ``workyard``, ``orchard``, ``court``, ``colonnade`` or ``works``."""
+    """What the yard behind ``spec``'s building is: ``garden``, ``kitchen``, ``workyard``, ``orchard``, ``court``, ``colonnade`` or ``works``.
+
+    On crowded ground the green kinds (garden, kitchen, orchard) fall away to nothing and the paved kinds take their place.
+    """
     s = Stream(seed, 'yard', spec.id)
     kind = spec.kind
+    table: tuple[tuple[str, float], ...]
     if kind in ('merchant', 'inn', 'civic'):
-        choice = s.choice(('colonnade', 'court', 'garden', 'kitchen'), (3.0, 2.0, 1.5, 1.2))
+        table = (('colonnade', 3.0), ('court', 2.0), ('garden', 1.5), ('kitchen', 1.2))
     elif kind == 'shop' or spec.house.shop:
-        choice = s.choice(('works', 'workyard', 'garden', 'kitchen'), (4.0, 1.5, 1.0, 0.8))
+        table = (('works', 4.0), ('workyard', 1.5), ('garden', 1.0), ('kitchen', 0.8))
     elif kind in ('hovel', 'tenement'):
-        choice = s.choice(('workyard', 'kitchen', 'garden', 'orchard'), (2.5, 1.5, 2.0, 0.6))
+        table = (('workyard', 2.5), ('kitchen', 1.5), ('garden', 2.0), ('orchard', 0.6))
     else:
-        choice = s.choice(('garden', 'kitchen', 'workyard', 'orchard', 'court'), (3.0, 1.6, 1.2, 1.0, 0.8))
-    return choice
+        table = (('garden', 3.0), ('kitchen', 1.6), ('workyard', 1.2), ('orchard', 1.0), ('court', 0.8))
+    crowd = spec.plot.crowding if spec.plot is not None else 0.0
+    if crowd > 0.0:
+        table = tuple((name, weight * (1.0 - crowd) ** 2 if name in GREEN_YARDS else weight * (1.0 + 2.0 * crowd)) for name, weight in table)
+        table = tuple(entry for entry in table if entry[1] > 1e-9) or (('court', 1.0),)
+    return s.choice(tuple(name for name, _weight in table), tuple(weight for _name, weight in table))
 
 
 def dress_lot(mesh: MeshBuilder, plot: Plot, height: Ground, detail: int, seed: int,

@@ -33,7 +33,7 @@ from opengl_towns.meshbuilder import MeshBuilder, rotation_y
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
-from opengl_towns.roads import SINK, WAY_WIDTH, RoadGrading, RoadProfile
+from opengl_towns.roads import SINK, RoadGrading, RoadProfile, way_widths
 from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, rock_cluster, ruin
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
@@ -119,8 +119,10 @@ class TownGeometry:
         self._reserved: list[np.ndarray] | None = None
         self._footprint_index: dict[tuple[int, int], list[tuple[BuildingSpec, np.ndarray]]] | None = None
         self._flat_water = getattr(town.terrain, 'river', None) is None
-        halves = [WAY_WIDTH.get(kind, 5.0) / 2 for _i, kind, pts in town.streets.lines if kind != 'edge' for _ in _resample(pts, 3.0)]
-        halves += [WAY_WIDTH['lane'] / 2 for block in town.blocks for lane in block.lanes for _ in _resample(np.array(lane), 3.0)]
+        #: The paved width of each kind of way in this town.
+        self.way_width = way_widths(town.plan.world.crowding)
+        halves = [self.way_width.get(kind, 5.0) / 2 for _i, kind, pts in town.streets.lines if kind != 'edge' for _ in _resample(pts, 3.0)]
+        halves += [self.way_width['lane'] / 2 for block in town.blocks for lane in block.lanes for _ in _resample(np.array(lane), 3.0)]
         #: How wide each of ``_ways``' points' road is, from its middle to its edge.
         self._way_halves = np.array(halves)
         self._ways = np.concatenate([_resample(pts, 3.0) for _i, kind, pts in town.streets.lines if kind != 'edge']
@@ -128,8 +130,8 @@ class TownGeometry:
         lines = [(kind, pts) for _i, kind, pts in town.streets.lines if kind != 'edge']
         lines += [('lane', np.array([a, b])) for block in town.blocks for a, b in block.lanes]
         #: Each road's level, and the ground made to follow it.
-        self.grading = RoadGrading(town.terrain.height, town.terrain.water, lines, WAY_WIDTH, pads=self._pads())
-        self.painter = GroundPainter(library.textures, town.seed, self._ways, self._built_mask)
+        self.grading = RoadGrading(town.terrain.height, town.terrain.water, lines, self.way_width, pads=self._pads())
+        self.painter = GroundPainter(library.textures, town.seed, self._ways, self._built_mask, crowding=self._crowding_at)
         self.terrain = town.terrain
         self.seed = town.seed
         self._materials = {name: library[name] for name in library._materials}
@@ -234,6 +236,13 @@ class TownGeometry:
         """Whether the point is on a road's surface or within a metre of its edge."""
         return bool(self.grading.sink(np.array(x), np.array(z)) > 0.02)
 
+    def _crowding_at(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
+        """How crowded the ground is at each point, 0 open to 1 packed, and 0 outside the wall: the country is never paved."""
+        points = np.stack([np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')], axis=1)
+        if self.town.plan.world.crowding <= 0.0 and not any(zone.kind == 'thieves' for zone in self.town.plan.zones):
+            return np.zeros(len(points))
+        return self.town.fields.crowding_at(points) * points_in_polygon(points, self.town.streets.boundary)
+
     def _built_mask(self, x: np.ndarray, z: np.ndarray) -> np.ndarray:
         """Whether each of the points stands on a building's footprint (and its rear wing)."""
         inside = np.zeros(len(x), dtype=bool)
@@ -309,6 +318,8 @@ class TownGeometry:
                     if self.town.building_at(x, z) is not None or bool(self.terrain.water(np.array([x]), np.array([z]))[0]) or self._reserved_at(x, z) or self._on_road(x, z):
                         continue
                     if not points_in_polygon(np.array([[x, z]]), self.town.streets.boundary)[0]:
+                        continue
+                    if p.child('crowd').uniform() < float(self._crowding_at(np.array([x]), np.array([z]))[0]) ** 0.5:
                         continue
                     big = shrubs and p.uniform() < 0.08
                     species = p.choice(shrubs) if big else p.choice(flowers)
@@ -624,7 +635,7 @@ class TownGeometry:
             tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
             normals = np.stack([-tangent[:, 1], tangent[:, 0]], axis=1)
             for side in (-1.0, 1.0):
-                edge = dense + normals * side * (WAY_WIDTH.get(kind, 5.0) / 2 + 2.0)
+                edge = dense + normals * side * (self.way_width.get(kind, 5.0) / 2 + 2.0)
                 valid = []
                 for q in edge:
                     valid.append(x0 <= q[0] < x1 and z0 <= q[1] < z1 and _distance(focus, q[0], q[1]) <= levels.near + 20.0
@@ -770,7 +781,7 @@ class TownGeometry:
                 if _distance(focus, p[0], p[1]) > levels.mid or Stream(self.seed, 'bunting', ident, k).uniform() > 0.4:
                     continue
                 n = np.array([-direction[k, 1], direction[k, 0]])
-                gap = self._facade_gap(p, n, float(self.height(p[0], p[1])) + FESTOON_HEIGHT + 0.5, reach=WAY_WIDTH.get(kind, 5.0) / 2 + 4.0)
+                gap = self._facade_gap(p, n, float(self.height(p[0], p[1])) + FESTOON_HEIGHT + 0.5, reach=self.way_width.get(kind, 5.0) / 2 + 4.0)
                 if gap is None:
                     continue
                 # the string is tied to the walls of the two buildings facing each other across the way, a hand's breadth out from each
@@ -925,7 +936,7 @@ class TownGeometry:
                 tangent /= max(float(np.linalg.norm(tangent)), 1e-9)
                 side = 1.0 if k % 2 == 0 else -1.0
                 normal = np.array([-tangent[1], tangent[0]]) * side
-                q = p + normal * (WAY_WIDTH.get(kind, 5.0) / 2 + 0.45)
+                q = p + normal * (self.way_width.get(kind, 5.0) / 2 + 0.45)
                 if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
                         or self._on_bridge(q)):
                     continue
@@ -977,8 +988,11 @@ class TownGeometry:
                 continue
             s = Stream(self.seed, 'void', plot.id)
             roll = s.uniform()
-            if roll < LOT_USED and plot.width >= 3.0 and plot.depth >= 3.0:
+            crowded = plot.crowding > 0.5
+            if (roll < LOT_USED or crowded) and plot.width >= 3.0 and plot.depth >= 3.0:
                 dress_lot(mesh, plot, self.height, 0 if _distance(focus, c[0], c[1]) < levels.near else 1, self.seed, self.plants, self.trees)
+                continue
+            if crowded:
                 continue
             roll = s.child('left').uniform()
             along = (plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
@@ -1011,12 +1025,12 @@ class TownGeometry:
                 if not (x0 <= p[0] < x1 and z0 <= p[1] < z1) or _distance(focus, p[0], p[1]) > levels.mid:
                     continue
                 s = Stream(self.seed, 'street-tree', ident, k)
-                if s.uniform() > LANE_TREES[kind]:
+                if s.uniform() > LANE_TREES[kind] * (1.0 - float(self._crowding_at(p[None, 0], p[None, 1])[0])) ** 2:
                     continue
                 tangent = dense[k + 1] - dense[k - 1]
                 tangent /= max(float(np.linalg.norm(tangent)), 1e-9)
                 normal = np.array([-tangent[1], tangent[0]]) * s.choice((-1.0, 1.0))
-                q = p + normal * (WAY_WIDTH.get(kind, 5.0) / 2 + 1.6)
+                q = p + normal * (self.way_width.get(kind, 5.0) / 2 + 1.6)
                 if (self.town.building_at(q[0], q[1]) is not None or bool(self.terrain.water(np.array([q[0]]), np.array([q[1]]))[0])
                         or self._on_bridge(q) or self._reserved_at(q[0], q[1])):
                     continue

@@ -92,7 +92,8 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     w, c, a = plot.wealth, plot.centrality, plot.age
     width = plot.width
     on_street = plot.kind in ('main', 'street')
-    if width < 2.6:
+    crowd = plot.crowding
+    if width < 2.6 - 0.6 * crowd:
         return None
     # --- what it is
     if force_kind is not None:
@@ -101,7 +102,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         kind = 'inn'
     elif width >= 8.8 and plot.kind == 'main' and 0.25 < c < 0.9 and w > 0.25 and s.child('civic').chance(0.35):
         kind = 'civic'
-    elif w < 0.10:
+    elif w < 0.10 * (1.0 - crowd):
         kind = 'hovel'
     elif w < 0.20:
         kind = 'tenement'
@@ -119,6 +120,9 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         storeys_n += 1
     if kind == 'hovel' and s.child('loft').chance(0.3):
         storeys_n = 2
+    # a crowded town builds up: a storey or two more, to four (five on a wide plot), and the poorest houses are tenements, not hovels
+    if crowd > 0.0 and kind != 'civic':
+        storeys_n = max(storeys_n, min(storeys_n + int(CROWDED_STOREYS * crowd + s.child('tall').uniform()), CROWDED_LIMIT + (width >= 6.5)))
     ground = s.child('g').uniform(2.7, 3.1) + (0.3 if kind in ('shop', 'inn', 'merchant') else 0.7 if kind == 'civic' else 0.0)
     heights = (ground if kind != 'hovel' else 2.2,) + tuple(s.child('h', k).uniform(2.25, 2.6) + (0.6 if kind == 'civic' else 0.0) for k in range(1, storeys_n))
     heights = heights[:storeys_n] if len(heights) >= storeys_n else heights + (2.1,) * (storeys_n - len(heights))
@@ -131,7 +135,8 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     total = sum(jetty)
     if total > cap:
         jetty = [j * cap / total for j in jetty]
-    depth = min(plot.depth - (1.6 + 1.6 * (1.0 - w)), 6.0 + 9.0 * w + 2.0 * s.child('d').uniform())
+    # a crowded plot is built over nearly to its back: what a yard is left is a paved court
+    depth = min(plot.depth - (1.6 + 1.6 * (1.0 - w)) * (1.0 - 0.85 * crowd), 6.0 + 9.0 * w + 2.0 * s.child('d').uniform() + 8.0 * crowd)
     depth = max(depth, 4.0)
     if kind == 'inn':
         depth = min(plot.depth - 6.0, 8.0)
@@ -190,15 +195,16 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
     out = -inward
     yaw = math.atan2(out[0], out[1])
     corner = p1
-    fitted = _fit_depth(plot, corner, inward, width, depth)
+    fitted = _fit_depth(plot, corner, inward, width, depth, MIN_DEPTH - crowd)
     along = -(p1 - p0) / max(plot.width, 1e-6)
     cut = 0.0
-    while fitted is None and width - cut - 0.8 >= MIN_WIDTH:
+    step = 0.8 - 0.4 * crowd
+    while fitted is None and width - cut - step >= MIN_WIDTH - crowd:
         # a plot cut to a wedge by its block holds a narrower house, at whichever end of the frontage it fits
-        cut += 0.8
+        cut += step
         for shift in (0.0, cut):
             corner = p1 + along * shift
-            fitted = _fit_depth(plot, corner, inward, width - cut, depth)
+            fitted = _fit_depth(plot, corner, inward, width - cut, depth, MIN_DEPTH - crowd)
             if fitted is not None:
                 break
     if fitted is None:
@@ -217,7 +223,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
         house = replace(house, front_gable=s.child('fgable', 'w').uniform(0.38, 0.55), front_gable_at=s.child('fgable', 'a').uniform(0.2, 0.8))
     if len(heights) >= 2 and width >= 5.0 and kind not in ('hovel', 'shop') and s.child('turret').chance(0.3 if plan.world.style == 'fantasy' else 0.08):
         house = replace(house, turret=1 if s.child('turret', 's').chance(0.5) else -1)
-    wing_chance = {'merchant': 0.7, 'inn': 0.5, 'house': 0.45, 'shop': 0.4, 'tenement': 0.2}.get(kind, 0.0)
+    wing_chance = {'merchant': 0.7, 'inn': 0.5, 'house': 0.45, 'shop': 0.4, 'tenement': 0.2}.get(kind, 0.0) * (1.0 - crowd)
     if fitted >= 8.0 and width >= 5.2 and s.child('wing').chance(wing_chance):
         # the wing takes its depth from the plot's: a main block of at least 5 m and a wing behind it fill what the plot holds
         wing_depth = min(s.child('wing', 'd').uniform(3.0, 4.6), fitted - 5.0)
@@ -226,7 +232,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
                         wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
                         back_door=False)
     house = _specialise(house, kind, plot, plan, s, c, w, storeys_n)
-    cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0)
+    cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0) * (1.0 - crowd)
     if (plot.kind != 'wall' and house.depth >= 7.0 and width >= 6.0 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
             and s.child('xwing').chance(cross_chance)):
         house = replace(house, cross_wing=s.child('xwing', 'w').uniform(0.34, 0.46), cross_wing_side=1 if s.child('xwing', 's').chance(0.5) else -1,
@@ -276,16 +282,18 @@ def _capped_pitch(house: HouseSpec) -> float:
     return low
 
 
-def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float) -> float | None:
-    """The deepest building up to ``depth`` whose side walls, along their length, lie inside the plot."""
+def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float, least: float | None = None) -> float | None:
+    """The deepest building up to ``depth`` and at least ``least`` (:data:`MIN_DEPTH`) whose side walls, along their length, lie inside the plot."""
+    least = MIN_DEPTH if least is None else least
+    step = 0.6 if least >= MIN_DEPTH else 0.3
     along = -(plot.front[1] - plot.front[0]) / max(plot.width, 1e-6)
     d = depth
-    while d >= MIN_DEPTH:
+    while d >= least:
         marks = (0.3, d * 0.5, d - 0.01)
         sides = [corner + along * inset + inward * t for t in marks for inset in (0.1, width - 0.1)]
         if all(point_in_polygon(p, plot.polygon) for p in sides):
             return d
-        d -= 0.6
+        d -= step
     return None
 
 
@@ -460,6 +468,10 @@ def _overlap(a: np.ndarray, b: np.ndarray) -> bool:
 #: The narrowest and the shallowest a building is made to be when it is fitted to the ground it is given, metres.
 MIN_WIDTH = 3.4
 MIN_DEPTH = 4.0
+#: The storeys a fully crowded town's houses gain: one, and a second for two in five.
+CROWDED_STOREYS = 1.4
+#: The most storeys a house on crowded ground is built to, a plot 6.5 m wide or more one more.
+CROWDED_LIMIT = 4
 
 
 def _set_back(spec: BuildingSpec, by: float) -> BuildingSpec:
@@ -485,20 +497,23 @@ def _smaller(spec: BuildingSpec, *, set_back: bool = False) -> Iterator[Building
     """
     h = spec.house
     base = spec
+    # on crowded ground a lot is built on whatever its shape: houses may be shallower and narrower there
+    crowd = spec.plot.crowding if spec.plot is not None else 0.0
+    least_depth, least_width = MIN_DEPTH - crowd, MIN_WIDTH - crowd
     if h.wing > 0.0 or h.cross_wing > 0.0:
         base = replace(spec, house=replace(h, wing=0.0, wing_depth=0.0, back_door=True if h.wing > 0.0 else h.back_door,
                                            cross_wing=0.0, cross_wing_proj=0.0))
         yield base
     if set_back:
-        for by in (0.4, 0.8, 1.2, 1.6):
-            if base.house.depth - by >= MIN_DEPTH:
+        for by in (0.4, 0.8, 1.2, 1.6, *((2.0, 2.4, 3.0) if crowd > 0.0 else ())):
+            if base.house.depth - by >= least_depth:
                 yield _set_back(base, by)
     depth = base.house.depth
-    while depth - 0.6 >= MIN_DEPTH - 1e-9 and not set_back:
+    while depth - 0.6 >= least_depth - 1e-9 and not set_back:
         depth -= 0.6
-        yield replace(base, house=replace(base.house, depth=max(MIN_DEPTH, depth)))
-    for by in (0.8, 1.6, 2.4, 3.2, 4.0, 5.0):
-        if base.house.width - by < MIN_WIDTH:
+        yield replace(base, house=replace(base.house, depth=max(least_depth, depth)))
+    for by in (0.8, 1.6, 2.4, 3.2, 4.0, 5.0, *((6.0, 7.0) if crowd > 0.0 else ())):
+        if base.house.width - by < least_width:
             break
         yield _narrowed(base, by, far=False)
         yield _narrowed(base, by, far=True)

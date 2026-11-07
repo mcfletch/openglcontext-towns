@@ -23,6 +23,9 @@ SHARE = 0.5
 #: where a bend or a corner makes the two run into each other.
 OVERLAP = 0.08
 CORNER = 0.2
+#: How much narrower the plots of a fully crowded frontage are, as a share, and how much deeper they are cut, metres.
+NARROWING = 0.38
+DEEPENING = 8.0
 
 
 @dataclass
@@ -40,6 +43,8 @@ class Plot:
     wealth: float
     age: float
     centrality: float
+    #: How crowded the ground is, 0 open to 1 packed (:meth:`~opengl_towns.fields.Fields.crowding_at`).
+    crowding: float = 0.0
 
     @property
     def width(self) -> float:
@@ -50,7 +55,7 @@ class Plot:
         return (self.front[0] + self.front[1]) / 2 + self.inward * self.depth * 0.5
 
 
-def _merged(cuts: list[float]) -> list[float]:
+def _merged(cuts: list[float], least: float = MIN_WIDTH) -> list[float]:
     """``cuts`` (positions along a frontage, first and last its ends) without the cuts that leave a piece too narrow to build on:
     a piece that narrow is taken into the next one.
     """
@@ -58,7 +63,7 @@ def _merged(cuts: list[float]) -> list[float]:
     while len(kept) > 2:
         widths = [b - a for a, b in zip(kept[:-1], kept[1:])]
         narrowest = min(range(len(widths)), key=lambda k: widths[k])
-        if widths[narrowest] >= MIN_WIDTH:
+        if widths[narrowest] >= least:
             break
         # drop the cut between it and its shorter neighbour (an end piece has only one neighbour)
         if narrowest == 0:
@@ -91,16 +96,17 @@ def plots_for_block(block: Block, fields: Fields, seed: int) -> list[Plot]:
         wealth = float(fields.wealth(probe[None, :])[0])
         age = float(fields.age(probe[None, :])[0])
         centrality = float(fields.centrality(probe[None, :])[0])
+        crowding = float(fields.crowding_at(probe[None, :])[0])
         kind = block.kinds[i]
-        target = 4.8 + 7.2 * wealth ** 1.1
+        target = (4.8 + 7.2 * wealth ** 1.1) * (1.0 - NARROWING * crowding)
         target *= {'main': 1.15, 'street': 1.05, 'lane': 0.9, 'wall': 0.95}[kind]
         if kind in ('main', 'street'):
             target *= 1.0 + 0.6 * centrality ** 1.5
         count = max(1, round(length / target))
         stream = Stream(seed, 'plots', block.id, i)
         cuts = [0.0] + [length * (k + stream.child('cut', k).uniform(-0.22, 0.22)) / count for k in range(1, count)] + [length]
-        cuts = _merged(cuts)
-        depth0 = min(8.5 + 9.5 * wealth, room)
+        cuts = _merged(cuts, MIN_WIDTH - 1.0 * crowding)
+        depth0 = min(8.5 + 9.5 * wealth + DEEPENING * crowding, room)
 
         def fit(p0: np.ndarray, p1: np.ndarray, depth: float, i: int = i, inward: np.ndarray = inward) -> tuple[np.ndarray, np.ndarray, float] | None:
             """The plot on the frontage p0-p1 that keeps clear of the plots already made, shallower until it does."""
@@ -131,11 +137,13 @@ def plots_for_block(block: Block, fields: Fields, seed: int) -> list[Plot]:
             s0, s1 = cuts[k], cuts[k + 1]
             p0, p1 = a + u * s0, a + u * s1
             s = stream.child('plot', k)
-            depth = depth0 * (0.85 + 0.3 * s.uniform())
+            # open ground varies its plots' depths; crowded ground cuts them toward the whole of the block's half
+            variation = 0.85 + 0.3 * s.uniform()
+            depth = depth0 * (variation + (1.0 - variation) * 0.8 * crowding)
             result = fit(p0, p1, depth)
             # a plot that runs into its neighbours at a corner is narrowed from the end that does, not left empty
             for shave in (1.5, 3.0):
-                if result is not None or s1 - s0 - shave < MIN_WIDTH:
+                if result is not None or s1 - s0 - shave < MIN_WIDTH - crowding:
                     break
                 for q0, q1 in ((p0 + u * shave, p1), (p0, p1 - u * shave)):
                     result = fit(q0, q1, depth)
@@ -147,5 +155,5 @@ def plots_for_block(block: Block, fields: Fields, seed: int) -> list[Plot]:
             clipped, quad, d = result
             accepted.append((quad, polygon_bounds(quad), i))
             pid = 'p%012x' % (hash_u64(seed, block.id, i, k) & 0xFFFFFFFFFFFF)
-            plots.append(Plot(pid, block.id, clipped, (p0, p1), inward, d, kind, wealth, age, centrality))
+            plots.append(Plot(pid, block.id, clipped, (p0, p1), inward, d, kind, wealth, age, centrality, crowding))
     return plots

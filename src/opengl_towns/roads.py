@@ -15,10 +15,19 @@ import numpy as np
 
 from opengl_towns.geometry import distance_to_polyline, points_in_polygon
 
-__all__ = ['RoadGrading', 'RoadProfile', 'level_across', 'SINK', 'WAY_WIDTH']
+__all__ = ['RoadGrading', 'RoadProfile', 'level_across', 'SINK', 'WAY_WIDTH', 'way_widths']
 
 #: The width of the paved way, metres, by kind of way.
 WAY_WIDTH = {'main': 7.4, 'street': 5.0, 'lane': 2.6, 'wall': 6.0}
+
+#: How much narrower a street and a lane are in a fully crowded town, metres; the main road and the wall's walk are as wide as ever.
+CROWDED_NARROWING = {'street': 1.4, 'lane': 0.8}
+
+
+def way_widths(crowding: float = 0.0) -> dict[str, float]:
+    """The width of the paved way by kind of way in a town of this crowding (0 open, 1 packed): :data:`WAY_WIDTH`, with streets and lanes narrowed."""
+    return {kind: width - CROWDED_NARROWING.get(kind, 0.0) * crowding for kind, width in WAY_WIDTH.items()}
+
 
 Heights = Callable[[np.ndarray, np.ndarray], np.ndarray]
 

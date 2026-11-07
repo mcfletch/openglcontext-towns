@@ -35,6 +35,9 @@ class World:
     centre: Point = (0.0, 0.0)
     radius: float = 240.0
     walls: bool = True
+    #: How tightly the town is built. 1 is the open town: gardens behind the houses, open lots, trees along the streets. Up to 3 the
+    #: streets lie closer, plots narrow, houses rise a storey or two, front and back yards shrink to paved courts and every lot is built on;
+    #: at 3 the only open ground is a major road or a public square. Values outside 1 to 3 are held to it.
     density: float = 1.0
     #: The hour the town is drawn at: ``day``, ``dusk`` or ``night``. Dusk and night light some windows.
     mood: str = 'day'
@@ -44,6 +47,11 @@ class World:
     #: How the streets are laid out: ``radial`` (routes from the gates to the market, with rings across them) or ``grid`` (a planned
     #: grid of straight streets). Empty takes the style's own.
     layout: str = ''
+
+    @property
+    def crowding(self) -> float:
+        """``density`` as 0 for the open town to 1 for the packed city."""
+        return min(max((self.density - 1.0) / 2.0, 0.0), 1.0)
 
 
 @dataclass(frozen=True)

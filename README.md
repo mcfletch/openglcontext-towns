@@ -25,6 +25,8 @@ with the detail a walker sees, and the rest as walls and a roof. The cameras are
 | `--relief M` | how hilly the ground is, in metres |
 | `--river` | a river drawn with the engine's water surface, with bridges, wharves, cranes, boats and barges; a long bridge carries a row of houses on each side |
 | `--layout radial\|grid` | how the streets are laid out; `radial` is the default and `grid` that of `--style italian` |
+| `--density D` | how tightly the town is built, 1 to 3 (see below); 1 is the open town |
+| `--radius M` | the wall radius in metres: 90 is a hamlet, 230 a market town, 400 and over a city |
 | `--parishes N` | N smaller parish churches on a ring between the market and the wall |
 | `--shot NAME=X,H,Z/X,H,Z` | an extra camera, eye and look point with heights above the ground; repeatable |
 | `--mood day\|dusk\|night` | the hour: dusk and night light windows, and set the light, the sky and the fog in `view` |
@@ -53,6 +55,9 @@ written out as a script, for reading and changing.
 
     oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130
     oglc-view samples/tiles-fantasy/tileset.json
+
+`samples/make-samples.sh` bakes the sample towns: the fantasy town at three sizes (`tiles-fantasy-hamlet`, `tiles-fantasy`,
+`tiles-fantasy-city`), a packed one (`tiles-fantasy-packed`, density 3) and the other styles.
 
 `oglc-town bake DIR` writes the town as a 3D Tiles 1.1 dataset: `tileset.json`, a `tiles/` folder with one `.glb` per tile
 and a `tiles/textures/` folder the tiles name their pictures in by relative path, so a tile holds geometry only. The ground is cut
@@ -98,6 +103,27 @@ with a well, a fountain or a tree in the middle, trees at a few corners, benches
 A plot with no building is a garden, an orchard or a work yard, fenced on its sides and back and along the
 street with a gate; a few are left as ruins or scrub. Behind a house the yard is fenced, with a paved or earth strip where it is
 shallow.
+
+## Density
+
+`--density` (`World.density`) runs from 1, the open town, to 3, a packed city; a value outside that range is held to it. At 1 houses
+have gardens and orchards behind them, trees stand in the verge, plots are left open and the ground between the houses is grass.
+As the density rises:
+
+- the streets lie closer, plots are cut narrower and as deep as the block allows, and blocks are cut by lanes sooner;
+- houses stand on the edge of the street with no gap between them and are built back to the rear of the plot, rise a storey or two
+  higher (to four storeys, five on a plot 6.5 m wide or more), and lose their wings and cross wings;
+- streets are 1.4 m narrower and lanes 0.8 m narrower, with a thinner verge; the main roads and the wall's walk keep their width;
+- blocks as thin as 8 m and as small as 250 square metres are kept, where an open town drops those under 12 m and 500;
+- a lot is built on whatever its shape, the house made narrower or shallower until it fits;
+- the yard behind a house is a paved court or work yard, the garden, kitchen and orchard kinds weighted out, and street trees,
+  flowers, brambles and ruins are left out;
+- the ground inside the wall is trodden earth and gravel, so the grass cover has nothing to grow on.
+
+The town's density is raised toward the middle (`Fields.crowding_at`): at density 2 the core is crowded and the edge half so. A thieves'
+quarter is crowded to at least 0.75 of the way to packed whatever the density. At 3 the only open ground is a major road or a public
+square. Some lots whose shape the street corners cut away stay without a building; they are paved courts. The ways of a thieves' quarter and
+of poor ground bend sideways by up to 1.6 m at each vertex (`streets.wobble`), and a crowded town's ways keep more of their bends.
 
 ## Roads
 

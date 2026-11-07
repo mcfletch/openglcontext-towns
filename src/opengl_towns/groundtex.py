@@ -40,11 +40,13 @@ class GroundPainter:
     """
 
     def __init__(self, texture_dir: Path, seed: int, ways: np.ndarray, built: Callable[[np.ndarray, np.ndarray], np.ndarray], *,
-                 pixels_per_metre: float = 20.0) -> None:
+                 pixels_per_metre: float = 20.0, crowding: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> None:
         self.directory = texture_dir
         self.seed = seed
         self.ways = ways
         self.built = built
+        #: ``crowding(x, z)`` in 0 to 1: ground this crowded is trodden earth and gravel, not grass.
+        self.crowding = crowding
         self.scale = pixels_per_metre
         self._detail: dict[str, np.ndarray] = {}
         self._lock = threading.Lock()
@@ -91,6 +93,9 @@ class GroundPainter:
         n_hollow = fractal_noise(self.seed + 24, x, z, 14.0, 2)
         trodden = np.clip(1.15 - way / 7.0, 0.0, 1.0) * (0.55 + 0.6 * n_mid)
         trodden = np.maximum(trodden, 0.85 * built)
+        if self.crowding is not None:
+            crowded = np.asarray(self.crowding(flat_x, flat_z), dtype='f4').reshape(x.shape)
+            trodden = np.maximum(trodden, 0.95 * crowded ** 1.5)
         earth = _smooth(trodden + 0.25 * (n_small - 0.5), 0.35, 0.8) + 0.2 * _smooth(n_mid, 0.78, 0.95)
         gravel = _smooth(1.0 - np.abs(way - 5.0) / 4.0, 0.2, 0.9) * _smooth(n_small, 0.5, 0.78) + 0.35 * _smooth(n_mid, 0.82, 0.95) * (1 - built)
         leaves = _smooth(n_hollow, 0.64, 0.84) * (1.0 - 0.7 * trodden) * 0.65
@@ -112,12 +117,12 @@ class GroundPainter:
                 return name
             axis = np.linspace(-extent, extent, size)
             gx, gz = np.meshgrid(axis, axis)
-            saved = self.ways, self.built
-            self.ways, self.built = np.zeros((0, 2)), lambda x, z: np.zeros(len(x), dtype=bool)
+            saved = self.ways, self.built, self.crowding
+            self.ways, self.built, self.crowding = np.zeros((0, 2)), lambda x, z: np.zeros(len(x), dtype=bool), None
             try:
                 w = self.weights(gx, gz)
             finally:
-                self.ways, self.built = saved
+                self.ways, self.built, self.crowding = saved
             colour = np.zeros((size, size, 3), dtype='f4')
             for key, weight in w.items():
                 colour += weight[..., None] * self._sample(key, gx, gz)

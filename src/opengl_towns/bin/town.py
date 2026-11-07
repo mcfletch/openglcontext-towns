@@ -33,10 +33,11 @@ from opengl_towns.views import View, starting_view
 __all__ = ['main', 'sample_plan', 'views_for']
 
 
-def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: str = 'english', parishes: int = 0) -> TownPlan:
+def sample_plan(seed: int = 4, radius: float = 230.0, year: int = 1300, style: str = 'english', parishes: int = 0,
+                density: float = 1.0) -> TownPlan:
     """A market town: a square at the middle and a parish church off to one side, and ``parishes`` more small churches."""
     church_at = (radius * 0.30, -radius * 0.24)
-    plan = (TownPlan(world=World(seed=seed, radius=radius, year=year, style=style))
+    plan = (TownPlan(world=World(seed=seed, radius=radius, year=year, style=style, density=density))
             .with_feature(Feature('market', 'market', (0.0, 0.0), size=(40.0, 30.0), name='Market'))
             .with_feature(Feature('church', 'church', church_at, size=(14.0, 34.0), angle=1.57, name='St Mary')))
     # the other parish churches stand on a ring between the market and the wall, each turned a different way
@@ -256,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
                        help='the local architecture: timber and thatch, white plaster with red-brown timbers, plaster and tile, granite and slate, or rubble and terracotta')
         p.add_argument('--relief', type=float, default=8.0, help='how hilly the ground is, metres')
         p.add_argument('--layout', choices=('radial', 'grid'), default='', help='how the streets are laid out; each style has its own')
+        p.add_argument('--density', type=float, default=1.0,
+                       help='how tightly the town is built, 1 (open, the default) to 3 (packed: narrow plots, tall houses, paved courts, no open lots)')
         p.add_argument('--parishes', type=int, default=0, help='add this many smaller parish churches around the town')
         p.add_argument('--mood', choices=('day', 'dusk', 'night'), default='day', help='the hour: dusk and night light windows and lamps')
         p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
@@ -301,11 +304,12 @@ def main(argv: list[str] | None = None) -> int:
     export.add_argument('--no-cache', action='store_true',
                     help='build every part afresh instead of keeping built parts in $OPENGL_TOWNS_COMPONENTS or ~/.cache/opengl_towns/components')
     args = parser.parse_args(argv)
-    plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style, args.parishes)
+    plan = TownPlan.from_json(args.plan_file.read_text()) if args.plan_file else sample_plan(args.seed, args.radius, args.year, args.style, args.parishes, args.density)
     river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
     if args.thieves:
         from opengl_towns.plan import Zone
-        ring = tuple((-args.radius * 0.38 + 55 * math.cos(a), args.radius * 0.3 + 55 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
+        reach = 55 * args.radius / 230.0
+        ring = tuple((-args.radius * 0.38 + reach * math.cos(a), args.radius * 0.3 + reach * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False))
         plan = plan.with_zone(Zone('thieves-quarter', 'thieves', ring))
     plan = plan.with_world(mood=args.mood, **({'layout': args.layout} if args.layout else {}))
     town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width))

@@ -36,3 +36,6 @@
 - Boats are closed hulls planked inside and out; treadwheel cranes have a planked tread and a load on the hook; well posts stand on the ground; bridge parapets and the houses on a bridge leave the stretches where a road crosses its sides.
 - Bunting is tied to the walls of the buildings either side of the way, and a ladder leans only where the building has a wall.
 - `roadnet.build_surface`: road surfaces from offset centrelines, trimmed at junctions to one border, not yet used by `ways`.
+- `--density` 1 to 3: narrower plots, houses on the street edge and up to two storeys higher, paved courts in place of gardens, no street trees, flowers or ruins, trodden ground in place of grass; a thieves' quarter is crowded whatever the density.
+- Streets and lanes are narrower in a crowded town (`roads.way_widths`, `blocks.half_widths`); houses rise at most to four storeys (five on a wide plot) there; the ways of a thieves' quarter bend (`streets.wobble`); blocks under 12 m wide are dropped, not 14 m.
+- `spikes/road_similarity.py` compares generated street networks with OpenStreetMap extracts of old town cores and of dense old cities (souks and medinas).

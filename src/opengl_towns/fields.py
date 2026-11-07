@@ -23,6 +23,10 @@ ZONE_WEALTH = {'noble': 0.92, 'merchant': 0.66, 'craft': 0.40, 'market': 0.60, '
                'slum': 0.04, 'docks': 0.28, 'thieves': 0.10, 'religious': 0.5}
 
 
+#: The crowding of a thieves' quarter however open the town round it is.
+THIEVES_CROWDING = 0.75
+
+
 class Fields:
     """Field evaluation for one plan."""
 
@@ -83,6 +87,18 @@ class Fields:
         d = self.distance_to_core(pts) / self.radius
         noise = fractal_noise(self.seed + 29, pts[:, 0], pts[:, 1], 90.0, 2) - 0.5
         return np.clip(1.15 - d + 0.25 * noise, 0.05, 1.0)
+
+    def crowding_at(self, pts: np.ndarray) -> np.ndarray:
+        """How crowded the ground is, 0 for open to 1 for packed: the town's density, raised toward the core and to at least
+        :data:`THIEVES_CROWDING` in a thieves' quarter.
+        """
+        base = self.plan.world.crowding
+        core = np.clip(self.density(pts), 0.0, 1.0)
+        crowding = base * (0.55 + 0.45 * core)
+        for polygon, _target, kind, _strength in self._zones:
+            if kind == 'thieves':
+                crowding = np.where(points_in_polygon(pts, polygon), np.maximum(crowding, THIEVES_CROWDING), crowding)
+        return crowding
 
     def zone_kind_at(self, pts: np.ndarray) -> list[str]:
         """The kind of the first zone covering each point, or ''."""

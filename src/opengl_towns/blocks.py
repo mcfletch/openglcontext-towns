@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from opengl_towns.fields import Fields
+from opengl_towns.fields import THIEVES_CROWDING, Fields
 from opengl_towns.geometry import (
     area,
     centroid,
@@ -20,13 +20,25 @@ from opengl_towns.geometry import (
 from opengl_towns.graph import Face
 from opengl_towns.rng import Stream, hash_u64
 
-__all__ = ['Block', 'blocks_from_faces', 'subdivide', 'HALF_WIDTH']
+__all__ = ['Block', 'blocks_from_faces', 'subdivide', 'half_widths', 'HALF_WIDTH']
 
 #: Half the width of each kind of way: how far a block's edge stands back from its centreline.
 #: A block in a crowded quarter is cut across when it is wider than this, metres.
-DENSE_BLOCK = 26.0
+DENSE_BLOCK = 22.0
 
 HALF_WIDTH = {'main': 4.6, 'street': 3.3, 'lane': 1.7, 'wall': 4.5, 'edge': 1.0}
+
+#: The verge between a way's paving and the front of the buildings along it, metres; a crowded town's streets and lanes have 0.4 of it less.
+VERGE = {'main': 0.9, 'street': 0.8, 'lane': 0.4, 'wall': 1.5}
+
+
+def half_widths(crowding: float = 0.0) -> dict[str, float]:
+    """:data:`HALF_WIDTH` for a town of this crowding: half the paved width of the way and its verge, so a crowded town's streets and lanes are closer."""
+    from opengl_towns.roads import way_widths
+    out = dict(HALF_WIDTH)
+    for kind, width in way_widths(crowding).items():
+        out[kind] = width / 2.0 + VERGE[kind] * (1.0 - (0.4 * crowding if kind in ('street', 'lane') else 0.0))
+    return out
 
 
 @dataclass
@@ -50,16 +62,19 @@ class Block:
         return area(self.polygon)
 
 
-def blocks_from_faces(faces: list[Face]) -> list[Block]:
+def blocks_from_faces(faces: list[Face], keep_clear: bool = False, halves: dict[str, float] | None = None) -> list[Block]:
     """Each face inset by half the width of the ways around it; faces too small to build on are dropped.
 
     A face that will not inset whole (a sharp wedge, a narrow sliver) is cut in two across its long
-    axis and each half tried again, so one bad corner does not lose the ground beside it.
+    axis and each half tried again, so one bad corner does not lose the ground beside it. A face that only a thinner margin insets is
+    taken at 0.7 of the road's half width; with ``keep_clear`` the margins tried stay outside the road's own width (0.9, then 0.82),
+    so that no plot is cut over a road, and a face that will not take them is split instead.
     """
     blocks: list[Block] = []
+    halves = halves if halves is not None else HALF_WIDTH
     for face in faces:
         polygon, kinds = simplify_face(ensure_ccw(face.polygon), list(face.kinds))
-        blocks.extend(_inset_block(polygon, kinds, 0))
+        blocks.extend(_inset_block(polygon, kinds, 0, (1.0, 0.9, 0.82) if keep_clear else (1.0, 0.7), halves))
     return blocks
 
 
@@ -91,11 +106,11 @@ def simplify_face(polygon: np.ndarray, kinds: list[str], tolerance: float = 0.3)
     return (pts, [out_kinds[k] for k in keep]) if len(pts) >= 3 else (polygon, kinds)
 
 
-def _inset_block(polygon: np.ndarray, kinds: list[str], depth: int) -> list[Block]:
+def _inset_block(polygon: np.ndarray, kinds: list[str], depth: int, scales: tuple[float, ...], halves: dict[str, float]) -> list[Block]:
     if abs(area(polygon)) < 150.0:
         return []
-    distances = np.array([HALF_WIDTH[k] for k in kinds])
-    for scale in (1.0, 0.7):
+    distances = np.array([halves[k] for k in kinds])
+    for scale in scales:
         inset = inset_polygon(polygon, distances * scale)
         if inset is not None:
             return [Block(inset, kinds)] if area(inset) >= 150.0 else []
@@ -107,7 +122,7 @@ def _inset_block(polygon: np.ndarray, kinds: list[str], depth: int) -> list[Bloc
         return []
     out: list[Block] = []
     for piece in cut[:2]:
-        out.extend(_inset_block(piece, _kinds_for(polygon, kinds, piece), depth + 1))
+        out.extend(_inset_block(piece, _kinds_for(polygon, kinds, piece), depth + 1, scales, halves))
     return out
 
 
@@ -144,16 +159,18 @@ def subdivide(block: Block, fields: Fields, seed: int, max_depth: int = 9) -> li
     centre, axes, size = oriented_box(polygon)
     wealth = float(fields.wealth(centre[None, :])[0])
     age = float(fields.age(centre[None, :])[0])
-    depth_plot = 11.0 + 10.0 * wealth
+    # a thieves' quarter and a poor one are built close, with a lane to every few houses
+    crowd = min(1.0, float(fields.crowding_at(centre[None, :])[0]) / THIEVES_CROWDING)
+    if wealth < 0.2:
+        crowd = 1.0
+    depth_plot = 11.0 + 10.0 * wealth - 3.0 * crowd
     stream = Stream(seed, 'lanes', block.id)
     if block.depth >= max_depth or block.area <= 450.0:
         return [block]
     long_cut = size[1] > 2.0 * depth_plot + 7.0
-    # a thieves' quarter and a poor one are built close, with a lane to every few houses
-    crowded = fields.zone_kind_at(centre[None, :])[0] == 'thieves' or wealth < 0.2
-    if not long_cut and size[0] <= (DENSE_BLOCK if crowded else 40.0 + 20.0 * wealth):
+    if not long_cut and size[0] <= (40.0 + 20.0 * wealth) * (1.0 - crowd) + DENSE_BLOCK * crowd:
         return [block]
-    lane_half = HALF_WIDTH['lane'] * (0.8 + 0.5 * (1.0 - age))
+    lane_half = half_widths(fields.plan.world.crowding)['lane'] * (0.8 + 0.5 * (1.0 - age))
     parts: list[Block] | None = None
     # a cut can leave a piece too thin to inset; try other angles and positions before settling for none
     for attempt in range(6):

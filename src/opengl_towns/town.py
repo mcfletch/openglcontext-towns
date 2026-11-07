@@ -23,7 +23,7 @@ from opengl_towns.biography import (
     space_civic,
     vary_neighbours,
 )
-from opengl_towns.blocks import Block, blocks_from_faces, subdivide
+from opengl_towns.blocks import Block, blocks_from_faces, half_widths, subdivide
 from opengl_towns.fields import Fields
 from opengl_towns.graph import RoadGraph, build_graph
 from opengl_towns.plan import Feature, TownPlan
@@ -94,7 +94,7 @@ class Town:
         """Every leaf block, after lanes are cut."""
         _ = self.streets
         leaves: list[Block] = []
-        for block in blocks_from_faces(self.graph.faces()):
+        for block in blocks_from_faces(self.graph.faces(), keep_clear=self.plan.world.crowding > 0.0, halves=half_widths(self.plan.world.crowding)):
             leaves.extend(subdivide(block, self.fields, self.seed))
         return leaves
 
@@ -218,9 +218,10 @@ class Town:
 
     def roads(self) -> list[tuple[float, np.ndarray]]:
         """Every way's half width and centreline: the streets and the lanes that cut the blocks."""
-        from opengl_towns.roads import WAY_WIDTH
-        roads = [(WAY_WIDTH.get(kind, 5.0) / 2.0, np.asarray(pts, dtype='f8')) for _i, kind, pts in self.streets.lines if kind != 'edge']
-        roads += [(WAY_WIDTH['lane'] / 2.0, np.array([a, b], dtype='f8')) for block in self.blocks for a, b in block.lanes]
+        from opengl_towns.roads import way_widths
+        widths = way_widths(self.plan.world.crowding)
+        roads = [(widths.get(kind, 5.0) / 2.0, np.asarray(pts, dtype='f8')) for _i, kind, pts in self.streets.lines if kind != 'edge']
+        roads += [(widths['lane'] / 2.0, np.array([a, b], dtype='f8')) for block in self.blocks for a, b in block.lanes]
         return roads
 
     def building(self, building_id: str) -> BuildingSpec | None:
