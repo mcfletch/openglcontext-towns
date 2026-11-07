@@ -8,6 +8,7 @@ bake() {
     rm -rf "samples/tiles-$name"
     oglc-town bake "samples/tiles-$name" "$@"
 }
+bake fantasy-city-night --style fantasy --seed 12 --radius 420 --density 2 --thieves --river --river-width 18 --relief 6 --parishes 4 --extent 240 --mood night
 bake fantasy --style fantasy --seed 4 --river --river-width 14 --relief 6 --parishes 2 --extent 130
 bake fantasy-night --style fantasy --seed 4 --river --river-width 14 --relief 6 --parishes 2 --extent 130 --mood night
 # the same style at other sizes and densities: a hamlet, a city with a dense thieves' quarter, and a packed one with almost no green
