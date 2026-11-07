@@ -85,6 +85,10 @@ COVERED_CLEARANCE = 2.6
 
 #: How far a bridge's roadway stands above the road's centre where they meet, metres: over the crown of a main street.
 BRIDGE_LIFT = 0.14
+#: How far behind a quay's shore point the ground is searched for the top of its bank, and how low that bank may stand over the water, metres,
+#: before a walled town leaves the quay out.
+QUAY_BANK_REACH = 6.0
+LOW_BANK = 1.0
 
 #: The width of a bridge with houses on it: a 5 m roadway and houses up to 4.7 m deep on each side, with a little to spare.
 BRIDGE_HOUSE_WIDTH = 15.0
@@ -471,6 +475,7 @@ class TownGeometry:
                 chosen.append(p)
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, Weathering(Stream(self.seed, 'quays'), age=0.8, height=4.0, size=(20, 4)), detail=min(detail, 1))
         level = self.water_level
+        closed = bool(self.town.plan.world.walls)
         with frame.active():
             for k, p in enumerate(chosen):
                 dx = float(self.height(p[0] + 3, p[1]) - self.height(p[0] - 3, p[1]))
@@ -480,8 +485,11 @@ class TownGeometry:
                 if n < 1e-6:
                     continue
                 out /= n
+                bank = max(float(self.height(*(p - out * d))) for d in np.arange(0.0, QUAY_BANK_REACH + 0.5, 1.0))
+                if bank - level < LOW_BANK and closed:
+                    continue                    # a low bank where the river is shut in by the wall: nowhere for a boat to go
                 s = Stream(self.seed, 'wharf', k)
-                wharf(frame, p, out, level + 0.9, level, s, length=16.0, crane_at=0.5 if s.chance(0.6) else None)
+                wharf(frame, p, out, level + 0.9, level, s, length=16.0, crane_at=0.5 if s.chance(0.6) else None, bank=bank)
                 along = np.array([-out[1], out[0]])
                 q = p + out * 7.5 + along * s.uniform(-4, 4)
                 boat(frame, float(q[0]), level - 0.1, float(q[1]), math.atan2(along[0], along[1]) + math.pi / 2, s.child('boat'),

@@ -48,12 +48,14 @@ class FlatTerrain:
 class RollingTerrain:
     """Hills from noise, a hill rising to one side, and an optional river along a polyline.
 
-    The river bed is cut ``depth`` metres below the banks over ``width`` metres, and
-    the surface of the river is :attr:`water_level`.
+    The river bed is cut ``river_depth`` metres below the banks over ``river_width`` metres, and the surface of the river is
+    :attr:`water_level`. The banks beside the channel are level and stand ``bank_height`` metres above the water (1.7 m, between five
+    and six feet, so that a bridge deck at bank level has headroom over the water and a quay needs a flight of steps down to it); they
+    blend into the hills over three times the channel's half width.
     """
 
     def __init__(self, seed: int = 1, *, relief: float = 14.0, scale: float = 160.0,
-                 river: Array | None = None, river_width: float = 18.0, river_depth: float = 3.0,
+                 river: Array | None = None, river_width: float = 18.0, river_depth: float = 3.0, bank_height: float = 1.7,
                  tilt: tuple[float, float] = (0.0, 0.0), hill: tuple[float, float, float, float] | None = None) -> None:
         self.seed = seed
         self.relief = relief
@@ -61,6 +63,7 @@ class RollingTerrain:
         self.river = None if river is None else np.asarray(river, dtype='f8')
         self.river_width = river_width
         self.river_depth = river_depth
+        self.bank_height = bank_height
         self.tilt = tilt
         self.hill = hill
         #: The height below which the ground is under water; with no river there is no standing water.
@@ -84,7 +87,7 @@ class RollingTerrain:
             half = self.river_width / 2
             # banks flatten toward the river, then the bed drops
             near = np.clip(1.0 - np.maximum(d - half, 0.0) / (half * 3.0), 0.0, 1.0)
-            h = h * (1 - near * 0.85) + near * 0.85 * 0.8
+            h = h * (1 - near) + near * (float(self.water_level or 0.0) + self.bank_height)
             bed = np.clip(1.0 - d / half, 0.0, 1.0)
             h = h - bed ** 0.6 * self.river_depth * 1.4
         return h

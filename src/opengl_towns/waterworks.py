@@ -12,7 +12,7 @@ from opengl_towns.parts import beam, prism
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
 
-__all__ = ['bridge', 'road_gaps', 'wharf', 'boat', 'crane']
+__all__ = ['bridge', 'road_gaps', 'wharf', 'boat', 'crane', 'QUAY_STEP_RISE', 'QUAY_STEP_TREAD']
 
 UP = np.array([0.0, 1.0, 0.0])
 
@@ -23,6 +23,9 @@ PARAPET_HEIGHT = 0.9
 PARAPET_THICKNESS = 0.45
 ARCH_RISE = 0.3
 PIER = 0.22
+#: The rise and the tread of the steps from a bank down to a quay, metres.
+QUAY_STEP_RISE = 0.19
+QUAY_STEP_TREAD = 0.34
 #: How far the middle of a bridge without houses stands above the line between its ends, as a fraction of its length, and its limit.
 HUMP = 0.06
 HUMP_LIMIT = 1.2
@@ -335,9 +338,25 @@ def barge(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream
     frame.box('roof_planks', cabin - n * 0.9 + UP * 1.5 - u * 0.1, np.stack([u, UP, n]), (length * 0.18 + 0.2, 0.12, 1.8), cell=3.0)
 
 
+def _quay_steps(frame: Frame, landing: np.ndarray, along: np.ndarray, out: np.ndarray, top: float, deck: float, width: float = 1.6) -> None:
+    """Stone steps from ``top`` down to a quay's ``deck`` at ``landing`` (the point on the deck's landward edge), climbing away from the water."""
+    count = max(2, math.ceil((top - deck) / QUAY_STEP_RISE))
+    rise = (top - deck) / count
+    axes = np.stack([along, UP, out])
+    for k in range(count - 1):                          # the last riser is the deck's own edge
+        distance = (count - 1 - k) * QUAY_STEP_TREAD
+        corner = landing - out * distance - along * width / 2
+        height = top - (k + 1) * rise
+        frame.box('stone_step', np.array([corner[0], deck - 0.1, corner[2]]), axes, (width, height - deck + 0.1, QUAY_STEP_TREAD), cell=1.0)
+
+
 def wharf(frame: Frame, shore: np.ndarray, out: np.ndarray, y_deck: float, water: float, stream: Stream, *,
-          length: float = 18.0, reach: float = 3.4, crane_at: float | None = 0.5) -> None:
-    """A timber quay along the bank at ``shore`` (x, z), reaching ``out`` (a unit vector over the water)."""
+          length: float = 18.0, reach: float = 3.4, crane_at: float | None = 0.5, bank: float | None = None) -> None:
+    """A timber quay along the bank at ``shore`` (x, z), reaching ``out`` (a unit vector over the water).
+
+    ``bank`` is the height of the ground behind the quay; where it stands above the deck a flight of stone steps leads down from it to
+    the middle of the quay's landward edge.
+    """
     out3 = np.array([out[0], 0.0, out[1]])
     along = np.cross(UP, out3)
     base = np.array([shore[0], y_deck, shore[1]]) - along * length / 2
@@ -352,6 +371,8 @@ def wharf(frame: Frame, shore: np.ndarray, out: np.ndarray, y_deck: float, water
     for k in range(0, int(length / 3.0) + 1):
         p = base + along * k * 3.0 + out3 * (reach - 0.3)
         prism(frame, 'oak_dark', (p[0], y_deck, p[2]), 0.14, 0.85, sides=6)
+    if bank is not None and bank - y_deck > 0.3:
+        _quay_steps(frame, np.array([shore[0], y_deck, shore[1]]), along, out3, bank, y_deck)
     if crane_at is not None:
         p = base + along * length * crane_at + out3 * (reach * 0.5)
         crane(frame, p[0], y_deck, p[2], math.atan2(out3[0], out3[2]) + math.pi / 2)

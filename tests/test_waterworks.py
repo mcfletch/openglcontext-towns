@@ -8,6 +8,7 @@ from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.plan import Feature, TownPlan, World
 from opengl_towns.rng import Stream
 from opengl_towns.terrain import RollingTerrain
+from opengl_towns.tiles import TownGeometry
 from opengl_towns.town import Town
 from opengl_towns.waterworks import boat, bridge, crane, wharf
 
@@ -302,3 +303,58 @@ def test_the_river_rests_between_draws_of_its_reflection_of_the_town() -> None:
     scene = gltf.load_gltf(write_glb([SceneNode(mesh=mesh, name='river')]))
     body, = scene.hook_data['water']
     assert body.mesh.appearance.material.reflector.rest == RIVER_REFLECTION_REST
+
+
+def test_a_wharf_has_steps_down_from_a_bank_above_its_deck(library) -> None:
+    from opengl_towns.waterworks import QUAY_STEP_RISE
+
+    def laid(bank: float | None) -> np.ndarray:
+        mesh = builder(library)
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
+        wharf(frame, np.array([10.0, 10.0]), np.array([0.0, 1.0]), 0.5, -0.4, Stream(2, 'w'), bank=bank)
+        chunk = mesh.chunks.get('stone_step')
+        return chunk.arrays()['positions'] if chunk is not None else np.zeros((0, 3))
+
+    steps = laid(1.7)
+    assert len(steps) > 0
+    assert steps[:, 1].max() == pytest.approx(1.7 - QUAY_STEP_RISE, abs=0.1)     # the highest tread is a riser below the bank
+    assert steps[:, 2].max() <= 10.0 + 1e-3                                       # and they stand on the land side of the deck's edge
+    assert len(laid(0.6)) == 0                                                    # a bank level with the deck needs none
+    assert len(laid(None)) == 0
+
+
+def _town_with_a_river(bank_height: float, walls: bool) -> TownGeometry:
+    from opengl_towns.kit import kit_library
+    from opengl_towns.textures import synthetic
+    terrain = RollingTerrain(6, relief=2.0, river=RIVER, river_width=18.0, bank_height=bank_height)
+    plan = (TownPlan(world=World(seed=4, radius=150.0, walls=walls))
+            .with_feature(Feature('m', 'market', (0.0, 0.0), size=(24.0, 18.0))))
+    import tempfile
+    from pathlib import Path
+    directory = Path(tempfile.mkdtemp())
+    synthetic(directory)
+    return TownGeometry(Town(plan, terrain), kit_library(directory))
+
+
+def _wharves(geometry: TownGeometry, monkeypatch, library) -> list[float]:
+    """The bank height over the water at each wharf the town's waterfront built."""
+    import opengl_towns.tiles as tiles
+    banks: list[float] = []
+    monkeypatch.setattr(tiles, 'wharf', lambda frame, p, out, deck, water, stream, **kw: banks.append(kw.get('bank')))
+    monkeypatch.setattr(tiles, 'boat', lambda *a, **k: None)
+    mesh = builder(library)
+    geometry.waterfront(mesh, (-150.0, -50.0, 150.0, 130.0), 1)
+    return banks
+
+
+def test_a_quay_is_built_where_the_bank_stands_well_over_the_water(monkeypatch, library) -> None:
+    banks = _wharves(_town_with_a_river(1.7, walls=True), monkeypatch, library)
+    assert banks and all(b is not None and b - (-0.4) > 1.0 for b in banks)    # the water stands at -0.4 m
+
+
+def test_no_quay_is_built_on_a_low_bank_in_a_walled_town(monkeypatch, library) -> None:
+    assert _wharves(_town_with_a_river(0.5, walls=True), monkeypatch, library) == []
+
+
+def test_a_low_bank_in_an_open_town_still_has_quays(monkeypatch, library) -> None:
+    assert _wharves(_town_with_a_river(0.5, walls=False), monkeypatch, library) != []
