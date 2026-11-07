@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-__all__ = ['TONES', 'BAY', 'bake_facades', 'bake_light_pool']
+__all__ = ['TONES', 'BAY', 'SIZE', 'STYLES', 'draw_bay', 'bake_facades', 'bake_light_pool']
 
 #: The metres of wall one image covers across and up: one bay of one storey.
 BAY = 2.6
@@ -18,6 +18,8 @@ TONES: dict[str, tuple[int, int, int]] = {
 }
 SIZE = 256
 BEAM = (58, 36, 26)
+#: The wall styles of the full build: studs about a metre apart and braced, studs 36 cm apart, and a grid of posts and rails.
+STYLES = ('panel', 'close', 'grid')
 
 
 def _plaster(colour: tuple[int, int, int], seed: int) -> Image.Image:
@@ -28,8 +30,8 @@ def _plaster(colour: tuple[int, int, int], seed: int) -> Image.Image:
     return Image.fromarray(np.clip(base, 0, 255).astype('u1'))
 
 
-def draw_bay(colour: tuple[int, int, int], *, window: bool, seed: int) -> Image.Image:
-    """A timber-framed bay: posts at the sides, a rail at the foot and head, a brace, and a shuttered window if ``window``."""
+def draw_bay(colour: tuple[int, int, int], *, window: bool, seed: int, style: str = 'panel') -> Image.Image:
+    """A timber-framed bay in a wall ``style``: posts at the sides, a rail at the foot and head, the studs of the style, and a shuttered window if ``window``."""
     image = _plaster(colour, seed)
     d = ImageDraw.Draw(image)
     post, rail = 18, 20
@@ -37,6 +39,15 @@ def draw_bay(colour: tuple[int, int, int], *, window: bool, seed: int) -> Image.
     d.rectangle([SIZE - post, 0, SIZE, SIZE], fill=BEAM)
     d.rectangle([0, 0, SIZE, rail], fill=BEAM)
     d.rectangle([0, SIZE - rail, SIZE, SIZE], fill=BEAM)
+    if style == 'close':
+        for x in range(post + 12, SIZE - post - 6, 26):
+            d.rectangle([x, rail, x + 8, SIZE - rail], fill=BEAM)
+    elif style == 'grid':
+        d.rectangle([SIZE // 2 - 9, 0, SIZE // 2 + 9, SIZE], fill=BEAM)
+        d.rectangle([0, SIZE // 2 - 8, SIZE, SIZE // 2 + 8], fill=BEAM)
+    else:
+        for x in (SIZE // 3, 2 * SIZE // 3):
+            d.rectangle([x - 6, rail, x + 6, SIZE - rail], fill=BEAM)
     if window:
         wx0, wx1, wy0, wy1 = 88, 168, 92, 186
         for x0, x1 in ((wx0 - 34, wx0 - 4), (wx1 + 4, wx1 + 34)):
@@ -54,9 +65,12 @@ def draw_bay(colour: tuple[int, int, int], *, window: bool, seed: int) -> Image.
             for x in range(wx0 - 4, wx1 + 6, 10):
                 d.ellipse([x, wy1 + 8, x + 12, wy1 + 20], fill=(70, 120, 60))
                 d.ellipse([x + 2, wy1 + 6, x + 8, wy1 + 12], fill=(220, 90, 90))
-    else:
-        d.line([post, SIZE - rail, SIZE - post, rail], fill=BEAM, width=14)
-        d.line([post, rail, SIZE - post, SIZE - rail], fill=BEAM, width=14)
+    elif style == 'panel':
+        for x0, x1 in ((post, SIZE // 3), (SIZE // 3, 2 * SIZE // 3), (2 * SIZE // 3, SIZE - post)):
+            d.line([x0, SIZE - rail, x1, rail], fill=BEAM, width=10)
+    elif style == 'grid':
+        d.line([post, SIZE // 2 + 8, SIZE // 2 - 9, rail], fill=BEAM, width=10)
+        d.line([SIZE - post, SIZE // 2 + 8, SIZE // 2 + 9, rail], fill=BEAM, width=10)
     # grime running down from the head rail
     grime = Image.new('L', (SIZE, SIZE), 0)
     gd = ImageDraw.Draw(grime)
@@ -67,15 +81,16 @@ def draw_bay(colour: tuple[int, int, int], *, window: bool, seed: int) -> Image.
 
 
 def bake_facades(directory: Path) -> None:
-    """Write ``facade_<tone>_diff.png`` (a bay with a window) and ``wall_<tone>_diff.png`` (a bay without) for each tone."""
+    """Write ``facade_<tone>_<style>_diff.png`` (a bay with a window) and ``wall_<tone>_<style>_diff.png`` (a bay without) for each tone and wall style."""
     directory.mkdir(parents=True, exist_ok=True)
     for k, (tone, colour) in enumerate(TONES.items()):
-        for prefix, window in (('facade', True), ('wall', False)):
-            target = directory / ('%s_%s_diff.png' % (prefix, tone))
-            if not target.exists():
-                partial = target.with_suffix('.part')
-                draw_bay(colour, window=window, seed=k * 3 + (1 if window else 2)).save(partial, format='PNG')
-                partial.replace(target)
+        for style in STYLES:
+            for prefix, window in (('facade', True), ('wall', False)):
+                target = directory / ('%s_%s_%s_diff.png' % (prefix, tone, style))
+                if not target.exists():
+                    partial = target.with_suffix('.part')
+                    draw_bay(colour, window=window, seed=k * 3 + (1 if window else 2), style=style).save(partial, format='PNG')
+                    partial.replace(target)
 
 
 def bake_light_pool(directory: Path) -> None:

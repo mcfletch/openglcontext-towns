@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from opengl_towns.facades import BAY, TONES, bake_facades, bake_light_pool
+from opengl_towns.facades import BAY, STYLES, TONES, bake_facades, bake_light_pool
 from opengl_towns.leafcards import ATLAS, CLUMPS, bake_clump_cards
 from opengl_towns.materials import Material, MaterialLibrary
 
@@ -63,8 +63,10 @@ def kit_library(textures: Path) -> MaterialLibrary:
     bake_light_pool(textures)
     bake_clump_cards(textures)
     for tone in TONES:
-        for prefix in ('facade', 'wall'):
-            library.add(Material('%s_%s' % (prefix, tone), texture='%s_%s' % (prefix, tone), scale=BAY, metallic=0.0, roughness=0.9))
+        for style in STYLES:
+            for prefix in ('facade', 'wall'):
+                name = '%s_%s_%s' % (prefix, tone, style)
+                library.add(Material(name, texture=name, scale=BAY, metallic=0.0, roughness=0.9))
     for tone, source, scale in (('red', 'clay_roof_tiles_02', 1.3), ('orange', 'clay_roof_tiles_03', 1.3),
                                 ('brown', 'clay_roof_tiles', 1.4)):
         add('roof_tile_' + tone, source, scale=scale)

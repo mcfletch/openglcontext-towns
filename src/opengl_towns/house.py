@@ -582,14 +582,20 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
                     bracket_xs=[x0 + 0.12, x0 + bay_w - 0.12])
 
 
-def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], stream: Stream) -> None:
-    """An eight-sided turret on a front corner from the first floor up past the eaves, on a corbel, under a cone roof."""
+def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], stream: Stream, *, massing: bool = False) -> None:
+    """An eight-sided turret on a front corner from the first floor up past the eaves, on a corbel, under a cone roof.
+
+    ``massing`` builds the outline alone: the plastered shaft and the cone, at the size of the full turret, for a house seen from far off.
+    """
     r, sides = 1.05, 8
     x = -0.05 if spec.turret < 0 else spec.width + 0.05
     z = zf[1]
     y0, y1 = ys[1], ys[-1] + 1.7
     prism(frame, 'oak_dark', (x, y0 - 0.9, z), 0.22, 0.9, sides, radius_top=r * 0.97)
     prism(frame, spec.plaster, (x, y0, z), r, y1 - y0, sides)
+    if massing:
+        prism(frame, spec.roof, (x, y1, z), r + 0.42, r * 2.6, sides, radius_top=0.04)
+        return
     for y in (y0 + 0.05, y1 - 0.12):
         prism(frame, 'oak_dark', (x, y, z), r + 0.04, 0.14, sides)
     reach = r * math.cos(math.pi / sides) + 0.02
@@ -781,21 +787,25 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     zb = -D
     plaster = spec.plaster
     tone = plaster[8:] if plaster.startswith('plaster_') else ''
-    painted = spec.facade != 'stone' and 'facade_' + tone in frame.mesh.materials
+    painted = spec.facade != 'stone' and 'facade_%s_panel' % tone in frame.mesh.materials
     if painted:
         bays = max(1, round(W / BAY))
         for i in range(len(spec.storeys)):
             y0, y1 = ys[i], ys[i + 1]
             z = zfs[i + 1]
+            wall_style = spec.style[min(i, len(spec.style) - 1)] if spec.style else 'panel'
+            facade, wall = 'facade_%s_%s' % (tone, wall_style), 'wall_%s_%s' % (tone, wall_style)
+            if facade not in frame.mesh.materials:
+                facade, wall = 'facade_%s_panel' % tone, 'wall_%s_panel' % tone
             # front and back, with the windows; the sides carry the same bays without them
-            frame.quad('facade_' + tone, (0.0, y0, z), (W, y0, z), (W, y1, z), (0.0, y1, z), cell=30.0,
+            frame.quad(facade, (0.0, y0, z), (W, y0, z), (W, y1, z), (0.0, y1, z), cell=30.0,
                        uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
-            frame.quad('facade_' + tone, (W, y0, zb), (0.0, y0, zb), (0.0, y1, zb), (W, y1, zb), cell=30.0,
+            frame.quad(facade, (W, y0, zb), (0.0, y0, zb), (0.0, y1, zb), (W, y1, zb), cell=30.0,
                        uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
             side_bays = float(max(1, round((z - zb) / BAY)))
-            frame.quad('wall_' + tone, (W, y0, z), (W, y0, zb), (W, y1, zb), (W, y1, z), cell=30.0,
+            frame.quad(wall, (W, y0, z), (W, y0, zb), (W, y1, zb), (W, y1, z), cell=30.0,
                        uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
-            frame.quad('wall_' + tone, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0,
+            frame.quad(wall, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0,
                        uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
             if i > 0 and zfs[i + 1] > zfs[i] + 1e-3:
                 frame.quad('oak_dark', (0.0, y0, zfs[i + 1]), (W, y0, zfs[i + 1]), (W, y0, zfs[i]), (0.0, y0, zfs[i]), cell=4.0)
@@ -810,6 +820,8 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
         _build_wing(frame, spec, stream, zb, massing=True)
     if spec.front_gable > 0.0 and len(spec.storeys) >= 2:
         _front_gable(frame, spec, stream.child('fgable'), ys, zfs, massing=True)
+    if spec.turret and len(spec.storeys) >= 2:
+        _turret(frame, spec, ys, zfs, stream.child('turret'), massing=True)
     shaped = spec.roof_kind != 'gable' and spec.ridge_axis == 'x' and not spec.hip
     if shaped:
         built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_plate=top, over=spec.eave_overhang,

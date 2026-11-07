@@ -88,7 +88,7 @@ def test_massing_walls_face_outward_and_the_house_is_far_cheaper(library) -> Non
     stream = Stream(1, 'm')
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
     build_massing(frame, spec, stream)
-    arrays = [mesh.chunks[name].arrays() for name in ('facade_' + spec.plaster[8:], 'wall_' + spec.plaster[8:])]
+    arrays = [mesh.chunks[next(n for n in mesh.chunks if n.startswith(prefix + spec.plaster[8:]))].arrays() for prefix in ('facade_', 'wall_')]
     positions = np.concatenate([a['positions'] for a in arrays])
     indices = np.concatenate([a['indices'].reshape(-1, 3) + (0 if k == 0 else len(arrays[0]['positions'])) for k, a in enumerate(arrays)])
     centre = np.array([2.5, 3.5, -4.0])

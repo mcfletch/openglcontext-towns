@@ -35,3 +35,28 @@ def test_a_coarse_building_has_the_tone_of_the_full_one(geometry, library, detai
     assert specs
     for spec in specs:
         assert abs(tone(geometry, library, spec, detail) - tone(geometry, library, spec, 0)) < 0.15
+
+
+def test_a_coarse_building_keeps_its_turret(library) -> None:
+    """The corner turret is part of a house's outline: the far build has it at the same place and height as the full one."""
+    from dataclasses import replace
+
+    from opengl_towns.frame import Frame
+    from opengl_towns.house import HouseSpec, build_house, build_massing
+    from opengl_towns.rng import Stream
+    base = HouseSpec(width=7.0, depth=8.0, storeys=(2.8, 2.5, 2.4), jetty=(0.0, 0.0, 0.0), chimney='none', door_x=0.7, ext_stair=False, wing=0.0,
+                     ivy=0.0, pots=0.0, dormers=0, pitch=42.0, ridge_axis='x', turret=1)
+
+    def top_and_reach(spec, build) -> tuple[float, float]:
+        mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+        build(frame, spec, Stream(1, 'h'))
+        points = np.concatenate([p.positions for p in mesh.mesh().primitives])
+        return float(points[:, 1].max()), float(points[:, 0].max())
+
+    with_turret, wide = top_and_reach(base, build_massing)
+    without, narrow = top_and_reach(replace(base, turret=0), build_massing)
+    full_top, full_reach = top_and_reach(base, build_house)
+    assert wide > narrow + 0.5                              # it stands out past the right-hand wall
+    assert abs(wide - full_reach) < 0.5
+    assert with_turret >= without and abs(with_turret - full_top) < 1.0
