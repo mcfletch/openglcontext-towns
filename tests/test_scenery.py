@@ -162,7 +162,7 @@ def test_a_walkway_between_houses_ends_on_a_wall_at_each_side(library) -> None:
                     continue
                 found += 1
                 for face in gap:
-                    building = geometry.town.building_at(face[0], face[1])
+                    building = geometry._building_at_wall(face)
                     assert building is not None and any(point_in_polygon(face, shape) for shape in footprints(building))
                 assert np.linalg.norm(gap[1] - gap[0]) < 10.0
     assert found > 0
