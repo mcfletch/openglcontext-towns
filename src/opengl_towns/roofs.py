@@ -144,15 +144,46 @@ def build_roof(frame: Frame, poly: np.ndarray, planes: list[EdgePlane | None], b
             up /= float(np.linalg.norm(up))
             frame.polygon(tile, [tuple(p) for p in pts], u_axis=u, v_up=up)
             frame.polygon(edge_material, [tuple(p - np.array([0.0, thick, 0.0])) for p in pts[::-1]], u_axis=u)
-    # a fascia along every edge that has a face: the sheet's thickness at its lower edge
+    # a fascia along each edge where its face reaches the edge: the sheet's thickness at its lower edge. An edge whose plane starts above
+    # the eaves (the end of a half-hip) has its face over only the part of the edge where that plane is the lowest
     for i, plane in enumerate(planes):
         if plane is None:
             continue
-        a3 = np.array([poly[i][0], base_y + plane.lift, poly[i][1]])
-        b3 = np.array([poly[(i + 1) % n][0], base_y + plane.lift, poly[(i + 1) % n][1]])
+        reach = _reach(poly, i, [pts for edge, pts in faces if edge == i])
+        if reach is None:
+            continue
+        (ax, az), (bx, bz) = _along(poly, i, reach[0]), _along(poly, i, reach[1])
+        a3 = np.array([ax, base_y + plane.lift, az])
+        b3 = np.array([bx, base_y + plane.lift, bz])
         drop = np.array([0.0, thick, 0.0])
         frame.quad(edge_material, tuple(b3 - drop), tuple(a3 - drop), tuple(a3), tuple(b3), cell=cell)
     return Roof(ridge, tuple(faces))
+
+
+def _along(poly: np.ndarray, edge: int, t: float) -> np.ndarray:
+    """The point a fraction ``t`` of the way along outline edge ``edge``."""
+    a, b = poly[edge], poly[(edge + 1) % len(poly)]
+    return a + (b - a) * t
+
+
+def _reach(poly: np.ndarray, edge: int, faces: list[np.ndarray]) -> tuple[float, float] | None:
+    """The stretch of outline edge ``edge``, as fractions of its length, that its ``faces`` touch, or None where they do not reach it."""
+    a, b = poly[edge], poly[(edge + 1) % len(poly)]
+    along = b - a
+    length = float(np.linalg.norm(along))
+    if length < 1e-9:
+        return None
+    unit = along / length
+    normal = np.array([-unit[1], unit[0]])
+    touching: list[float] = []
+    for pts in faces:
+        flat = pts[:, [0, 2]]
+        on = flat[np.abs((flat - a) @ normal) < 1e-6]
+        touching.extend(float((p - a) @ unit) / length for p in on)
+    if len(touching) < 2:
+        return None
+    low, high = max(min(touching), 0.0), min(max(touching), 1.0)
+    return (low, high) if high - low > 1e-6 else None
 
 
 def roof_rise(kind: str, span: float, over: float, pitch: float) -> float:

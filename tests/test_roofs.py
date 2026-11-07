@@ -70,6 +70,18 @@ def test_rectangle_roofs_close_with_gable_walls_and_stay_over_the_house(library,
     assert roof.ridge > 2.0
 
 
+def test_a_half_hip_has_no_fascia_where_the_roof_is_not(library) -> None:
+    """The little gable of a half-hip ends in the knee of the roof; along the rest of the end wall the hip slopes away below it, and a board
+    at the knee's height there would stand clear of the roof for the whole depth of the house."""
+    mesh, frame = frame_for(library)
+    rectangle_roof(frame, x0=0.0, x1=9.0, z_back=-6.0, z_front=0.0, y_plate=5.0, over=0.45, gable_over=0.3, pitch=45.0, kind='half_hip',
+                   tile='roof_tile_red', edge_material='oak_dark', wall_material='plaster_cream')
+    board = np.concatenate([p.positions for p in mesh.mesh().primitives if p.extras['material'] == 'oak_dark'])
+    high = board[board[:, 1] > 5.0 + 1.0]
+    assert len(high) > 0
+    assert float(high[:, 2].max() - high[:, 2].min()) < 0.5 * 6.9
+
+
 def test_a_gambrel_is_steep_below_and_shallow_above(library) -> None:
     mesh, frame = frame_for(library)
     planes = [EdgePlane(2.7), None, EdgePlane(2.7), None]
