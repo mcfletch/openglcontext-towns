@@ -1,0 +1,54 @@
+"""Walk a street lined with one of each trade and special building of a town.
+
+    python demos/walk_trades.py                        # the fantasy city: civic hall, arcades, inn, tavern, bakery, smithy ...
+    python demos/walk_trades.py --style english --seed 4 --fly
+
+The row is the first building of each kind the town has (``opengl_towns.tradestreet``): a civic hall, an arcaded merchant's house,
+an inn, a tavern, a bakery, a smithy, a butcher, a chandler, a potter, a draper, a merchant's house, a shop and a house, each at its own
+size with its sign and front, facing a cobbled street. The cameras ``start`` and ``end`` are the two ends of the street; the walker
+starts at ``start``.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from opengl_towns.bin.town import sample_plan, thieves_quarter
+from opengl_towns.components import component_directory
+from opengl_towns.kit import kit_library
+from opengl_towns.terrain import RollingTerrain
+from opengl_towns.textures import texture_directory
+from opengl_towns.tiles import TownGeometry
+from opengl_towns.town import Town
+from opengl_towns.tradestreet import build_trade_street
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--style', default='fantasy', choices=('english', 'fantasy', 'german', 'breton', 'italian'))
+    parser.add_argument('--seed', type=int, default=12)
+    parser.add_argument('--radius', type=float, default=420.0)
+    parser.add_argument('--density', type=float, default=2.0)
+    parser.add_argument('--out', type=Path, default=None, help='where to write trade-street.glb (a temporary directory by default)')
+    parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
+    parser.add_argument('--no-view', action='store_true', help='write the file and stop')
+    args = parser.parse_args(argv)
+    plan = sample_plan(args.seed, args.radius, 1300, args.style, 4, args.density)
+    if args.radius >= 300.0:
+        plan = plan.with_zone(thieves_quarter(args.radius))
+    town = Town(plan, RollingTerrain(args.seed + 100, relief=3.0))
+    library = kit_library(texture_directory())
+    geometry = TownGeometry(town, library, component_directory=component_directory())
+    directory = args.out or Path(tempfile.mkdtemp(prefix='trade-street-'))
+    street = build_trade_street(geometry, library, directory)
+    print('%s: %.0f m, %s' % (street.path, street.length, ', '.join(f['label'] for f in street.fronts)))
+    if args.no_view:
+        return 0
+    return subprocess.call(['oglc-view', str(street.path), '--camera', 'start', '--no-physics' if args.fly else '--physics'])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

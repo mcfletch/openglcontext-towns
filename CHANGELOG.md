@@ -66,3 +66,4 @@
 - `demos/walk_gallery.py` walks the building gallery. Cross wings (the L and U plans) are 2.5 times as common: 106 in a city of 4,300 buildings from 44, on plots from 5.6 m wide and 6.4 m deep.
 - Gallery rows are 60 m apart: the camera 30 m in front of a building was inside the buildings of the row before it, so every building past the first row was seen from inside its neighbour.
 - Coarse builds paint a carriage arch and the bays of an arcade as dark openings (`opening_dark`), where the wall had been closed.
+- `demos/walk_trades.py`: a street of one of each trade and special building, to walk and judge signs and fronts (`opengl_towns.tradestreet`).

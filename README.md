@@ -71,6 +71,11 @@ repeats.
 `demos/walk_gallery.py` walks the gallery: it builds it if it is missing and stands in front of a chosen building (`--kind inn`,
 `--building 405`, `--list` for the numbers), with gravity and collision, or flying with `--fly`.
 
+`demos/walk_trades.py` builds a street lined with the first of each kind of building the town has (`opengl_towns.tradestreet`): a civic
+hall, an arcaded merchant's house, an inn, a tavern, a bakery, a smithy, a butcher, a chandler, a potter, a draper and the plain kinds, each with
+its sign and front facing a cobbled street, and walks it from one end (`--fly` to fly, `--no-view` to write `trade-street.glb` only).
+`docs/review/trade_street_start.png` is the view from the start.
+
 ## A town as 3D Tiles
 
     oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130
