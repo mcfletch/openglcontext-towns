@@ -87,3 +87,36 @@ def test_the_queries_find_buildings_by_kind_and_nearness_and_describe_one(town: 
     assert said['id'] == spec.id and said['storeys'] == len(spec.house.storeys) and 'doors' in said and said['width'] > 2.0
     with pytest.raises(EditError, match='no building'):
         describe_building(town, 'nope')
+
+
+def test_there_is_a_tool_definition_for_each_edit_and_each_query_with_a_json_schema() -> None:
+    from opengl_towns.story import EDITS, tool_definitions
+    tools = {t['name']: t for t in tool_definitions()}
+    assert set(EDITS) | {'find_buildings', 'describe_building', 'path'} <= set(tools)
+    for tool in tools.values():
+        assert tool['description'] and tool['input_schema']['type'] == 'object' and 'properties' in tool['input_schema']
+    assert 'position' in tools['place']['input_schema']['required'] or 'position' in tools['place']['input_schema']['properties']['params']['required']
+    json.dumps(list(tools.values()))                                         # the definitions are plain JSON
+
+
+def test_a_tool_call_applies_an_edit_and_answers_a_query(town: Town) -> None:
+    from opengl_towns.story import call_tool
+    state = TownState(small_plan())
+    state, said = call_tool(state, town, 'rename', {'target': 'c', 'params': {'name': 'St Aldric'}})
+    assert state.plan.feature('c').name == 'St Aldric' and 'St Aldric' in said
+    state, found = call_tool(state, town, 'find_buildings', {'kind': 'house'})
+    assert isinstance(found, list) and found
+    state, error = call_tool(state, town, 'rename', {'target': 'ghost', 'params': {'name': 'x'}})
+    assert isinstance(error, str) and 'no feature' in error and len(state.log) == 1             # a bad call changes nothing
+
+
+def test_a_path_follows_the_roads_between_two_places(town: Town) -> None:
+    import math
+
+    from opengl_towns.story import find_path
+    a, b = town.buildings[0].origin, town.buildings[len(town.buildings) // 2].origin
+    way = find_path(town, a, b)
+    assert way['length'] >= math.hypot(a[0] - b[0], a[1] - b[1]) - 1.0
+    assert way['points'][0] == pytest.approx(list(a), abs=25.0) and len(way['points']) >= 2
+    assert all(len(p) == 2 for p in way['points'])
+    assert find_path(town, a, a)['length'] < 25.0

@@ -18,7 +18,7 @@ from typing import Any
 from opengl_towns.plan import Feature, TownPlan, World, Zone
 from opengl_towns.town import Town
 
-__all__ = ['Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building']
+__all__ = ['Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building', 'find_path', 'tool_definitions', 'call_tool']
 
 Bounds = tuple[float, float, float, float]
 
@@ -195,3 +195,105 @@ def describe_building(town: Town, building_id: str) -> dict[str, Any]:
     return {'id': spec.id, 'kind': spec.kind, 'trade': house.trade, 'position': [float(spec.origin[0]), float(spec.origin[1])], 'yaw': float(spec.yaw),
             'width': float(house.width), 'depth': float(house.depth), 'storeys': len(house.storeys), 'roof': house.roof, 'walls': house.plaster,
             'doors': doors, 'features': marks, 'years': float(spec.years)}
+
+
+def find_path(town: Town, start: tuple[float, float], goal: tuple[float, float]) -> dict[str, Any]:
+    """The way along the town's roads from ``start`` to ``goal`` (x, z): the points of the road graph it passes, joined to the two ends, and its length in metres."""
+    import heapq
+
+    import numpy as np
+    graph = town.road_graph
+    points = np.asarray(graph.points, dtype='f8')
+    neighbours = graph.neighbours()
+
+    def nearest(p: tuple[float, float]) -> int:
+        return int(np.argmin(np.hypot(points[:, 0] - p[0], points[:, 1] - p[1])))
+
+    first, last = nearest(start), nearest(goal)
+    best = {first: 0.0}
+    came: dict[int, int] = {}
+    queue = [(0.0, first)]
+    while queue:
+        cost, node = heapq.heappop(queue)
+        if node == last:
+            break
+        if cost > best.get(node, math.inf):
+            continue
+        for other in neighbours[node]:
+            step = cost + float(np.hypot(*(points[node] - points[other])))
+            if step < best.get(other, math.inf):
+                best[other], came[other] = step, node
+                heapq.heappush(queue, (step, other))
+    if last not in best:
+        raise EditError('no road joins %s to %s' % (start, goal))
+    nodes = [last]
+    while nodes[-1] != first:
+        nodes.append(came[nodes[-1]])
+    nodes.reverse()
+    way = [[float(start[0]), float(start[1])], *([float(points[n][0]), float(points[n][1])] for n in nodes), [float(goal[0]), float(goal[1])]]
+    length = sum(math.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(way, way[1:]))
+    return {'points': way, 'length': length}
+
+
+_PARAMS = {
+    'place': ({'kind': 'a kind of feature the tile builder has a model for, such as church, castle, townhall, guildhall or market', 'position': '[x, z] in metres',
+               'size': '[width, depth] in metres', 'angle': 'radians', 'name': 'its name'}, ('kind', 'position')),
+    'remove': ({}, ()),
+    'rename': ({'name': 'the new name'}, ('name',)),
+    'set_world': ({'mood': 'day, dusk or night', 'squalor': '0 to 1', 'darkness': '0 to 1', 'density': '1 to 3', 'max_slope': 'rise over run'}, ()),
+    'add_zone': ({'kind': 'slum, thieves, craft, market ...', 'polygon': '[[x, z], ...] at least 3 points', 'strength': '0 to 1'}, ('kind', 'polygon')),
+    'repaint': ({'plaster': 'a plaster material', 'roof': 'a roof material', 'shutters': 'a shutter material'}, ()),
+}
+_DESCRIPTIONS = {
+    'place': 'Put a feature on the map, or move one with the same id. target is the new feature\'s id.',
+    'remove': 'Take a feature off the map. target is its id.',
+    'rename': 'Name a feature. target is its id.',
+    'set_world': 'Change the world\'s settings: the hour, squalor, darkness, density. Every tile is built again.',
+    'add_zone': 'Add a zone (a slum, a thieves\' quarter): a polygon with a kind and a strength. target is the zone\'s id.',
+    'repaint': 'Change the look of one building. target is its id; params are the fields to change.',
+}
+
+
+def tool_definitions() -> list[dict[str, Any]]:
+    """The edits and the queries as tool definitions: each a ``name``, a ``description`` and a JSON Schema ``input_schema``, for a harness to register."""
+    tools: list[dict[str, Any]] = []
+    for name in EDITS:
+        properties, required = _PARAMS[name]
+        tools.append({'name': name, 'description': _DESCRIPTIONS[name],
+                      'input_schema': {'type': 'object',
+                                       'properties': {'target': {'type': 'string', 'description': 'the id of what is changed'},
+                                                      'params': {'type': 'object', 'description': 'what to change',
+                                                                 'properties': {k: {'description': v} for k, v in properties.items()}, 'required': list(required)}},
+                                       'required': ['target', 'params']}})
+    tools.append({'name': 'find_buildings', 'description': 'The buildings of the town by kind, trade and nearness, nearest first.',
+                  'input_schema': {'type': 'object', 'properties': {'kind': {'type': 'string'}, 'trade': {'type': 'string'},
+                                                                    'near': {'type': 'array', 'items': {'type': 'number'}, 'description': '[x, z]'},
+                                                                    'radius': {'type': 'number'}}}})
+    tools.append({'name': 'describe_building', 'description': 'What a building is: kind, trade, size, storeys, doors, features.',
+                  'input_schema': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}})
+    tools.append({'name': 'path', 'description': 'The way along the roads between two places and its length in metres.',
+                  'input_schema': {'type': 'object', 'properties': {'start': {'type': 'array', 'items': {'type': 'number'}}, 'goal': {'type': 'array', 'items': {'type': 'number'}}},
+                                   'required': ['start', 'goal']}})
+    return tools
+
+
+def call_tool(state: TownState, town: Town, name: str, arguments: dict[str, Any]) -> tuple[TownState, Any]:
+    """Run the tool ``name`` with ``arguments``: an edit returns the new state and a sentence saying what changed, a query returns the state and the
+    answer. A call that cannot be made returns the state unchanged and the message, as a string, that says what to change."""
+    try:
+        if name in EDITS:
+            edit = Edit(name, str(arguments.get('target', '')), dict(arguments.get('params', {})))
+            after = state.apply(edit)
+            area = state.touched(edit)
+            where = 'the whole world' if area is None else 'x %.0f to %.0f, z %.0f to %.0f' % (area[0], area[2], area[1], area[3])
+            return after, '%s %s done; the change is over %s' % (name, edit.target, where) + ('; the town is now called %s' % edit.params['name'] if name == 'rename' else '')
+        if name == 'find_buildings':
+            near = tuple(arguments['near']) if arguments.get('near') else None
+            return state, find_buildings(town, kind=arguments.get('kind'), trade=arguments.get('trade'), near=near, radius=arguments.get('radius'))  # type: ignore[arg-type]
+        if name == 'describe_building':
+            return state, describe_building(town, str(arguments.get('id', '')))
+        if name == 'path':
+            return state, find_path(town, tuple(arguments['start']), tuple(arguments['goal']))  # type: ignore[arg-type]
+    except (EditError, KeyError) as error:
+        return state, str(error.args[0] if isinstance(error, EditError) else 'the call needs %s' % error)
+    return state, 'no tool %r; the tools are %s' % (name, ', '.join(t['name'] for t in tool_definitions()))

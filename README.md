@@ -107,7 +107,10 @@ steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain
 (`TownState.log_json`, `from_json`). Each edit names the area it changes (`touched`) and the 48 m tiles that area overlaps (`cells`), so a
 viewer builds those again and no others; an edit to the hour or a setting is the whole world. A bad edit raises `EditError` saying what
 to change. `find_buildings` (by kind, trade and nearness) and `describe_building` (kind, size, storeys, doors, features) answer what a
-story needs to know. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall and market have) is kept in the plan and
+story needs to know, and `find_path(town, start, goal)` gives the way along the roads and its length. `tool_definitions()` lists the edits and
+queries as tools (a `name`, a `description` and a JSON Schema `input_schema`) for an LLM harness to register, and `call_tool(state, town, name, arguments)`
+runs one: an edit returns the new state and a sentence, a query returns the answer, and a call that cannot be made returns the state unchanged and a
+message saying what to change. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall and market have) is kept in the plan and
 draws nothing. `demos/tell_story.py` plays a log, prints each edit's area and tiles, and exports the town before and after;
 `docs/review/story_before_after.png` is the market before and after the built-in story (dusk with darkness 0.3, which darkens the town and
 jumbles the stalls).
