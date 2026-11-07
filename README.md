@@ -120,7 +120,7 @@ Ways that meet in the water and continue each other are one bridge, and ways tha
 A plot's frontage, wealth and nearness to the market choose what stands on it: hovels, tenements and houses, shops, merchants'
 houses, inns, and halls of stone with steps, a pediment and on some a clock cupola. A house may have a rear wing, a cross wing at
 the frontage with the main block set back beside it (an L in plan), a gable bay, a turret, a porch over the door, or an arcade of
-round arches on columns across the ground floor with the upper floors carried over a covered walk. Shops and some houses carry a
+round arches on columns across the ground floor with the upper floors carried over a covered walk. Inns take one of four shapes: a coaching inn with a carriageway through the front and a wing along each side of the yard, a galleried inn, a corner inn with a stair turret, or the plain block. Shops and some houses carry a
 trade: a bakery, butcher, chandler, potter, draper, smithy (a glowing forge behind an open front, an anvil and a quench barrel
 outside) or tavern (a bush sign, a table and benches, barrels), each with its own sign on an iron arm and goods on the footpath.
 `opengl_towns.compose` builds a building from its volumes and `biography.footprints` lists them, so clearance from roads, overlap

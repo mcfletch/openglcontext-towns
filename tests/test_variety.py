@@ -165,3 +165,13 @@ def test_every_style_of_town_has_a_civic_hall_near_its_middle() -> None:
         assert halls, style
         assert min(float(np.hypot(*b.origin)) for b in halls) < 130.0, style
         assert all(b.house.civic and b.house.facade == 'stone' for b in halls)
+
+
+def test_inns_take_several_shapes() -> None:
+    from opengl_towns.bin.town import sample_plan
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    inns = [b for b in Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=5.0)).buildings if b.kind == 'inn']
+    shapes = {('coaching' if b.house.wing > 0.0 and b.house.wing_side == 0 else 'gallery' if b.house.balcony is not None
+               else 'turret' if b.house.turret else 'plain') for b in inns}
+    assert len(inns) >= 4 and 'coaching' in shapes and len(shapes) >= 3, shapes

@@ -230,8 +230,26 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
             and s.child('xwing').chance(cross_chance)):
         house = replace(house, cross_wing=s.child('xwing', 'w').uniform(0.34, 0.46), cross_wing_side=1 if s.child('xwing', 's').chance(0.5) else -1,
                         cross_wing_proj=s.child('xwing', 'p').uniform(1.6, 2.8), balcony=None, oriel=None)
+    if kind == 'inn':
+        house = _inn_form(house, s.child('inn-form'), fitted, width)
     spec = BuildingSpec(plot.id, kind, house, (float(corner[0]), float(corner[1])), yaw, years, wear, plot)
     return _apply_override(spec, plan.override_for(plot.id)) if with_override else spec
+
+
+def _inn_form(house: HouseSpec, s: Stream, depth: float, width: float) -> HouseSpec:
+    """One of the shapes an inn takes: a coaching inn (a carriageway through the front, a wing along each side of the yard behind),
+    a galleried inn (a timber gallery across the upper floor), a corner inn with a stair turret, or the plain block.
+    """
+    form = s.choice(('coaching', 'gallery', 'turret', 'plain'), (2.0, 2.0, 1.5, 1.0))
+    if form == 'coaching' and depth >= 7.0 and width >= 9.0:
+        wing_depth = min(s.uniform(3.0, 4.2), depth - 4.2)
+        return replace(house, depth=depth - wing_depth, wing=s.uniform(0.28, 0.36), wing_side=0, wing_depth=wing_depth,
+                       wing_storeys=len(house.storeys) - 1 if len(house.storeys) > 2 else 1, back_door=False, arch=0.5)
+    if form == 'gallery' and len(house.storeys) >= 2 and width > 6.0:
+        return replace(house, balcony=s.uniform(0.5, 0.9), oriel=None)
+    if form == 'turret' and len(house.storeys) >= 2 and house.turret == 0:
+        return replace(house, turret=1 if s.chance(0.5) else -1)
+    return house
 
 
 #: The tallest a roof rises above its walls, metres: a deep house gets a shallower pitch rather than a roof two storeys high.
