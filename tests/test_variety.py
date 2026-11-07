@@ -247,3 +247,23 @@ def test_a_capped_roof_is_not_built_higher_than_the_limit(library, kind: str, de
     spec = stone_house(width=9.0, depth=depth, roof_kind=kind, pitch=62.0, ridge_axis='x', hip=False)
     capped = _capped_pitch(spec)
     assert _built_rise(library, roof_kind=kind, pitch=capped, depth=depth, width=9.0) <= MAX_ROOF_RISE + 0.15
+
+
+@pytest.mark.parametrize('kind', ['gable', 'half_hip', 'gambrel'])
+@pytest.mark.parametrize('massing', [False, True])
+def test_a_roof_has_a_wall_facing_outward_in_each_gable_end(library, kind: str, massing: bool) -> None:
+    from opengl_towns.roofs import roof_rise
+    mesh, frame = frame_for(library, 2 if massing else 0)
+    spec = stone_house(**{'width': 8.0, 'depth': 6.0, 'storeys': (2.8, 2.5), 'jetty': (0.0, 0.0), 'ridge_axis': 'x', 'hip': False,
+                          'chimney': 'none', 'dormers': 0, 'roof_kind': kind, 'pitch': 42.0})
+    build_building(frame, spec, Stream(1, 'g'), massing=massing)
+    eave = sum(spec.storeys)
+    expected = 6.0 * roof_rise(kind, 6.0, spec.eave_overhang, spec.pitch) / 2 * (0.6 if kind == 'gambrel' else 1.0)
+    walls = [c for name, c in mesh.chunks.items() if not name.startswith(('roof', 'thatch'))]
+    triangles = np.concatenate([w.arrays()['positions'][w.arrays()['indices'].reshape(-1, 3)] for w in walls]).astype('f8')
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    areas = np.linalg.norm(normals, axis=1) / 2
+    for end, outward in ((0.0, -1.0), (8.0, 1.0)):
+        near = (np.abs(triangles[:, :, 0] - end) < 0.5).all(axis=1) & (triangles[:, :, 1].min(axis=1) >= eave - 0.1)
+        facing = normals[:, 0] * outward > 0.9 * np.linalg.norm(normals, axis=1)
+        assert float(areas[near & facing].sum()) >= 0.6 * expected, (end, float(areas[near & facing].sum()), expected)

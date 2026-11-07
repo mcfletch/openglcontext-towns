@@ -239,3 +239,35 @@ def test_houses_on_a_bridge_keep_off_a_road_across_its_ends(library) -> None:
         return min(float(p[:, 2].min()) for name, p in points.items() if name.startswith(('plaster', 'roof')))
     assert start(_bridge_points(library, [], houses=True)) < 4.0
     assert start(_bridge_points(library, QUAY, houses=True)) > 4.5
+
+
+def test_a_towns_river_has_waves_a_viewer_on_the_bank_can_see() -> None:
+    """The engine's FLOWING style is crests of 9 cm over 4.5 m with an 11 m ripple, a mirror from the bank; the town's river is steeper and tighter."""
+    from OpenGLContext.scenegraph.water import FLOWING
+
+    from opengl_towns.engine import RIVER_STYLE, river_mesh
+    from opengl_towns.terrain import RollingTerrain
+    terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
+    mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
+    assert mesh is not None and mesh.waveStyle.name == 'river'
+    style = RIVER_STYLE
+    assert style.amplitude >= 1.4 * FLOWING.amplitude and style.steepness >= 1.5 * FLOWING.steepness
+    assert style.ripple <= FLOWING.ripple / 2.5 and style.speed >= FLOWING.speed and style.moving()
+
+
+def test_the_river_is_written_as_water_with_its_style_and_loads_moving() -> None:
+    """A tile carries the river as a tagged surface; untagged it loads as a flat sheet of glass."""
+    from OpenGLContext.loaders import gltf
+    from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
+
+    from opengl_towns.engine import RIVER_STYLE, river_mesh
+    from opengl_towns.terrain import RollingTerrain
+    terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
+    mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
+    assert mesh is not None
+    scene = gltf.load_gltf(write_glb([SceneNode(mesh=mesh, name='river')]))
+    bodies = scene.hook_data['water']
+    assert len(bodies) == 1
+    style = bodies[0].style
+    assert style.amplitude == pytest.approx(RIVER_STYLE.amplitude) and style.ripple == pytest.approx(RIVER_STYLE.ripple)
+    assert style.speed == pytest.approx(RIVER_STYLE.speed) and style.moving()

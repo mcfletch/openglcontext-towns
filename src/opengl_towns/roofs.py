@@ -201,12 +201,11 @@ def rectangle_roof(frame: Frame, *, x0: float, x1: float, z_back: float, z_front
                 continue
             ring = [(p[0], y_plate, p[1]) for p in pts[[0, -1]]] + [(p[0], base + h, p[1]) for p, h in zip(pts[::-1], heights[::-1])]
             ring = [(x, max(y, y_plate), z) for x, y, z in ring]
-            area = float(np.cross(np.array(ring[1]) - np.array(ring[0]), np.array(ring[2]) - np.array(ring[1]))[0])
             side = 1.0 if edge == 1 else -1.0
-            outward = np.array([side, 0.0, 0.0])
-            a, b, c = (np.array(p) for p in ring[:3])
-            if float(np.dot(np.cross(b - a, c - b), outward)) < 0:
+            # the ring's winding is the sum over all its edges: its first three points can lie on one line
+            around = np.array(ring)
+            normal = np.cross(around - around.mean(axis=0), np.roll(around, -1, axis=0) - around.mean(axis=0)).sum(axis=0)
+            if float(normal[0]) * side < 0:
                 ring = ring[::-1]
             frame.polygon(wall_material, ring, u_axis=np.array([0.0, 0.0, 1.0]))
-            del area
     return roof

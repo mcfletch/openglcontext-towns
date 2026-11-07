@@ -18,6 +18,7 @@ from OpenGLContext.loaders.gltf.writer import EncodedImage, SceneNode, camera_no
 from OpenGLContext.scenegraph.appearance import Appearance
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
 from OpenGLContext.scenegraph.physicalmaterial import PhysicalMaterial
+from OpenGLContext.scenegraph.water import FLOWING
 
 from opengl_towns.consolidate import consolidate
 from opengl_towns.materials import Material, MaterialLibrary
@@ -170,21 +171,35 @@ def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool 
     return nodes
 
 
+#: The wave style of a town's river: the engine's ``FLOWING`` with crests half again as high, a ripple a few metres across instead
+#: of eleven, and faster, so a river seen from its bank reads as moving water.
+RIVER_STYLE = FLOWING.varied(name='river', amplitude=0.15, wavelength=3.4, speed=2.0, steepness=FLOWING.steepness * 1.8, ripple=3.0)
+
+
 def river_mesh(terrain: object, bounds: tuple[float, float, float, float]) -> PBRMesh | None:
     """The engine's moving river surface over ``bounds``, or None for terrain with no river.
 
-    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the ``FLOWING`` style, meshed
-    flat with the wave left to the card, drawn with the engine's water material: reflective, transparent over a bed
-    that the ground draws, and moving.
+    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the town's ``river`` style (``FLOWING`` with
+    higher, tighter, faster waves), meshed flat with the wave left to the card, drawn with the engine's water material: reflective,
+    transparent over a bed that the ground draws, and moving.
     """
-    from OpenGLContext.scenegraph.water import FLOWING, water_ribbon
+    from OpenGLContext.scenegraph.water import water_ribbon
 
     from opengl_towns.rivers import river_course
     course = river_course(terrain, bounds)
     if course is None:
         return None
     points, widths = course
-    return water_ribbon(points, widths, FLOWING, on_gpu=True)
+    river = water_ribbon(points, widths, RIVER_STYLE, on_gpu=True)
+    if river is None:
+        return None
+    # glTF holds the geometry and the material, not the style: the tag says this sheet is water and spells out how it moves
+    river.appearance.material.hook = {
+        'kind': 'water', 'material': 'engine',
+        'style': {'style': 'flowing', 'amplitude': float(RIVER_STYLE.amplitude), 'wavelength': float(RIVER_STYLE.wavelength),
+                  'speed': float(RIVER_STYLE.speed), 'steepness': float(RIVER_STYLE.steepness), 'ripple': float(RIVER_STYLE.ripple),
+                  'flow': [float(v) for v in RIVER_STYLE.flow]}}
+    return river
 
 
 def write_scene(mesh: Mesh, library: MaterialLibrary, path: str | Path, *, views: Sequence[View] = (),
