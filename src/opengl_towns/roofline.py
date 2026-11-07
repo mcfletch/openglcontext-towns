@@ -72,6 +72,6 @@ def quoins(frame: Frame, *, width: float, z_fronts: list[float], ys: list[float]
             reach_front, reach_side = (0.55, 0.3) if long_side else (0.3, 0.55)
             for x0, sgn in ((0.0, 1), (width, -1)):
                 x = x0 - 0.02 if sgn > 0 else x0 + 0.02 - reach_front
-                frame.box(stone, np.array([x, y, z - 0.02]), EYE, (reach_front, h - 0.03, 0.07), cell=1.0)
+                frame.box(stone, np.array([x, y, z - 0.02]), EYE, (reach_front, h - 0.03, 0.085), cell=1.0)
             y += h
             course += 1

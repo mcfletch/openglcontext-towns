@@ -48,3 +48,5 @@
 - `--no-reflections` (`World.reflections`): the river shows the sky and not the town. The river's reflection is a second draw of the town, 46% of a frame's time in a profile of the fantasy sample, and 645 shapes a frame against 329 without it.
 - `consolidate` joins materials of one texture whatever their UV scale, grain or sidedness (a group with a two-sided surface is two-sided): a full tile is 40 to 43 shapes where it was 47 to 51.
 - Night: the light of the lamps along the streets and of lit windows is baked into the vertex colours of the tiles near them (`nightlight`): warm pools on the cobbles and walls, dark between lamps.
+- The corner stones of a flat front stand 8.5 cm out, so a shutter beside one is not in the same plane as its face; `tests/zfight.py` finds surfaces lying in one plane and the tests hold shutters, doors and glass clear of them.
+- The river's reflection of the town rests three frames between draws (`PlanarReflector.rest`): the profiled reflection cost fell from 54 to 20 ms a frame and the shapes drawn from 645 to 392.
