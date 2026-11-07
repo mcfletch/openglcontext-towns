@@ -36,7 +36,7 @@ __all__ = ['SLOT', 'CELL_DEPTH', 'Gallery', 'build_gallery', 'cell_origin', 'sel
 #: The width of the space each build of a building stands in, metres; a cell is three of them in a row.
 SLOT = 20.0
 #: The distance from one row of cells to the next, metres.
-CELL_DEPTH = 36.0
+CELL_DEPTH = 60.0
 #: The space between cells along a row, metres.
 CELL_GAP = 8.0
 #: How far the camera stands back from a cell, how high, and its field of view.

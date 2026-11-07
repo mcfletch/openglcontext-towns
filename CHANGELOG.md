@@ -64,3 +64,4 @@
 - Civic halls are likelier and arcades commoner near the square: streets with a centrality over 0.5 take them as the main road does (24 civic halls and 38 arcades in a city of 4,300 buildings, from 14 and 22).
 - Baking a tile no longer logs a missing image for every texture: the image nodes are made in the tile's directory, where the textures are named from, and not in the directory the command ran in.
 - `demos/walk_gallery.py` walks the building gallery. Cross wings (the L and U plans) are 2.5 times as common: 106 in a city of 4,300 buildings from 44, on plots from 5.6 m wide and 6.4 m deep.
+- Gallery rows are 60 m apart: the camera 30 m in front of a building was inside the buildings of the row before it, so every building past the first row was seen from inside its neighbour.

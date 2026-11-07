@@ -146,3 +146,11 @@ def test_the_walk_demo_opens_the_tileset_at_the_buildings_camera_walking_or_flyi
     assert walking[:2] == ['oglc-view', 'samples/gallery/tileset.json'] and walking[-1] == '--physics'
     assert walking[walking.index('--eye') + 1] == '90,3,36' and walking[walking.index('--look-at') + 1] == '90,4,0'
     assert demo.command(Path('samples/gallery'), ENTRIES[1], fly=True)[-1] == '--no-physics'
+
+
+def test_the_camera_stands_in_the_street_between_rows_not_inside_a_building() -> None:
+    """A building is at most 14 m deep about its row's line; the camera is in front of its own and clear of the row in front."""
+    from opengl_towns.gallery import CAMERA_DISTANCE, CELL_DEPTH
+    deepest = 14.0
+    assert CAMERA_DISTANCE >= deepest + 8.0                         # clear of its own building
+    assert CELL_DEPTH - CAMERA_DISTANCE >= deepest + 8.0            # and of the buildings of the row in front
