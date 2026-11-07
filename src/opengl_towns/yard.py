@@ -64,8 +64,8 @@ WELL_OUTER, WELL_INNER, WELL_RIM, WELL_EAVE = 0.85, 0.6, 0.95, 2.5
 def well(frame: Frame, x: float, z: float, stream: Stream) -> None:
     """A stone well-head with a timber frame, a windlass, a little roof and a bucket.
 
-    The well-head is a wall with a rim, faced inside and out; four posts carry plates along the roof's eaves, and the
-    windlass turns between two cross beams.
+    The well-head is a wall with a rim, faced inside and out; four posts stand on the ground round it and carry plates
+    along the roof's eaves, and the windlass turns between two cross beams.
     """
     sides = 12
     ring = [2 * math.pi * k / sides for k in range(sides)]
@@ -85,7 +85,7 @@ def well(frame: Frame, x: float, z: float, stream: Stream) -> None:
     reach_x, reach_z = WELL_OUTER, 0.6
     for sx in (-1, 1):
         for sz in (-1, 1):
-            beam(frame, 'oak_dark', np.array([x + sx * reach_x, WELL_RIM - 0.05, z + sz * reach_z]),
+            beam(frame, 'oak_dark', np.array([x + sx * reach_x, 0.0, z + sz * reach_z]),
                  np.array([x + sx * reach_x, WELL_EAVE, z + sz * reach_z]), 0.14, 0.14, np.array([0, 0, 1.0]))
     for sz in (-1, 1):                                  # plates along the eaves, which the roof rests on
         beam(frame, 'oak_dark', np.array([x - reach_x - 0.1, WELL_EAVE, z + sz * reach_z]),

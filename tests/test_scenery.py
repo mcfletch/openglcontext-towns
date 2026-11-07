@@ -220,8 +220,8 @@ def test_a_lane_is_roofed_over_only_where_houses_stand_along_both_sides_of_all_o
     assert geometry._covered_width(start, end, 0.0) == pytest.approx(3.8)
 
 
-def test_a_well_is_faced_inside_and_out_with_posts_that_reach_the_roof(library) -> None:
-    from opengl_towns.yard import WELL_EAVE, WELL_INNER, WELL_OUTER, WELL_RIM, well
+def test_a_well_is_faced_inside_and_out_with_posts_from_the_ground_to_the_roof(library) -> None:
+    from opengl_towns.yard import WELL_EAVE, WELL_INNER, WELL_OUTER, well
     mesh, frame = frame_for(library)
     well(frame, 0.0, 0.0, Stream(1, 'w'))
     arrays = mesh.chunks['stone_blocks'].arrays()
@@ -241,7 +241,8 @@ def test_a_well_is_faced_inside_and_out_with_posts_that_reach_the_roof(library) 
     assert len(corners) >= 4
     for px, pz in corners:
         column = wood[(np.abs(wood[:, 0] - px) < 0.1) & (np.abs(wood[:, 2] - pz) < 0.1)]
-        assert column[:, 1].max() >= WELL_EAVE - 1e-6 and column[:, 1].min() <= WELL_RIM
+        assert column[:, 1].max() >= WELL_EAVE - 1e-6 and column[:, 1].min() <= 1e-6   # a post stands on the ground, outside the ring
+        assert math.hypot(px, pz) > WELL_OUTER
 
 
 def test_lanes_have_trees_in_their_verge_now_and_then(library, monkeypatch) -> None:
