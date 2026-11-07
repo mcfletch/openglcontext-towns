@@ -74,18 +74,34 @@ def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
     return Appearance(material=PhysicalMaterial(**settings), **appearance_settings)
 
 
-def scene_nodes(mesh: Mesh, cache: MaterialCache, *, join: bool = True, casts_shadow: bool = True) -> list[SceneNode]:
+def scene_nodes(mesh: Mesh, cache: MaterialCache, *, join: bool = True, casts_shadow: bool = True, shadow_proxy: bool = False) -> list[SceneNode]:
     """One node for each primitive of ``mesh``, dressed with its material; with ``join``, materials that differ only in tint are one.
 
     Without ``casts_shadow`` the nodes say they are left out of the shadow maps, which a tile too far off to be seen shadowed need not draw.
+    With ``shadow_proxy`` the tile's shadow is one more node, ``shadow_proxy``, holding every triangle of the solid materials and drawn
+    into the shadow maps only; those materials' own nodes cast nothing. A cut-out material (leaves, grass) keeps casting by itself,
+    since the proxy has no alpha test.
     """
     nodes = []
+    proxied: list[Primitive] = []
     for primitive in (consolidate(mesh, cache.library) if join else mesh).primitives:
         name = primitive.extras['material']
         material = cache.library[name]
         node = PBRMesh(**cast('dict[str, Any]', primitive.arrays()), solid=not (material.double_sided or material.mask),
                        appearance=cache.appearance(name))
-        nodes.append(SceneNode(mesh=node, name=name, extras=None if casts_shadow else {'OGLC_castsShadow': False}))
+        extras = None if casts_shadow else {'OGLC_castsShadow': False}
+        if shadow_proxy and casts_shadow and not material.mask:
+            extras = {'OGLC_castsShadow': False}
+            proxied.append(primitive)
+        nodes.append(SceneNode(mesh=node, name=name, extras=extras))
+    if proxied:
+        parts = [p.arrays() for p in proxied]
+        offsets = np.cumsum([0] + [len(a['positions']) for a in parts[:-1]])
+        merged: dict[str, Any] = {key: np.concatenate([a[key] for a in parts]) for key in ('positions', 'normals', 'texcoords') if key in parts[0]}
+        merged['indices'] = np.concatenate([a['indices'].astype('u4') + np.uint32(offset) for a, offset in zip(parts, offsets)])
+        first = proxied[0].extras['material']
+        nodes.append(SceneNode(mesh=PBRMesh(**merged, solid=False, appearance=cache.appearance(first)), name='shadow_proxy',
+                               extras={'OGLC_shadowOnly': True}))
     return nodes
 
 

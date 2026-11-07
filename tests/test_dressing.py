@@ -189,3 +189,48 @@ def test_parishes_add_churches_clear_of_the_main_one() -> None:
     churches = plan.of_kind('church')
     assert 3 <= len(churches) <= 7
     assert len({f.id for f in churches}) == len(churches)
+
+
+def _near_a_wall(town, point, tolerance: float) -> bool:
+    from opengl_towns.biography import footprints
+    from opengl_towns.geometry import distance_to_polyline
+    for building in town.buildings:
+        for shape in footprints(building):
+            if float(distance_to_polyline(np.array([point]), np.vstack([shape, shape[:1]]))[0]) <= tolerance:
+                return True
+    return False
+
+
+def test_every_string_of_bunting_is_tied_to_a_wall_at_each_end(library, monkeypatch) -> None:
+    from opengl_towns import tiles as tiles_module
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import Levels, TownGeometry
+    from opengl_towns.town import Town
+
+    from .test_town import small_plan
+    geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=2.0)), library)
+    strings: list[tuple[np.ndarray, np.ndarray]] = []
+    monkeypatch.setattr(tiles_module, 'bunting', lambda frame, a, b, stream, **kw: strings.append((np.asarray(a), np.asarray(b))))
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    geometry.festoons(mesh, (-300.0, -300.0, 300.0, 300.0), (0.0, 0.0), Levels(500.0, 500.0))
+    assert strings
+    for a, b in strings:
+        assert _near_a_wall(geometry.town, a[[0, 2]], 0.5) and _near_a_wall(geometry.town, b[[0, 2]], 0.5), (a, b)
+
+
+def test_a_ladder_leans_on_a_wall_the_building_has(library, monkeypatch) -> None:
+    from opengl_towns import yards as yards_module
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+
+    from .test_town import small_plan
+    geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=2.0)), library)
+    placed: list[np.ndarray] = []
+    monkeypatch.setattr(yards_module, 'ladder', lambda frame, **kw: placed.append(np.asarray(frame.origin)))
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    for building in geometry.town.buildings:
+        geometry.building(mesh, building, 0)
+    assert placed
+    for origin in placed:
+        assert _near_a_wall(geometry.town, origin[[0, 2]], 0.5), origin

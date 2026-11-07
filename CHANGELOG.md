@@ -31,3 +31,8 @@
 - Awnings are cloth sheets pinned where tied, written with the `cloth` hook and made `Cloth` nodes in streamed tiles; the engine simulates them.
 - Ground painted as one image per block (earth worn along ways and under buildings, gravel, grass, dry grass, leaf litter) instead of a material per cell; the country round it is one painted image.
 - Cross-gable bays and corner turrets; light pools under lit windows; more moss and ivy.
+- Houses past the near level are painted massing; the distant levels draw everything but painted walls and roofs as one vertex-coloured shape (`flatten_far`), the farthest level as one shape; each full and walking tile writes one shadow-only node (`shadow_proxy`) and its other shapes cast nothing, except cut-out foliage.
+- Arcades are closed at the ends by piers running back to the wall, with a door or window in the middle of each bay; roofs are capped at 3.9 m above the walls by roof kind, gambrel included; squares are never over water.
+- Boats are closed hulls planked inside and out; treadwheel cranes have a planked tread and a load on the hook; well posts stand on the ground; bridge parapets and the houses on a bridge leave the stretches where a road crosses its sides.
+- Bunting is tied to the walls of the buildings either side of the way, and a ladder leans only where the building has a wall.
+- `roadnet.build_surface`: road surfaces from offset centrelines, trimmed at junctions to one border, not yet used by `ways`.

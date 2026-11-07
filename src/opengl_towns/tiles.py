@@ -98,6 +98,9 @@ class Levels:
 #: The detail from which a house is one painted massing model, its framing, shutters and doors a picture on the wall: past the near level.
 MASSING_DETAIL = 1
 
+#: How far above the street a string of bunting is tied to the walls either side of it, metres.
+FESTOON_HEIGHT = 4.8
+
 #: The cell a building's quads are cut to at each detail, so a placed building bends as one built in place does.
 CELLS = (1.0, 4.0, 40.0)
 
@@ -114,6 +117,7 @@ class TownGeometry:
         self.trees = trees if trees is not None else TreeCatalogue(library)
         #: Water drawn as flat cells in the mesh. A river is left to the engine's water ribbon (see ``engine.river_mesh``).
         self._reserved: list[np.ndarray] | None = None
+        self._footprint_index: dict[tuple[int, int], list[tuple[BuildingSpec, np.ndarray]]] | None = None
         self._flat_water = getattr(town.terrain, 'river', None) is None
         halves = [WAY_WIDTH.get(kind, 5.0) / 2 for _i, kind, pts in town.streets.lines if kind != 'edge' for _ in _resample(pts, 3.0)]
         halves += [WAY_WIDTH['lane'] / 2 for block in town.blocks for lane in block.lanes for _ in _resample(np.array(lane), 3.0)]
@@ -671,6 +675,31 @@ class TownGeometry:
             widest = max(widest, float(np.linalg.norm(gap[1] - gap[0])))
         return widest + 0.2
 
+    #: The side of a cell of the index ``_building_at_wall`` looks in, metres.
+    _FOOTPRINT_CELL = 16.0
+
+    def _building_at_wall(self, p: np.ndarray) -> BuildingSpec | None:
+        """The building whose walls, wings and jetties enclose (x, z)."""
+        if self._footprint_index is None:
+            index: dict[tuple[int, int], list[tuple[BuildingSpec, np.ndarray]]] = {}
+            cell = self._FOOTPRINT_CELL
+            for building in self.town.buildings:
+                for shape in footprints(building):
+                    low, high = shape.min(axis=0), shape.max(axis=0)
+                    for ix in range(math.floor(low[0] / cell), math.floor(high[0] / cell) + 1):
+                        for iz in range(math.floor(low[1] / cell), math.floor(high[1] / cell) + 1):
+                            index.setdefault((ix, iz), []).append((building, shape))
+            self._footprint_index = index
+        cell = self._FOOTPRINT_CELL
+        for building, shape in self._footprint_index.get((math.floor(p[0] / cell), math.floor(p[1] / cell)), ()):
+            if point_in_polygon(p, shape):
+                return building
+        return None
+
+    def _in_building(self, p: np.ndarray) -> bool:
+        """Whether (x, z) is inside the walls of a building."""
+        return self._building_at_wall(p) is not None
+
     def _facade_gap(self, p: np.ndarray, across: np.ndarray, top: float, reach: float = 5.0) -> tuple[np.ndarray, np.ndarray] | None:
         """The two wall faces either side of ``p`` across a lane, as points on them, where both are buildings tall enough to carry something at ``top``."""
         faces = []
@@ -678,9 +707,17 @@ class TownGeometry:
             found = None
             for step in np.arange(0.3, reach, 0.2):
                 q = p + across * sign * step
-                building = self.town.building_at(q[0], q[1])
-                if building is not None and any(point_in_polygon(q, shape) for shape in footprints(building)):
-                    found = (q, building)
+                building = self._building_at_wall(q)
+                if building is not None:
+                    # the search steps 0.2 m; the face is somewhere in the last step
+                    inside, outside = float(step), float(step) - 0.2
+                    for _ in range(8):
+                        middle = (inside + outside) / 2.0
+                        if self._in_building(p + across * sign * middle):
+                            inside = middle
+                        else:
+                            outside = middle
+                    found = (p + across * sign * inside, building)
                     break
             if found is None or sum(found[1].house.storeys) < top - float(self.height(p[0], p[1])):
                 return None
@@ -733,10 +770,14 @@ class TownGeometry:
                 if _distance(focus, p[0], p[1]) > levels.mid or Stream(self.seed, 'bunting', ident, k).uniform() > 0.4:
                     continue
                 n = np.array([-direction[k, 1], direction[k, 0]])
-                half = (WAY_WIDTH.get(kind, 5.0) / 2 + 2.6)
-                a = p + n * half
-                b = p - n * half
-                ya, yb = float(self.height(a[0], a[1])) + 6.4, float(self.height(b[0], b[1])) + 6.4
+                gap = self._facade_gap(p, n, float(self.height(p[0], p[1])) + FESTOON_HEIGHT + 0.5, reach=WAY_WIDTH.get(kind, 5.0) / 2 + 4.0)
+                if gap is None:
+                    continue
+                # the string is tied to the walls of the two buildings facing each other across the way, a hand's breadth out from each
+                a, b = gap[0] + n * 0.15, gap[1] - n * 0.15
+                if self._in_building(a) or self._in_building(b):
+                    continue
+                ya, yb = float(self.height(a[0], a[1])) + FESTOON_HEIGHT, float(self.height(b[0], b[1])) + FESTOON_HEIGHT
                 bunting(frame, np.array([a[0], ya, a[1]]), np.array([b[0], yb, b[1]]), Stream(self.seed, 'flags', ident, k))
 
     def wall(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:

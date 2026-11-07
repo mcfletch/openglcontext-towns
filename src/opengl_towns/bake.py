@@ -24,6 +24,7 @@ import numpy as np
 from OpenGLContext import atomicfiles
 
 from opengl_towns.engine import MaterialCache, cloth_nodes, river_mesh, scene_nodes, with_still_cloth
+from opengl_towns.flatten import flatten_far
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.moods import MOODS, environment
 from opengl_towns.streaming import TownTiles
@@ -108,14 +109,18 @@ def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, e
            casts_shadow: bool = True) -> None:
     from OpenGLContext.loaders.gltf.writer import write_glb
     if simulate:
-        nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow), *cloth_nodes(cloths, textures, simulate=True), *(extra or [])]
+        nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow, shadow_proxy=True), *cloth_nodes(cloths, textures, simulate=True), *(extra or [])]
     else:
-        nodes = [*scene_nodes(with_still_cloth(mesh, cloths), textures, casts_shadow=casts_shadow), *(extra or [])]
+        nodes = [*scene_nodes(with_still_cloth(mesh, cloths), textures, casts_shadow=casts_shadow, shadow_proxy=True), *(extra or [])]
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix('.part')
     with _working_in(path.parent):
         write_glb(nodes, path=str(partial))
     partial.replace(path)
+
+
+#: What the joined meshes of the distant levels keep as pictures: the walking level its painted walls and roofs, the farthest level nothing.
+FAR_KEEP: dict[int, tuple[str, ...]] = {1: ('facade_', 'wall_', 'roof_', 'thatch_'), 2: ()}
 
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,
@@ -197,6 +202,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
                     joined = mesh if joined is None else _join(joined, mesh)
                     sheets.extend(cloths)
                 if joined is not None and any(len(p.positions) for p in joined.primitives):
+                    joined = flatten_far(joined, library, FAR_KEEP[band])
                     uri = 'tiles/g%d_%d_%d.glb' % (level, group[0], group[1])
                     _write(joined, sheets, textures, directory / uri, simulate=simulate_cloth, casts_shadow=band == 1)
                     count += 1

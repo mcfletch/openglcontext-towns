@@ -67,3 +67,17 @@ def test_still_cloth_joins_the_tiles_own_triangles_as_one_primitive_per_fabric(l
     awnings = [p for p in joined.primitives if library[p.extras['material']].texture == library['awning_red'].texture]
     assert len(awnings) == 1
     assert len(awnings[0].positions) == sum(len(s.positions) for s in sheets)
+
+
+def test_a_shadow_proxy_is_one_node_of_every_solid_triangle_and_the_drawn_nodes_stop_casting(library) -> None:
+    from opengl_towns.engine import MaterialCache, scene_nodes
+    mesh = build(library).mesh()
+    plain = scene_nodes(mesh, MaterialCache(library))
+    proxied = scene_nodes(mesh, MaterialCache(library), shadow_proxy=True)
+    proxies = [n for n in proxied if (n.extras or {}).get('OGLC_shadowOnly')]
+    assert len(proxies) == 1 and len(proxied) == len(plain) + 1
+    drawn = [n for n in proxied if n not in proxies]
+    masked = {name for name in {n.name for n in drawn} if library[name].mask}
+    assert all((n.extras or {}).get('OGLC_castsShadow') is False for n in drawn if n.name not in masked)
+    triangles = lambda node: len(node.mesh.indices) // 3  # noqa: E731 - a local shorthand
+    assert triangles(proxies[0]) == sum(triangles(n) for n in drawn if n.name not in masked)

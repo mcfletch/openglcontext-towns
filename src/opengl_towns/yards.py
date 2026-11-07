@@ -11,9 +11,9 @@ from collections.abc import Callable
 
 import numpy as np
 
-from opengl_towns.biography import BuildingSpec
+from opengl_towns.biography import BuildingSpec, footprints
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.geometry import point_in_polygon
+from opengl_towns.geometry import distance_to_polyline, point_in_polygon
 from opengl_towns.lived import TRADES, colonnade, kitchen, ladder, wall_gate, washing_line, workshop
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.outbuildings import ShedSpec, build_shed
@@ -156,6 +156,9 @@ def _lived_in(mesh: MeshBuilder, height: Ground, spec: BuildingSpec, s: Stream, 
         a = width * s.child('ladder').uniform(0.15, 0.85)
         p = at(a, -0.62)
         yaw = math.atan2(inward[0], inward[1])
+        # a ladder leans on a wall the building has; a rear wing or a plot deeper than the house leaves the assumed wall bare
+        if not any(float(distance_to_polyline(p[None, :], np.vstack([shape, shape[:1]]))[0]) <= 0.4 for shape in footprints(spec)):
+            return
         ladder(Frame(mesh, (float(p[0]), float(height(p[0], p[1])), float(p[1])), yaw, None, detail=0), height=spec.house.storeys[0] + 1.0)
 
 
