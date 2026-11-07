@@ -17,7 +17,7 @@ from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.roadnet import Kerb, Paving, RoadSurface, Way
 from opengl_towns.vecmath import cross
 
-__all__ = ['mesh_roads', 'LIFT', 'KERB_HEIGHT', 'KERB_WIDTH', 'ROW', 'CROWN']
+__all__ = ['mesh_roads', 'LIFT', 'KERB_HEIGHT', 'KERB_WIDTH', 'ROW', 'CROWN', 'STEP_GRADE', 'RISE', 'TREAD']
 
 #: How far a road's surface lies above the graded ground, metres.
 LIFT = 0.012
@@ -32,6 +32,10 @@ STONE = 1.5
 CROWN = {'main': 0.10, 'street': 0.08, 'lane': 0.04}
 #: How much farther past the bounds than the bounds themselves a row is still laid, so a tile's edge has no seam.
 PAD = 12.0
+#: The fall of a way, rise over run, past which a row of it is laid as steps, and the rise and the tread of each step, metres.
+STEP_GRADE = 0.2
+RISE = 0.19
+TREAD = 0.34
 #: A junction lies this much above the ways that meet in it, so that where they overlap one of them is on top.
 JUNCTION_LIFT = 0.004
 
@@ -91,11 +95,43 @@ def _ribbon(mesh: MeshBuilder, way: Way, height: Heights, wet: Wet, bounds: tupl
     for r in range(len(right) - 1):
         if not (dry[r] and dry[r + 1]) or not _inside(middle[r], bounds):
             continue
+        run = float(np.linalg.norm(middle[r + 1] - middle[r]))
+        fall = float(levels[1][r + 1] - levels[1][r])
+        if run > 1e-6 and abs(fall) / run > STEP_GRADE:
+            _steps(mesh, columns[0][r], columns[0][r + 1], columns[2][r], columns[2][r + 1], levels[0][r], levels[2][r],
+                   levels[0][r + 1], levels[2][r + 1], 'stone_step')
+            continue
         along = np.array([middle[r + 1][0] - middle[r][0], 0.0, middle[r + 1][1] - middle[r][1]])
         along /= max(float(np.linalg.norm(along)), 1e-9)
         u_axis = np.array([across[r][0], 0.0, across[r][1]])
         for c in (0, 1):
             mesh.quad(material, *_up(columns[c][r], columns[c + 1][r], columns[c + 1][r + 1], columns[c][r + 1]), cell=40.0, u_axis=u_axis, v_up=along)
+
+
+def _steps(mesh: MeshBuilder, right_0: np.ndarray, right_1: np.ndarray, left_0: np.ndarray, left_1: np.ndarray, hr_0: float, hl_0: float,
+           hr_1: float, hl_1: float, material: str) -> None:
+    """A flight of steps across one row of a way: from the edge points ``right_0`` and ``left_0`` (levels ``hr_0`` and ``hl_0``) to
+    ``right_1`` and ``left_1`` (levels ``hr_1`` and ``hl_1``), each tread flat across the way and each riser at most :data:`RISE` high."""
+    mean_0, mean_1 = (hr_0 + hl_0) / 2.0, (hr_1 + hl_1) / 2.0
+    fall = mean_1 - mean_0
+    count = max(1, math.ceil(abs(fall) / RISE))
+    along = np.array([(right_1[0] + left_1[0] - right_0[0] - left_0[0]) / 2.0, 0.0, (right_1[2] + left_1[2] - right_0[2] - left_0[2]) / 2.0])
+    along /= max(float(np.linalg.norm(along)), 1e-9)
+    rising = fall > 0.0
+    for k in range(count):
+        t0, t1 = k / count, (k + 1) / count
+        level = mean_0 + fall * ((k + 1) / count if rising else k / count)
+        before = mean_0 + fall * (k / count if rising else (k + 1) / count)
+
+        def at(t: float, edge: str, y: float) -> np.ndarray:
+            a, b = (right_0, right_1) if edge == 'right' else (left_0, left_1)
+            p = a + (b - a) * t
+            return np.array([p[0], y, p[2]])
+        mesh.quad(material, *_up(at(t0, 'right', level), at(t1, 'right', level), at(t1, 'left', level), at(t0, 'left', level)), cell=40.0)
+        t_riser = t0 if rising else t1
+        top, bottom = (level, before) if rising else (before, level)
+        mesh.quad(material, *_facing(at(t_riser, 'right', bottom), at(t_riser, 'left', bottom), at(t_riser, 'left', top), at(t_riser, 'right', top),
+                                     -along if rising else along), cell=40.0)
 
 
 def _fan(mesh: MeshBuilder, polygon: np.ndarray, height: Heights, wet: Wet, bounds: tuple[float, float, float, float], material: str) -> None:

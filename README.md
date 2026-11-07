@@ -93,8 +93,9 @@ it; `docs/review/trade_street_dark.png` is the street of the first picture with 
 
 `--tilt` raises the ground toward +z by that much for each metre (0.5 is 27 degrees) and `--max-slope` (`World.max_slope`, 0.45 by default, held
 to 0.1 to 1.5) is the steepest ground a plot is built on; at the default a slope of 0.6 has no buildings. On a 27 degree slope a town of
-520 buildings has footings of 2.0 m at the median and 6.2 m at most, and roads graded at 33% at the median and 99% at most, with no steps
-yet (`plans/2026-11-07-story-toybox.md`, section 1). `docs/review/mountainside_town.png` is the town of that command.
+520 buildings has footings of 2.0 m at the median and 6.2 m at most, and roads graded at 33% at the median and 99% at most, and a stretch of a way that falls more than 20% is laid as
+steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain_steps.png`)
+(`plans/2026-11-07-story-toybox.md`, section 1). `docs/review/mountainside_town.png` is the town of that command.
 
 ## A town as 3D Tiles
 
