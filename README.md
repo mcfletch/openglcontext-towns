@@ -68,6 +68,9 @@ command (`--eye` and `--look-at`) that stands in front of it; each tile also car
 each distinct look in turn (kind, trade, arcade, turret, wings, annex, roof and storeys among them), so the rarest are in before any look
 repeats.
 
+`demos/walk_gallery.py` walks the gallery: it builds it if it is missing and stands in front of a chosen building (`--kind inn`,
+`--building 405`, `--list` for the numbers), with gravity and collision, or flying with `--fly`.
+
 ## A town as 3D Tiles
 
     oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130

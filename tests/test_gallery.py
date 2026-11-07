@@ -113,3 +113,36 @@ def test_building_a_gallery_logs_no_missing_images(town: Town, library, tmp_path
     with caplog.at_level(logging.WARNING):
         build_gallery(TownGeometry(town, library), library, tmp_path / 'out', count=3)
     assert [r.getMessage() for r in caplog.records if 'image' in r.getMessage().lower()] == []
+
+
+def _demo():
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / 'demos' / 'walk_gallery.py'
+    spec = importlib.util.spec_from_file_location('walk_gallery', path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ENTRIES = [{'camera': '000_civic', 'kind': 'civic', 'trade': '', 'eye': [10.0, 3.0, 36.0], 'target': [10.0, 4.0, 0.0]},
+           {'camera': '001_inn_inn', 'kind': 'inn', 'trade': 'inn', 'eye': [90.0, 3.0, 36.0], 'target': [90.0, 4.0, 0.0]},
+           {'camera': '002_shop_bakery', 'kind': 'shop', 'trade': 'bakery', 'eye': [170.0, 3.0, 36.0], 'target': [170.0, 4.0, 0.0]}]
+
+
+def test_the_walk_demo_stands_in_front_of_the_building_asked_for() -> None:
+    demo = _demo()
+    assert demo.pick(ENTRIES, None, None)['camera'] == '000_civic'
+    assert demo.pick(ENTRIES, 'inn', None)['camera'] == '001_inn_inn'
+    assert demo.pick(ENTRIES, 'bakery', None)['camera'] == '002_shop_bakery'
+    assert demo.pick(ENTRIES, None, 2)['camera'] == '002_shop_bakery'
+    with pytest.raises(SystemExit):
+        demo.pick(ENTRIES, 'smithy', None)
+
+
+def test_the_walk_demo_opens_the_tileset_at_the_buildings_camera_walking_or_flying() -> None:
+    demo = _demo()
+    walking = demo.command(Path('samples/gallery'), ENTRIES[1], fly=False)
+    assert walking[:2] == ['oglc-view', 'samples/gallery/tileset.json'] and walking[-1] == '--physics'
+    assert walking[walking.index('--eye') + 1] == '90,3,36' and walking[walking.index('--look-at') + 1] == '90,4,0'
+    assert demo.command(Path('samples/gallery'), ENTRIES[1], fly=True)[-1] == '--no-physics'

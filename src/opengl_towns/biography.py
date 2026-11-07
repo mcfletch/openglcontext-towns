@@ -232,8 +232,8 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
                         wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
                         back_door=False)
     house = _specialise(house, kind, plot, plan, s, c, w, storeys_n)
-    cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0) * (1.0 - crowd)
-    if (plot.kind != 'wall' and house.depth >= 7.0 and width >= 6.0 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
+    cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0) * (1.0 - 0.6 * crowd)
+    if (plot.kind != 'wall' and house.depth >= 6.4 and width >= 5.6 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
             and s.child('xwing').chance(cross_chance)):
         house = replace(house, cross_wing=s.child('xwing', 'w').uniform(0.34, 0.46), cross_wing_side=1 if s.child('xwing', 's').chance(0.5) else -1,
                         cross_wing_proj=s.child('xwing', 'p').uniform(1.6, 2.8), balcony=None, oriel=None)
