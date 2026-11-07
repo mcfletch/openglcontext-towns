@@ -95,6 +95,9 @@ class Levels:
     mid: float = 190.0
 
 
+#: The detail from which a house is one painted massing model, its framing, shutters and doors a picture on the wall: past the near level.
+MASSING_DETAIL = 1
+
 #: The cell a building's quads are cut to at each detail, so a placed building bends as one built in place does.
 CELLS = (1.0, 4.0, 40.0)
 
@@ -183,10 +186,10 @@ class TownGeometry:
         def make(frame: Frame) -> None:
             stream = Stream(self.seed, 'build', identity)
             weathering = (Weathering(stream.child('age'), age=wear, height=sum(house.storeys), size=size, irregularity=irregularity)
-                          if detail < 2 else None)
+                          if detail < MASSING_DETAIL else None)
             local = Frame(frame.mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=detail)
             frame.mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
-            if detail >= 2:
+            if detail >= MASSING_DETAIL:
                 build_building(local, house, stream, massing=True)
             elif weathering is not None:
                 with local.active():

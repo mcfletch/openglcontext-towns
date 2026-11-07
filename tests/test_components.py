@@ -145,3 +145,23 @@ def test_processes_writing_one_part_to_disk_at_once_do_not_trip_over_each_other(
     fresh = cache_for(library, tmp_path)
     assert fresh._read(('barrel',)) is not None
     assert not list(tmp_path.rglob('*.part')) and not list(tmp_path.rglob('*.tmp'))
+
+
+def test_a_house_beyond_the_near_level_is_painted_massing_not_timber_framing(library, tmp_path) -> None:
+    from opengl_towns.tiles import TownGeometry
+    from opengl_towns.town import Town
+
+    from .test_town import small_plan
+    geometry = TownGeometry(Town(small_plan()), library, component_directory=tmp_path)
+    spec = next(b for b in geometry.town.buildings if b.house.facade != 'stone')
+    near, walking, far = (geometry._builder(1.0) for _ in range(3))
+    geometry.building(near, spec, 0)
+    geometry.building(walking, spec, 1)
+    geometry.building(far, spec, 2)
+    names = lambda mesh: {p.extras['material'] for p in mesh.mesh().primitives}  # noqa: E731 - a local shorthand
+    assert any(n.startswith('facade_') for n in names(walking))                    # the facade is one painted picture
+    assert mesh_triangles(walking) < mesh_triangles(near) / 4
+
+
+def mesh_triangles(builder) -> int:
+    return sum(len(p.indices) // 3 if p.indices is not None else len(p.positions) // 3 for p in builder.mesh().primitives)
