@@ -53,5 +53,4 @@
 - Lanes join the ways they run to: a lane's end is carried on to the centreline of the way ahead of it (`graph.join_ends`, up to 9 m), so the two are one junction where a capped lane end and the way's unbroken kerb stood; kerb stones are not laid where the ground outside them is another way's paving. In the fantasy city 1,323 dead ends fell to 152, and end caps with paving behind them from 207 to 5.
 - A chimney on the ridge of a roof whose ridge runs front to back stands on the ridge and starts at the wall plate; it hung over the slope with its base a metre under ridge height.
 - Hedges are rows of overlapping leaf clumps over a dark core; with the catalogue's shrub species they were a bare dark slab with sparse sprays on it.
-
 - River banks stand 1.7 m over the water (`RollingTerrain.bank_height`), level beside the channel; bridges over it have about a metre of headroom where they had a hand's breadth. Wharves have steps down from a higher bank, and a walled town has none where the bank is under a metre over the water.
