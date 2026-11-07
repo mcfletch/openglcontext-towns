@@ -30,12 +30,13 @@ def test_one_building_is_picked_for_each_front_the_town_has(town: Town) -> None:
         assert label in (spec.kind, h.trade) or (label == 'arcade' and h.arcade) or (label == 'civic' and h.civic)
 
 
-def test_the_street_is_a_glb_with_a_camera_at_each_end_and_the_buildings_in_a_row(town: Town, library, tmp_path: Path) -> None:
+def test_the_street_is_a_glb_with_a_camera_at_each_end_and_in_front_of_each_building_and_the_buildings_in_a_row(town: Town, library, tmp_path: Path) -> None:
     result = build_trade_street(TownGeometry(town, library), library, tmp_path)
     data = result.path.read_bytes()
     document = json.loads(data[20:20 + struct.unpack('<I', data[12:16])[0]])
     names = [n['name'] for n in document['nodes'] if 'camera' in n]
-    assert names == ['start', 'end']
+    assert names[:2] == ['start', 'end']
+    assert names[2:] == [e['label'] for e in result.fronts]                          # a camera in front of each building, by its label
     assert result.length > 20.0 and len(result.fronts) >= 3
     spans = [(e['x0'], e['x1']) for e in result.fronts]
     assert all(a[1] <= b[0] + 1e-6 for a, b in zip(spans, spans[1:]))              # no two overlap

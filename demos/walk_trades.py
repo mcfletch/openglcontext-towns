@@ -2,12 +2,13 @@
 
     python demos/walk_trades.py                        # the fantasy city: civic hall, arcades, inn, tavern, bakery, smithy ...
     python demos/walk_trades.py --style english --seed 4 --fly
+    python demos/walk_trades.py --camera smithy
     python demos/walk_trades.py --darkness 1 --squalor 0.8     # a city black with soot
 
 The row is the first building of each kind the town has (``opengl_towns.tradestreet``): a civic hall, an arcaded merchant's house,
 an inn, a tavern, a bakery, a smithy, a butcher, a chandler, a potter, a draper, a merchant's house, a shop and a house, each at its own
-size with its sign and front, facing a cobbled street. The cameras ``start`` and ``end`` are the two ends of the street; the walker
-starts at ``start``.
+size with its sign and front, facing a cobbled street. The cameras ``start`` and ``end`` are the two ends of the street and each
+building has one named for it (``--camera bakery``); the walker starts at ``--camera``, ``start`` by default.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--squalor', type=float, default=0.0, help='how run down the town is, 0 to 1')
     parser.add_argument('--darkness', type=float, default=0.0, help='how black with soot the town is, 0 to 1')
     parser.add_argument('--out', type=Path, default=None, help='where to write trade-street.glb (a temporary directory by default)')
+    parser.add_argument('--camera', default='start', help='where to start: start, end, or a label of the row (bakery, smithy, civic ...)')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
     parser.add_argument('--no-view', action='store_true', help='write the file and stop')
     args = parser.parse_args(argv)
@@ -51,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     print('%s: %.0f m, %s' % (street.path, street.length, ', '.join(f['label'] for f in street.fronts)))
     if args.no_view:
         return 0
-    return subprocess.call(['oglc-view', str(street.path), '--camera', 'start', '--no-physics' if args.fly else '--physics'])
+    return subprocess.call(['oglc-view', str(street.path), '--camera', args.camera, '--no-physics' if args.fly else '--physics'])
 
 
 if __name__ == '__main__':

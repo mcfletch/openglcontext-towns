@@ -12,6 +12,7 @@ from opengl_towns.civic import cupola, entrance_steps
 from opengl_towns.facades import BAY
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
+    BALCONY_DEPTH,
     DOOR_REVEAL,
     EYE,
     Opening,
@@ -36,7 +37,7 @@ from opengl_towns.rng import Stream
 from opengl_towns.roofline import quoins, roofline
 from opengl_towns.roofs import rectangle_roof
 from opengl_towns.ruins import burnt_roof, rubble, wall_tops
-from opengl_towns.trades import trade_front, trade_sign
+from opengl_towns.trades import shop_centre, trade_board, trade_front, trade_sign
 from opengl_towns.vecmath import cross
 
 __all__ = ['HouseSpec', 'build_house']
@@ -313,7 +314,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         if i == 1 and spec.balcony is not None and frame.detail == 0 and stair is None:
             bw = max(2.4, W * spec.balcony)
             bx = (W - bw) / 2
-            balcony(frame, fw, bx, bx + bw, 0.0)
+            balcony(frame, fw, bx, bx + bw, 0.0, BALCONY_DEPTH)
         if frame.openings is not None:
             frame.openings.append(('F', i, list(openings)))
         # ---- side and back walls
@@ -399,6 +400,15 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         door_x = door_open.s0 if door_open is not None else 0.4
         trade_front(frame, spec.trade, W, zf[0], door_x, stream.child('trade'), shop=spec.shop)
         trade_sign(frame, spec.trade, min(W - 0.5, max(0.5, (door_open.s1 + 0.7) if door_open is not None else W - 0.6)), ys[1] - 0.45, zf[0])
+        # the painted board: on the upper wall just above the jetty beam of a house of two storeys or more and under the eaves of a low one;
+        # hung between the posts of the balcony, which covers the upper wall, on a house that has one
+        if n_storeys >= 2 and spec.balcony is not None and frame.detail == 0 and stair is None:
+            reach = max(2.4, W * spec.balcony)
+            trade_board(frame, spec.trade, W / 2, ys[1] + 1.55, zf[1] + BALCONY_DEPTH - 0.02, width=min(1.6, reach - 0.8))
+        else:
+            upper = n_storeys >= 2
+            trade_board(frame, spec.trade, shop_centre(W, door_x), ys[1] + 0.45 if upper else ys[1] - 0.4, (zf[1] if upper else zf[0]) + 0.01,
+                        width=min(1.6, W - 0.8))
     # ---- roof
     top = ys[-1]
     ztop = zf[-1]

@@ -259,7 +259,10 @@ bow window on the ground floor beside the door, and a stone ground floor often h
 trade: a bakery, butcher, chandler, potter, draper, smithy (a glowing forge behind an open front, an anvil and a quench barrel
 outside) or tavern (a table and benches, barrels), each with a blade board on an iron arm, square to the wall so it is seen along the
 street: 0.7 m across and 0.8 m tall, with the trade's picture on both faces (`trades.pictogram`: a loaf, cleaver, candle, pot, anvil, bolts of cloth,
-a mug or, for an inn, a key), and goods on the footpath. `docs/review/trade_signs.png` shows the eight. `walk_town.py --camera inn` stands in front of the
+a mug or, for an inn, a key), and goods on the footpath. A painted board 0.6 m tall and up to 1.6 m across (`trades.trade_board`, the same
+picture on the trade's colour) faces the street, on the wall above the jetty beam, under the eaves of a one-storey front or, where a balcony covers the upper wall,
+hung between the balcony's posts. `docs/review/trade_signs.png` shows the eight; `walk_trades.py --camera bakery` stands across the street from one
+front of the trade street. `walk_town.py --camera inn` stands in front of the
 nearest inn.
 `opengl_towns.compose` builds a building from its volumes and `biography.footprints` lists them, so clearance from roads, overlap
 tests and the walker's colliders follow the plan the walls make.

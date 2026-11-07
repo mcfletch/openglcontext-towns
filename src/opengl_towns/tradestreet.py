@@ -3,7 +3,8 @@
 A town shows its bakers, smiths and inns a few at a time among thousands of houses. The trade street stands the first of each in one row
 facing a cobbled street, at their own size and with their signs and fronts, so that what makes a bakery differ from a smithy, or an
 arcaded merchant's house from a civic hall, can be judged from the street without looking for them. ``oglc-view`` opens the file; the
-cameras ``start`` and ``end`` stand at the two ends of the street.
+cameras ``start`` and ``end`` stand at the two ends of the street, and one named for each building (``bakery``, ``smithy``) stands
+across the street from its front.
 """
 from __future__ import annotations
 
@@ -85,6 +86,10 @@ def build_trade_street(geometry: TownGeometry, library: Any, directory: Path) ->
     eye_z = 3.0 + STREET / 2.0
     views = [View('start', (-2.0, 1.7, eye_z), (length * 0.4, 3.0, eye_z - 2.0), 62.0),
              View('end', (length + 2.0, 1.7, eye_z), (length * 0.6, 3.0, eye_z - 2.0), 62.0)]
+    for front in fronts:
+        # across the street from the building's door, looking at the middle of its front
+        middle = (front['x0'] + front['x1']) / 2.0
+        views.append(View(front['label'], (middle, 1.7, 3.0 + STREET - 0.5), (middle, 2.2, 0.0), 55.0))
     path = directory / 'trade-street.glb'
     write_scene(grime_mesh(mesh.mesh(), *geometry.town.plan.world.grime), library, path, views=views)
     return TradeStreet(path, length, fronts)

@@ -12,7 +12,7 @@ from opengl_towns.parts import beam, prism
 from opengl_towns.props import barrel, blob, crate
 from opengl_towns.rng import Stream
 
-__all__ = ['TRADES', 'BOARD', 'pictogram', 'trade_front', 'trade_sign']
+__all__ = ['TRADES', 'BOARD', 'BOARD_HEIGHT', 'pictogram', 'shop_centre', 'trade_board', 'trade_front', 'trade_sign']
 
 #: The trades a house or shop may carry, and which kind of building each belongs to.
 TRADES = ('bakery', 'butcher', 'chandler', 'potter', 'smithy', 'draper', 'tavern', 'inn')
@@ -71,12 +71,32 @@ def trade_sign(frame: Frame, trade: str, x: float, y: float, z: float, direction
             frame.box(material, np.array([relief, centre_y + v, centre_z + u]), EYE, (0.03, height, width))
 
 
+def shop_centre(width: float, door_x: float) -> float:
+    """Where along a front ``width`` wide the goods and the sign board of a trade are centred: the middle of the wall beside the door at ``door_x``."""
+    side = 1.0 if door_x < width / 2 else -1.0
+    mid = (door_x + width) / 2 + 0.3 if side > 0 else door_x / 2 - 0.3
+    return float(np.clip(mid, 0.9, width - 0.9))
+
+
+#: A wall board is this tall, metres, unless the wall leaves less room. Its picture is the blade board's (0.72 tall) at 0.9 of the board's height.
+BOARD_HEIGHT = 0.6
+
+
+def trade_board(frame: Frame, trade: str, x: float, y: float, z: float, width: float = 1.6, height: float = BOARD_HEIGHT) -> None:
+    """The trade's painted board on the wall at ``z`` facing +z, centred on (x, y): a framed board of the trade's colour, ``width`` across, with
+    its picture in the middle (``height`` tall, 0.6 m by default). It faces the street, so it names the trade to someone looking at the front where the blade sign is seen edge-on."""
+    scale = 0.9 * height / 0.72
+    frame.box('oak_dark', np.array([x - width / 2 - 0.05, y - height / 2 - 0.05, z + 0.01]), EYE, (width + 0.1, height + 0.1, 0.05))
+    frame.box(BOARD[trade], np.array([x - width / 2, y - height / 2, z + 0.06]), EYE, (width, height, 0.02))
+    for material, u, v, w, h in _PICTURES[trade]:
+        frame.box(material, np.array([x + scale * u, y + scale * v, z + 0.08]), EYE, (scale * w, scale * h, 0.02))
+
+
 def trade_front(frame: Frame, trade: str, width: float, z: float, door_x: float, stream: Stream, *, shop: bool = True) -> None:
     """The goods and tools of ``trade`` along the front wall at ``z`` of a house ``width`` wide, away from the door at ``door_x``."""
     side = 1.0 if door_x < width / 2 else -1.0
     far = width - 1.2 if side > 0 else 1.2
-    mid = (door_x + width) / 2 + 0.3 if side > 0 else door_x / 2 - 0.3
-    mid = float(np.clip(mid, 0.9, width - 0.9))
+    mid = shop_centre(width, door_x)
     if trade == 'bakery':
         frame.box('oak_mid', np.array([mid - 0.9, 0.8, z + 0.05]), np.eye(3), (1.8, 0.06, 0.45))
         for k in range(6):

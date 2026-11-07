@@ -738,7 +738,11 @@ def surround(frame: Frame, wall: WallFrame, o: Opening, material: str, *, width:
     frame.box(material, wall.at(o.s0 - w - 0.04, o.t0 - 0.12, 0.0), axes, (o.s1 - o.s0 + 2 * w + 0.08, 0.07, depth + 0.07))
 
 
-def balcony(frame: Frame, wall: WallFrame, s0: float, s1: float, t: float, depth: float = 1.25, *, arches: bool = True) -> None:
+#: How far a balcony stands out from its wall, metres.
+BALCONY_DEPTH = 1.25
+
+
+def balcony(frame: Frame, wall: WallFrame, s0: float, s1: float, t: float, depth: float = BALCONY_DEPTH, *, arches: bool = True) -> None:
     """An open timber balcony along a wall at height ``t``: a deck on brackets, a balustrade, and an arcade of posts."""
     axes = np.stack([wall.right, wall.up, wall.normal])
     w = s1 - s0
