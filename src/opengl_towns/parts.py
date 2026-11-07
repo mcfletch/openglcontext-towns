@@ -455,18 +455,36 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
     # heavy lintel above, and brackets to carry a hood
     beam(frame, frame_mat, wall.at(o.s0 - 0.14, h + 0.1, 0.0), wall.at(o.s1 + 0.14, h + 0.1, 0.0), 0.22, 0.28, n)
     if canopy is not None:
-        tile, edge = canopy
-        reach, drop = 0.8, 0.38
-        y0 = h + 0.7
-        for s in (o.s0 - 0.12, o.s1 + 0.12):
-            beam(frame, frame_mat, wall.at(s, y0 - 0.55, 0.02), wall.at(s, y0 - 0.12, reach - 0.1), 0.1, 0.12,
-                 wall.right)
-            beam(frame, frame_mat, wall.at(s, y0 - 0.05, 0.0), wall.at(s, y0 - 0.05, reach), 0.1, 0.1, wall.right)
-        frame.quad(tile, wall.at(o.s0 - 0.3, y0 - drop, reach + 0.1), wall.at(o.s1 + 0.3, y0 - drop, reach + 0.1),
-                   wall.at(o.s1 + 0.3, y0 + 0.2, 0.0), wall.at(o.s0 - 0.3, y0 + 0.2, 0.0), cell=0.4)
-        frame.quad(edge, wall.at(o.s0 - 0.3, y0 - drop - 0.07, reach + 0.1),
-                   wall.at(o.s1 + 0.3, y0 - drop - 0.07, reach + 0.1), wall.at(o.s1 + 0.3, y0 - drop, reach + 0.1),
-                   wall.at(o.s0 - 0.3, y0 - drop, reach + 0.1), cell=0.4)
+        _hood(frame, wall, o, h, canopy, frame_mat)
+
+
+#: The thickness of a door's hood, metres: the tiles on their boards.
+HOOD_THICKNESS = 0.07
+
+
+def _hood(frame: Frame, wall: WallFrame, o: Opening, h: float, canopy: tuple[str, str], frame_mat: str) -> None:
+    """A pent-roof hood over a door: tiles on top, boards under them, closed at the edges and the front, on rafters and brackets
+    that lie under the boards."""
+    tile, edge = canopy
+    reach = 0.9
+    back_top, front_top = h + 0.9, h + 0.32
+    left, right = o.s0 - 0.3, o.s1 + 0.3
+    thick = HOOD_THICKNESS
+
+    def top(d: float) -> float:
+        return back_top + (front_top - back_top) * d / reach
+
+    def point(s: float, d: float, lower: float = 0.0) -> np.ndarray:
+        return wall.at(s, top(d) - lower, d)
+
+    frame.quad(tile, point(left, reach), point(right, reach), point(right, 0.0), point(left, 0.0), cell=0.4)
+    frame.quad(edge, point(left, 0.0, thick), point(right, 0.0, thick), point(right, reach, thick), point(left, reach, thick), cell=0.4)
+    frame.quad(edge, point(left, reach, thick), point(right, reach, thick), point(right, reach), point(left, reach), cell=0.4)
+    frame.quad(edge, point(left, 0.0, thick), point(left, reach, thick), point(left, reach), point(left, 0.0), cell=0.4)
+    frame.quad(edge, point(right, reach, thick), point(right, 0.0, thick), point(right, 0.0), point(right, reach), cell=0.4)
+    for s in (o.s0 - 0.12, o.s1 + 0.12):
+        beam(frame, frame_mat, point(s, 0.02, thick + 0.08), point(s, reach - 0.04, thick + 0.08), 0.1, 0.1, wall.right)
+        beam(frame, frame_mat, wall.at(s, top(0.02) - thick - 0.7, 0.02), point(s, reach - 0.14, thick + 0.13), 0.1, 0.12, wall.right)
 
 
 # --- roofs -----------------------------------------------------------------------------------------
