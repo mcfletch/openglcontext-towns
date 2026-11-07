@@ -54,3 +54,4 @@
 - A chimney on the ridge of a roof whose ridge runs front to back stands on the ridge and starts at the wall plate; it hung over the slope with its base a metre under ridge height.
 - Hedges are rows of overlapping leaf clumps over a dark core; with the catalogue's shrub species they were a bare dark slab with sparse sprays on it.
 - River banks stand 1.7 m over the water (`RollingTerrain.bank_height`), level beside the channel; bridges over it have about a metre of headroom where they had a hand's breadth. Wharves have steps down from a higher bank, and a walled town has none where the bank is under a metre over the water.
+- Coarse buildings (the mid and far levels of detail) are built under the same weathering as the full ones, so their walls and roofs carry the dirt colours and lean they had been missing; a far house was left at the raw material colour and darkened in one step when its tile refined.
