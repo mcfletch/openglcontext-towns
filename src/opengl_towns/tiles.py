@@ -646,13 +646,13 @@ class TownGeometry:
                     style = s.choice(('wall', 'hedge', 'fence', 'none'), (3.0, 3.0, 2.0, 1.5))
                     if style != 'none' and end - k >= 3:
                         a, b = edge[k + 1], edge[end - 1]
-                        frame = _lifted(mesh, self.height, a[0], a[1], 0)
                         if style == 'wall':
-                            stone_wall(frame, (a[0], a[1]), (b[0], b[1]), height=0.95, thickness=0.4)
+                            stone_wall(_lifted(mesh, self.height, a[0], a[1], 0), (a[0], a[1]), (b[0], b[1]), height=0.95, thickness=0.4)
                         elif style == 'fence':
-                            fence(frame, (a[0], a[1]), (b[0], b[1]), stream=s.child('f'))
+                            fence(_lifted(mesh, self.height, a[0], a[1], 0), (a[0], a[1]), (b[0], b[1]), stream=s.child('f'))
                         else:
-                            hedge(frame, a, b, self.height, s.child('h'))
+                            # a hedge takes the ground's height at each point, so its frame stands at 0
+                            hedge(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0), a, b, self.height, s.child('h'))
                     k = end + 2
 
     def _in_square(self, p: np.ndarray) -> bool:

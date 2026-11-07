@@ -169,7 +169,12 @@ def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: St
     if length < 0.5:
         return
     u = (q - p) / length
-    _box(frame, 'hedge_core', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.9, 0.4)
+    # the core follows the ground in short lengths, each as high as the ground is at its higher end
+    cuts = max(1, math.ceil(length / 0.6))
+    for k in range(cuts):
+        a, b = p + u * length * k / cuts, p + u * length * (k + 1) / cuts
+        low, high = sorted((float(height(a[0], a[1])), float(height(b[0], b[1]))))
+        _box(frame, 'hedge_core', a, b, low - 0.1, high + 0.9, 0.4)
     n = max(2, int(length / 0.45))
     for k in range(n + 1):
         c = p + u * (length * k / n)
@@ -360,7 +365,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
             elif style == 'fence':
                 fence(_lifted(mesh, height, mid[0], mid[1], detail), (pa[0], pa[1]), (pb[0], pb[1]), stream=s.child('f', a0, t0, k))
             else:
-                hedge(frame, pa, pb, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k))
+                hedge(frame, pa, pb, lambda x, z: float(terrain(x, z)), s.child('h', a0, t0, k))
         if style == 'wall' and t0 == depth and a0 == 0 and detail == 0 and wealth > 0.6:
             centre = (p + q) / 2 - inward * 0.22
             face = np.array([-inward[0], -inward[1]])

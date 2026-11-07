@@ -29,3 +29,16 @@ def test_a_hillside_town_builds_where_its_world_allows_the_slope() -> None:
     assert len(town.buildings) > 40
     centres = np.array([p.centre for p in town.plots])
     assert float(slope(town.terrain, centres[:, 0], centres[:, 1], step=3.0).max()) <= 0.9 + 1e-9
+
+
+def test_no_hedge_floats_over_the_ground_on_a_hillside(library) -> None:
+    """Street hedges are built at the height of the ground under them, once; a frame already lifted to the ground put them a ground's height too high."""
+    from opengl_towns.tiles import Levels, TownGeometry
+    town = Town(small_plan(max_slope=1.0), RollingTerrain(3, relief=2.0, tilt=(0.0, 0.5)))
+    geometry = TownGeometry(town, library)
+    mesh = geometry.region((-50.0, -50.0, 50.0, 50.0), [(0.0, 0.0)], Levels(60.0, 120.0))
+    cores = [p.positions for p in mesh.primitives if p.extras['material'] == 'hedge_core']
+    assert cores, 'the town has no hedges to test'
+    points = np.concatenate(cores)
+    above = points[:, 1] - geometry.height(points[:, 0], points[:, 2])
+    assert float(above.max()) < 1.8 and float(above.min()) > -1.0
