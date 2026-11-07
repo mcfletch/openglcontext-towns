@@ -131,3 +131,23 @@ def test_massing_is_painted_with_windows_and_has_a_door(library) -> None:
     build_massing(frame, HouseSpec(width=8.0, depth=6.0, storeys=[2.7, 2.5]), Stream(1, 'm'))
     names = {p.extras['material'] for p in mesh.mesh().primitives}
     assert {'door_oak'} <= names and any(n.startswith('facade_') for n in names) and any(n.startswith('wall_') for n in names)
+
+
+def _stack(library, **changes):
+    """The vertices of the ridge chimney of a plain two-storey house, and the height of its wall plate."""
+    spec = HouseSpec(width=7.0, depth=9.0, storeys=(2.8, 2.5), jetty=(0.0, 0.0), chimney='ridge', door_x=0.7, ext_stair=False,
+                     wing=0.0, ivy=0.0, pots=0.0, dormers=0, pitch=42.0, **changes)
+    mesh = make(library, spec)
+    points = np.concatenate([p.positions for p in mesh.mesh().primitives if p.extras['material'] == 'brick_chimney'])
+    return points, sum(spec.storeys), spec
+
+
+def test_a_ridge_chimney_starts_below_the_roof_whichever_way_the_ridge_runs(library) -> None:
+    for axis in ('x', 'z'):
+        points, plate, _spec = _stack(library, ridge_axis=axis)
+        assert points[:, 1].min() <= plate + 1e-6
+
+
+def test_a_chimney_on_a_ridge_along_the_depth_stands_over_the_ridge(library) -> None:
+    points, _plate, spec = _stack(library, ridge_axis='z')
+    assert abs(float(points[:, 0].mean()) - spec.width / 2.0) < 0.05

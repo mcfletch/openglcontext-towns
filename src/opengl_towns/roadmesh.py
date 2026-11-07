@@ -3,8 +3,8 @@
 :func:`mesh_roads` lays what :func:`~opengl_towns.roadnet.build_surface` made, in plan, at the height of the ground each point stands
 on. A way is cut into rows two metres apart, each a quad strip across the way with the crown in its middle; a junction is a fan of
 triangles from its middle; a kerb is a stone along each border, a step above the road, with its outer face carried down to hide the
-ground beside it. Nothing is laid over water, and a way whose corners have crossed (a stub shorter than the junctions at its ends
-take of it) is left to those junctions. The ground, the water and the materials are the caller's.
+ground beside it, and none where the ground outside the border is paved by another way. Nothing is laid over water, and a way whose
+corners have crossed (a stub shorter than the junctions at its ends take of it) is left to those junctions. The ground, the water and the materials are the caller's.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping
 import numpy as np
 
 from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.roadnet import Kerb, RoadSurface, Way
+from opengl_towns.roadnet import Kerb, Paving, RoadSurface, Way
 
 __all__ = ['mesh_roads', 'LIFT', 'KERB_HEIGHT', 'KERB_WIDTH', 'ROW', 'CROWN']
 
@@ -53,7 +53,7 @@ def mesh_roads(mesh: MeshBuilder, surface: RoadSurface, *, height: Heights, wet:
     for node, polygon in surface.junctions.items():
         _fan(mesh, polygon, height, wet, bounds, materials[surface.junction_kinds[node]])
     for kerb in surface.kerbs:
-        _kerb(mesh, kerb, height, wet, bounds, kerb_material, wall)
+        _kerb(mesh, kerb, surface.paving, height, wet, bounds, kerb_material, wall)
 
 
 def _inside(point: np.ndarray, bounds: tuple[float, float, float, float]) -> bool:
@@ -110,7 +110,7 @@ def _fan(mesh: MeshBuilder, polygon: np.ndarray, height: Heights, wet: Wet, boun
         mesh.polygon(material, corners, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
 
 
-def _kerb(mesh: MeshBuilder, kerb: Kerb, height: Heights, wet: Wet, bounds: tuple[float, float, float, float], material: str,
+def _kerb(mesh: MeshBuilder, kerb: Kerb, paving: Paving, height: Heights, wet: Wet, bounds: tuple[float, float, float, float], material: str,
           wall: Callable[[np.ndarray, np.ndarray, np.ndarray, float, float], None] | None) -> None:
     pts = kerb.points
     for a, b in zip(pts[:-1], pts[1:]):
@@ -123,6 +123,8 @@ def _kerb(mesh: MeshBuilder, kerb: Kerb, height: Heights, wet: Wet, bounds: tupl
         for j in range(count):
             p, q = a + (b - a) * j / count, a + (b - a) * (j + 1) / count
             back_p, back_q = p + outward * KERB_WIDTH, q + outward * KERB_WIDTH
+            if any(paving.covers(p + (q - p) * t + outward * KERB_WIDTH / 2.0) for t in (0.25, 0.5, 0.75)):
+                continue
             if bool(np.any(wet(np.array([p[0], q[0], back_p[0], back_q[0]]), np.array([p[1], q[1], back_p[1], back_q[1]])))):
                 continue
             yp, yq = (float(height(np.array([s[0]]), np.array([s[1]]))[0]) + LIFT for s in (p, q))

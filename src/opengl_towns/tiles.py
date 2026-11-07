@@ -634,7 +634,7 @@ class TownGeometry:
                         elif style == 'fence':
                             fence(frame, (a[0], a[1]), (b[0], b[1]), stream=s.child('f'))
                         else:
-                            hedge(frame, a, b, self.height, s.child('h'), self.plants)
+                            hedge(frame, a, b, self.height, s.child('h'))
                     k = end + 2
 
     def _in_square(self, p: np.ndarray) -> bool:

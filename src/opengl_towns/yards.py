@@ -54,8 +54,6 @@ MAX_RAISE = 1.0
 GREEN_YARDS = ('garden', 'kitchen', 'orchard')
 #: A yard less deep than this, metres, is a paved or beaten strip with a boundary and no garden.
 SMALL_YARD = 3.2
-#: The widest a hedge's shrub card may be, metres, so a hedge stays on its line.
-HEDGE_WIDTH = 1.3
 
 
 def _flat(level: float) -> Ground:
@@ -164,35 +162,20 @@ def _lived_in(mesh: MeshBuilder, height: Ground, spec: BuildingSpec, s: Stream, 
         ladder(Frame(mesh, (float(p[0]), float(height(p[0], p[1])), float(p[1])), yaw, None, detail=0), height=spec.house.storeys[0] + 1.0)
 
 
-def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: Stream,
-          plants: PlantCatalogue | None = None) -> None:
-    """A clipped hedge from ``p`` to ``q``.
-
-    With the engine's shrubs it is a dark core with a row of shrub cards, dense enough to hide the
-    core; without them it is a row of overlapping lumps of three leaf shades.
-    """
+def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: Stream) -> None:
+    """A clipped hedge from ``p`` to ``q``: a row of overlapping lumps of three leaf shades over a dark core that fills the gaps."""
     length = float(np.linalg.norm(q - p))
     if length < 0.5:
         return
     u = (q - p) / length
-    shrubs = plants.species('shrub') if plants else []
-    if shrubs:
-        for k in range(max(1, int(length / 0.3)) + 1):
-            c = p + u * min(k * 0.3, length)
-            pick = stream.child('shrub', k)
-            species = pick.choice(shrubs)
-            off = pick.uniform(-0.12, 0.12)
-            place_plant(frame.mesh, species, float(c[0]) - u[1] * off, float(height(c[0], c[1])), float(c[1]) + u[0] * off, pick,
-                        scale=min(pick.uniform(0.8, 1.1) * 1.2 / species.height, HEDGE_WIDTH / (species.height * species.aspect)))
-        _box(frame, 'hedge_core', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.8, 0.45)
-        return
+    _box(frame, 'hedge_core', p, q, float(height(p[0], p[1])) - 0.05, float(height(p[0], p[1])) + 0.9, 0.4)
     n = max(2, int(length / 0.45))
     for k in range(n + 1):
         c = p + u * (length * k / n)
         off = stream.child('o', k).uniform(-0.08, 0.08)
         base = float(height(c[0], c[1]))
         blob(frame, stream.child('s', k).choice(('leaf_dark', 'leaf', 'leaf_light')),
-             (c[0] - u[1] * off, base + 0.55 + stream.child('y', k).uniform(0.0, 0.18), c[1] + u[0] * off),
+             (c[0] - u[1] * off, base + 0.6 + stream.child('y', k).uniform(0.0, 0.18), c[1] + u[0] * off),
              stream.child('r', k).uniform(0.42, 0.58), squash=1.25)
 
 
@@ -376,7 +359,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
             elif style == 'fence':
                 fence(_lifted(mesh, height, mid[0], mid[1], detail), (pa[0], pa[1]), (pb[0], pb[1]), stream=s.child('f', a0, t0, k))
             else:
-                hedge(frame, pa, pb, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k), plants)
+                hedge(frame, pa, pb, lambda x, z: float(height(x, z)), s.child('h', a0, t0, k))
         if style == 'wall' and t0 == depth and a0 == 0 and detail == 0 and wealth > 0.6:
             centre = (p + q) / 2 - inward * 0.22
             face = np.array([-inward[0], -inward[1]])

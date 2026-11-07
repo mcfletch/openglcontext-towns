@@ -16,10 +16,13 @@ import math
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 
-__all__ = ['Kerb', 'Way', 'RoadSurface', 'build_surface', 'MITRE_INSIDE', 'MITRE_OUTSIDE', 'MITRE_BEND', 'MERGE']
+from opengl_towns.geometry import point_in_polygon
+
+__all__ = ['Kerb', 'Way', 'RoadSurface', 'Paving', 'build_surface', 'MITRE_INSIDE', 'MITRE_OUTSIDE', 'MITRE_BEND', 'MERGE']
 
 #: How far from the node a corner may be, in half widths of the wider way, before it is a bevel: inside the angle between two
 #: ways, and on the outside of a bend, where the tip of the mitre runs away fastest.
@@ -64,6 +67,21 @@ class Way:
         return float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) < 0.0
 
 
+class Paving:
+    """Where the surface is paved: the union of the outlines of its ways and junctions, asked of one point at a time."""
+
+    def __init__(self, outlines: Sequence[np.ndarray]) -> None:
+        self.outlines = [np.asarray(o, dtype='f8') for o in outlines]
+        self._low = np.array([o.min(axis=0) for o in self.outlines]).reshape(-1, 2)
+        self._high = np.array([o.max(axis=0) for o in self.outlines]).reshape(-1, 2)
+
+    def covers(self, point: Sequence[float] | np.ndarray) -> bool:
+        """Whether ``point`` (x, z) lies inside any outline."""
+        p = np.asarray(point, dtype='f8')
+        near = np.flatnonzero(np.all((self._low <= p) & (p <= self._high), axis=1))
+        return any(point_in_polygon(p, self.outlines[k]) for k in near)
+
+
 @dataclass
 class RoadSurface:
     ways: dict[tuple[int, ...], Way] = field(default_factory=dict)
@@ -74,6 +92,11 @@ class RoadSurface:
     kerbs: list[Kerb] = field(default_factory=list)
     #: The nodes at which one way ends.
     ends: list[int] = field(default_factory=list)
+
+    @cached_property
+    def paving(self) -> Paving:
+        """The paved ground: every way that is not inverted and every junction."""
+        return Paving([*(w.polygon for w in self.ways.values() if not w.inverted), *self.junctions.values()])
 
 
 def _left(direction: np.ndarray) -> np.ndarray:

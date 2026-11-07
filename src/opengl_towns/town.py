@@ -25,7 +25,7 @@ from opengl_towns.biography import (
 )
 from opengl_towns.blocks import Block, blocks_from_faces, half_widths, subdivide
 from opengl_towns.fields import Fields
-from opengl_towns.graph import RoadGraph, build_graph
+from opengl_towns.graph import RoadGraph, build_graph, join_ends
 from opengl_towns.plan import Feature, TownPlan
 from opengl_towns.plots import Plot, plots_for_block
 from opengl_towns.roadnet import RoadSurface, build_surface
@@ -106,7 +106,11 @@ class Town:
                 if key not in seen and not any(point_in_polygon((a + b) / 2.0, polygon) for polygon in reserved):
                     seen.add(key)
                     lines.append((np.array([a, b], dtype='f8'), 'lane'))
-        return build_graph(lines)
+        joined = join_ends(lines)
+        # a lane carried on to the way beside it must not have been carried on into ground held for a landmark
+        kept = [(line, kind) for line, kind in joined
+                if kind != 'lane' or not any(point_in_polygon((line[0] + line[-1]) / 2.0, polygon) for polygon in reserved)]
+        return build_graph(kept)
 
     @cached_property
     def road_surface(self) -> RoadSurface:

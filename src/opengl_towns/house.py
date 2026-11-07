@@ -436,8 +436,9 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 pots=2, pot_mat='clay_pot')
         # a stepped shoulder where the stack leans onto the wall
     elif spec.chimney == 'ridge':
-        chimney(frame, material='brick_chimney', cap=stone, x=W * 0.3, z=(zb + ztop) / 2, y0=ridge_y - 1.0,
-                y1=ridge_y + 1.1, size=(0.75, 0.75), pots=2, pot_mat='clay_pot')
+        rx, rz = _ridge_stack_at(spec, zb, ztop)
+        chimney(frame, material='brick_chimney', cap=stone, x=rx, z=rz, y0=top, y1=ridge_y + 1.1, size=(0.75, 0.75), pots=2,
+                pot_mat='clay_pot')
     # ---- dormers (ridge parallel to the street only)
     if spec.ridge_axis == 'x' and spec.dormers:
         for k in range(spec.dormers):
@@ -474,6 +475,15 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     if spec.clock and frame.detail <= 1 and spec.ridge_axis == 'x':
         cupola(frame, W / 2, ridge_y - 0.1, (zb + ztop) / 2, roof=spec.roof)
     return {'ridge': ridge_y, 'eave': top}
+
+
+def _ridge_stack_at(spec: HouseSpec, z_back: float, z_front: float) -> tuple[float, float]:
+    """Where a chimney on the ridge stands, as (x, z): along a ridge parallel to the street at 0.3 of the width, and on the ridge of a
+    roof whose ridge runs front to back at its middle (a hipped roof's ridge is short, so there it is the middle of the depth)."""
+    middle = (z_back + z_front) / 2.0
+    if spec.ridge_axis == 'x':
+        return spec.width * 0.3, middle
+    return spec.width / 2.0, middle if spec.hip else z_back + 0.35 * (z_front - z_back)
 
 
 def _porch(frame: Frame, x0: float, x1: float, z: float, spec: HouseSpec) -> None:
@@ -819,7 +829,11 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
                          framed=False)
     if spec.chimney != 'none':
         side = spec.chimney == 'side'
-        cx = (W + 0.2 if stream.child('chim').chance(0.5) else -1.0) if side else W * 0.3
         base = 0.0 if side else top
-        frame.box('stone_warm', (cx, base, zb + D * 0.45), np.eye(3), (0.8, top + roof['ridge'] + 0.9 - base, 1.1), cell=30.0)
+        if side:
+            cx, cz = (W + 0.2 if stream.child('chim').chance(0.5) else -1.0), zb + D * 0.45
+        else:
+            cx, cz = _ridge_stack_at(spec, zb, zf + jet * 0.5)
+            cx, cz = cx - 0.4, cz - 0.55
+        frame.box('stone_warm', (cx, base, cz), np.eye(3), (0.8, top + roof['ridge'] + 0.9 - base, 1.1), cell=30.0)
     return {'ridge': top + roof['ridge'], 'eave': top}

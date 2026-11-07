@@ -124,3 +124,90 @@ def test_a_retaining_wall_holds_the_ground_where_a_road_is_cut_into_a_hill(libra
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
     geometry.ways(mesh, BOUNDS)
     assert len(triangles(mesh, ('stone_warm',))) > 0
+
+
+def _open_ends(town: Town, within: float = 6.0) -> list[int]:
+    """The dead ends of the road graph with another way ahead of them, along the direction they run, within ``within`` metres."""
+    graph = town.road_graph
+    pts = np.asarray(graph.points)
+    neighbours = graph.neighbours()
+    out = []
+    for node, others in neighbours.items():
+        if len(others) != 1:
+            continue
+        heading = pts[node] - pts[others[0]]
+        heading = heading / np.linalg.norm(heading)
+        for a, b in graph.edges:
+            if node in (a, b):
+                continue
+            run = pts[b] - pts[a]
+            s = float(np.clip(np.dot(pts[node] - pts[a], run) / np.dot(run, run), 0.0, 1.0))
+            toward = pts[a] + run * s - pts[node]
+            gap = float(np.linalg.norm(toward))
+            if 0.05 < gap < within and float(np.dot(toward / gap, heading)) > 0.9:
+                out.append(node)
+                break
+    return out
+
+
+def test_a_lane_that_stops_short_of_a_way_ahead_of_it_is_carried_on_to_its_centreline(town: Town) -> None:
+    assert _open_ends(town) == []
+
+
+def test_the_ends_of_lanes_are_nodes_on_the_ways_they_reach() -> None:
+    from opengl_towns.graph import build_graph, join_ends
+    street = np.array([[0.0, 0.0], [40.0, 0.0]])
+    lane = np.array([[10.0, 3.7], [10.0, 20.0]])
+    lines = join_ends([(street, 'street'), (lane, 'lane')], reach=9.0)
+    graph = build_graph(lines)
+    pts = np.asarray(graph.points)
+    assert any(np.allclose(p, (10.0, 0.0), atol=0.01) for p in pts)
+    degree = {n: sum(n in e for e in graph.edges) for n in range(len(pts))}
+    junction = next(n for n, p in enumerate(pts) if np.allclose(p, (10.0, 0.0), atol=0.01))
+    assert degree[junction] == 3
+
+
+def test_a_lane_is_not_carried_past_the_reach_or_across_its_own_line() -> None:
+    from opengl_towns.graph import join_ends
+    street = np.array([[0.0, 0.0], [40.0, 0.0]])
+    far = np.array([[10.0, 12.0], [10.0, 30.0]])
+    lines = join_ends([(street, 'street'), (far, 'lane')], reach=9.0)
+    assert np.allclose(lines[1][0], far)
+
+
+def _flat(x: np.ndarray, z: np.ndarray) -> np.ndarray:
+    return np.zeros_like(x)
+
+
+def _dry(x: np.ndarray, z: np.ndarray) -> np.ndarray:
+    return np.zeros(np.shape(x), dtype=bool)
+
+
+def _meshed(surface, library) -> MeshBuilder:
+    from opengl_towns.roadmesh import mesh_roads
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
+    materials = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark'}
+    mesh_roads(mesh, surface, height=_flat, wet=_dry, bounds=(-60.0, -60.0, 60.0, 60.0), materials=materials)
+    return mesh
+
+
+def test_a_way_that_runs_into_another_at_a_shallow_angle_has_no_kerb_across_the_paving(library) -> None:
+    from opengl_towns.roadnet import build_surface
+    surface = build_surface([(0.0, 0.0), (40.0, 0.0), (20.0, 0.0), (70.0, 12.0)],
+                            {(0, 2): 'street', (2, 1): 'street', (2, 3): 'lane'}, {'street': 2.5, 'lane': 1.3})
+    paving = surface.paving
+    tops = triangles(_meshed(surface, library), ('stone_dark',))
+    flat_tops = tops[np.ptp(tops[:, :, 1], axis=1) < 1e-6]
+    centres = flat_tops.mean(axis=1)[:, [0, 2]]
+    assert len(centres) > 10
+    assert not any(paving.covers(p) for p in centres)
+
+
+def test_a_dead_end_against_paving_has_no_cap_kerb_over_it(library) -> None:
+    from opengl_towns.roadnet import build_surface
+    surface = build_surface([(0.0, 0.0), (40.0, 0.0), (20.0, 3.0), (20.0, 20.0)],
+                            {(0, 1): 'street', (2, 3): 'lane'}, {'street': 2.5, 'lane': 1.3})
+    tops = triangles(_meshed(surface, library), ('stone_dark',))
+    flat_tops = tops[np.ptp(tops[:, :, 1], axis=1) < 1e-6]
+    centres = flat_tops.mean(axis=1)[:, [0, 2]]
+    assert not any(surface.paving.covers(p) for p in centres)

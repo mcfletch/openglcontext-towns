@@ -37,6 +37,15 @@ def test_hedge_stays_along_its_line_and_is_lumpy(library) -> None:
     assert len({p.extras['material'] for p in mesh.mesh().primitives}) >= 2
 
 
+def test_a_hedge_is_leaf_clumps_over_a_core_and_has_no_sparse_cards(library) -> None:
+    mesh = MeshBuilder(library)
+    frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
+    hedge(frame, np.array([0.0, 0.0]), np.array([6.0, 0.0]), flat, Stream(1, 'h'))
+    materials = {p.extras['material'] for p in mesh.mesh().primitives}
+    assert 'hedge_core' in materials
+    assert {m for m in materials if m != 'hedge_core'} <= {'clump_leaf', 'clump_leaf_dark', 'clump_leaf_light'}
+
+
 def test_pocket_square_builds_within_its_radius(library) -> None:
     mesh = MeshBuilder(library)
     pocket_square(mesh, np.array([10.0, 20.0]), flat, 3, 0, radius=5.0)

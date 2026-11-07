@@ -138,8 +138,10 @@ of poor ground bend sideways by up to 1.6 m at each vertex (`streets.wobble`), a
 ## Roads
 
 The roads are one graph (`Town.road_graph`): every main way, street and lane, and the lanes the blocks are cut by, each once and none
-across the market square. Each way is offset to its width either side of its centreline, the ways that meet are trimmed to one
-border with a polygon over the junction, and a stone kerb runs along the border; a way that ends in nothing ends in a square kerb
+across the market square. A lane cut through a block ends at the block's edge, a verge short of the way beside it; `join_ends` carries
+it on along its own direction, up to 9 m, to that way's centreline, so the lane and the way share a node and meet in a junction. Each way is offset to its width either side of its centreline, the ways that meet are trimmed to one
+border with a polygon over the junction, and a stone kerb runs along the border, laid only where the ground outside it is not paved by another way, so the paving of ways that
+overlap is one surface edged by one kerb; a way that ends in nothing ends in a square kerb
 (`roadnet.build_surface`, `roadmesh.mesh_roads`, `Town.road_surface`). A road is crowned at the middle. Each way has a level along it taken
 from the ground across it: the mean of the ground at its two edges where that is level from side to side, and near the
 lower edge where it falls away. The ground is cut or filled to that level beside the road (`RoadGrading`, `TownGeometry.height`),

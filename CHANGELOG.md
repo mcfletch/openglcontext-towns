@@ -50,3 +50,6 @@
 - Night: the light of the lamps along the streets and of lit windows is baked into the vertex colours of the tiles near them (`nightlight`): warm pools on the cobbles and walls, dark between lamps.
 - The corner stones of a flat front stand 8.5 cm out, so a shutter beside one is not in the same plane as its face; `tests/zfight.py` finds surfaces lying in one plane and the tests hold shutters, doors and glass clear of them.
 - The river's reflection of the town rests three frames between draws (`PlanarReflector.rest`): the profiled reflection cost fell from 54 to 20 ms a frame and the shapes drawn from 645 to 392.
+- Lanes join the ways they run to: a lane's end is carried on to the centreline of the way ahead of it (`graph.join_ends`, up to 9 m), so the two are one junction where a capped lane end and the way's unbroken kerb stood; kerb stones are not laid where the ground outside them is another way's paving. In the fantasy city 1,323 dead ends fell to 152, and end caps with paving behind them from 207 to 5.
+- A chimney on the ridge of a roof whose ridge runs front to back stands on the ridge and starts at the wall plate; it hung over the slope with its base a metre under ridge height.
+- Hedges are rows of overlapping leaf clumps over a dark core; with the catalogue's shrub species they were a bare dark slab with sparse sprays on it.

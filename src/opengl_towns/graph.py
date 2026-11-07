@@ -9,12 +9,19 @@ import numpy as np
 
 from opengl_towns.geometry import area
 
-__all__ = ['RoadGraph', 'Face', 'build_graph']
+__all__ = ['RoadGraph', 'Face', 'build_graph', 'join_ends', 'REACH']
 
 #: Widths (metres) of each kind of way, kerb to kerb.
 WIDTHS = {'main': 8.0, 'street': 5.4, 'lane': 2.8, 'wall': 7.0, 'edge': 2.0}
 #: Importance when two kinds share an edge: the larger wins.
 RANK = {'edge': 0, 'lane': 1, 'street': 2, 'main': 3, 'wall': 4}
+
+
+#: How far a lane's end is carried on to reach a way's centreline, metres. A block's edge stands a half width and a verge from the
+#: centreline of the way it fronts, up to 4.6 m, and a lane that meets the way at an angle has further to go along its own line.
+REACH = 9.0
+#: How far past a way's centreline a lane that joins it is drawn, metres; the snap of :func:`build_graph` makes the two ends one point.
+OVERSHOOT = 0.05
 
 
 @dataclass
@@ -144,3 +151,44 @@ def build_graph(polylines: list[tuple[np.ndarray, str]], snap: float = 0.4) -> R
             if old is None or RANK[kind] > RANK[old]:
                 graph.edges[key] = kind
     return graph
+
+
+def join_ends(polylines: list[tuple[np.ndarray, str]], *, reach: float = REACH, kind: str = 'lane') -> list[tuple[np.ndarray, str]]:
+    """The polylines with each end of a ``kind`` line carried on, along its own direction, to the first other line within ``reach``.
+
+    A lane cut through a block ends at the block's edge, which is a verge short of the centreline of the way beside it. Carried on to
+    that centreline, the lane and the way share a point, so :func:`build_graph` makes a junction there and the two are one surface.
+    An end with no line ahead of it within ``reach`` stays where it is.
+    """
+    owners = [i for i, (line, _kind) in enumerate(polylines) for _ in range(len(line) - 1)]
+    if not owners:
+        return list(polylines)
+    starts = np.vstack([np.asarray(line, dtype='f8')[:-1] for line, _kind in polylines])
+    runs = np.vstack([np.asarray(line, dtype='f8')[1:] for line, _kind in polylines]) - starts
+    owner = np.array(owners)
+    out: list[tuple[np.ndarray, str]] = []
+    for i, (line, line_kind) in enumerate(polylines):
+        line = np.array(line, dtype='f8')
+        if line_kind == kind and len(line) >= 2:
+            for end, inner in ((0, 1), (-1, -2)):
+                heading = line[end] - line[inner]
+                length = float(np.linalg.norm(heading))
+                if length < 1e-9:
+                    continue
+                hit = _first_hit(line[end], heading / length, starts, runs, owner != i, reach)
+                if hit is not None:
+                    line[end] = line[end] + heading / length * (hit + OVERSHOOT)
+        out.append((line, line_kind))
+    return out
+
+
+def _first_hit(origin: np.ndarray, heading: np.ndarray, starts: np.ndarray, runs: np.ndarray, usable: np.ndarray, reach: float) -> float | None:
+    """The distance along ``heading`` from ``origin`` to the first of the segments ``usable`` marks, if it is within ``reach``."""
+    denom = heading[0] * runs[:, 1] - heading[1] * runs[:, 0]
+    ok = usable & (np.abs(denom) > 1e-9)
+    safe = np.where(ok, denom, 1.0)
+    d = starts - origin
+    along = (d[:, 0] * runs[:, 1] - d[:, 1] * runs[:, 0]) / safe
+    across = (d[:, 0] * heading[1] - d[:, 1] * heading[0]) / safe
+    hits = ok & (along > 1e-6) & (along <= reach) & (across >= -1e-6) & (across <= 1.0 + 1e-6)
+    return float(along[hits].min()) if bool(hits.any()) else None
