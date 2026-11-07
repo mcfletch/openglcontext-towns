@@ -67,3 +67,4 @@
 - Gallery rows are 60 m apart: the camera 30 m in front of a building was inside the buildings of the row before it, so every building past the first row was seen from inside its neighbour.
 - Coarse builds paint a carriage arch and the bays of an arcade as dark openings (`opening_dark`), where the wall had been closed.
 - `demos/walk_trades.py`: a street of one of each trade and special building, to walk and judge signs and fronts (`opengl_towns.tradestreet`).
+- `World.squalor` and `World.darkness` (0 to 1; `--squalor`, `--darkness`, `plan.json`): dirt up the walls and soot that darkens a building's colours to a third at 1. Buildings only so far.

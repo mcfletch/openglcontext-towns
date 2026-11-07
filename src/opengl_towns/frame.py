@@ -27,7 +27,8 @@ class Weathering:
     for generations.
     """
 
-    def __init__(self, stream: Stream, *, age: float, height: float, size: tuple[float, float], irregularity: float = 1.0) -> None:
+    def __init__(self, stream: Stream, *, age: float, height: float, size: tuple[float, float], irregularity: float = 1.0,
+                 squalor: float = 0.0, soot: float = 0.0) -> None:
         self.age = age
         self.height = height
         #: Scales the lean and the wobble: 1 is square work, 2 is the crooked, settled look of an old town.
@@ -39,7 +40,9 @@ class Weathering:
         self.sag = 0.0
         self.sag_range: tuple[float, float, float, float, int] = (0.0, 1.0, 0.0, 1.0, 0)
         self.size = size
-        self.dirt = 0.45 + 0.5 * age
+        #: ``squalor`` adds to the dirt and ``soot`` (0 to 1) darkens every colour toward a third of itself.
+        self.dirt = min(1.0, 0.45 + 0.5 * age + 0.35 * squalor)
+        self.soot = soot
 
     def set_roof(self, sag: float, eave: float, ridge: float, along: tuple[float, float], axis: int) -> None:
         """Make the ridge dip by ``sag`` metres between ``along`` on local axis ``axis`` (0 x, 2 z)."""
@@ -139,6 +142,9 @@ class Frame:
                 elif name.startswith('stone'):
                     moss = np.clip(damp * dirt * 1.5, 0, 0.8)
                     red, green, blue = red * (1 - 0.35 * moss), green * (1 - 0.05 * moss), blue * (1 - 0.45 * moss)
+                if weathering.soot > 0.0 and not name.startswith(('lamp', 'glass', 'light')):
+                    black = 1.0 - 0.67 * weathering.soot
+                    red, green, blue = red * black, green * black, blue * black
                 return np.stack([np.clip(red, 0, 1), np.clip(green, 0, 1), np.clip(blue, 0, 1)], axis=1)
 
             self.mesh.color = color

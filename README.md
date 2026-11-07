@@ -76,6 +76,14 @@ hall, an arcaded merchant's house, an inn, a tavern, a bakery, a smithy, a butch
 its sign and front facing a cobbled street, and walks it from one end (`--fly` to fly, `--no-view` to write `trade-street.glb` only).
 `docs/review/trade_street_start.png` is the view from the start.
 
+## Squalor and darkness
+
+`World.squalor` and `World.darkness` (0 to 1, `--squalor` and `--darkness` on every `oglc-town` command and in `plan.json`) describe a run-down
+town and a sooty one (`plans/2026-11-07-squalor-and-darkness.md`). Squalor raises the dirt that rises up a building's walls (`Weathering.squalor`);
+darkness darkens every colour of a building's walls, roofs and beams toward a third of itself (`Weathering.soot`), lamps and glass excepted.
+Streets, ground, sky, props and the unbuilt lots do not follow either setting yet. `demos/walk_trades.py --darkness 1 --squalor 0.8` shows
+it; `docs/review/trade_street_dark.png` is the street of the first picture with darkness 1.
+
 ## A town as 3D Tiles
 
     oglc-town bake samples/tiles-fantasy --style fantasy --river --extent 130

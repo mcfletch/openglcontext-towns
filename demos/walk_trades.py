@@ -2,6 +2,7 @@
 
     python demos/walk_trades.py                        # the fantasy city: civic hall, arcades, inn, tavern, bakery, smithy ...
     python demos/walk_trades.py --style english --seed 4 --fly
+    python demos/walk_trades.py --darkness 1 --squalor 0.8     # a city black with soot
 
 The row is the first building of each kind the town has (``opengl_towns.tradestreet``): a civic hall, an arcaded merchant's house,
 an inn, a tavern, a bakery, a smithy, a butcher, a chandler, a potter, a draper, a merchant's house, a shop and a house, each at its own
@@ -32,11 +33,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--seed', type=int, default=12)
     parser.add_argument('--radius', type=float, default=420.0)
     parser.add_argument('--density', type=float, default=2.0)
+    parser.add_argument('--squalor', type=float, default=0.0, help='how run down the town is, 0 to 1')
+    parser.add_argument('--darkness', type=float, default=0.0, help='how black with soot the town is, 0 to 1')
     parser.add_argument('--out', type=Path, default=None, help='where to write trade-street.glb (a temporary directory by default)')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
     parser.add_argument('--no-view', action='store_true', help='write the file and stop')
     args = parser.parse_args(argv)
     plan = sample_plan(args.seed, args.radius, 1300, args.style, 4, args.density)
+    plan = plan.with_world(squalor=args.squalor, darkness=args.darkness)
     if args.radius >= 300.0:
         plan = plan.with_zone(thieves_quarter(args.radius))
     town = Town(plan, RollingTerrain(args.seed + 100, relief=3.0))

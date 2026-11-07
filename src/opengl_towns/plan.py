@@ -49,6 +49,15 @@ class World:
     #: How the streets are laid out: ``radial`` (routes from the gates to the market, with rings across them) or ``grid`` (a planned
     #: grid of straight streets). Empty takes the style's own.
     layout: str = ''
+    #: How run down the town is, 0 to 1: dirt thrown up from the street and over the walls rises with it.
+    squalor: float = 0.0
+    #: How black with soot the town is, 0 to 1: at 1 every wall, roof and beam is darkened to a third of its colour.
+    darkness: float = 0.0
+
+    @property
+    def grime(self) -> tuple[float, float]:
+        """``(squalor, darkness)``, each held to 0 to 1."""
+        return min(max(self.squalor, 0.0), 1.0), min(max(self.darkness, 0.0), 1.0)
 
     @property
     def crowding(self) -> float:

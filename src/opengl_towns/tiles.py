@@ -195,12 +195,14 @@ class TownGeometry:
         house = replace(h, foundation=math.ceil(drop / 0.25) * 0.25)
         irregularity = IRREGULARITY.get(self.town.plan.world.style, 1.4)
         wear = round(spec.wear, 3)
-        identity = fingerprint(house, wear, irregularity)
+        squalor, soot = self.town.plan.world.grime
+        identity = fingerprint(house, wear, irregularity, squalor, soot)
         size = (house.width, house.depth)
 
         def make(frame: Frame) -> None:
             stream = Stream(self.seed, 'build', identity)
-            weathering = Weathering(stream.child('age'), age=wear, height=sum(house.storeys), size=size, irregularity=irregularity)
+            weathering = Weathering(stream.child('age'), age=wear, height=sum(house.storeys), size=size, irregularity=irregularity,
+                                    squalor=squalor, soot=soot)
             local = Frame(frame.mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=detail)
             frame.mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
             # every level of detail is built under the weathering: the dirt darkens the colours and the lean bends the walls, so a

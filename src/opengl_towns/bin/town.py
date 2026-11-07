@@ -296,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
                        help='how tightly the town is built, 1 (open, the default) to 3 (packed: narrow plots, tall houses, paved courts, no open lots)')
         p.add_argument('--parishes', type=int, default=0, help='add this many smaller parish churches around the town')
         p.add_argument('--mood', choices=('day', 'dusk', 'night'), default='day', help='the hour: dusk and night light windows and lamps')
+        p.add_argument('--squalor', type=float, default=0.0, help='how run down the town is, 0 to 1: dirt rises up the walls')
+        p.add_argument('--darkness', type=float, default=0.0, help='how black with soot the town is, 0 to 1: at 1 every colour is a third')
         p.add_argument('--thieves', action='store_true', help='add a thieves\' quarter of narrow, partly covered lanes')
         p.add_argument('--no-reflections', action='store_true',
                        help='the river shows the sky and not the town: a reflection is a second draw of the town, about half of a frame beside a river')
@@ -348,7 +350,8 @@ def main(argv: list[str] | None = None) -> int:
     river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]]) if args.river else None
     if args.thieves:
         plan = plan.with_zone(thieves_quarter(args.radius))
-    plan = plan.with_world(mood=args.mood, reflections=not args.no_reflections, **({'layout': args.layout} if args.layout else {}))
+    plan = plan.with_world(mood=args.mood, reflections=not args.no_reflections, squalor=args.squalor, darkness=args.darkness,
+                           **({'layout': args.layout} if args.layout else {}))
     town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width))
     started = time.time()
     if args.command == 'save':
