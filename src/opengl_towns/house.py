@@ -796,6 +796,8 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     jet = zfs[len(spec.storeys)]
     zb = -D
     plaster = spec.plaster
+    if spec.foundation > 0.01 and spec.stone in frame.mesh.materials:
+        _foundation(frame, spec.stone, W, D, spec.foundation, zf, zb)
     stone_walls = spec.facade == 'stone' and spec.stone in frame.mesh.materials
     ends = spec.stone if stone_walls else plaster                  # what the walls and the gable ends are made of when they are not painted
     tone = plaster[8:] if plaster.startswith('plaster_') else ''
@@ -880,4 +882,6 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
             cx, cz = _ridge_stack_at(spec, zb, zf + jet * 0.5)
             cx, cz = cx - 0.4, cz - 0.55
         frame.box('stone_warm', (cx, base, cz), np.eye(3), (0.8, top + roof['ridge'] + 0.9 - base, 1.1), cell=30.0)
+    if spec.clock and spec.ridge_axis == 'x' and not spec.state:
+        cupola(frame, W / 2, top + roof['ridge'] - 0.1, (zb + zf + jet * 0.5) / 2, roof=spec.roof)
     return {'ridge': top + roof['ridge'], 'eave': top}
