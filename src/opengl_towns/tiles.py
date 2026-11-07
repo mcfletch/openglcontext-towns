@@ -204,15 +204,13 @@ class TownGeometry:
 
         def make(frame: Frame) -> None:
             stream = Stream(self.seed, 'build', identity)
-            weathering = (Weathering(stream.child('age'), age=wear, height=sum(house.storeys), size=size, irregularity=irregularity)
-                          if detail < MASSING_DETAIL else None)
+            weathering = Weathering(stream.child('age'), age=wear, height=sum(house.storeys), size=size, irregularity=irregularity)
             local = Frame(frame.mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=detail)
             frame.mesh.uv_offset = (stream.uniform(0, 9), stream.uniform(0, 9))
-            if detail >= MASSING_DETAIL:
-                build_building(local, house, stream, massing=True)
-            elif weathering is not None:
-                with local.active():
-                    build_building(local, house, stream)
+            # every level of detail is built under the weathering: the dirt darkens the colours and the lean bends the walls, so a
+            # tile that refines does not change a house's tone or its outline
+            with local.active():
+                build_building(local, house, stream, massing=detail >= MASSING_DETAIL)
             frame.mesh.uv_offset = (0.0, 0.0)
 
         component = self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
