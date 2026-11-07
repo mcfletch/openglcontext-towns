@@ -43,9 +43,14 @@ class Weathering:
         #: ``squalor`` adds to the dirt and ``soot`` (0 to 1) darkens every colour toward a third of itself.
         self.dirt = min(1.0, 0.45 + 0.5 * age + 0.35 * squalor)
         self.soot = soot
+        #: Called before a change to what :meth:`displace` or the dirt colours return, so that work waiting on the old values is done first
+        #: (set by :meth:`Frame.active`).
+        self.flush: Callable[[], None] | None = None
 
     def set_roof(self, sag: float, eave: float, ridge: float, along: tuple[float, float], axis: int) -> None:
         """Make the ridge dip by ``sag`` metres between ``along`` on local axis ``axis`` (0 x, 2 z)."""
+        if self.flush is not None:
+            self.flush()
         self.sag = sag
         self.sag_range = (eave, ridge, along[0], along[1], axis)
 
@@ -89,7 +94,9 @@ class Frame:
         """Install this frame's displacement and dirt on the builder while building."""
         saved = (self.mesh.warp, self.mesh.color, self.mesh.defer_colors)
         weathering = self.weathering
+        saved_flush = None if weathering is None else weathering.flush
         if weathering is not None:
+            weathering.flush = self.mesh.flush_boxes
             inverse = self.rotation.T
 
             def warp(points: np.ndarray) -> np.ndarray:
@@ -154,6 +161,8 @@ class Frame:
         finally:
             self.mesh.flush_colors()
             self.mesh.warp, self.mesh.color, self.mesh.defer_colors = saved
+            if weathering is not None:
+                weathering.flush = saved_flush
 
     def point(self, local: Vec) -> np.ndarray:
         return self.origin + self.rotation @ np.asarray(local, dtype='f8')

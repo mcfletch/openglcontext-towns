@@ -41,6 +41,7 @@ def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bo
     build = build_massing if massing else build_house
     if spec.state in SOOT:
         if frame.weathering is not None:
+            frame.mesh.flush_boxes()
             frame.weathering.soot = max(frame.weathering.soot, SOOT[spec.state])
         if spec.state == 'ruin':
             spec = ruin_spec(spec)

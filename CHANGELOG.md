@@ -80,4 +80,5 @@
 - `RollingTerrain(gorge=)`, `oglc-town --gorge` and `walk_town.py --gorge`: a town on the lips of a gorge with the river in the bottom. A plot is refused where the ground under any of its corners passes the slope limit, not only under its middle.
 - The medium build of a building has its footing and, for a hall with a clock, the clock's cupola, so its outline is that of the full build (`spikes/hull_spike.py` measures it).
 - A half-hip or gambrel roof draws its fascia only along the part of an edge its face reaches: a board the length of the end wall stood in the air at the knee's height above the roof.
+- `MeshBuilder` makes boxes and plain quads in groups (`batched`, on by default): a building at full detail takes 25 ms, from 81 ms, with identical triangles. `Weathering` calls its `flush` before it changes (`set_roof`), so waiting boxes are made under the values they were asked for.
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).
