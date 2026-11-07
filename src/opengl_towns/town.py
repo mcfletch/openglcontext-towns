@@ -28,6 +28,7 @@ from opengl_towns.fields import Fields
 from opengl_towns.graph import RoadGraph, build_graph
 from opengl_towns.plan import Feature, TownPlan
 from opengl_towns.plots import Plot, plots_for_block
+from opengl_towns.roadnet import RoadSurface, build_surface
 from opengl_towns.streets import StreetNetwork, generate_streets
 from opengl_towns.terrain import FlatTerrain, Terrain
 
@@ -88,6 +89,31 @@ class Town:
         kind = 'wall' if self.plan.world.walls else 'edge'
         ring = np.vstack([net.boundary, net.boundary[:1]])
         return build_graph([*net.polylines(), (ring, kind)])
+
+    @cached_property
+    def road_graph(self) -> RoadGraph:
+        """The ways a person walks as one graph: every main way, street and lane, and the lanes the blocks are cut by (each once, though the
+        blocks either side of it both hold it, and none across reserved ground), without the wall.
+        """
+        lines = [(np.asarray(pts, dtype='f8'), kind) for _i, kind, pts in self.streets.lines if kind in ('main', 'street', 'lane')]
+        from opengl_towns.geometry import point_in_polygon
+        reserved = self.reserved_polygons()
+        seen: set[tuple[float, ...]] = set()
+        for block in self.blocks:
+            for a, b in block.lanes:
+                key = tuple(sorted((round(float(a[0]), 1), round(float(a[1]), 1), round(float(b[0]), 1), round(float(b[1]), 1))))
+                # a block cut across ground held for a landmark (the market square) has no lane there
+                if key not in seen and not any(point_in_polygon((a + b) / 2.0, polygon) for polygon in reserved):
+                    seen.add(key)
+                    lines.append((np.array([a, b], dtype='f8'), 'lane'))
+        return build_graph(lines)
+
+    @cached_property
+    def road_surface(self) -> RoadSurface:
+        """The paved surface of :attr:`road_graph`: offset ways trimmed at the junctions, with kerbs (:func:`~opengl_towns.roadnet.build_surface`)."""
+        from opengl_towns.roads import way_widths
+        halves = {kind: width / 2.0 for kind, width in way_widths(self.plan.world.crowding).items()}
+        return build_surface(self.road_graph.points, self.road_graph.edges, halves)
 
     @cached_property
     def blocks(self) -> list[Block]:

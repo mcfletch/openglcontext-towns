@@ -94,3 +94,11 @@ def test_ways_outside_the_bounds_are_left_for_another_tile(library) -> None:
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     mesh_roads(mesh, build_surface([(0, 0), (40, 0)], {(0, 1): 'street'}, HALVES), height=flat, wet=dry, bounds=(200.0, 200.0, 300.0, 300.0), materials=MATERIALS)
     assert mesh.triangle_count() == 0
+
+
+def test_a_kerb_stone_whose_back_reaches_into_water_is_not_laid(library) -> None:
+    # the river's bank lies 0.1 m outside the road's edge: the stone's inner face is on dry ground and its back is in the water
+    bank = lambda x, z: np.asarray(z) > 2.6  # noqa: E731 - water starting just outside the right edge of a street 2.5 m either side
+    mesh = build(library, [(0, 0), (40, 0)], {(0, 1): 'street'}, wet=bank)
+    kerb = triangles(mesh, 'stone_dark').reshape(-1, 3)
+    assert not (kerb[:, 2] > 2.6).any()

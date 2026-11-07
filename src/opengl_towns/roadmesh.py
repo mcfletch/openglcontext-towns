@@ -122,7 +122,8 @@ def _kerb(mesh: MeshBuilder, kerb: Kerb, height: Heights, wet: Wet, bounds: tupl
         count = max(1, math.ceil(length / STONE))
         for j in range(count):
             p, q = a + (b - a) * j / count, a + (b - a) * (j + 1) / count
-            if bool(np.any(wet(np.array([p[0], q[0]]), np.array([p[1], q[1]])))):
+            back_p, back_q = p + outward * KERB_WIDTH, q + outward * KERB_WIDTH
+            if bool(np.any(wet(np.array([p[0], q[0], back_p[0], back_q[0]]), np.array([p[1], q[1], back_p[1], back_q[1]])))):
                 continue
             yp, yq = (float(height(np.array([s[0]]), np.array([s[1]]))[0]) + LIFT for s in (p, q))
             _stone(mesh, material, p, q, outward, yp, yq)

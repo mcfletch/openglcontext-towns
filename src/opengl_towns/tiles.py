@@ -7,7 +7,7 @@ person can see from fifty metres at mid distance, and walls and a roof beyond th
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
@@ -33,7 +33,8 @@ from opengl_towns.meshbuilder import MeshBuilder, rotation_y
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
-from opengl_towns.roads import SINK, RoadGrading, RoadProfile, way_widths
+from opengl_towns.roadmesh import mesh_roads
+from opengl_towns.roads import SINK, RoadGrading, way_widths
 from opengl_towns.scenery import embankment, lamp_post, plank_walk, planter, rock_cluster, ruin
 from opengl_towns.town import Town
 from opengl_towns.trees import TreeCatalogue
@@ -51,10 +52,8 @@ from opengl_towns.yards import (
 
 __all__ = ['TownGeometry', 'Levels']
 
-#: Kerb-to-kerb widths of the ways, for the surface drawn over the ground.
-#: How far a road's middle stands above its edges, metres, by kind of way, and the width of the stone gutter along each edge.
+#: How far a road's middle stands above its edges, metres, by kind of way.
 CROWN = {'main': 0.10, 'street': 0.08, 'lane': 0.04, 'wall': 0.06}
-GUTTER = 0.4
 UP = np.array([0.0, 1.0, 0.0])
 WAY_MATERIAL = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark', 'wall': 'dirt_dark'}
 
@@ -365,79 +364,40 @@ class TownGeometry:
         mesh.color = saved
 
     def ways(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
-        """The surface of every street and lane that passes through ``bounds``: crowned, with a stone gutter along each edge.
+        """The surface of every street and lane that passes through ``bounds``: crowned, with kerb stones along the borders, trimmed
+        where ways meet (:func:`~opengl_towns.roadmesh.mesh_roads`).
 
         Where the ground falls away across a road the surface lies at the lower side and a retaining wall holds the ground on the
         upper side, unless a building stands at the edge.
         """
-        x0, z0, x1, z1 = bounds
-        pad = 12.0
         saved = mesh.color
         mesh.color = ground_color(self.seed + 17, 0.6)
         wet = self.town.plan.world.mood != 'day'
-        for profile in self.grading.profiles:
-            c = profile.centre
-            if c[:, 0].max() < x0 - pad or c[:, 0].min() > x1 + pad or c[:, 1].max() < z0 - pad or c[:, 1].min() > z1 + pad:
-                continue
-            material = WAY_MATERIAL.get(profile.kind, 'cobble_warm')
-            if wet and material.startswith('cobble'):
-                material = 'cobble_wet'
-            crown = CROWN.get(profile.kind, 0.07)
-            marks = np.unique(np.append(np.arange(0, len(c), 2), len(c) - 1))
-            for a, b in zip(marks[:-1], marks[1:]):
-                if not (x0 - pad <= c[a, 0] <= x1 + pad and z0 - pad <= c[a, 1] <= z1 + pad):
-                    continue
-                if np.isnan(profile.level[a]) or np.isnan(profile.level[b]):
-                    continue
-                if profile.covered is not None and bool(profile.covered[a]) and bool(profile.covered[b]):
-                    continue
-                self._road_piece(mesh, profile, int(a), int(b), material, crown)
+        materials = {kind: 'cobble_wet' if wet and material.startswith('cobble') else material for kind, material in WAY_MATERIAL.items()}
+        mesh_roads(mesh, self.town.road_surface, height=self.height, wet=self.terrain.water, bounds=bounds, materials=materials,
+                   crown=CROWN, wall=self._retaining_wall(mesh))
         mesh.color = saved
 
-    def _road_piece(self, mesh: MeshBuilder, profile: RoadProfile, a: int, b: int, material: str, crown: float) -> None:
-        """One stretch of road between samples ``a`` and ``b``: the surface in four strips, the kerbs, and a retaining wall where one is needed."""
-        half = profile.half
-        offsets = (-half, -(half - GUTTER), 0.0, half - GUTTER, half)
-
-        def section(k: int) -> list[np.ndarray]:
-            level = float(profile.level[k])
-            points = []
-            for o in offsets:
-                shape = 1.0 - (o / half) ** 2
-                if abs(o) >= half - GUTTER - 1e-9:
-                    y = level + crown * shape - (0.03 if abs(o) < half - 1e-9 else -0.03)
-                else:
-                    y = level + crown * shape
-                position = profile.centre[k] + profile.normal[k] * o
-                points.append(np.array([position[0], y + 0.01, position[1]]))
-            return points
-
-        near, far = section(a), section(b)
-        t = profile.tangent[a]
-        across = np.array([t[1], 0.0, -t[0]])
-        along = np.array([t[0], 0.0, t[1]])
-        for i in range(4):
-            gutter = i in (0, 3)
-            mesh.quad('stone_dark' if gutter else material, near[i], near[i + 1], far[i + 1], far[i], cell=40.0, u_axis=across, v_up=along)
-        for side, i in ((-1, 0), (1, 4)):
-            outward3 = np.array([profile.normal[a][0], 0.0, profile.normal[a][1]]) * side
-            # the kerb's outer face, so the ground sunk beside the road shows stone and not a gap
-            drop = np.array([0.0, 0.28, 0.0])
-            _face(mesh, 'stone_dark', near[i] - drop, near[i], far[i] - drop, far[i], outward3)
-            # a wall holding the ground back where it stands above the road, unless a building stands at the edge
-            probe = near[i][[0, 2]] + outward3[[0, 2]] * 0.4
-            top_a = float(self.terrain.height(np.array([probe[0]]), np.array([probe[1]]))[0]) + 0.05
-            beyond = near[i][[0, 2]] + outward3[[0, 2]] * 1.2
-            if self.town.building_at(beyond[0], beyond[1]) is not None:
-                continue
-            probe_b = far[i][[0, 2]] + outward3[[0, 2]] * 0.4
-            top_b = float(self.terrain.height(np.array([probe_b[0]]), np.array([probe_b[1]]))[0]) + 0.05
-            if max(top_a - near[i][1], top_b - far[i][1]) < 0.3:
-                continue
-            top_a, top_b = max(top_a, near[i][1] + 0.05), max(top_b, far[i][1] + 0.05)
+    def _retaining_wall(self, mesh: MeshBuilder) -> Callable[[np.ndarray, np.ndarray, np.ndarray, float, float], None]:
+        """The callback that builds a wall behind a stretch of kerb where the ground beyond it stands above the road, unless a building
+        stands at the edge.
+        """
+        def wall(p: np.ndarray, q: np.ndarray, outward: np.ndarray, yp: float, yq: float) -> None:
+            beyond = p + outward * 0.8
+            if self.town.building_at(float(beyond[0]), float(beyond[1])) is not None:
+                return
+            tops = []
+            for point, y in ((p, yp), (q, yq)):
+                probe = point + outward * 0.4
+                tops.append(float(self.terrain.height(np.array([probe[0]]), np.array([probe[1]]))[0]) + 0.05 - y)
+            if max(tops) < 0.3:
+                return
+            toward = np.array([-outward[0], 0.0, -outward[1]])
             low = np.array([0.0, 0.2, 0.0])
-            _face(mesh, 'stone_warm', near[i] - low, np.array([near[i][0], top_a, near[i][2]]),
-                  far[i] - low, np.array([far[i][0], top_b, far[i][2]]), -outward3)
+            bottom_p, bottom_q = np.array([p[0], yp, p[1]]) - low, np.array([q[0], yq, q[1]]) - low
+            top_p, top_q = np.array([p[0], yp + max(tops[0], 0.05), p[1]]), np.array([q[0], yq + max(tops[1], 0.05), q[1]])
+            _face(mesh, 'stone_warm', bottom_p, top_p, bottom_q, top_q, toward)
+        return wall
 
     # -- water -----------------------------------------------------------------------------
 

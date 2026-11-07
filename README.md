@@ -47,9 +47,12 @@ the plan's cameras, `--eye X,Z` (or `X,H,Z` with a height above the ground) and 
 ## Walking a town
 
     python demos/walk_town.py --style fantasy --river
+    python demos/walk_town.py --style fantasy --radius 320 --density 3 --thieves --camera recess
 
 `demos/walk_town.py` generates a town and opens it in the engine's window with the walker on the ground. It is `oglc-town view`
-written out as a script, for reading and changing.
+written out as a script, for reading and changing. `--radius`, `--density`, `--thieves` and `--parishes` set the size and character of
+the town, and `--camera` starts at one of the plan's views, among them a building of each kind the town has: civic, arcade, smithy,
+bakery, tavern, crosswing, porch, bay and recess.
 
 ## A town as 3D Tiles
 
@@ -127,7 +130,10 @@ of poor ground bend sideways by up to 1.6 m at each vertex (`streets.wobble`), a
 
 ## Roads
 
-A road is crowned at the middle and edged with a stone gutter and kerb on each side. Each way has a level along it taken
+The roads are one graph (`Town.road_graph`): every main way, street and lane, and the lanes the blocks are cut by, each once and none
+across the market square. Each way is offset to its width either side of its centreline, the ways that meet are trimmed to one
+border with a polygon over the junction, and a stone kerb runs along the border; a way that ends in nothing ends in a square kerb
+(`roadnet.build_surface`, `roadmesh.mesh_roads`, `Town.road_surface`). A road is crowned at the middle. Each way has a level along it taken
 from the ground across it: the mean of the ground at its two edges where that is level from side to side, and near the
 lower edge where it falls away. The ground is cut or filled to that level beside the road (`RoadGrading`, `TownGeometry.height`),
 so buildings, footpaths and props follow the ground the road lies on, and a stone retaining wall holds the ground back on the upper side
@@ -146,7 +152,10 @@ Ways that meet in the water and continue each other are one bridge, and ways tha
 A plot's frontage, wealth and nearness to the market choose what stands on it: hovels, tenements and houses, shops, merchants'
 houses, inns, and halls of stone with steps, a pediment and on some a clock cupola. A house may have a rear wing, a cross wing at
 the frontage with the main block set back beside it (an L in plan), a gable bay, a turret, a porch over the door, or an arcade of
-round arches on columns across the ground floor with the upper floors carried over a covered walk. Inns take one of four shapes: a coaching inn with a carriageway through the front and a wing along each side of the yard, a galleried inn, a corner inn with a stair turret, or the plain block. Shops and some houses carry a
+round arches on columns across the ground floor with the upper floors carried over a covered walk. About a fifth have a lean-to annex
+against the back wall (one storey, under a single slope that meets the wall below the eaves, with a window and often a door), some have a
+bow window on the ground floor beside the door, and a stone ground floor often has its doorway set back 0.6 to 0.9 m into the wall
+(`annexes.lean_to_annex`, `HouseSpec.annex_depth`, `bay` and `recess`). Crowded ground has no annexes. Inns take one of four shapes: a coaching inn with a carriageway through the front and a wing along each side of the yard, a galleried inn, a corner inn with a stair turret, or the plain block. Shops and some houses carry a
 trade: a bakery, butcher, chandler, potter, draper, smithy (a glowing forge behind an open front, an anvil and a quench barrel
 outside) or tavern (a bush sign, a table and benches, barrels), each with its own sign on an iron arm and goods on the footpath.
 `opengl_towns.compose` builds a building from its volumes and `biography.footprints` lists them, so clearance from roads, overlap
