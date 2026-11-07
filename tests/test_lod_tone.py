@@ -73,3 +73,28 @@ def test_a_stone_house_is_stone_in_the_coarse_build(library) -> None:
     build_massing(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1), spec, Stream(1, 'h'))
     names = {p.extras['material'] for p in mesh.mesh().primitives}
     assert 'stone_rubble' in names and 'plaster_ochre' not in names
+
+
+def test_a_carriage_arch_and_an_arcade_show_as_openings_in_the_coarse_build(library) -> None:
+    """At full detail the ground floor is open there; the coarse build paints each opening dark rather than closing the wall."""
+    from dataclasses import replace
+
+    from opengl_towns.frame import Frame
+    from opengl_towns.house import HouseSpec, build_massing
+    from opengl_towns.rng import Stream
+    base = HouseSpec(width=9.0, depth=8.0, storeys=(3.5, 2.8, 2.6), jetty=(0.0, 0.0, 0.0), plaster='plaster_cream', chimney='none', door_x=0.7,
+                     ext_stair=False, wing=0.0, ivy=0.0, pots=0.0, dormers=0, ridge_axis='x')
+
+    def dark_area(spec) -> float:
+        mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+        build_massing(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1), spec, Stream(1, 'h'))
+        total = 0.0
+        for p in mesh.mesh().primitives:
+            if p.extras['material'] == 'opening_dark':
+                for tri in p.positions[p.indices.reshape(-1, 3)]:
+                    total += 0.5 * float(np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0])))
+        return total
+
+    assert dark_area(base) == 0.0
+    assert dark_area(replace(base, arch=0.5)) > 3.0                 # a 3.2 m by 3.1 m archway
+    assert dark_area(replace(base, arcade=True, jetty=(-2.4, 2.4, 0.0))) > 6.0

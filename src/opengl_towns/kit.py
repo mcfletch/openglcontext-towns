@@ -107,6 +107,8 @@ def kit_library(textures: Path) -> MaterialLibrary:
     add('gravel', 'gravel_ground_01', scale=1.6)
     library.add(Material('soil', tint=(0.16, 0.11, 0.07), plain_roughness=1.0))
     library.add(Material('hedge', tint=(0.10, 0.25, 0.07), plain_roughness=0.9))
+    #: An opening seen from far off: a carriage arch or an arcade bay, painted dark in the coarse builds.
+    library.add(Material('opening_dark', tint=(0.04, 0.035, 0.03), plain_roughness=0.95))
     add('cobble_grey', 'cobblestone_floor_08', scale=1.0)
     library.add(Material('sign_board', texture='old_planks_02', diffuse='oak_mid', scale=0.7))
     library.add(Material('glass', texture='leaded_glass', diffuse='leaded_glass', scale=0.45,

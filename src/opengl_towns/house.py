@@ -820,6 +820,19 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
         for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
             frame.quad(wall, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
         _massing_windows(frame, W, zf, zb, ys)
+    # the openings of the ground floor that are open at full detail: a carriage arch, the bays of an arcade
+    front = zfs[1] + 0.04 if painted else zf + 0.04
+    openings = []
+    if spec.arch is not None:
+        as0 = max(0.4, min(W - spec.arch_width - 0.4, spec.arch * W - spec.arch_width / 2))
+        openings.append((as0, as0 + spec.arch_width, spec.arch_height))
+    if spec.arcade and 'opening_dark' in frame.mesh.materials:
+        centres = arcade_bays(W)
+        half = (centres[1] - centres[0]) / 2 - 0.35
+        openings.extend((c - half, c + half, min(spec.storeys[0] - 0.4, 3.0)) for c in centres)
+    for x0, x1, height in openings:
+        if 'opening_dark' in frame.mesh.materials:
+            frame.quad('opening_dark', (x0, 0.0, front), (x1, 0.0, front), (x1, height, front), (x0, height, front), cell=30.0)
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream, zb, massing=True)
     if spec.front_gable > 0.0 and len(spec.storeys) >= 2:
