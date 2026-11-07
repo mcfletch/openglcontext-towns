@@ -85,4 +85,5 @@
 - `oglc-town --coast` and `walk_town.py --coast`: a town on the shore of a sea. A building with a corner under water is left out, and the wall stops at open water.
 - `storyprops`: the `barricade` and `gibbet` features a story places are drawn (the built-in story's gibbet drew nothing).
 - `story.find_path` does not cross a barricade: it goes round, or raises `EditError` where nothing does.
+- `story.tell`, `TownTiles.retell` and `TownGeometry.retold`: an edit changes the tiles it touches in a running world and no others (the engine's `GeneratedTiles.invalidate`); `walk_town.py --story-every SECONDS` tells the built-in story while you walk.
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).

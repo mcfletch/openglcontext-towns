@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--tilt', type=float, default=0.0, help='the slope of the ground under the whole town, rise over run: 0.5 is a mountainside')
     parser.add_argument('--max-slope', type=float, default=0.45, help='the steepest ground a plot may stand on, rise over run (1.0 with --tilt 0.5)')
     parser.add_argument('--story', action='store_true', help='tell the built-in story of demos/tell_story.py first: dusk, a gibbet, a fire, a ruin')
+    parser.add_argument('--story-every', type=float, default=None, metavar='SECONDS', help='tell the built-in story one edit each SECONDS while you walk: the tiles an edit touches are made again in front of you')
     parser.add_argument('--mood', default='day', choices=('day', 'dusk', 'night'))
     parser.add_argument('--camera', default='street', help='where to start: aerial, market, stalls, street, or a kind of building this town has (civic, arcade, smithy, bakery, tavern, inn, crosswing, porch, bay, recess, annex, alley, wallsteps, gate)')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking on the ground')
@@ -80,7 +81,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.camera not in views:
         parser.error('no camera %r; this town has %s' % (args.camera, ', '.join(views)))
     view = views[args.camera]
-    view_town(tiles, start=tuple(view.eye), target=tuple(view.target), reach=200.0, mood=args.mood, walk=not args.fly)  # type: ignore[arg-type]
+    live = None
+    if args.story_every is not None:
+        from tell_story import STORY
+
+        from opengl_towns.story import Edit
+        live = [Edit(e['kind'], e['target'], e['params']) for e in STORY]
+    view_town(tiles, start=tuple(view.eye), target=tuple(view.target), reach=200.0, mood=args.mood, walk=not args.fly,  # type: ignore[arg-type]
+              story=live, story_every=args.story_every or 20.0)
 
 
 if __name__ == '__main__':

@@ -13,14 +13,17 @@ import json
 import math
 from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from opengl_towns.plan import Feature, TownPlan, World, Zone
 from opengl_towns.town import Town
 
-__all__ = ['building_locator', 'Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building', 'find_path', 'tool_definitions', 'call_tool']
+if TYPE_CHECKING:
+    from opengl_towns.streaming import TownTiles
+
+__all__ = ['building_locator', 'tell', 'Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building', 'find_path', 'tool_definitions', 'call_tool']
 
 Bounds = tuple[float, float, float, float]
 
@@ -167,6 +170,21 @@ class TownState:
     def from_json(cls, plan: TownPlan, text: str, locate: Callable[[str], Bounds | None] | None = None) -> TownState:
         """The state of ``plan`` after the log in ``text`` (what :meth:`log_json` wrote)."""
         return cls(plan, locate=locate).apply_all([Edit(e['kind'], e['target'], e['params']) for e in json.loads(text)])
+
+
+def tell(state: TownState, edit: Edit, tiles: TownTiles, node: Any = None) -> TownState:
+    """Apply ``edit`` to ``state`` and to the tiles ``tiles`` builds: the new state, with its plan the one the tiles are made from from now on.
+
+    With ``node``, the ``GeneratedTiles`` that streams them, the tiles the edit touches (:meth:`TownState.cells`) are dropped from it and made
+    again as the camera is near them, and no others. A building's edit needs ``state.locate``; where there is none the town of ``tiles`` locates it.
+    """
+    if state.locate is None:
+        state = replace(state, locate=building_locator(tiles.geometry.town))
+    after = state.apply(edit)
+    stale = tiles.retell(after.plan, state.cells(edit, tiles.cell))
+    if node is not None:
+        node.invalidate(stale)
+    return after
 
 
 def building_locator(town: Town) -> Callable[[str], Bounds | None]:

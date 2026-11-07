@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from types import SimpleNamespace
 from typing import Any
 
@@ -19,6 +19,7 @@ from OpenGLContext.loaders.tiles3d.boundingvolume import SphereBV
 from opengl_towns.engine import MaterialCache, cloth_shapes, river_meshes, scene_shapes, with_still_cloth
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
+from opengl_towns.plan import TownPlan
 from opengl_towns.tiles import Levels, TownGeometry
 
 __all__ = ['TownTiles']
@@ -110,6 +111,23 @@ class TownTiles:
         scene = SimpleNamespace(group=Group(children=nodes), center=(low + high) / 2,
                                 radius=float(np.linalg.norm(high - low)) / 2, materials={})
         return scene, nbytes
+
+    def retell(self, plan: TownPlan, cells: set[tuple[int, int]] | None = None) -> Callable[[Any], bool]:
+        """Build from ``plan`` from now on; returns the function that says which tile keys are out of date, to hand ``GeneratedTiles.invalidate``.
+
+        ``cells`` are the ``(ix, iz)`` of the tiles the change touches (:meth:`opengl_towns.story.TownState.cells`), every band of each; None
+        is the whole world, the grass beyond the town included. A tile being made on a worker thread when this is called finishes from the
+        plan it started with, and is made again with the rest.
+        """
+        geometry = self.geometry.retold(plan)
+        self.geometry = geometry
+
+        def stale(key: Any) -> bool:
+            if key == self.APRON:
+                return cells is None
+            return cells is None or (key[0], key[1]) in cells
+
+        return stale
 
     # -- helpers -------------------------------------------------------------------------
 

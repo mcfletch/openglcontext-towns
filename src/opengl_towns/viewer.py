@@ -39,6 +39,9 @@ class TownViewer:
     grass: bool = True
     #: Whether the camera walks on the ground and is stopped by buildings (the engine's terrain walker) or flies.
     walk: bool = True
+    #: Edits (:class:`opengl_towns.story.Edit`) told to the town one each ``story_every`` seconds while the window is open, or None.
+    story: list[Any] | None = None
+    story_every: float = 20.0
     eye_height = 1.7
     cover: Any = None
     platform: Any
@@ -83,6 +86,24 @@ class TownViewer:
             wanted = len(self.streamed.tileset.root.children)
             print('streamed %d of %d tiles' % (drawn, wanted), flush=True)
 
+    def _tell(self) -> None:  # pragma: no cover - needs a window
+        """Tell the next edit of the story to the town when its time comes: the tiles it touches are made again and the rest stay."""
+        import time
+
+        from opengl_towns.story import TownState, tell
+        now = time.monotonic()
+        if not self.story:
+            return
+        if not hasattr(self, '_told'):
+            self._told, self._state = now, TownState(self.tiles.geometry.town.plan)
+        if now - self._told < self.story_every:
+            return
+        self._told = now
+        edit = self.story.pop(0)
+        self._state = tell(self._state, edit, self.tiles, self.streamed)
+        print('%s %s' % (edit.kind, edit.target), flush=True)
+        self.triggerRedraw(1)
+
     def _walk(self) -> None:  # pragma: no cover - needs a window
         """Step the camera ``tour`` metres toward the target, level."""
         here = np.array(self.platform.position[:3], dtype='f8')
@@ -96,12 +117,13 @@ class TownViewer:
     def Render(self, mode: Any = 0) -> Any:  # pragma: no cover - needs a window
         if self.tour and self.target is not None:
             self._walk()
+        self._tell()
         self.streamed.update_for_camera(tuple(self.platform.position[:3]), self.getViewPort()[1] or 700)
         if self.cover is not None:
             self.cover.update(tuple(self.platform.position[:3]))
         result = super().Render(mode)  # type: ignore[misc]  # the interactive context's own Render
-        if self.streamed.runtime.pending_uploads or not self.streamed.children:
-            self.triggerRedraw(1)
+        if self.streamed.runtime.pending_uploads or not self.streamed.children or self.story:
+            self.triggerRedraw(1)                  # a story keeps time by the frames, so a still window still draws them
         return result
 
 
@@ -125,12 +147,13 @@ def viewer_context(walk: bool = True) -> Any:
 
 def view_town(tiles: TownTiles, *, start: tuple[float, float, float], reach: float, size: tuple[int, int] | None = None,
               target: tuple[float, float, float] | None = None, tour: float = 0.0, mood: str = 'day', walk: bool = True,
-              grass: bool = True) -> Any:
-    """Open a window on the town and run until it is closed."""
+              grass: bool = True, story: list[Any] | None = None, story_every: float = 20.0) -> Any:
+    """Open a window on the town and run until it is closed. ``story`` is a list of edits told to the town one each ``story_every`` seconds."""
     for name, value in DEFAULTS.items():
         renderoptions.default_env(name, value)
     context = viewer_context(walk)
     context.tiles, context.start, context.reach = tiles, start, reach
     context.target, context.tour, context.mood = target, tour, mood
     context.walk, context.grass = walk, grass
+    context.story, context.story_every = story, story_every
     return context.ContextMainLoop(size=size) if size else context.ContextMainLoop()

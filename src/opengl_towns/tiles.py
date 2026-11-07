@@ -41,6 +41,7 @@ from opengl_towns.landmarks import bunting, market_square
 from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder, rotation_y
 from opengl_towns.nightlight import LAMP, WINDOW, Emitter, light_mesh
+from opengl_towns.plan import TownPlan
 from opengl_towns.plants import PlantCatalogue, place_plant
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
@@ -130,6 +131,7 @@ class TownGeometry:
                  trees: TreeCatalogue | None = None, component_directory: Path | None = None) -> None:
         self.town = town
         self.library = library
+        self._component_directory = component_directory
         #: The engine's baked shrubs and flowers; their materials join the library before it is copied below.
         self.plants = plants if plants is not None else PlantCatalogue(library)
         self.trees = trees if trees is not None else TreeCatalogue(library)
@@ -161,6 +163,13 @@ class TownGeometry:
         self.components = ComponentCache(self._materials, component_directory)
         # make the stages once, before any worker thread asks
         _ = town.buildings, town.streets, town.blocks
+
+    def retold(self, plan: TownPlan) -> TownGeometry:
+        """The geometry of ``plan`` on this town's terrain, sharing this one's library, plants, trees and built parts: what a story's edits to the
+        plan ask for, with the buildings and props that did not change taken from the cache instead of made again."""
+        geometry = TownGeometry(Town(plan, self.town.terrain), self.library, self.plants, self.trees, self._component_directory)
+        geometry.components = self.components
+        return geometry
 
     def height(self, x: float | np.ndarray, z: float | np.ndarray) -> np.ndarray:
         """The ground's height, with every road cut or filled to its level (:class:`~opengl_towns.roads.RoadGrading`)."""
