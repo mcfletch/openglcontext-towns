@@ -34,6 +34,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--parishes', type=int, default=0, help='this many smaller parish churches')
     parser.add_argument('--no-reflections', action='store_true', help='the river shows the sky and not the town: about twice the frame rate beside a river')
     parser.add_argument('--river', action='store_true')
+    parser.add_argument('--gorge', type=float, default=0.0, help='with --river, a gorge this many metres deep with the town on both lips (25 is a good one)')
+    parser.add_argument('--river-width', type=float, default=14.0, help='the river\'s width in metres, rim to rim for a gorge (40 with --gorge 25)')
     parser.add_argument('--squalor', type=float, default=0.0, help='0 to 1: the grime, patched stalls and crowding of a poor town')
     parser.add_argument('--darkness', type=float, default=0.0, help='0 to 1: the soot and muted colours of a grim town')
     parser.add_argument('--tilt', type=float, default=0.0, help='the slope of the ground under the whole town, rise over run: 0.5 is a mountainside')
@@ -66,7 +68,7 @@ def main(argv: list[str] | None = None) -> None:
         import numpy as np
         river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
     town = Town(plan, RollingTerrain(args.seed + 100, relief=min(args.relief, 3.0) if river is not None else args.relief,
-                                     river=river, river_width=14.0, tilt=(0.0, args.tilt)))
+                                     river=river, river_width=args.river_width, gorge=args.gorge, tilt=(0.0, args.tilt)))
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library, component_directory=component_directory())
     tiles = TownTiles(geometry, library)

@@ -77,4 +77,5 @@
 - `story.find_path`, `story.tool_definitions` and `story.call_tool`: the road path between two places, and the edits and queries as JSON-Schema tools an LLM harness can register and call.
 - Building state: `HouseSpec.state` (`burnt`, `ruin`), `opengl_towns.ruins`, the story edits `burn`, `collapse` and `restore`, and `story.building_locator`; the built-in story burns one house and brings another down.
 - `demos/walk_town.py` takes `--squalor`, `--darkness`, `--tilt`, `--max-slope` and `--story`.
+- `RollingTerrain(gorge=)`, `oglc-town --gorge` and `walk_town.py --gorge`: a town on the lips of a gorge with the river in the bottom. A plot is refused where the ground under any of its corners passes the slope limit, not only under its middle.
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).

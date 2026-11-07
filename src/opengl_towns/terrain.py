@@ -45,6 +45,10 @@ class FlatTerrain:
         return np.zeros(np.broadcast(x, z).shape, dtype=bool)
 
 
+#: The bed of a gorge below its water, as a fraction of the gorge's depth: a gorge's river is a fifth as deep as the gorge is.
+GORGE_BED = 0.86
+
+
 class RollingTerrain:
     """Hills from noise, a hill rising to one side, and an optional river along a polyline.
 
@@ -52,11 +56,17 @@ class RollingTerrain:
     :attr:`water_level`. The banks beside the channel are level and stand ``bank_height`` metres above the water (1.7 m, between five
     and six feet, so that a bridge deck at bank level has headroom over the water and a quay needs a flight of steps down to it); they
     blend into the hills over three times the channel's half width.
+
+    ``gorge`` (metres, 0 for none) makes the channel a gorge: the lips stand that far above the water, the walls between them fall steeply
+    from the rim and the river runs in the bottom. It replaces ``bank_height`` and ``river_depth``.
     """
 
     def __init__(self, seed: int = 1, *, relief: float = 14.0, scale: float = 160.0,
                  river: Array | None = None, river_width: float = 18.0, river_depth: float = 3.0, bank_height: float = 1.7,
-                 tilt: tuple[float, float] = (0.0, 0.0), hill: tuple[float, float, float, float] | None = None) -> None:
+                 tilt: tuple[float, float] = (0.0, 0.0), hill: tuple[float, float, float, float] | None = None, gorge: float = 0.0) -> None:
+        if gorge > 0.0:
+            bank_height, river_depth = gorge, gorge * GORGE_BED
+        self.gorge = gorge
         self.seed = seed
         self.relief = relief
         self.scale = scale
@@ -72,6 +82,8 @@ class RollingTerrain:
     def _banks(self, x: Array, z: Array) -> Array:
         h = (fractal_noise(self.seed, x, z, self.scale, 3) - 0.5) * 2.0 * self.relief
         h = h + self.tilt[0] * np.asarray(x) + self.tilt[1] * np.asarray(z)
+        if self.gorge > 0.0:
+            h = h + (self.gorge - 0.4)               # the land is a plateau at the lips, the gorge cut into it
         if self.hill is not None:
             hx, hz, radius, rise = self.hill
             h = h + rise * np.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (2 * radius ** 2))

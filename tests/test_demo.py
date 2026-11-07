@@ -13,7 +13,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / 'demos' / 'walk_town.py'
 
 def test_the_walk_demo_takes_the_size_density_and_thieves_quarter_of_a_town() -> None:
     done = subprocess.run([sys.executable, str(SCRIPT), '--help'], capture_output=True, text=True, check=True)  # noqa: S603 the project's own script
-    for option in ('--radius', '--density', '--thieves', '--parishes', '--squalor', '--darkness', '--tilt', '--max-slope', '--story'):
+    for option in ('--radius', '--density', '--thieves', '--parishes', '--squalor', '--darkness', '--tilt', '--max-slope', '--story', '--gorge'):
         assert option in done.stdout
 
 

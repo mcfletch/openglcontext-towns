@@ -304,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('--no-reflections', action='store_true',
                        help='the river shows the sky and not the town: a reflection is a second draw of the town, about half of a frame beside a river')
         p.add_argument('--river', action='store_true', help='run a river past the town, with bridges and wharves')
+        p.add_argument('--gorge', type=float, default=0.0, help='with --river, a gorge this many metres deep: the town on both lips and the river in the bottom')
         p.add_argument('--river-width', type=float, default=20.0, help='the river\'s width in metres; the Thames at London is about 250')
         p.add_argument('--plan-file', type=Path, default=None, help='read the plan from this JSON instead of making one')
     gallery = sub.choices['gallery']
@@ -354,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
         plan = plan.with_zone(thieves_quarter(args.radius))
     plan = plan.with_world(mood=args.mood, reflections=not args.no_reflections, squalor=args.squalor, darkness=args.darkness, max_slope=args.max_slope,
                            **({'layout': args.layout} if args.layout else {}))
-    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width,
+    town = Town(plan, RollingTerrain(args.seed + 100, relief=args.relief if not args.river else min(args.relief, 3.0), river=river, river_width=args.river_width, gorge=args.gorge,
                                      tilt=(0.0, args.tilt)))
     started = time.time()
     if args.command == 'save':

@@ -90,6 +90,17 @@ tile's vertex colours). Market stalls stand crooked and unevenly spaced, with cr
 The draped cloth of a stall's awning, the sky and haze, props and the unbuilt lots do not follow either setting yet. `demos/walk_trades.py --darkness 1 --squalor 0.8` shows
 it; `docs/review/trade_street_dark.png` is the street of the first picture with darkness 1.
 
+## Gorge towns
+
+    oglc-town export gorge.glb --style fantasy --seed 4 --radius 230 --river --river-width 40 --gorge 25 --region 100
+    python demos/walk_town.py --river --river-width 40 --gorge 25 --camera bridge
+
+`--gorge` is the depth in metres of a cut through a plateau (`RollingTerrain(gorge=)`): the land stands level at the lips, the walls fall at
+better than 45 degrees from the rim, and the river runs at the bottom, a fifth of the gorge's depth, in a channel a quarter of the width
+between the rims. Plots are built on the lips, none on the walls; a plot is refused where the ground under any corner passes the world's
+slope limit. Roads that descend the wall are laid as flights of steps, the bridges cross at the lip and the quays stand at the bottom.
+`docs/review/gorge_town.png` is the town of that command from the air.
+
 ## Hillside towns
 
     oglc-town export hill.glb --style fantasy --seed 4 --radius 160 --tilt 0.5 --max-slope 1.0 --relief 6 --region 60

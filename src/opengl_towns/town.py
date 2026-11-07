@@ -138,8 +138,14 @@ class Town:
         if len(centres):
             from opengl_towns.terrain import slope
             wet = self.terrain.water(centres[:, 0], centres[:, 1])
-            steep = slope(self.terrain, centres[:, 0], centres[:, 1], step=3.0) > self.plan.world.slope_limit
-            out = [p for p, bad in zip(out, wet | steep) if not bad]
+            limit = self.plan.world.slope_limit
+            # the ground under the whole plot, not its middle alone: a plot at the rim of a gorge has a level centre and a cliff at its back
+            corners = np.concatenate([np.asarray(p.polygon, dtype='f8') for p in out])
+            sizes = np.array([len(p.polygon) for p in out])
+            owner = np.repeat(np.arange(len(out)), sizes)
+            worst = slope(self.terrain, centres[:, 0], centres[:, 1], step=3.0)
+            np.maximum.at(worst, owner, slope(self.terrain, corners[:, 0], corners[:, 1], step=3.0))
+            out = [p for p, bad in zip(out, wet | (worst > limit)) if not bad]
         return out
 
     @cached_property
