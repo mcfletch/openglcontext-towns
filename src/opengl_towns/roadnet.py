@@ -250,8 +250,9 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
         right.append(left_end[(chain[-1], chain[-2])])
         way = Way(tuple(chain), kind, np.array(left), np.array(right))
         result.ways[way.nodes] = way
-        result.kerbs.append(Kerb(way.right, kind, side=-1))
-        result.kerbs.append(Kerb(way.left, kind, side=1))
+        if not way.inverted:
+            result.kerbs.append(Kerb(way.right, kind, side=-1))
+            result.kerbs.append(Kerb(way.left, kind, side=1))
     for p, q, kind, here in bevels:
         outward = _left(q - p)
         result.kerbs.append(Kerb(np.array([p, q]), kind, side=1 if float(np.dot(outward, (p + q) / 2 - here)) >= 0 else -1))

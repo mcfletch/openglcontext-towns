@@ -121,3 +121,15 @@ def test_each_kerb_says_which_side_of_its_direction_faces_away_from_the_road() -
     end = next(k for k in result.kerbs if k.end)
     outward = np.array([-(end.points[1] - end.points[0])[1], (end.points[1] - end.points[0])[0]]) * end.side
     assert outward[0] < 0                                                    # the end at x = 0 faces away from the way, toward -x
+
+
+def test_a_way_that_is_inverted_has_no_kerb_of_its_own() -> None:
+    """Its surface is skipped, so the kerbs along its two edges would be a pair of stripes on the junctions that cover it."""
+    points = [(0, 0), (30, 0), (-30, 0), (0, 30), (0, -30), (1.0, 1.2)]
+    edges = {(0, 1): 'street', (0, 2): 'street', (0, 3): 'street', (0, 4): 'street', (0, 5): 'street'}
+    result = surface(points, edges)
+    stub = result.ways[(0, 5)]
+    assert stub.inverted
+    for kerb in result.kerbs:
+        assert not (np.array_equal(kerb.points, stub.left) or np.array_equal(kerb.points, stub.right))
+    assert any(np.array_equal(kerb.points, result.ways[(0, 1)].left) for kerb in result.kerbs)
