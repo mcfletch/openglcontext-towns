@@ -51,8 +51,16 @@ class World:
     layout: str = ''
     #: How run down the town is, 0 to 1: dirt thrown up from the street and over the walls rises with it.
     squalor: float = 0.0
+    #: The steepest ground, as rise over run, that a plot is built on: 0.45 is 24 degrees. A town on a mountainside raises it, and its
+    #: buildings stand on terraces and deep footings.
+    max_slope: float = 0.45
     #: How black with soot the town is, 0 to 1: at 1 every wall, roof and beam is darkened to a third of its colour.
     darkness: float = 0.0
+
+    @property
+    def slope_limit(self) -> float:
+        """``max_slope`` held to 0.1 to 1.5, which is 6 to 56 degrees."""
+        return min(max(self.max_slope, 0.1), 1.5)
 
     @property
     def grime(self) -> tuple[float, float]:

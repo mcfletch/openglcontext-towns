@@ -138,7 +138,7 @@ class Town:
         if len(centres):
             from opengl_towns.terrain import slope
             wet = self.terrain.water(centres[:, 0], centres[:, 1])
-            steep = slope(self.terrain, centres[:, 0], centres[:, 1], step=3.0) > 0.45
+            steep = slope(self.terrain, centres[:, 0], centres[:, 1], step=3.0) > self.plan.world.slope_limit
             out = [p for p, bad in zip(out, wet | steep) if not bad]
         return out
 

@@ -70,3 +70,4 @@
 - `World.squalor` and `World.darkness` (0 to 1; `--squalor`, `--darkness`, `plan.json`): dirt up the walls and soot that darkens a building's colours to a third at 1. Buildings only so far.
 - Darkness darkens the ground and the streets to a third and dusts the cloth of stalls; squalor browns the ground with mud (`opengl_towns.grime`, applied to a tile's vertex colours).
 - Market stalls jumble with squalor and darkness: turned up to 0.35 radians, shifted off their rows, more missing, crates and barrels in the aisles (`landmarks.stall_layout`, `market_square(jumble=)`); the layout is a plain function with tests and is unchanged at 0.
+- `World.max_slope` (`--max-slope`) and `oglc-town --tilt`: a town can be built on a mountainside; the 0.45 limit on the slope of a plot was fixed. First terrain test town of the story-toybox plan.
