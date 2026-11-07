@@ -97,7 +97,33 @@ def test_cut_out_cards_are_walked_through_and_solid_materials_are_not(textures) 
     built = mesh.mesh()
     for proxy in (False, True):
         nodes = scene_nodes(built, MaterialCache(library), shadow_proxy=proxy)
-        by_name = {n.name.split(':')[-1]: (n.extras or {}).get('OGLC_collides', True) for n in nodes if n.name != 'shadow_proxy'}
+        by_name = {n.name.removesuffix(':two-sided').split(':')[-1]: (n.extras or {}).get('OGLC_collides', True) for n in nodes if n.name != 'shadow_proxy'}
         assert by_name == {'weed_card': False, 'oak_mid': True}
     shapes = scene_shapes(built, MaterialCache(library))
     assert sorted(bool(s.collides) for s in shapes) == [False, True]
+
+
+def test_materials_of_one_texture_differing_only_in_how_their_uvs_were_made_share_a_key(library) -> None:
+    """Scale and grain went into the UVs when the mesh was built; the picture, the maps and the factors are what a draw needs."""
+    from dataclasses import replace as replaced
+    base = library['oak_mid']
+    assert merge_key(replaced(base, scale=base.scale * 2.0)) == merge_key(base)
+    assert merge_key(replaced(base, grain='u' if base.grain == 'v' else 'v')) == merge_key(base)
+    assert merge_key(replaced(base, normal_strength=0.5)) == merge_key(base)
+    assert merge_key(replaced(base, texture='stone_wall')) != merge_key(base)
+
+
+def test_single_and_double_sided_surfaces_of_one_texture_are_one_primitive_drawn_two_sided(library) -> None:
+    from dataclasses import replace as replaced
+    base = library['stone_granite']
+    twin = replaced(base, name='stone_granite_twin', double_sided=True)
+    library.add(twin)
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+    frame.box('stone_granite', np.array([0.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    frame.box('stone_granite_twin', np.array([3.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    built = mesh.mesh()
+    joined = consolidate(built, library)
+    granite = [p for p in joined.primitives if library[p.extras['material']].texture == base.texture]
+    assert len(granite) == 1 and library[granite[0].extras['material']].double_sided
+    assert len(granite[0].indices) == sum(len(p.indices) for p in built.primitives if library[p.extras['material']].texture == base.texture)

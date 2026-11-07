@@ -31,9 +31,12 @@ def _roughness(m: Material) -> float:
 
 
 def merge_key(m: Material) -> tuple[Any, ...]:
-    """What two materials must share to be drawn as one: everything about them but the tint and the graded colour map."""
-    return (m.texture, m.scale, m.grain, _roughness(m), round(m.metallic, 2) if m.texture else 0.0, m.normal_strength, m.double_sided,
-            m.mask, m.alpha, m.emissive, round(m.plain_metallic, 1))
+    """What two materials must share to be drawn as one: the picture, the surface factors and the kind of edge.
+
+    The tint and the graded colour map are not in it (the tint goes to the vertex colours), nor are the scale and grain, which went into
+    the UVs when the mesh was built, or whether a surface is two-sided: a group of both is drawn two-sided.
+    """
+    return (m.texture, _roughness(m), round(m.metallic, 2) if m.texture else 0.0, m.mask, m.alpha, m.emissive, round(m.plain_metallic, 1))
 
 
 _MEANS: dict[Path, np.ndarray] = {}
@@ -77,23 +80,25 @@ def consolidate(mesh: Mesh, library: MaterialLibrary) -> Mesh:
     """``mesh`` with its primitives joined wherever their materials differ only in tint.
 
     The joined primitives are named for the first material of each group in the library, under a name made from it, with the tint
-    removed from the material and put into the vertex colours.
+    removed from the material and put into the vertex colours; a group with a two-sided surface in it is two-sided.
     """
     groups: dict[tuple[Any, ...], list[Primitive]] = {}
     names: dict[tuple[Any, ...], str] = {}
+    two_sided: dict[tuple[Any, ...], bool] = {}
     for primitive in mesh.primitives:
         name = primitive.extras['material']
         material = library[SIMILAR.get(name, name)] if SIMILAR.get(name, name) in library else library[name]
         key = merge_key(material)
         groups.setdefault(key, []).append(primitive)
         names.setdefault(key, material.name)
+        two_sided[key] = two_sided.get(key, False) or material.double_sided
     merged: list[Primitive] = []
     materials: list[dict[str, str]] = []
     for index, (key, primitives) in enumerate(groups.items()):
         first = library[names[key]]
-        name = 'joined:' + first.name
+        name = 'joined:' + first.name + (':two-sided' if two_sided[key] else '')
         if name not in library:
-            library.add(replace(first, name=name, tint=(1.0, 1.0, 1.0), diffuse=None))
+            library.add(replace(first, name=name, tint=(1.0, 1.0, 1.0), diffuse=None, double_sided=two_sided[key]))
         parts: dict[str, list[np.ndarray]] = {k: [] for k in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TANGENT', 'COLOR_0')}
         indices: list[np.ndarray] = []
         count = 0
