@@ -152,5 +152,5 @@ def test_the_camera_stands_in_the_street_between_rows_not_inside_a_building() ->
     """A building is at most 14 m deep about its row's line; the camera is in front of its own and clear of the row in front."""
     from opengl_towns.gallery import CAMERA_DISTANCE, CELL_DEPTH
     deepest = 14.0
-    assert CAMERA_DISTANCE >= deepest + 8.0                         # clear of its own building
-    assert CELL_DEPTH - CAMERA_DISTANCE >= deepest + 8.0            # and of the buildings of the row in front
+    assert deepest + 8.0 <= CAMERA_DISTANCE                         # clear of its own building
+    assert deepest + 8.0 <= CELL_DEPTH - CAMERA_DISTANCE            # and of the buildings of the row in front

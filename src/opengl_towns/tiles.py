@@ -34,6 +34,7 @@ from opengl_towns.fortifications import (
 )
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.geometry import centroid, distance_to_polyline, point_in_polygon, points_in_polygon
+from opengl_towns.grime import grime_mesh
 from opengl_towns.groundtex import BLOCK, GroundPainter
 from opengl_towns.interior import build_interior
 from opengl_towns.landmarks import bunting, market_square
@@ -892,6 +893,7 @@ class TownGeometry:
         merged = near.mesh('near')
         for other in (mid, far):
             merged = _join(merged, other.mesh())
+        merged = grime_mesh(merged, *self.town.plan.world.grime)
         return light_mesh(merged, self.light_sources(bounds))
 
     def _on_bridge(self, p: np.ndarray) -> bool:

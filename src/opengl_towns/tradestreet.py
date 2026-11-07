@@ -15,6 +15,7 @@ import numpy as np
 
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.engine import write_scene
+from opengl_towns.grime import grime_mesh
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.tiles import CELLS, TownGeometry
 from opengl_towns.views import View
@@ -85,6 +86,6 @@ def build_trade_street(geometry: TownGeometry, library: Any, directory: Path) ->
     views = [View('start', (-2.0, 1.7, eye_z), (length * 0.4, 3.0, eye_z - 2.0), 62.0),
              View('end', (length + 2.0, 1.7, eye_z), (length * 0.6, 3.0, eye_z - 2.0), 62.0)]
     path = directory / 'trade-street.glb'
-    write_scene(mesh.mesh(), library, path, views=views)
+    write_scene(grime_mesh(mesh.mesh(), *geometry.town.plan.world.grime), library, path, views=views)
     return TradeStreet(path, length, fronts)
 

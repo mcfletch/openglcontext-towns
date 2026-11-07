@@ -54,3 +54,12 @@ def test_a_dark_town_is_black_with_soot(library) -> None:
     clear, sooty = tone(library, 0.0), tone(library, 1.0)
     assert sooty <= 0.5 * clear
     assert tone(library, 0.5) == pytest.approx((clear + sooty) / 2.0, abs=0.12)       # the effect grows with the setting
+
+
+def test_a_dark_towns_streets_and_ground_are_dark_in_the_tile(library) -> None:
+    def ground_tone(darkness: float) -> float:
+        town = Town(small_plan(darkness=darkness), RollingTerrain(3, relief=4.0))
+        mesh = TownGeometry(town, library).region((-30.0, -30.0, 30.0, 30.0), (0.0, 0.0))
+        wanted = [p.attributes['COLOR_0'][:, :3] for p in mesh.primitives if p.extras['material'].startswith(('ground_', 'cobble'))]
+        return float(np.concatenate(wanted).mean())
+    assert ground_tone(1.0) <= 0.5 * ground_tone(0.0)
