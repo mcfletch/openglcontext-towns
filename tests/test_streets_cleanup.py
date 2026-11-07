@@ -42,9 +42,9 @@ def test_a_road_that_does_not_cross_water_is_left_alone() -> None:
     assert drop_crowded_bridges(lines, river, 55.0)[0][2].tolist() == lines[0][2].tolist()
 
 
-def test_of_two_streets_twelve_metres_apart_one_is_removed() -> None:
-    lines = [line('s1', 'street', (-60, 0), (60, 0)), line('s2', 'street', (-60, 12), (60, 12)),
-             line('m1', 'main', (-60, 0), (-60, 12)), line('m2', 'main', (60, 0), (60, 12))]
+def test_of_two_streets_ten_metres_apart_one_is_removed() -> None:
+    lines = [line('s1', 'street', (-60, 0), (60, 0)), line('s2', 'street', (-60, 10), (60, 10)),
+             line('m1', 'main', (-60, 0), (-60, 10)), line('m2', 'main', (60, 0), (60, 10))]
     kept = {ident for ident, _k, _p in remove_slivers(lines, keep=())}
     assert {'m1', 'm2'} <= kept and len(kept & {'s1', 's2'}) == 1
 
@@ -286,3 +286,53 @@ def test_a_chaotic_way_is_not_squared() -> None:
     from opengl_towns.streets import square_junctions
     lines = acute(35.0)
     assert np.allclose({i: p for i, _k, p in square_junctions(lines, chaotic={'s1'})}['s1'], lines[1][2])
+
+
+def turning(points: np.ndarray) -> float:
+    """The heading change along a way, degrees for each 100 m."""
+    d = np.diff(points, axis=0)
+    heading = np.arctan2(d[:, 1], d[:, 0])
+    change = np.abs((np.diff(heading) + np.pi) % (2 * np.pi) - np.pi)
+    return float(np.degrees(change).sum() / np.linalg.norm(d, axis=1).sum() * 100.0)
+
+
+def test_a_chaotic_way_gets_bends_and_keeps_its_ends_and_junctions() -> None:
+    from opengl_towns.streets import wobble
+    lane = line('s2', 'street', (-60, 0), (60, 0), spacing=12.0)
+    cross = line('x', 'street', (0, 0), (0, 80))
+    out = {i: p for i, _k, p in wobble([lane, cross], {'s2'}, seed=4)}
+    assert np.allclose(out['s2'][0], lane[2][0]) and np.allclose(out['s2'][-1], lane[2][-1])
+    assert any(np.allclose(v, (0.0, 0.0)) for v in out['s2'])                       # where x leaves it
+    assert float(np.abs(out['s2'][:, 1]).max()) <= 2.0 and turning(out["s2"]) > 25.0
+    assert np.array_equal(out['x'], cross[2])                                       # a way that is not chaotic is as it was
+
+
+def test_the_wobble_is_the_same_for_the_same_seed_and_differs_between_seeds() -> None:
+    from opengl_towns.streets import wobble
+    lane = line('s2', 'street', (-60, 0), (60, 0), spacing=12.0)
+    first = wobble([lane], {'s2'}, seed=4)[0][2]
+    assert np.array_equal(first, wobble([lane], {'s2'}, seed=4)[0][2])
+    assert not np.array_equal(first, wobble([lane], {'s2'}, seed=5)[0][2])
+
+
+def test_a_ring_and_a_quay_are_not_wobbled() -> None:
+    from opengl_towns.streets import wobble
+    ring = line('market-ring', 'street', *arc(25.0, 360.0), spacing=4.0)
+    quay = line('quay0l', 'street', (-60, 0), (60, 0), spacing=12.0)
+    out = wobble([ring, quay], {'market-ring', 'quay0l'}, seed=4)
+    assert np.array_equal(out[0][2], ring[2]) and np.array_equal(out[1][2], quay[2])
+
+
+def test_crowded_ground_keeps_more_of_a_ways_bends() -> None:
+    from opengl_towns.streets import straighten
+    lines = [wavering('s1', 'street', 2.5)]
+    open_town = len(straighten(lines)[0][2])
+    packed = len(straighten(lines, crowding=1.0)[0][2])
+    assert packed > open_town
+
+
+def test_a_crowded_town_keeps_blocks_too_thin_for_an_open_one() -> None:
+    lines = [line('s1', 'street', (-60, 0), (60, 0)), line('s2', 'street', (-60, 11), (60, 11)),
+             line('m1', 'main', (-60, 0), (-60, 11)), line('m2', 'main', (60, 0), (60, 11))]
+    assert len(remove_slivers(lines, keep=())) == 3
+    assert len(remove_slivers(lines, keep=(), crowding=1.0)) == 4

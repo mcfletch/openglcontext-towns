@@ -355,7 +355,12 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
     # a town has one bridge where a river is crossed and no street a block's depth from another: cut what does not, then tidy the ends
     net.lines = join_ways(collapse_parallels(regularise(drop_crowded_bridges(net.lines, terrain.water), boundary=boundary, wet=terrain.water)), 9.0)
     chaotic = _chaotic(net.lines, fields)
-    net.lines = prune_dead_ends(join_ways(remove_slivers(square_junctions(straighten(net.lines, wet=terrain.water, chaotic=chaotic), chaotic), keep=planned),
+    crowding = plan.world.crowding
+    relaxed = straighten(net.lines, wet=terrain.water, chaotic=chaotic, crowding=crowding)
+    if layout != 'grid':
+        # a grid is planned; only an organic town's alleys and poor ground wander
+        relaxed = wobble(relaxed, chaotic, plan.world.seed)
+    net.lines = prune_dead_ends(join_ways(remove_slivers(square_junctions(relaxed, chaotic), keep=planned, crowding=crowding),
                                           5.0), boundary, anchors, terrain.water, planned)
     net.lines, net.wall_ends = stand_off_wall(net.lines, boundary, net.gates)
     net.bridges = _find_bridges(net, terrain)
@@ -597,16 +602,22 @@ def drop_crowded_bridges(lines: list[tuple[str, str, np.ndarray]], wet: Callable
 
 
 #: A block thinner or smaller than this, metres and square metres, has no room for plots on both sides of it.
-MIN_BLOCK_WIDTH = 14.0
+MIN_BLOCK_WIDTH = 12.0
 MIN_BLOCK_AREA = 500.0
+#: How much less a fully crowded town asks of a block, metres and square metres: packed quarters have blocks that are one house deep.
+CROWDED_BLOCK_WIDTH = 4.0
+CROWDED_BLOCK_AREA = 250.0
 
 
-def remove_slivers(lines: list[tuple[str, str, np.ndarray]], *, keep: Collection[str] = ()) -> list[tuple[str, str, np.ndarray]]:
+def remove_slivers(lines: list[tuple[str, str, np.ndarray]], *, keep: Collection[str] = (), crowding: float = 0.0) -> list[tuple[str, str, np.ndarray]]:
     """``lines`` without the short streets and lanes that bound a block too thin or too small to build on.
 
     For each such block the way along its edge that is lowest in rank, and then shortest, is removed whole; the plan's own ways
-    (``keep``), main ways, the market ring and the quays stay. It repeats, since removing one way merges two blocks.
+    (``keep``), main ways, the market ring and the quays stay. It repeats, since removing one way merges two blocks. A town with
+    ``crowding`` (0 open, 1 packed) takes thinner and smaller blocks.
     """
+    least_width = MIN_BLOCK_WIDTH - CROWDED_BLOCK_WIDTH * crowding
+    least_area = MIN_BLOCK_AREA - CROWDED_BLOCK_AREA * crowding
     from opengl_towns.geometry import area, distance_to_polyline, oriented_box
     from opengl_towns.graph import build_graph
     lines = [(i, k, np.asarray(p, dtype='f8')) for i, k, p in lines]
@@ -615,7 +626,7 @@ def remove_slivers(lines: list[tuple[str, str, np.ndarray]], *, keep: Collection
         worst: tuple[tuple[int, float, str], str] | None = None
         for face in graph.faces():
             polygon = np.asarray(face.polygon)
-            if abs(area(polygon)) >= MIN_BLOCK_AREA and min(oriented_box(polygon)[2]) >= MIN_BLOCK_WIDTH:
+            if abs(area(polygon)) >= least_area and min(oriented_box(polygon)[2]) >= least_width:
                 continue
             along: dict[str, float] = {}
             for a, b in zip(polygon, np.roll(polygon, -1, axis=0)):
@@ -864,12 +875,13 @@ STRAIGHTEN_BY_KIND = {'main': 8.0, 'street': 4.0, 'lane': 1.5}
 
 def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float | None = None,
                wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
-               chaotic: Collection[str] = ()) -> list[tuple[str, str, np.ndarray]]:
+               chaotic: Collection[str] = (), crowding: float = 0.0) -> list[tuple[str, str, np.ndarray]]:
     """``lines`` with each way's wandering taken out: vertices that lie within ``tolerance`` metres (:data:`STRAIGHTEN_BY_KIND`
     where it is not given) of the line between the ones either side are dropped. Ways named in ``chaotic`` (alleys, and the ways of a
     thieves' quarter or a poor one) keep every bend. The ends and the vertices where another way meets one stay, and rings (the market's, and any way that
     closes on itself) are as they were, and so are the quays, which follow the bank. A way that straightening would take into
-    water, where ``wet`` says, is left as it was.
+    water, where ``wet`` says, is left as it was. On ground with ``crowding`` (0 open, 1 packed) the tolerance is lessened by up to 60%,
+    so the ways of a packed town keep more of their bends.
     """
     from opengl_towns.geometry import distance_to_polyline, simplify_polyline
     out: list[tuple[str, str, np.ndarray]] = []
@@ -886,7 +898,7 @@ def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float | None
         marks = sorted(pinned)
         kept = [pts[0]]
         for a, b in zip(marks[:-1], marks[1:]):
-            simple = simplify_polyline(pts[a:b + 1], tolerance if tolerance is not None else STRAIGHTEN_BY_KIND.get(kind, 4.0))
+            simple = simplify_polyline(pts[a:b + 1], (tolerance if tolerance is not None else STRAIGHTEN_BY_KIND.get(kind, 4.0)) * (1.0 - 0.6 * crowding))
             kept.extend(simple[1:])
         straight = np.array(kept)
         if wet is not None:
@@ -896,6 +908,38 @@ def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float | None
             if soaked(straight) > soaked(pts):
                 straight = pts
         out.append((ident, kind, straight))
+    return out
+
+
+#: How far a vertex of a chaotic way is moved off its line, metres at most.
+WOBBLE = 1.6
+
+
+def wobble(lines: list[tuple[str, str, np.ndarray]], chaotic: Collection[str], seed: int, amount: float = WOBBLE) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with the vertices of the ways named in ``chaotic`` moved sideways by up to ``amount`` metres, so alleys and the ways of a
+    thieves' quarter or a poor one bend as they do in old towns. The ends, the vertices where another way meets one, rings and quays stay,
+    and the same seed moves the same vertices the same way.
+    """
+    from opengl_towns.geometry import distance_to_polyline
+    out: list[tuple[str, str, np.ndarray]] = []
+    for index, (ident, kind, pts) in enumerate(lines):
+        pts = np.asarray(pts, dtype='f8')
+        if ident not in chaotic or len(pts) < 3 or ident.startswith(('market-ring', 'quay')) or float(np.linalg.norm(pts[0] - pts[-1])) < 1e-6:
+            out.append((ident, kind, pts))
+            continue
+        others = [np.asarray(p, dtype='f8') for j, (_i, _k, p) in enumerate(lines) if j != index]
+        moved = pts.copy()
+        stream = Stream(seed, 'wobble', ident)
+        for v in range(1, len(pts) - 1):
+            if any(float(distance_to_polyline(pts[v][None, :], other)[0]) < 0.05 for other in others):
+                continue
+            tangent = pts[v + 1] - pts[v - 1]
+            length = float(np.linalg.norm(tangent))
+            if length < 1e-9:
+                continue
+            normal = np.array([-tangent[1], tangent[0]]) / length
+            moved[v] = pts[v] + normal * stream.child('v', v).uniform(-amount, amount)
+        out.append((ident, kind, moved))
     return out
 
 

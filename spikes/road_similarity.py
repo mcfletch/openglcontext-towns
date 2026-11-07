@@ -78,14 +78,15 @@ def _nearest_on(point: np.ndarray, lines: list[np.ndarray]) -> tuple[float, np.n
 
 
 def _lanes_to_centrelines(ways: list[tuple[np.ndarray, str]], reach: float = 8.0) -> list[tuple[np.ndarray, str]]:
-    """Lane chords stop at the kerb; real data joins a lane to the street's centreline, so the chords are carried the last few metres."""
-    roads = [p for p, k in ways if k != 'lane']
+    """Lane chords stop at the kerb of the way they meet; real data joins a lane to that way's centreline, so each chord end within
+    ``reach`` metres of another way is carried to it."""
     out = []
-    for line, kind in ways:
-        if kind == 'lane' and roads:
+    for k, (line, kind) in enumerate(ways):
+        if kind == 'lane':
             line = np.array(line, dtype='f8')
+            others = [p for j, (p, _kind) in enumerate(ways) if j != k]
             for end in (0, -1):
-                dist, foot = _nearest_on(line[end], roads)
+                dist, foot = _nearest_on(line[end], others)
                 if 0.4 < dist <= reach:
                     line = np.vstack([foot, line]) if end == 0 else np.vstack([line, foot])
         out.append((line, kind))
