@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from opengl_towns.arcade import arcade_front
+from opengl_towns.arcade import arcade_bays, arcade_front
 from opengl_towns.civic import cupola, entrance_steps
 from opengl_towns.facades import BAY
 from opengl_towns.frame import Frame
@@ -147,6 +147,16 @@ def _windows(spec: HouseSpec, storey: int, width: float, stream: Stream, *, fron
     return wins
 
 
+def _arcade_openings(width: float, storey: float, door_x: float) -> list[Opening]:
+    """The ground floor's front behind an arcade: a door in the bay nearest ``door_x`` (a fraction of the width) and a window in each other bay, all in the middle of their bay."""
+    centres = arcade_bays(width)
+    pitch = centres[1] - centres[0]
+    door = min(range(len(centres)), key=lambda k: abs(centres[k] / width - door_x))
+    half = min(0.6, pitch / 2 - 0.7)
+    return [Opening(c - 0.5, 0.0, c + 0.5, 2.05, 'door') if k == door else Opening(c - half, 0.9, c + half, min(storey - 0.6, 2.2))
+            for k, c in enumerate(centres)]
+
+
 def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:
     """Build the house into ``frame``; returns the roof's ridge height and the top of its walls."""
     W, D = spec.width, spec.depth
@@ -199,7 +209,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             arch_o = Opening(as0, 0.0, as0 + aw, spec.arch_height, 'arch_way')
             openings = [o for o in openings if not o.overlaps(arch_o.s0, 0, arch_o.s1, 9, 0.5)]
             openings.append(arch_o)
-        if i == 0:
+        if i == 0 and spec.arcade and n_storeys > 1:
+            openings = _arcade_openings(W, h, spec.door_x)
+            _front_openings = openings
+        elif i == 0:
             door_w = 1.0
             ds = max(0.35, min(W - door_w - 0.35, spec.door_x * W))
             if arch_o is not None and Opening(ds, 0, ds + door_w, 2.05).overlaps(arch_o.s0, 0, arch_o.s1, 9, 0.4):

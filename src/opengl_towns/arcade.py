@@ -13,28 +13,44 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.parts import prism
 
-__all__ = ['arcade_front', 'ARCADE_DEPTH']
+__all__ = ['arcade_front', 'arcade_bays', 'ARCADE_DEPTH', 'PIER']
 
 #: How far the ground floor's wall stands behind the arcade, metres.
 ARCADE_DEPTH = 2.4
 RING = 0.32
+#: The width of the pier at each end of the arcade, metres: it stands inside the building's width and closes the walk at that end.
+PIER = 0.6
+BAY = 2.9
 UP = np.array([0.0, 1.0, 0.0])
 
 
-def _pier(frame: Frame, material: str, x: float, spring: float, wide: bool, z: float) -> None:
-    if wide:
-        frame.box(material, np.array([x - 0.3, 0.0, z - 0.3]), np.eye(3), (0.6, spring, 0.6))
-        return
+def _bays(width: float, bay: float = BAY) -> tuple[int, float]:
+    """The number of bays across ``width`` and the pitch between column centres, the end piers taking ``PIER`` each."""
+    bays = max(2, round((width - PIER) / bay))
+    return bays, (width - PIER) / bays
+
+
+def arcade_bays(width: float, bay: float = BAY) -> list[float]:
+    """The x of the middle of each bay of an arcade ``width`` metres across: where the wall behind it has its door and windows."""
+    bays, pitch = _bays(width, bay)
+    return [PIER / 2 + (k + 0.5) * pitch for k in range(bays)]
+
+
+def _end_pier(frame: Frame, material: str, x: float, top: float, z: float, depth: float) -> None:
+    """A pier from the front line back to the ground floor's wall, up to the entablature."""
+    frame.box(material, np.array([x - PIER / 2, 0.0, z - depth]), np.eye(3), (PIER, top, depth))
+
+
+def _pier(frame: Frame, material: str, x: float, spring: float, z: float) -> None:
     prism(frame, material, (x, 0.0, z), 0.34, 0.28, sides=10)
     prism(frame, material, (x, 0.28, z), 0.26, spring - 0.28 - 0.25, sides=10)
     prism(frame, material, (x, spring - 0.25, z), 0.26, 0.25, sides=10, radius_top=0.38)
 
 
 def arcade_front(frame: Frame, width: float, height: float, *, depth: float = ARCADE_DEPTH, material: str = 'stone_blocks',
-                 z: float = 0.0, bay: float = 2.9) -> None:
+                 z: float = 0.0, bay: float = BAY) -> None:
     """The arcade along the front line ``z`` from x = 0 to ``width``, up to ``height`` (the underside of the floor above)."""
-    bays = max(2, round(width / bay))
-    pitch = width / bays
+    bays, pitch = _bays(width, bay)
     radius = (pitch - 0.6) / 2.0
     spring = height - 0.4 - radius
     steps = 9
@@ -43,10 +59,12 @@ def arcade_front(frame: Frame, width: float, height: float, *, depth: float = AR
     frame.quad('oak_weathered', (0.0, height - 0.04, z), (width, height - 0.04, z), (width, height - 0.04, z - depth), (0.0, height - 0.04, z - depth), cell=2.0)
     for k in range(int(width / 0.6) + 1):
         frame.box('oak_dark', np.array([min(k * 0.6, width - 0.14), height - 0.2, z - depth]), np.eye(3), (0.14, 0.16, depth))
-    for k in range(bays + 1):
-        _pier(frame, material, k * pitch, spring, wide=k in (0, bays), z=z - 0.3)
+    for k in range(1, bays):
+        _pier(frame, material, PIER / 2 + k * pitch, spring, z - 0.3)
+    for x in (PIER / 2, width - PIER / 2):
+        _end_pier(frame, material, x, height - 0.35, z, depth)
     for k in range(bays):
-        cx = (k + 0.5) * pitch
+        cx = PIER / 2 + (k + 0.5) * pitch
         previous = None
         for j in range(steps + 1):
             a = math.pi - math.pi * j / steps

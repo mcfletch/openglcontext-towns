@@ -190,3 +190,33 @@ def test_a_coaching_inn_has_a_wing_along_each_side_of_its_yard() -> None:
         centres = [float(np.mean(w, axis=0)[0]) for w in wings]
         assert abs(centres[0] - centres[1]) > inn.house.width * 0.4 or abs(float(np.mean(wings[0], axis=0)[1]) - float(np.mean(wings[1], axis=0)[1])) > 1.0
         assert all(inn.house.wing_depth > 2.5 for _ in wings) and inn.house.arch is not None
+
+
+ARCADE_HOUSE = {'width': 11.0, 'depth': 10.0, 'storeys': (3.6, 3.0), 'jetty': (-2.4, 2.4), 'arcade': True}
+
+
+def test_an_arcade_is_closed_at_each_end_by_a_pier_that_runs_back_to_the_wall(library) -> None:
+    mesh, frame = frame_for(library)
+    build_building(frame, stone_house(**ARCADE_HOUSE), Stream(1, 'a'))
+    arrays = [p for p in mesh.mesh().primitives if p.extras['material'] == 'stone_blocks']
+    positions = np.concatenate([p.positions for p in arrays])
+    triangles = np.concatenate([p.positions[p.indices.reshape(-1, 3)] for p in arrays])
+    for x, facing in ((0.0, -1.0), (11.0, 1.0)):
+        end = triangles[(np.abs(triangles[:, :, 0] - x) < 1e-6).all(axis=1)]
+        normals = np.cross(end[:, 1] - end[:, 0], end[:, 2] - end[:, 0])
+        wall = end[(normals[:, 0] * facing > 0) & (end[:, :, 2].min(axis=1) > -2.5) & (end[:, :, 2].max(axis=1) < 0.01) & (end[:, :, 1].max(axis=1) > 2.0)]
+        assert len(wall) >= 2, x
+        assert wall[:, :, 2].min() < -2.3 and wall[:, :, 2].max() > -0.1, x      # the whole depth of the walk
+    assert positions[:, 0].min() >= -0.2 and positions[:, 0].max() <= 11.2          # and inside the building's width
+
+
+def test_the_ground_floor_behind_an_arcade_has_one_opening_in_the_middle_of_each_bay(library) -> None:
+    from opengl_towns.arcade import arcade_bays
+    mesh, frame = frame_for(library)
+    frame.openings = []
+    build_building(frame, stone_house(**ARCADE_HOUSE), Stream(1, 'a'))
+    front = next(o for wall, storey, o in frame.openings if wall == 'F' and storey == 0)
+    centres = arcade_bays(11.0)
+    assert len(front) == len(centres)
+    assert sorted(round((o.s0 + o.s1) / 2, 3) for o in front) == [round(c, 3) for c in centres]
+    assert sum(o.kind == 'door' for o in front) == 1
