@@ -8,7 +8,7 @@ import numpy as np
 from opengl_towns.bin.town import sample_plan
 from opengl_towns.biography import MIN_WIDTH, _smaller, footprints
 from opengl_towns.blocks import Block
-from opengl_towns.geometry import distance_to_polyline, point_in_polygon
+from opengl_towns.geometry import distance_to_polyline, point_in_polygon, points_in_polygon, polygon_bounds
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.plots import _merged, plots_for_block
 from opengl_towns.terrain import RollingTerrain
@@ -154,3 +154,17 @@ def test_nothing_is_fenced_across_a_public_square(library) -> None:
     assert town.squares
     middle = centroid(town.squares[0].polygon)
     assert geometry._in_square(middle) and not geometry._in_square(middle + np.array([400.0, 400.0]))
+
+
+def test_no_square_is_paved_over_a_river() -> None:
+    """A block the river runs through is not a square: the paving would cover the water."""
+    river = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
+    plan = sample_plan(4, 230.0, 1300, 'fantasy', 2)
+    town = Town(plan, RollingTerrain(104, relief=3.0, river=river, river_width=14.0))
+    assert town.squares
+    for block in town.squares:
+        x0, z0, x1, z1 = polygon_bounds(block.polygon)
+        gx, gz = np.meshgrid(np.arange(x0, x1, 1.5), np.arange(z0, z1, 1.5))
+        points = np.stack([gx.ravel(), gz.ravel()], axis=1)
+        inside = points[points_in_polygon(points, block.polygon)]
+        assert not town.terrain.water(inside[:, 0], inside[:, 1]).any(), block.id

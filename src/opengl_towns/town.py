@@ -15,6 +15,7 @@ import numpy as np
 from opengl_towns.biography import (
     BuildingSpec,
     _apply_override,
+    _capped_pitch,
     clear_of_roads,
     derive_building,
     pool_designs,
@@ -144,10 +145,19 @@ class Town:
             if block.area < self.SQUARE_AREA or built.get(block.id, 0.0) > self.SQUARE_BUILT * block.area:
                 continue
             middle = centroid(block.polygon)
-            if any(point_in_polygon(middle, r) for r in reserved) or bool(self.terrain.water(np.array([middle[0]]), np.array([middle[1]]))[0]):
+            if any(point_in_polygon(middle, r) for r in reserved) or self._wet(block.polygon):
                 continue
             found.append(block)
         return found
+
+    def _wet(self, polygon: np.ndarray) -> bool:
+        """Whether any of the ground inside ``polygon``, sampled every 1.5 m, is under water."""
+        from opengl_towns.geometry import points_in_polygon, polygon_bounds
+        x0, z0, x1, z1 = polygon_bounds(polygon)
+        gx, gz = np.meshgrid(np.arange(x0, x1 + 1.5, 1.5), np.arange(z0, z1 + 1.5, 1.5))
+        points = np.stack([gx.ravel(), gz.ravel()], axis=1)
+        inside = points[points_in_polygon(points, polygon)]
+        return bool(len(inside)) and bool(self.terrain.water(inside[:, 0], inside[:, 1]).any())
 
     def reserved_polygons(self) -> list[np.ndarray]:
         """Ground held empty or for a landmark: the plan's reservations, and each feature's footprint."""
@@ -182,7 +192,9 @@ class Town:
                 arranged = tried
                 break
         standing = {p.id for p in self.plots}
-        return [_apply_override(b, self.plan.override_for(b.id)) for b in arranged if b.id in standing]
+        placed = [_apply_override(b, self.plan.override_for(b.id)) for b in arranged if b.id in standing]
+        # buildings are resized after their roofs are pitched; the roof is capped for the size each one ends at
+        return [replace(b, house=replace(b.house, pitch=_capped_pitch(b.house))) for b in placed]
 
     #: How near the middle of town, metres, a civic hall stands at the farthest.
     CIVIC_REACH = 130.0

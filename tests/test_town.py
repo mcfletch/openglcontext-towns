@@ -206,12 +206,11 @@ def test_a_building_that_meets_an_earlier_one_loses_its_wing_then_depth_then_its
     assert len(footprints(base)) == 1
 
 
-def test_no_roof_rises_higher_than_a_storey_and_a_half(town: Town) -> None:
-    import math as m
-
+def test_no_roof_rises_higher_than_the_limit(town: Town) -> None:
     from opengl_towns.biography import MAX_ROOF_RISE, MIN_PITCH
+    from opengl_towns.roofs import roof_rise
     for b in town.buildings:
         h = b.house
         span = h.depth if h.ridge_axis == 'x' else h.width
-        rise = span / 2 * m.tan(m.radians(h.pitch))
+        rise = roof_rise(h.roof_kind, span, h.eave_overhang, h.pitch)
         assert rise <= MAX_ROOF_RISE + 0.05 or h.pitch <= MIN_PITCH + 0.01, (b.id, round(rise, 2))

@@ -220,3 +220,30 @@ def test_the_ground_floor_behind_an_arcade_has_one_opening_in_the_middle_of_each
     assert len(front) == len(centres)
     assert sorted(round((o.s0 + o.s1) / 2, 3) for o in front) == [round(c, 3) for c in centres]
     assert sum(o.kind == 'door' for o in front) == 1
+
+
+def _built_rise(library, **changes) -> float:
+    mesh, frame = frame_for(library, 2)
+    spec = stone_house(**{'width': 8.0, 'depth': 6.0, 'storeys': (2.8, 2.5), 'jetty': (0.0, 0.0), 'ridge_axis': 'x', 'hip': False, 'chimney': 'none', 'dormers': 0, **changes})
+    build_building(frame, spec, Stream(1, 'r'), massing=True)
+    return float(max(p.positions[:, 1].max() for p in mesh.mesh().primitives)) - sum(spec.storeys)
+
+
+import pytest  # noqa: E402 - beside the tests that use it
+
+
+@pytest.mark.parametrize('kind', ['gable', 'half_hip', 'gambrel'])
+@pytest.mark.parametrize('pitch', [30.0, 45.0, 60.0])
+def test_roof_rise_is_the_height_the_roof_is_built_to(library, kind: str, pitch: float) -> None:
+    from opengl_towns.roofs import roof_rise
+    built = _built_rise(library, roof_kind=kind, pitch=pitch)
+    assert built == pytest.approx(roof_rise(kind, 6.0, 0.5, pitch), abs=0.15)
+
+
+@pytest.mark.parametrize('kind', ['gable', 'half_hip', 'gambrel'])
+@pytest.mark.parametrize('depth', [4.0, 6.0, 9.0, 12.0])
+def test_a_capped_roof_is_not_built_higher_than_the_limit(library, kind: str, depth: float) -> None:
+    from opengl_towns.biography import MAX_ROOF_RISE, _capped_pitch
+    spec = stone_house(width=9.0, depth=depth, roof_kind=kind, pitch=62.0, ridge_axis='x', hip=False)
+    capped = _capped_pitch(spec)
+    assert _built_rise(library, roof_kind=kind, pitch=capped, depth=depth, width=9.0) <= MAX_ROOF_RISE + 0.15

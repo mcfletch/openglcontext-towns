@@ -19,6 +19,7 @@ from opengl_towns.house import HouseSpec
 from opengl_towns.plan import TownPlan
 from opengl_towns.plots import Plot
 from opengl_towns.rng import Stream
+from opengl_towns.roofs import roof_rise
 
 __all__ = ['BuildingSpec', 'derive_building', 'KINDS']
 
@@ -253,17 +254,26 @@ def _inn_form(house: HouseSpec, s: Stream, depth: float, width: float) -> HouseS
 
 
 #: The tallest a roof rises above its walls, metres: a deep house gets a shallower pitch rather than a roof two storeys high.
-MAX_ROOF_RISE = 4.2
+MAX_ROOF_RISE = 3.9
 MIN_PITCH = 28.0
 
 
 def _capped_pitch(house: HouseSpec) -> float:
-    """The house's pitch, lowered where the span it covers would lift the ridge above :data:`MAX_ROOF_RISE`."""
+    """The house's pitch, lowered where its roof, of its kind and with its eaves, would lift the ridge above :data:`MAX_ROOF_RISE`."""
     span = house.depth if house.ridge_axis == 'x' else house.width
-    rise = span / 2.0 * math.tan(math.radians(house.pitch))
-    if rise <= MAX_ROOF_RISE:
+
+    def rise(pitch: float) -> float:
+        return roof_rise(house.roof_kind, span, house.eave_overhang, pitch)
+
+    if rise(house.pitch) <= MAX_ROOF_RISE:
         return house.pitch
-    return max(MIN_PITCH, math.degrees(math.atan(MAX_ROOF_RISE / (span / 2.0))))
+    low, high = MIN_PITCH, house.pitch
+    if rise(low) >= MAX_ROOF_RISE:
+        return low
+    for _ in range(24):
+        middle = (low + high) / 2.0
+        low, high = (middle, high) if rise(middle) <= MAX_ROOF_RISE else (low, middle)
+    return low
 
 
 def _fit_depth(plot: Plot, corner: np.ndarray, inward: np.ndarray, width: float, depth: float) -> float | None:

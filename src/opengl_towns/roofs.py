@@ -154,6 +154,23 @@ def build_roof(frame: Frame, poly: np.ndarray, planes: list[EdgePlane | None], b
     return Roof(ridge, tuple(faces))
 
 
+def roof_rise(kind: str, span: float, over: float, pitch: float) -> float:
+    """How far the ridge of a roof of ``kind`` over ``span`` metres of wall stands above the tops of the walls, with eaves ``over`` metres out.
+
+    A gable or half-hip rises to ``tan(pitch)`` over half the span; a gambrel steepens its lower part, to the knee. The eaves reach
+    ``over`` past the walls and ``over * tan(pitch)`` below their tops.
+    """
+    if kind == 'gambrel':
+        half = span / 2.0 + over
+        lower, upper = math.tan(math.radians(min(pitch + 20.0, 78.0))), math.tan(math.radians(max(pitch - 22.0, 12.0)))
+        return half * (GAMBREL_KNEE * lower + (1.0 - GAMBREL_KNEE) * upper) - over * math.tan(math.radians(pitch))
+    return span / 2.0 * math.tan(math.radians(pitch))
+
+
+#: How far across a gambrel's half span its steep lower slope runs, before it breaks to the shallow upper one.
+GAMBREL_KNEE = 0.42
+
+
 def rectangle_roof(frame: Frame, *, x0: float, x1: float, z_back: float, z_front: float, y_plate: float, over: float,
                    gable_over: float, pitch: float, kind: str, tile: str, edge_material: str, thick: float = 0.11,
                    wall_material: str | None = None) -> Roof:
@@ -171,7 +188,7 @@ def rectangle_roof(frame: Frame, *, x0: float, x1: float, z_back: float, z_front
     knee: tuple[float, float] | None = None
     if kind == 'gambrel':
         lower, upper = math.tan(math.radians(min(pitch + 20.0, 78.0))), math.tan(math.radians(max(pitch - 22.0, 12.0)))
-        knee = (half * 0.42, upper)
+        knee = (half * GAMBREL_KNEE, upper)
         planes: list[EdgePlane | None] = [EdgePlane(lower), None, EdgePlane(lower), None]
     else:
         peak = half * tanp
