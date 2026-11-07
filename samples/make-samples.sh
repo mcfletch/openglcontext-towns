@@ -20,5 +20,5 @@ bake german --style german --seed 11 --relief 4 --thieves --extent 130
 bake breton --style breton --seed 3 --relief 9 --extent 130
 bake italian --style italian --seed 5 --river --river-width 10 --relief 7 --extent 130
 
-# every kind of building in three levels of detail, a camera each: oglc-view samples/gallery/gallery.glb
+# every kind of building in three levels of detail, a camera each: oglc-view samples/gallery/gallery-00.glb
 rm -rf samples/gallery; oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500

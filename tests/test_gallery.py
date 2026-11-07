@@ -53,7 +53,7 @@ def glb_json(path: Path) -> dict:
 def test_a_gallery_has_a_camera_for_each_building_and_three_builds_of_each(town: Town, library, tmp_path: Path) -> None:
     geometry = TownGeometry(town, library)
     result = build_gallery(geometry, library, tmp_path, count=5)
-    document = glb_json(tmp_path / 'gallery.glb')
+    document = glb_json(tmp_path / 'gallery-00.glb')
     cameras = [n for n in document['nodes'] if 'camera' in n]
     assert len(cameras) == 5 == len(result.entries)
     index = json.loads((tmp_path / 'gallery.json').read_text())
@@ -73,5 +73,14 @@ def test_the_far_builds_are_cheaper_than_the_full_one(town: Town, library, tmp_p
 def test_a_gallery_can_be_written_to_a_relative_directory(town: Town, library, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     result = build_gallery(TownGeometry(town, library), library, Path('out/review'), count=2)
-    assert (tmp_path / 'out' / 'review' / 'gallery.glb').exists() and len(result.entries) == 2
+    assert (tmp_path / 'out' / 'review' / 'gallery-00.glb').exists() and len(result.entries) == 2
     assert not (tmp_path / 'out' / 'review' / 'out').exists()
+
+
+def test_a_large_gallery_is_several_files_each_with_its_own_cameras(town: Town, library, tmp_path: Path) -> None:
+    result = build_gallery(TownGeometry(town, library), library, tmp_path, count=7, per_file=3)
+    assert [p.name for p in result.files] == ['gallery-00.glb', 'gallery-01.glb', 'gallery-02.glb']
+    index = json.loads((tmp_path / 'gallery.json').read_text())
+    assert [e['file'] for e in index] == ['gallery-00.glb'] * 3 + ['gallery-01.glb'] * 3 + ['gallery-02.glb']
+    cameras = [len([n for n in glb_json(p)['nodes'] if 'camera' in n]) for p in result.files]
+    assert cameras == [3, 3, 1]

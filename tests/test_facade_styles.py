@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.facades import BAY, SIZE, STYLES, TONES, draw_bay
+from opengl_towns.facades import BAY, STYLES, TONES, draw_bay
 from opengl_towns.frame import Frame
 from opengl_towns.house import HouseSpec, build_massing
 from opengl_towns.meshbuilder import MeshBuilder
