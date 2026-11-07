@@ -175,3 +175,18 @@ def test_inns_take_several_shapes() -> None:
     shapes = {('coaching' if b.house.wing > 0.0 and b.house.wing_side == 0 else 'gallery' if b.house.balcony is not None
                else 'turret' if b.house.turret else 'plain') for b in inns}
     assert len(inns) >= 4 and 'coaching' in shapes and len(shapes) >= 3, shapes
+
+
+def test_a_coaching_inn_has_a_wing_along_each_side_of_its_yard() -> None:
+    from opengl_towns.bin.town import sample_plan
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=5.0))
+    coaching = [b for b in town.buildings if b.kind == 'inn' and b.house.wing > 0.0 and b.house.wing_side == 0]
+    assert coaching
+    for inn in coaching:
+        main, *wings = footprints(inn)
+        assert len(wings) == 2                                                    # one at each end of the back of the block
+        centres = [float(np.mean(w, axis=0)[0]) for w in wings]
+        assert abs(centres[0] - centres[1]) > inn.house.width * 0.4 or abs(float(np.mean(wings[0], axis=0)[1]) - float(np.mean(wings[1], axis=0)[1])) > 1.0
+        assert all(inn.house.wing_depth > 2.5 for _ in wings) and inn.house.arch is not None
