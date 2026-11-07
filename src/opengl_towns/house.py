@@ -35,6 +35,7 @@ from opengl_towns.parts import (
 from opengl_towns.rng import Stream
 from opengl_towns.roofline import quoins, roofline
 from opengl_towns.roofs import rectangle_roof
+from opengl_towns.ruins import burnt_roof, rubble, wall_tops
 from opengl_towns.trades import trade_front, trade_sign
 from opengl_towns.vecmath import cross
 
@@ -58,6 +59,8 @@ class HouseSpec:
     stone: str = 'stone_warm'
     ground: str = 'stone'
     stone_storeys: int = 0
+    #: ``''`` standing, ``'burnt'`` roofless and blackened or ``'ruin'`` fallen to a low wall (:mod:`opengl_towns.ruins`).
+    state: str = ''
     roof_edge: str = 'roof_edge'
     roof_thick: float = 0.11
     style: tuple[str, ...] = ('panel', 'panel', 'close')
@@ -400,7 +403,12 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     top = ys[-1]
     ztop = zf[-1]
     shaped = spec.roof_kind != 'gable' and spec.ridge_axis == 'x' and not spec.hip
-    if shaped:
+    if spec.state:
+        roof = burnt_roof(frame, spec, z_back=zb, z_front=ztop, top=top, stream=stream.child('rafters')) if spec.state == 'burnt' else {'ridge': 0.0}
+        wall_tops(frame, spec, z_back=zb, z_front=ztop, top=top)
+        if spec.state == 'ruin':
+            rubble(frame, W, zb, ztop, stream.child('rubble'))
+    elif shaped:
         built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_plate=top, over=spec.eave_overhang,
                                gable_over=spec.gable_overhang, pitch=spec.pitch, kind=spec.roof_kind, tile=spec.roof,
                                edge_material=spec.roof_edge, thick=spec.roof_thick, wall_material=plaster)
@@ -411,21 +419,22 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                           gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang,
                           ridge_cap=spec.roof + '_ridge', cell=0.45, hip=spec.hip)
     weathering = frame.weathering
-    if weathering is not None:
+    if weathering is not None and not spec.state:
         if spec.ridge_axis == 'x':
             weathering.set_roof(0.05 + 0.07 * weathering.age, top, top + roof['ridge'], (0.0, W), 0)
         else:
             weathering.set_roof(0.05 + 0.07 * weathering.age, top, top + roof['ridge'], (zb, ztop), 2)
     stone_gable = spec.facade == 'stone'
-    for front in (() if spec.hip or shaped else (True, False)):
+    for front in (() if spec.hip or shaped or spec.state == 'ruin' else (True, False)):
         gable_infill(frame, plaster=stone if stone_gable else plaster, timber=timber, x0=0.0, x1=W, z_back=zb, z_front=ztop, y_eave=top,
                      ridge_axis=spec.ridge_axis, pitch=spec.pitch, front=front, stream=stream.child('gable', int(front)),
                      framed=not stone_gable)
     # ---- gutters, downpipe, cornice and quoins
     flat_front = spec.facade != 'timber'
-    roofline(frame, width=W, z_back=zb, z_front=ztop, top=top, over=spec.eave_overhang,
-             gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang, pitch=spec.pitch, ridge_axis=spec.ridge_axis,
-             flat=flat_front, trim=spec.trim, stream=stream.child('roofline'))
+    if not spec.state:
+        roofline(frame, width=W, z_back=zb, z_front=ztop, top=top, over=spec.eave_overhang,
+                 gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang, pitch=spec.pitch, ridge_axis=spec.ridge_axis,
+                 flat=flat_front, trim=spec.trim, stream=stream.child('roofline'))
     if flat_front:
         quoins(frame, width=W, z_fronts=list(zf), ys=ys)
     # ---- chimney
@@ -441,7 +450,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         chimney(frame, material='brick_chimney', cap=stone, x=rx, z=rz, y0=top, y1=ridge_y + 1.1, size=(0.75, 0.75), pots=2,
                 pot_mat='clay_pot')
     # ---- dormers (ridge parallel to the street only)
-    if spec.ridge_axis == 'x' and spec.dormers:
+    if spec.ridge_axis == 'x' and spec.dormers and not spec.state:
         for k in range(spec.dormers):
             dx = W * (k + 0.5) / spec.dormers
             dormer(frame, x=dx, width=1.25, base_y=top + 0.55, wall_h=1.15, z_front_wall=ztop - 0.15 - 0.0,
@@ -840,7 +849,13 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     if spec.turret and len(spec.storeys) >= 2:
         _turret(frame, spec, ys, zfs, stream.child('turret'), massing=True)
     shaped = spec.roof_kind != 'gable' and spec.ridge_axis == 'x' and not spec.hip
-    if shaped:
+    if spec.state:
+        roof = (burnt_roof(frame, spec, z_back=zb, z_front=zf + jet * 0.5, top=top, stream=stream.child('rafters')) if spec.state == 'burnt'
+                else {'ridge': 0.0})
+        wall_tops(frame, spec, z_back=zb, z_front=zf + jet * 0.5, top=top)
+        if spec.state == 'ruin':
+            rubble(frame, W, zb, zf + jet * 0.5, stream.child('rubble'))
+    elif shaped:
         built = rectangle_roof(frame, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_plate=top, over=spec.eave_overhang,
                                gable_over=spec.gable_overhang, pitch=spec.pitch, kind=spec.roof_kind, tile=spec.roof,
                                edge_material=spec.roof_edge, thick=spec.roof_thick, wall_material=ends)
@@ -850,7 +865,7 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
                           z_back=zb, z_front=zf + jet * 0.5, y_eave=top, ridge_axis=spec.ridge_axis, pitch=spec.pitch,
                           eave_over=spec.eave_overhang, gable_over=spec.gable_overhang if not spec.hip else spec.eave_overhang,
                           ridge_cap=None, cell=30.0, hip=spec.hip)
-    if not spec.hip and not shaped:
+    if not spec.hip and not shaped and spec.state != 'ruin':
         # the triangular end walls under the gables, so a far roof is not open at its ends
         for front in (True, False):
             gable_infill(frame, plaster=ends, timber=spec.timber, x0=0.0, x1=W, z_back=zb, z_front=zf + jet * 0.5, y_eave=top,

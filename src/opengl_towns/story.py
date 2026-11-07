@@ -18,7 +18,7 @@ from typing import Any
 from opengl_towns.plan import Feature, TownPlan, World, Zone
 from opengl_towns.town import Town
 
-__all__ = ['Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building', 'find_path', 'tool_definitions', 'call_tool']
+__all__ = ['building_locator', 'Edit', 'EditError', 'TownState', 'EDITS', 'find_buildings', 'describe_building', 'find_path', 'tool_definitions', 'call_tool']
 
 Bounds = tuple[float, float, float, float]
 
@@ -91,9 +91,16 @@ def _repaint(plan: TownPlan, edit: Edit) -> TownPlan:
     return plan.with_override(edit.target, **edit.params)
 
 
+def _state_edit(state: str) -> Callable[[TownPlan, Edit], TownPlan]:
+    def edit(plan: TownPlan, edit: Edit) -> TownPlan:
+        return plan.with_override(edit.target, state=state)
+    return edit
+
+
 #: The edits, by name.
 EDITS: dict[str, Callable[[TownPlan, Edit], TownPlan]] = {
     'place': _place, 'remove': _remove, 'rename': _rename, 'set_world': _set_world, 'add_zone': _add_zone, 'repaint': _repaint,
+    'burn': _state_edit('burnt'), 'collapse': _state_edit('ruin'), 'restore': _state_edit(''),
 }
 
 
@@ -139,7 +146,7 @@ class TownState:
         if edit.kind in ('remove', 'rename'):
             feature = self.plan.feature(edit.target)
             return _around(feature.position, feature.size) if feature is not None else None
-        if edit.kind == 'repaint':
+        if edit.kind in ('repaint', 'burn', 'collapse', 'restore'):
             return self.locate(edit.target) if self.locate is not None else None
         return None
 
@@ -158,6 +165,14 @@ class TownState:
     def from_json(cls, plan: TownPlan, text: str, locate: Callable[[str], Bounds | None] | None = None) -> TownState:
         """The state of ``plan`` after the log in ``text`` (what :meth:`log_json` wrote)."""
         return cls(plan, locate=locate).apply_all([Edit(e['kind'], e['target'], e['params']) for e in json.loads(text)])
+
+
+def building_locator(town: Town) -> Callable[[str], Bounds | None]:
+    """The ``locate`` of a :class:`TownState` for ``town``: a building's id to the bounds of its footprint, or None for an id the town does not have."""
+    def locate(building_id: str) -> Bounds | None:
+        spec = town.building(building_id)
+        return None if spec is None else _around((float(spec.origin[0]), float(spec.origin[1])), (spec.house.width, spec.house.depth))
+    return locate
 
 
 def find_buildings(town: Town, *, kind: str | None = None, trade: str | None = None, near: tuple[float, float] | None = None,
@@ -242,6 +257,7 @@ _PARAMS = {
     'rename': ({'name': 'the new name'}, ('name',)),
     'set_world': ({'mood': 'day, dusk or night', 'squalor': '0 to 1', 'darkness': '0 to 1', 'density': '1 to 3', 'max_slope': 'rise over run'}, ()),
     'add_zone': ({'kind': 'slum, thieves, craft, market ...', 'polygon': '[[x, z], ...] at least 3 points', 'strength': '0 to 1'}, ('kind', 'polygon')),
+    'burn': ({}, ()), 'collapse': ({}, ()), 'restore': ({}, ()),
     'repaint': ({'plaster': 'a plaster material', 'roof': 'a roof material', 'shutters': 'a shutter material'}, ()),
 }
 _DESCRIPTIONS = {
@@ -250,6 +266,9 @@ _DESCRIPTIONS = {
     'rename': 'Name a feature. target is its id.',
     'set_world': 'Change the world\'s settings: the hour, squalor, darkness, density. Every tile is built again.',
     'add_zone': 'Add a zone (a slum, a thieves\' quarter): a polygon with a kind and a strength. target is the zone\'s id.',
+    'burn': 'Burn out a building: its walls stand blackened and its roof is gone but for a few rafters. target is its id.',
+    'collapse': 'Bring a building down to a low wall and rubble. target is its id.',
+    'restore': 'Put a burnt or fallen building back as it was. target is its id.',
     'repaint': 'Change the look of one building. target is its id; params are the fields to change.',
 }
 
@@ -282,6 +301,8 @@ def call_tool(state: TownState, town: Town, name: str, arguments: dict[str, Any]
     answer. A call that cannot be made returns the state unchanged and the message, as a string, that says what to change."""
     try:
         if name in EDITS:
+            if state.locate is None:
+                state = replace(state, locate=building_locator(town))
             edit = Edit(name, str(arguments.get('target', '')), dict(arguments.get('params', {})))
             after = state.apply(edit)
             area = state.touched(edit)

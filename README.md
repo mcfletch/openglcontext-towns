@@ -103,14 +103,17 @@ steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain
     python demos/tell_story.py --view
 
 `opengl_towns.story` is the edit log of a town: a `TownState` is a plan and an ordered list of `Edit` records (`place`, `remove`, `rename`,
-`set_world`, `add_zone`, `repaint`), and the same log on the same plan gives the same plan, so a saved game is `plan.json` and a log
+`set_world`, `add_zone`, `repaint`, `burn`, `collapse`, `restore`), and the same log on the same plan gives the same plan, so a saved game is `plan.json` and a log
 (`TownState.log_json`, `from_json`). Each edit names the area it changes (`touched`) and the 48 m tiles that area overlaps (`cells`), so a
 viewer builds those again and no others; an edit to the hour or a setting is the whole world. A bad edit raises `EditError` saying what
 to change. `find_buildings` (by kind, trade and nearness) and `describe_building` (kind, size, storeys, doors, features) answer what a
 story needs to know, and `find_path(town, start, goal)` gives the way along the roads and its length. `tool_definitions()` lists the edits and
 queries as tools (a `name`, a `description` and a JSON Schema `input_schema`) for an LLM harness to register, and `call_tool(state, town, name, arguments)`
 runs one: an edit returns the new state and a sentence, a query returns the answer, and a call that cannot be made returns the state unchanged and a
-message saying what to change. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall and market have) is kept in the plan and
+message saying what to change. `burn` leaves a building's walls standing blackened under the rafters of a roof that is gone, `collapse` leaves its first storey as a roofless
+shell with rubble inside, and `restore` puts it back (`HouseSpec.state`, `opengl_towns.ruins`). A building's id comes from its plot, and an
+edit to the world or its zones can change the plots, so the edits that name a building follow the ones that change the map.
+`building_locator(town)` is the `locate` of a `TownState` that gives those edits their bounds. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall and market have) is kept in the plan and
 draws nothing. `demos/tell_story.py` plays a log, prints each edit's area and tiles, and exports the town before and after;
 `docs/review/story_before_after.png` is the market before and after the built-in story (dusk with darkness 0.3, which darkens the town and
 jumbles the stalls).

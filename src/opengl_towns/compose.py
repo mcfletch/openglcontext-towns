@@ -13,6 +13,7 @@ from opengl_towns.annexes import lean_to_annex
 from opengl_towns.frame import Frame
 from opengl_towns.house import HouseSpec, build_house, build_massing
 from opengl_towns.rng import Stream
+from opengl_towns.ruins import SOOT, ruin_spec
 
 __all__ = ['build_building', 'cross_wing_spec', 'main_block_spec']
 
@@ -38,6 +39,11 @@ def cross_wing_spec(spec: HouseSpec) -> HouseSpec:
 def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bool = False) -> dict[str, float]:
     """Build the house and its volumes into ``frame``; returns the roof's ridge height and the top of its walls."""
     build = build_massing if massing else build_house
+    if spec.state in SOOT:
+        if frame.weathering is not None:
+            frame.weathering.soot = max(frame.weathering.soot, SOOT[spec.state])
+        if spec.state == 'ruin':
+            spec = ruin_spec(spec)
     result = _volumes(frame, spec, stream, build, massing)
     if spec.annex_depth > 0.8:
         lean_to_annex(frame, spec, stream.child('annex'), massing=massing)
