@@ -98,3 +98,26 @@ def test_junctions_closer_than_their_widths_are_one_junction() -> None:
 
 def _signed(polygon: np.ndarray) -> float:
     return 0.5 * float(np.dot(polygon[:, 0], np.roll(polygon[:, 1], -1)) - np.dot(polygon[:, 1], np.roll(polygon[:, 0], -1)))
+
+
+def test_a_way_shorter_than_the_corners_at_its_ends_is_marked_inverted() -> None:
+    """A stub a metre long beside a crossing: the corners of the crossing take more of it than it has, and its junctions cover the ground."""
+    points = [(0, 0), (30, 0), (-30, 0), (0, 30), (0, -30), (1.0, 1.2)]
+    edges = {(0, 1): 'street', (0, 2): 'street', (0, 3): 'street', (0, 4): 'street', (0, 5): 'street'}
+    result = surface(points, edges)
+    assert result.ways[(0, 5)].inverted
+    assert not result.ways[(0, 1)].inverted
+
+
+def test_a_junction_is_of_its_widest_way() -> None:
+    result = surface([(0, 0), (-20, 0), (20, 0), (0, 20)], {(0, 1): 'main', (0, 2): 'main', (0, 3): 'street'})
+    assert result.junction_kinds == {0: 'main'}
+
+
+def test_each_kerb_says_which_side_of_its_direction_faces_away_from_the_road() -> None:
+    result = surface([(0, 0), (20, 0)], {(0, 1): 'street'})
+    sides = {tuple(np.round(k.points[0], 1).tolist()): k.side for k in result.kerbs if not k.end}
+    assert sides[(0.0, -2.5)] == -1 and sides[(0.0, 2.5)] == 1                 # the right edge faces right of travel, the left edge left
+    end = next(k for k in result.kerbs if k.end)
+    outward = np.array([-(end.points[1] - end.points[0])[1], (end.points[1] - end.points[0])[0]]) * end.side
+    assert outward[0] < 0                                                    # the end at x = 0 faces away from the way, toward -x

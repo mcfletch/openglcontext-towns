@@ -346,7 +346,12 @@ def generate_streets(plan: TownPlan, terrain: Terrain, fields: Fields) -> Street
             continue
         p = np.array(f.position, dtype='f8')
         anchors.extend([p, p + np.array([math.sin(f.angle), math.cos(f.angle)]) * (max(f.size) * 0.5 + 4.0)])
-    net.lines = prune_dead_ends(join_ways(net.lines, 5.0), boundary, anchors, terrain.water, {road.id for road in plan.roads})
+    planned = {road.id for road in plan.roads}
+    net.lines = regularise(join_ways(net.lines, 5.0), boundary=boundary, wet=terrain.water)
+    net.lines = prune_dead_ends(join_ways(net.lines, 5.0), boundary, anchors, terrain.water, planned)
+    # a town has one bridge where a river is crossed and no street a block's depth from another: cut what does not, then tidy the ends
+    net.lines = join_ways(collapse_parallels(regularise(drop_crowded_bridges(net.lines, terrain.water), boundary=boundary, wet=terrain.water)), 9.0)
+    net.lines = prune_dead_ends(join_ways(remove_slivers(square_junctions(straighten(net.lines, wet=terrain.water)), keep=planned), 5.0), boundary, anchors, terrain.water, planned)
     net.bridges = _find_bridges(net, terrain)
     return net
 
@@ -386,7 +391,7 @@ def join_ways(lines: list[tuple[str, str, np.ndarray]], reach: float = JOIN_REAC
     for i, (_ident, _kind, points) in enumerate(lines):
         for end in (0, -1):
             here = points[end]
-            best: tuple[float, int, int, np.ndarray] | None = None
+            best: tuple[float, float, int, int, np.ndarray] | None = None   # rank, distance, way, segment, point
             for j, (_other, _k, theirs) in enumerate(lines):
                 if j == i:
                     continue
@@ -395,11 +400,14 @@ def join_ways(lines: list[tuple[str, str, np.ndarray]], reach: float = JOIN_REAC
                     t = float(np.clip(np.dot(here - a, ab) / max(float(np.dot(ab, ab)), 1e-12), 0.0, 1.0))
                     nearest = a + ab * t
                     d = float(np.linalg.norm(nearest - here))
-                    if best is None or d < best[0]:
-                        best = (d, j, segment, nearest)
-            if best is None or best[0] < 1e-9 or best[0] > reach:
+                    # the side of a way is a place to join; the end of another way is somewhere two ways stop, so it ranks after any side
+                    at_an_end = (segment == 0 and t == 0.0) or (segment == len(theirs) - 2 and t == 1.0)
+                    rank = d + (reach if at_an_end else 0.0)
+                    if best is None or rank < best[0]:
+                        best = (rank, d, j, segment, nearest)
+            if best is None or best[1] < 1e-9 or best[1] > reach:
                 continue
-            _d, j, segment, nearest = best
+            _rank, _d, j, segment, nearest = best
             points[end] = nearest
             theirs = lines[j][2]
             if not (np.allclose(theirs[segment], nearest) or np.allclose(theirs[segment + 1], nearest)):
@@ -524,3 +532,357 @@ def _joined(first: tuple[np.ndarray, np.ndarray, float], second: tuple[np.ndarra
                 longer = ends_first if length_first >= length_second else ends_second
                 return longer[0], longer[1], width
     return None
+
+
+#: Two bridges whose middles are nearer than this, metres, are one too many: the lesser way stops at the bank.
+BRIDGE_SPACING = 55.0
+
+_RANK = {'main': 3, 'street': 2, 'lane': 1}
+
+
+def drop_crowded_bridges(lines: list[tuple[str, str, np.ndarray]], wet: Callable[[np.ndarray, np.ndarray], np.ndarray],
+                         spacing: float = BRIDGE_SPACING) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with the crossings of water that stand within ``spacing`` metres of a more important crossing cut at the banks.
+
+    The more important way keeps its bridge: a main way before a street, a longer span before a shorter, and then the earlier
+    way. The other way is cut where it goes into the water and where it comes out, and so is two ways that end at the banks.
+    """
+    crossings: list[tuple[int, int, int, np.ndarray, tuple[int, float]]] = []
+    dense_of: dict[int, np.ndarray] = {}
+    for index, (_ident, kind, pts) in enumerate(lines):
+        dense = resample_polyline(pts, 2.0)
+        dense_of[index] = dense
+        flags = wet(dense[:, 0], dense[:, 1])
+        k = 0
+        while k < len(dense):
+            if not flags[k]:
+                k += 1
+                continue
+            j = k
+            while j + 1 < len(dense) and flags[j + 1]:
+                j += 1
+            middle = (dense[k] + dense[j]) / 2.0
+            crossings.append((index, k, j, middle, (_RANK.get(kind, 0), -float(np.linalg.norm(dense[j] - dense[k])))))
+            k = j + 1
+    kept_middles: list[np.ndarray] = []
+    dropped: dict[int, list[tuple[int, int]]] = {}
+    for index, k, j, middle, _rank in sorted(crossings, key=lambda c: (c[4], -c[0]), reverse=True):
+        if any(float(np.linalg.norm(middle - other)) < spacing for other in kept_middles):
+            dropped.setdefault(index, []).append((k, j))
+        else:
+            kept_middles.append(middle)
+    out: list[tuple[str, str, np.ndarray]] = []
+    for index, (ident, kind, pts) in enumerate(lines):
+        if index not in dropped:
+            out.append((ident, kind, pts))
+            continue
+        dense = dense_of[index]
+        start = 0
+        piece = 0
+        for k, j in sorted(dropped[index]):
+            end = max(start, k - 1)
+            if end - start >= 1:
+                out.append(('%s%s' % (ident, 'abcdefgh'[piece % 8]), kind, dense[start:end + 1]))
+                piece += 1
+            start = min(len(dense) - 1, j + 1)
+        if len(dense) - start >= 2:
+            out.append(('%s%s' % (ident, 'abcdefgh'[piece % 8]), kind, dense[start:]))
+    return out
+
+
+#: A block thinner or smaller than this, metres and square metres, has no room for plots on both sides of it.
+MIN_BLOCK_WIDTH = 14.0
+MIN_BLOCK_AREA = 500.0
+
+
+def remove_slivers(lines: list[tuple[str, str, np.ndarray]], *, keep: Collection[str] = ()) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` without the short streets and lanes that bound a block too thin or too small to build on.
+
+    For each such block the way along its edge that is lowest in rank, and then shortest, is removed whole; the plan's own ways
+    (``keep``), main ways, the market ring and the quays stay. It repeats, since removing one way merges two blocks.
+    """
+    from opengl_towns.geometry import area, distance_to_polyline, oriented_box
+    from opengl_towns.graph import build_graph
+    lines = [(i, k, np.asarray(p, dtype='f8')) for i, k, p in lines]
+    for _ in range(8):
+        graph = build_graph([(p, k) for _i, k, p in lines])
+        worst: tuple[tuple[int, float, str], str] | None = None
+        for face in graph.faces():
+            polygon = np.asarray(face.polygon)
+            if abs(area(polygon)) >= MIN_BLOCK_AREA and min(oriented_box(polygon)[2]) >= MIN_BLOCK_WIDTH:
+                continue
+            along: dict[str, float] = {}
+            for a, b in zip(polygon, np.roll(polygon, -1, axis=0)):
+                middle = (a + b) / 2.0
+                best = min(((float(distance_to_polyline(middle[None, :], p)[0]), i) for i, _k, p in lines), default=None)
+                if best is not None and best[0] < 0.6:
+                    along[best[1]] = along.get(best[1], 0.0) + float(np.linalg.norm(b - a))
+            for ident, length in along.items():
+                kind = next(k for i, k, _p in lines if i == ident)
+                if kind not in ('street', 'lane') or ident in keep or ident.startswith(('quay', 'market-ring')):
+                    continue
+                candidate = ((_RANK[kind], length, ident), ident)
+                if worst is None or candidate[0] < worst[0]:
+                    worst = candidate
+        if worst is None:
+            break
+        lines = [entry for entry in lines if entry[0] != worst[1]]
+    return lines
+
+
+#: A way whose two ends are nearer than this share of its length, and than this many metres, is a ring that stops short and is closed.
+CLOSE_SHARE = 0.25
+CLOSE_GAP = 60.0
+#: A way that stops in nothing is carried on along its own heading to another way within this many metres.
+EXTEND_REACH = 40.0
+#: The least angle, degrees, between a way carried on and the way it meets: a way is not run along another.
+EXTEND_ANGLE = 25.0
+
+
+def _closed(pts: np.ndarray) -> np.ndarray:
+    """``pts`` made a closed ring: along the circle they lie on where they are circular to within a few percent, else straight."""
+    # the circle through the points, by least squares: x^2 + z^2 = 2 a x + 2 b z + c
+    design = np.column_stack([2.0 * pts[:, 0], 2.0 * pts[:, 1], np.ones(len(pts))])
+    (cx, cz, c), *_ = np.linalg.lstsq(design, (pts ** 2).sum(axis=1), rcond=None)
+    radius = math.sqrt(max(c + cx * cx + cz * cz, 0.0))
+    centre = np.array([cx, cz])
+    if radius < 1.0 or float(np.abs(np.linalg.norm(pts - centre, axis=1) - radius).max()) > 0.06 * radius:
+        return np.vstack([pts, pts[:1]])
+    first, last = (math.atan2(*(pts[k] - centre)[::-1]) for k in (0, -1))
+    turn = (math.atan2(*(pts[1] - centre)[::-1]) - first + math.pi) % (2 * math.pi) - math.pi      # the way the ring is walked
+    sign = 1.0 if turn >= 0.0 else -1.0
+    sweep = (sign * (first - last)) % (2 * math.pi)
+    count = max(1, int(math.ceil(sweep * radius / VERTEX_SPACING)))
+    fill = [centre + radius * np.array([math.cos(last + sign * sweep * k / count), math.sin(last + sign * sweep * k / count)])
+            for k in range(1, count)]
+    snapped = centre + (pts - centre) / np.maximum(np.linalg.norm(pts - centre, axis=1, keepdims=True), 1e-9) * radius
+    ring = np.vstack([snapped, *fill, snapped[:1]]) if fill else np.vstack([snapped, snapped[:1]])
+    return ring
+
+
+def regularise(lines: list[tuple[str, str, np.ndarray]], *, boundary: np.ndarray,
+               wet: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` as a town's roads would have been laid, not as a router left them.
+
+    A ring that stops a little short of its own start is closed. A way that ends in nothing, with another way ahead of it
+    within :data:`EXTEND_REACH` metres, is carried to that way, as long as the stretch is dry and does not run along it. Ends at
+    the wall and ends at another way are left. Roads are laid out before the blocks between them are cut, so a gap left here is a
+    block that cannot close.
+    """
+    from opengl_towns.geometry import distance_to_polyline, segment_intersection
+    wall = np.vstack([boundary, boundary[:1]])
+    lines = [(i, k, np.array(p, dtype='f8')) for i, k, p in lines]
+
+    def dry_between(a: np.ndarray, b: np.ndarray) -> bool:
+        steps = max(2, int(float(np.linalg.norm(b - a)) / 2.0) + 1)
+        along = a + (b - a) * np.linspace(0.0, 1.0, steps)[:, None]
+        return not bool(np.any(wet(along[:, 0], along[:, 1])))
+
+    for index, (ident, kind, pts) in enumerate(lines):
+        if len(pts) < 3:
+            continue
+        gap = float(np.linalg.norm(pts[0] - pts[-1]))
+        if 0.5 < gap < min(CLOSE_GAP, CLOSE_SHARE * polyline_length(pts)) and dry_between(pts[-1], pts[0]):
+            lines[index] = (ident, kind, _closed(pts))
+    for index, (ident, kind, pts) in enumerate(lines):
+        for end in (-1, 0):
+            pts = lines[index][2]
+            if len(pts) < 2:
+                continue
+            walked = pts if end == -1 else pts[::-1]
+            tip = walked[-1]
+            others = [p for j, (_i, _k, p) in enumerate(lines) if j != index]
+            near_another = any(float(distance_to_polyline(tip[None, :], p)[0]) < 0.5 for p in others)
+            if near_another or float(distance_to_polyline(tip[None, :], wall)[0]) < END_REACH or float(np.linalg.norm(walked[0] - tip)) < 1e-6:
+                continue
+            back = next((walked[k] for k in range(len(walked) - 2, -1, -1) if float(np.linalg.norm(walked[k] - tip)) >= 6.0), walked[0])
+            heading = (tip - back) / max(float(np.linalg.norm(tip - back)), 1e-9)
+            far = tip + heading * EXTEND_REACH
+            best: tuple[float, np.ndarray] | None = None
+            for p in others:
+                for c, d in zip(p[:-1], p[1:]):
+                    hit = segment_intersection(tip, far, c, d)
+                    if hit is None or hit[0] < 1e-3:
+                        continue
+                    way = (d - c) / max(float(np.linalg.norm(d - c)), 1e-9)
+                    if abs(float(np.dot(way, heading))) > math.cos(math.radians(EXTEND_ANGLE)):
+                        continue
+                    if best is None or hit[0] < best[0]:
+                        best = (hit[0], tip + (far - tip) * hit[0])
+            if best is None or not dry_between(tip, best[1]):
+                continue
+            carried = np.vstack([walked, best[1]])
+            lines[index] = (ident, kind, carried if end == -1 else carried[::-1])
+    return lines
+
+
+#: A way that meets another at less than this many degrees from along it is bent in its last stretch to arrive square.
+SQUARE_BELOW = 70.0
+#: The stretch of a way, metres, that is bent to meet another squarely; a way shorter than twice this is left as it is.
+SQUARE_TAIL = 22.0
+
+
+def square_junctions(lines: list[tuple[str, str, np.ndarray]]) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with each way that runs into the side of another at a sharp angle bent so that it arrives at a right angle.
+
+    Roads are laid to meet squarely where they can, and the bend is further along the road, not at the junction: the last
+    :data:`SQUARE_TAIL` metres are a smooth curve from the way's own heading to the right angle, ending where the way ended.
+    """
+    lines = [(i, k, np.array(p, dtype='f8')) for i, k, p in lines]
+    for index, (ident, kind, pts) in enumerate(lines):
+        for end in (-1, 0):
+            pts = lines[index][2]
+            walked = pts if end == -1 else pts[::-1]
+            if len(walked) < 3:
+                continue
+            tip = walked[-1]
+            target = None
+            for j, (_other, _k, theirs) in enumerate(lines):
+                if j == index:
+                    continue
+                for segment, (a, b) in enumerate(zip(theirs[:-1], theirs[1:])):
+                    ab = b - a
+                    t = float(np.clip(np.dot(tip - a, ab) / max(float(np.dot(ab, ab)), 1e-12), 0.0, 1.0))
+                    at_an_end = (segment == 0 and t == 0.0) or (segment == len(theirs) - 2 and t == 1.0)
+                    if float(np.linalg.norm(a + ab * t - tip)) < 1e-6 and not at_an_end:
+                        target = ab / float(np.linalg.norm(ab))
+                        break
+                if target is not None:
+                    break
+            if target is None:
+                continue
+            steps = np.linalg.norm(np.diff(walked, axis=0), axis=1)
+            along = np.concatenate([[0.0], np.cumsum(steps[::-1])])            # arc length back from the tip
+            if along[-1] < 2.0 * SQUARE_TAIL:
+                continue
+            back = walked[-1 - int(np.searchsorted(along, 6.0))]
+            arrive = (tip - back) / max(float(np.linalg.norm(tip - back)), 1e-9)
+            if math.degrees(math.acos(min(1.0, abs(float(np.dot(arrive, target)))))) >= SQUARE_BELOW:
+                continue
+            k0 = len(walked) - 1 - int(np.searchsorted(along, SQUARE_TAIL))
+            start = walked[k0]
+            heading = walked[k0 + 1] - walked[k0]
+            heading = heading / max(float(np.linalg.norm(heading)), 1e-9)
+            normal = np.array([-target[1], target[0]])
+            if float(np.dot(normal, start - tip)) < 0.0:
+                normal = -normal
+            reach = float(np.linalg.norm(start - tip))
+            p1, p2 = start + heading * 0.4 * reach, tip + normal * 0.4 * reach
+            count = max(3, int(math.ceil(reach / 4.0)))
+            u = np.linspace(0.0, 1.0, count + 1)[1:, None]
+            curve = (1 - u) ** 3 * start + 3 * (1 - u) ** 2 * u * p1 + 3 * (1 - u) * u ** 2 * p2 + u ** 3 * tip
+            bent = np.vstack([walked[:k0 + 1], curve])
+            lines[index] = (ident, kind, bent if end == -1 else bent[::-1])
+    return lines
+
+
+#: Two ways that run side by side nearer than this, metres, for at least :data:`COLLAPSE_RUN` metres are one way.
+COLLAPSE_DISTANCE = 8.0
+COLLAPSE_RUN = 12.0
+#: How far, degrees, a way's heading may be from that of the way beside it to count as running beside it, not crossing it.
+COLLAPSE_ANGLE = 40.0
+
+
+def collapse_parallels(lines: list[tuple[str, str, np.ndarray]]) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with every stretch of a way that runs close beside a more important way taken out of it.
+
+    A way is more important for its kind, and then its length. Roads are not laid a few metres apart; two that are were a router
+    finding the same ground twice. Quays, the market ring and the plan's ways are never cut, and two ways that cross are not beside
+    one another where they pass. What is left of a way on either side of the stretch is kept when it is at least
+    :data:`COLLAPSE_RUN` metres long; the joining of its ends to the way beside it is :func:`join_ways`'s.
+    """
+    from opengl_towns.geometry import distance_to_polyline
+    keyed = [((_RANK.get(kind, 0), polyline_length(pts), -index), index) for index, (_i, kind, pts) in enumerate(lines)]
+    out: list[tuple[str, str, np.ndarray]] = []
+    for ident, kind, pts in lines:
+        index = next(k for k, (i, _kk, _p) in enumerate(lines) if i == ident)
+        mine = next(key for key, k in keyed if k == index)
+        if ident.startswith(('quay', 'market-ring')):
+            out.append((ident, kind, pts))
+            continue
+        dense = resample_polyline(np.asarray(pts, dtype='f8'), 3.0)
+        better = [lines[k][2] for key, k in keyed if key > mine]
+        near = np.zeros(len(dense), dtype=bool)
+        for other in better:
+            near |= distance_to_polyline(dense, np.asarray(other, dtype='f8')) < COLLAPSE_DISTANCE
+        cut = np.zeros(len(dense), dtype=bool)
+        k = 0
+        while k < len(dense):
+            if not near[k]:
+                k += 1
+                continue
+            j = k
+            while j + 1 < len(dense) and near[j + 1]:
+                j += 1
+            run = float(np.linalg.norm(dense[j] - dense[k]))
+            if run >= COLLAPSE_RUN:
+                heading = (dense[j] - dense[k]) / run
+                middle = dense[(k + j) // 2]
+                aligned = False
+                for other in better:
+                    other = np.asarray(other, dtype='f8')
+                    if float(distance_to_polyline(middle[None, :], other)[0]) >= COLLAPSE_DISTANCE:
+                        continue
+                    nearest = int(np.argmin(np.linalg.norm((other[:-1] + other[1:]) / 2.0 - middle, axis=1)))
+                    way = other[nearest + 1] - other[nearest]
+                    way = way / max(float(np.linalg.norm(way)), 1e-9)
+                    aligned |= abs(float(np.dot(way, heading))) > math.cos(math.radians(COLLAPSE_ANGLE))
+                if aligned:
+                    cut[k:j + 1] = True
+            k = j + 1
+        if not cut.any():
+            out.append((ident, kind, pts))
+            continue
+        pieces: list[np.ndarray] = []
+        start = None
+        for k in range(len(dense) + 1):
+            kept = k < len(dense) and not cut[k]
+            if kept and start is None:
+                start = k
+            if not kept and start is not None:
+                piece = dense[start:k]
+                if len(piece) >= 2 and polyline_length(piece) >= COLLAPSE_RUN:
+                    pieces.append(piece)
+                start = None
+        for number, piece in enumerate(pieces):
+            out.append((ident if len(pieces) == 1 else '%s%s' % (ident, 'abcdefgh'[number % 8]), kind, piece))
+    return out
+
+
+#: How far a way may stray from the straight line between two vertices, metres, before it keeps the vertex between them.
+STRAIGHTEN = 2.5
+
+
+def straighten(lines: list[tuple[str, str, np.ndarray]], tolerance: float = STRAIGHTEN,
+               wet: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> list[tuple[str, str, np.ndarray]]:
+    """``lines`` with each way's wandering taken out: vertices that lie within ``tolerance`` metres of the line between the ones
+    either side are dropped. The ends and the vertices where another way meets one stay, and rings (the market's, and any way that
+    closes on itself) are as they were, and so are the quays, which follow the bank. A way that straightening would take into
+    water, where ``wet`` says, is left as it was.
+    """
+    from opengl_towns.geometry import distance_to_polyline, simplify_polyline
+    out: list[tuple[str, str, np.ndarray]] = []
+    for index, (ident, kind, pts) in enumerate(lines):
+        pts = np.asarray(pts, dtype='f8')
+        if len(pts) < 3 or ident.startswith(('market-ring', 'quay')) or float(np.linalg.norm(pts[0] - pts[-1])) < 1e-6:
+            out.append((ident, kind, pts))
+            continue
+        others = [np.asarray(p, dtype='f8') for j, (_i, _k, p) in enumerate(lines) if j != index]
+        pinned = {0, len(pts) - 1}
+        for v in range(1, len(pts) - 1):
+            if any(float(distance_to_polyline(pts[v][None, :], other)[0]) < 0.05 for other in others):
+                pinned.add(v)
+        marks = sorted(pinned)
+        kept = [pts[0]]
+        for a, b in zip(marks[:-1], marks[1:]):
+            simple = simplify_polyline(pts[a:b + 1], tolerance)
+            kept.extend(simple[1:])
+        straight = np.array(kept)
+        if wet is not None:
+            def soaked(line: np.ndarray) -> int:
+                sampled = resample_polyline(line, 2.0)
+                return int(np.sum(wet(sampled[:, 0], sampled[:, 1])))
+            if soaked(straight) > soaked(pts):
+                straight = pts
+        out.append((ident, kind, straight))
+    return out

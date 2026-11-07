@@ -38,6 +38,8 @@ class Kerb:
     points: np.ndarray
     kind: str
     end: bool = False
+    #: Which side of the direction the points run in faces away from the road: 1 the left, -1 the right.
+    side: int = 1
 
 
 @dataclass(frozen=True)
@@ -54,12 +56,21 @@ class Way:
         """The outline, counter-clockwise: the right edge forward and the left edge back."""
         return np.concatenate([self.right, self.left[::-1]])
 
+    @property
+    def inverted(self) -> bool:
+        """Whether the corners at its ends have crossed, so that its outline is wound the wrong way: the way is shorter than the
+        junctions at its ends take of it, and their polygons cover what it would."""
+        x, y = self.polygon[:, 0], self.polygon[:, 1]
+        return float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) < 0.0
+
 
 @dataclass
 class RoadSurface:
     ways: dict[tuple[int, ...], Way] = field(default_factory=dict)
     #: Each junction's polygon, counter-clockwise; none where the ways pass straight through or end.
     junctions: dict[int, np.ndarray] = field(default_factory=dict)
+    #: The kind of way each junction is paved as: that of its widest way.
+    junction_kinds: dict[int, str] = field(default_factory=dict)
     kerbs: list[Kerb] = field(default_factory=list)
     #: The nodes at which one way ends.
     ends: list[int] = field(default_factory=list)
@@ -122,7 +133,7 @@ def _merged(pts: np.ndarray, edges: Mapping[tuple[int, int], str],
             n = parent[n]
         return n
 
-    for (a, b), kind in edges.items():
+    for a, b in edges:
         if len(degree[a]) < 3 or len(degree[b]) < 3:
             continue
         reach = MERGE * max(halves[k] for k in (*degree[a], *degree[b]))
@@ -194,7 +205,7 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
     left_end: dict[tuple[int, int], np.ndarray] = {}
     right_end: dict[tuple[int, int], np.ndarray] = {}
     result = RoadSurface()
-    bevels: list[tuple[np.ndarray, np.ndarray, str]] = []
+    bevels: list[tuple[np.ndarray, np.ndarray, str, np.ndarray]] = []
     # the ends of ways meeting at each junction or end are kept per (node, next node of the way), whichever chain it belongs to
     for node in sorted(junction_nodes):
         ways = around[node]
@@ -211,7 +222,7 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
             left_end[(node, other)] = here + _left(directions[0]) * h
             right_end[(node, other)] = here - _left(directions[0]) * h
             result.ends.append(node)
-            result.kerbs.append(Kerb(np.array([right_end[(node, other)], left_end[(node, other)]]), kind, end=True))
+            result.kerbs.append(Kerb(np.array([right_end[(node, other)], left_end[(node, other)]]), kind, end=True, side=1))
             continue
         boundary: list[np.ndarray] = []
         for position, i in enumerate(order):
@@ -223,10 +234,11 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
             boundary.extend(corner)
             if len(corner) == 2:
                 kind = max((ways[i][1], ways[j][1]), key=lambda k: halves[k])
-                bevels.append((corner[0], corner[1], kind))
+                bevels.append((corner[0], corner[1], kind, here))
         polygon = np.array(boundary)
         if len(polygon) >= 3 and _shoelace(polygon) > 1e-9:
             result.junctions[node] = polygon
+            result.junction_kinds[node] = max((kind for _other, kind in ways), key=lambda k: halves[k])
     for chain, kind in chains:
         h = halves[kind]
         left, right = [left_end[(chain[0], chain[1])]], [right_end[(chain[0], chain[1])]]
@@ -238,9 +250,11 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
         right.append(left_end[(chain[-1], chain[-2])])
         way = Way(tuple(chain), kind, np.array(left), np.array(right))
         result.ways[way.nodes] = way
-        result.kerbs.append(Kerb(way.right, kind))
-        result.kerbs.append(Kerb(way.left, kind))
-    result.kerbs.extend(Kerb(np.array([p, q]), kind) for p, q, kind in bevels)
+        result.kerbs.append(Kerb(way.right, kind, side=-1))
+        result.kerbs.append(Kerb(way.left, kind, side=1))
+    for p, q, kind, here in bevels:
+        outward = _left(q - p)
+        result.kerbs.append(Kerb(np.array([p, q]), kind, side=1 if float(np.dot(outward, (p + q) / 2 - here)) >= 0 else -1))
     return result
 
 
