@@ -443,6 +443,7 @@ class TownGeometry:
     def bridges(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
         x0, z0, x1, z1 = bounds
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, Weathering(Stream(self.seed, 'bridge'), age=0.7, height=6.0, size=(20, 6)))
+        ways = self.town.roads()
         with frame.active():
             for k, (a, b, width) in enumerate(self.town.streets.bridges):
                 mid = (a + b) / 2
@@ -453,7 +454,7 @@ class TownGeometry:
                 houses = float(np.linalg.norm(b - a)) > 20.0 and self.town.plan.world.year < 1500
                 # a bridge that carries houses is wide enough to hold them: a roadway and a house depth to each side
                 deck_width = max(width + 1.2, BRIDGE_HOUSE_WIDTH) if houses else width + 1.2
-                bridge(frame, a, b, deck_a, deck_b, deck_width, self.water_level, Stream(self.seed, 'bridge', k), houses=houses)
+                bridge(frame, a, b, deck_a, deck_b, deck_width, self.water_level, Stream(self.seed, 'bridge', k), houses=houses, roads=ways)
 
     def waterfront(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """Wharves with cranes, stacked goods and moored boats where the bank is inside the wall."""

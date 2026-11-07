@@ -189,7 +189,7 @@ class Town:
 
     def _arranged(self, base: list[BuildingSpec]) -> list[BuildingSpec]:
         """``base`` as the town stands: neighbours varied, buildings over a way or each other removed, halls apart, houses sharing designs."""
-        return pool_designs(space_civic(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self._roads()))),
+        return pool_designs(space_civic(resolve_overlaps(clear_of_roads(vary_neighbours(base, self.seed, self.plan.world.style), self.roads()))),
                             self.seed, self.plan.world.designs)
 
     def _civic_candidates(self, arranged: list[BuildingSpec]) -> list[BuildingSpec]:
@@ -204,7 +204,7 @@ class Town:
         halls = [derive_building(plot, self.plan, self.seed, with_override=False, force_kind='civic') for plot in plots]
         return [hall for hall in halls if hall is not None]
 
-    def _roads(self) -> list[tuple[float, np.ndarray]]:
+    def roads(self) -> list[tuple[float, np.ndarray]]:
         """Every way's half width and centreline: the streets and the lanes that cut the blocks."""
         from opengl_towns.roads import WAY_WIDTH
         roads = [(WAY_WIDTH.get(kind, 5.0) / 2.0, np.asarray(pts, dtype='f8')) for _i, kind, pts in self.streets.lines if kind != 'edge']

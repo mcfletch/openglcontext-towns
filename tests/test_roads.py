@@ -81,7 +81,7 @@ def test_no_building_in_a_town_stands_over_a_way(library) -> None:
     for b in town.buildings:
         shape = footprints(b)[0]
         samples = np.concatenate([shape, shape.mean(axis=0, keepdims=True)])
-        for half, line in town._roads():
+        for half, line in town.roads():
             if line[:, 0].max() < samples[:, 0].min() - 8 or line[:, 0].min() > samples[:, 0].max() + 8:
                 continue
             assert float(distance_to_polyline(samples, line).min()) >= half - 0.4 - 1e-6, b.id

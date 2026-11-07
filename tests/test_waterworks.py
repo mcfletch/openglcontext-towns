@@ -161,3 +161,81 @@ def test_a_way_the_plan_draws_is_not_pruned() -> None:
     kept = prune_dead_ends([drawn], ring, keep={'drawn'})
     assert len(kept) == 1 and kept[0][2] == pytest.approx(drawn[2])
     assert prune_dead_ends([drawn], ring) == []
+
+
+def hull_triangles(library, length: float = 6.0, yaw: float = 0.7) -> np.ndarray:
+    mesh = builder(library)
+    boat(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None), 0.0, 0.0, 0.0, yaw, Stream(3, 'boat'), length=length)
+    arrays = mesh.chunks['oak_weathered'].arrays()
+    return arrays['positions'][arrays['indices'].reshape(-1, 3)].astype('f8')
+
+
+@pytest.mark.parametrize('length', [4.5, 7.0, 18.0])
+def test_a_boat_hull_is_a_closed_skin(library, length) -> None:
+    """Every edge of the hull is shared by two triangles, so it has no gap to see through at the keel, the stem or the stern."""
+    triangles = hull_triangles(library, length)
+    keys = np.round(triangles, 4)
+    edges: dict[tuple, int] = {}
+    for tri in keys:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edge = tuple(sorted((tuple(tri[a]), tuple(tri[b]))))
+            edges[edge] = edges.get(edge, 0) + 1
+    assert min(edges.values()) >= 2, sum(1 for count in edges.values() if count < 2)
+
+
+def test_a_boat_hull_faces_outward_and_is_planked_inside(library) -> None:
+    triangles = hull_triangles(library)
+    volume = float(np.einsum('ij,ij->i', triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])).sum() / 6.0)
+    assert volume > 0.5                                    # outward winding encloses the water the hull displaces, the liner takes a little of it away
+    assert float(triangles[:, :, 1].max()) - float(triangles[:, :, 1].min()) < 1.2
+
+
+def test_a_treadwheel_crane_has_a_closed_tread_between_its_rims_and_a_load_on_the_hook(library) -> None:
+    mesh = builder(library)
+    crane(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None), 0.0, 0.0, 0.0, 0.0)
+    arrays = mesh.chunks['oak_mid'].arrays()
+    triangles = arrays['positions'][arrays['indices'].reshape(-1, 3)].astype('f8')
+    wide = triangles[(np.ptp(triangles[:, :, 0], axis=1) > 2.4)]              # across the width of the wheel
+    radius = np.hypot(wide.mean(axis=1)[:, 1] - 3.4, wide.mean(axis=1)[:, 2] + 0.3)
+    ring = wide[(radius > 2.0) & (radius < 2.6)]
+    assert len(ring) >= 36                                                    # two triangles for each of the tread's eighteen planks
+    angles = np.arctan2(ring.mean(axis=1)[:, 1] - 3.4, ring.mean(axis=1)[:, 2] + 0.3)
+    assert len(np.unique(np.round(angles, 1))) >= 17                          # all the way round
+    load = mesh.chunks['oak_weathered'].arrays()['positions']
+    assert (np.linalg.norm(load - np.array([0.0, 3.6, 3.9]), axis=1) < 0.7).any()          # a crate hangs under the hook's block
+
+
+QUAY = [(2.5, np.array([[-12.0, 2.0], [12.0, 2.0]]))]       # a road 5 m wide across the bridge's start, along x
+
+
+def test_roads_across_a_bridges_sides_leave_gaps_in_them() -> None:
+    from opengl_towns.waterworks import road_gaps
+    a, b = np.array([0.0, 0.0]), np.array([0.0, 20.0])
+    gaps = road_gaps(a, b, 3.0, QUAY)
+    assert len(gaps) == 1 and gaps[0][0] < 0.0 < 2.0 < 4.5 < gaps[0][1]     # the road's width, along the bridge
+    assert road_gaps(a, b, 3.0, []) == []
+    assert road_gaps(a, b, 3.0, [(2.5, np.array([[0.0, -5.0], [0.0, 30.0]]))]) == []   # a road along the bridge crosses neither side
+    two = road_gaps(a, b, 3.0, QUAY + [(2.5, np.array([[-12.0, 3.0], [12.0, 3.0]]))])
+    assert len(two) == 1                                                    # overlapping gaps are one
+
+
+def _bridge_points(library, roads, houses=False, length=26.0):
+    mesh = builder(library)
+    bridge(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None), np.array([0.0, 0.0]), np.array([0.0, length]), 1.0, 1.0, 7.0, -0.4, Stream(1, 'b'),
+           houses=houses, roads=roads)
+    return {name: chunk.arrays()['positions'] for name, chunk in mesh.chunks.items()}
+
+
+def test_a_bridges_parapet_does_not_stand_across_a_road(library) -> None:
+    def parapet(points):
+        stone = points['stone_blocks']
+        return stone[(stone[:, 1] > 1.4) & (stone[:, 2] > 0.0) & (stone[:, 2] < 4.0)]
+    assert len(parapet(_bridge_points(library, []))) > 0
+    assert len(parapet(_bridge_points(library, QUAY))) == 0
+
+
+def test_houses_on_a_bridge_keep_off_a_road_across_its_ends(library) -> None:
+    def start(points):
+        return min(float(p[:, 2].min()) for name, p in points.items() if name.startswith(('plaster', 'roof')))
+    assert start(_bridge_points(library, [], houses=True)) < 4.0
+    assert start(_bridge_points(library, QUAY, houses=True)) > 4.5

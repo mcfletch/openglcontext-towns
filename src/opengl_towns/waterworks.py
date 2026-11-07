@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -11,7 +12,7 @@ from opengl_towns.parts import beam, prism
 from opengl_towns.props import barrel, crate
 from opengl_towns.rng import Stream
 
-__all__ = ['bridge', 'wharf', 'boat', 'crane']
+__all__ = ['bridge', 'road_gaps', 'wharf', 'boat', 'crane']
 
 UP = np.array([0.0, 1.0, 0.0])
 
@@ -27,9 +28,45 @@ HUMP = 0.06
 HUMP_LIMIT = 1.2
 
 
+def road_gaps(a: np.ndarray, b: np.ndarray, half: float, roads: Sequence[tuple[float, np.ndarray]], margin: float = 0.3) -> list[tuple[float, float]]:
+    """The stretches, in metres from ``a`` along a bridge to ``b``, where a road crosses one of its sides ``half`` either side of its axis.
+
+    ``roads`` are each a half width and a centreline of (x, z). A road crossing at a slant takes a longer stretch of the side than
+    one crossing square; overlapping stretches are one. A parapet or a house along the bridge leaves these clear.
+    """
+    along = np.asarray(b, dtype='f8') - np.asarray(a, dtype='f8')
+    length = float(np.linalg.norm(along))
+    if length < 1e-6:
+        return []
+    u = along / length
+    side = np.array([u[1], -u[0]])
+    found: list[tuple[float, float]] = []
+    for road_half, line in roads:
+        local = (np.asarray(line, dtype='f8') - np.asarray(a, dtype='f8')) @ np.stack([u, side]).T
+        for (s0, t0), (s1, t1) in zip(local[:-1], local[1:]):
+            for edge in (-half, half):
+                if (t0 - edge) * (t1 - edge) >= 0.0 or t0 == t1:
+                    continue
+                crossing = s0 + (s1 - s0) * (edge - t0) / (t1 - t0)
+                slant = abs(t1 - t0) / max(math.hypot(s1 - s0, t1 - t0), 1e-9)
+                clear = road_half / max(slant, 0.35) + margin
+                if -clear < crossing < length + clear:
+                    found.append((float(crossing - clear), float(crossing + clear)))
+    merged: list[tuple[float, float]] = []
+    for lo, hi in sorted(found):
+        if merged and lo <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    return merged
+
+
 def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: float, width: float, water: float,
-           stream: Stream, *, houses: bool = False) -> None:
+           stream: Stream, *, houses: bool = False, roads: Sequence[tuple[float, np.ndarray]] = ()) -> None:
     """A stone bridge from ``a`` to ``b`` (x, z): solid arched side walls, a parapet and a cobbled deck.
+
+    ``roads`` (a half width and a centreline each) are the roads that cross the bridge's sides near its ends, along the banks: the
+    parapets and the houses leave them clear.
 
     ``deck_a`` and ``deck_b`` are the levels of the roadway at the two ends, where it meets the road. A bridge without houses
     arches up between them; one with houses (narrow timber houses along both sides of the roadway, their backs over the water) is
@@ -115,18 +152,21 @@ def bridge(frame: Frame, a: np.ndarray, b: np.ndarray, deck_a: float, deck_b: fl
     for sa, sb in zip(marks[:-1], marks[1:]):                              # the roadway
         faces([at(sa, -half, deck(sa)), at(sb, -half, deck(sb)), at(sb, half, deck(sb)), at(sa, half, deck(sa))],
               at(sa, 0.0, deck(sa) + 5.0), 'cobble_warm', cell=3.0, u_axis=u, v_up=side)
-    for sgn in (-1, 1):                                                    # and the parapets along its edges
+    gaps = road_gaps(a, b, half, roads)
+    for sgn in (-1, 1):                                                    # and the parapets along its edges, open where a road crosses
         for sa, sb in zip(marks[:-1], marks[1:]):
+            if any(lo < (sa + sb) / 2 < hi for lo, hi in gaps):
+                continue
             centre = sgn * (half - PARAPET_THICKNESS / 2)
             beam(frame, 'stone_blocks', at(sa, centre, deck(sa) + PARAPET_HEIGHT / 2), at(sb, centre, deck(sb) + PARAPET_HEIGHT / 2),
                  PARAPET_THICKNESS, PARAPET_HEIGHT, UP, extend=0.02)
     if houses:
-        bridge_houses(frame, a, b, deck_a + 0.02, width, stream)
+        bridge_houses(frame, a, b, deck_a + 0.02, width, stream, gaps=gaps)
 
 
 def bridge_houses(frame: Frame, a: np.ndarray, b: np.ndarray, deck: float, width: float, stream: Stream,
-                  roadway: float = 5.0) -> None:
-    """Two rows of narrow houses along a bridge, gables to the roadway, with a clear stretch at each end."""
+                  roadway: float = 5.0, gaps: Sequence[tuple[float, float]] = ()) -> None:
+    """Two rows of narrow houses along a bridge, gables to the roadway, with a clear stretch at each end and across each of ``gaps``."""
     from opengl_towns.house import HouseSpec, build_house
     along = np.array([b[0] - a[0], b[1] - a[1]])
     length = float(np.linalg.norm(along))
@@ -145,6 +185,10 @@ def bridge_houses(frame: Frame, a: np.ndarray, b: np.ndarray, deck: float, width
             w = s.uniform(3.4, 5.0)
             if t + w > length - 3.0:
                 break
+            blocked = next((hi for lo, hi in gaps if t < hi and t + w > lo), None)
+            if blocked is not None:
+                t = blocked + 0.7                                    # the eaves reach half a metre beyond a house
+                continue
             depth = s.uniform(3.6, 4.6)
             floors = s.integer(2, 4)
             spec = HouseSpec(width=w, depth=depth, storeys=(2.5, 2.3, 2.2)[:floors], jetty=(0.0, 0.45, 0.3)[:floors],
@@ -190,38 +234,81 @@ def crane(frame: Frame, x: float, y: float, z: float, yaw: float) -> None:
         a = 2 * math.pi * k / 10
         beam(frame, 'oak_dark', base + UP * 3.4 + n * (-0.3), base + UP * (3.4 + 2.2 * math.sin(a)) + n * (-0.3 + 2.2 * math.cos(a)) + u * 1.3, 0.14, 0.14, u)
         beam(frame, 'oak_dark', base + UP * 3.4 + n * (-0.3) - u * 1.3, base + UP * (3.4 + 2.2 * math.sin(a)) + n * (-0.3 + 2.2 * math.cos(a)) - u * 1.3, 0.14, 0.14, u)
+    axle = base + UP * 3.4 - n * 0.3
     for k in range(18):
         a0, a1 = 2 * math.pi * k / 18, 2 * math.pi * (k + 1) / 18
+        rim0, rim1 = (UP * math.sin(a) + n * math.cos(a) for a in (a0, a1))
         for off in (-1.3, 1.3):
-            beam(frame, 'oak_mid', base + UP * (3.4 + 2.3 * math.sin(a0)) + n * (-0.3 + 2.3 * math.cos(a0)) + u * off,
-                 base + UP * (3.4 + 2.3 * math.sin(a1)) + n * (-0.3 + 2.3 * math.cos(a1)) + u * off, 0.16, 0.16, u)
+            beam(frame, 'oak_mid', axle + rim0 * 2.3 + u * off, axle + rim1 * 2.3 + u * off, 0.16, 0.16, u)
+        tread = [axle + rim0 * 2.3 - u * 1.3, axle + rim1 * 2.3 - u * 1.3, axle + rim1 * 2.3 + u * 1.3, axle + rim0 * 2.3 + u * 1.3]
+        middle = sum(tread) / 4
+        facing(frame, 'oak_mid', tread, middle + (middle - axle), cell=3.0)       # the planked tread, seen from outside
+        facing(frame, 'oak_mid', tread, axle + (middle - axle) * 0.5, cell=3.0)   # and from inside the drum, where the treaders walk
+    crate(frame, tuple(base + n * 3.55 + UP * 3.25 - u * 0.35), (0.7, 0.7, 0.7))      # the load, hung from the block
+
+
+#: A boat's hull: stations along it, planking rows from the keel to the gunwale, and how thick the planking is, metres.
+HULL_STATIONS, HULL_STRAKES, PLANK = 13, 3, 0.05
+
+
+def _hull_width(t: float) -> float:
+    """Half the beam at the fraction ``t`` of the hull's length; the stem and stern are points."""
+    return 1.1 * math.sin(math.pi * t) ** 0.7
+
+
+def _hull_lift(t: float) -> float:
+    """How far the keel line rises toward the stem and stern."""
+    return 0.45 * abs(2.0 * t - 1.0) ** 2.2
+
+
+def _hull_point(t: float, f: float, inner: bool = False) -> tuple[float, float]:
+    """(across, up) of the hull at ``t`` along it and ``f`` of the way from the keel (0) to the gunwale (1); the inner skin is a plank thick inside the outer."""
+    across = _hull_width(t) * f ** 0.7
+    up = -0.25 + 0.65 * f + _hull_lift(t)
+    return (max(across - PLANK, 0.0), up + PLANK) if inner else (across, up)
+
+
+def _hull_across(t: float, up: float, inner: bool = False) -> float:
+    """The half width of the hull at height ``up`` above the waterline reference, at ``t`` along it."""
+    f = min(max((up - _hull_lift(t) + 0.25 - (PLANK if inner else 0.0)) / 0.65, 0.0), 1.0)
+    return _hull_point(t, f, inner)[0]
 
 
 def boat(frame: Frame, x: float, y: float, z: float, yaw: float, stream: Stream, *, length: float = 6.0) -> None:
-    """A clinker-built boat: a hull of overlapping strakes, ribs, thwarts, and perhaps a stack of cargo."""
+    """A clinker-built boat: a closed hull of overlapping strakes planked inside and out, a gunwale, thwarts, a floor, and perhaps a stack of cargo."""
     c, s = math.cos(yaw), math.sin(yaw)
     u = np.array([c, 0.0, -s])
     n = np.array([s, 0.0, c])
     base = np.array([x, y, z])
-    stations = 9
-    for k in range(stations - 1):
-        t0, t1 = k / (stations - 1), (k + 1) / (stations - 1)
-        w0, w1 = 1.1 * math.sin(math.pi * (0.06 + 0.88 * t0)) ** 0.7, 1.1 * math.sin(math.pi * (0.06 + 0.88 * t1)) ** 0.7
-        l0, l1 = (t0 - 0.5) * length, (t1 - 0.5) * length
-        lift0, lift1 = 0.45 * abs(2 * t0 - 1) ** 2.2, 0.45 * abs(2 * t1 - 1) ** 2.2
+    inside = base + UP * 0.1
+
+    def at(t: float, side: int, f: float, inner: bool = False) -> np.ndarray:
+        across, up = _hull_point(t, f, inner)
+        return base + u * (t - 0.5) * length + n * side * across + UP * up
+
+    ts = [k / (HULL_STATIONS - 1) for k in range(HULL_STATIONS)]
+    for t0, t1 in zip(ts, ts[1:]):
         for side in (-1, 1):
-            for strake in range(3):
-                f0, f1 = strake / 3, (strake + 1) / 3
-                p00 = base + u * l0 + n * side * w0 * (0.35 + 0.65 * f0) + UP * (0.6 * f0 + lift0 - 0.2)
-                p01 = base + u * l0 + n * side * w0 * (0.35 + 0.65 * f1) + UP * (0.6 * f1 + lift0 - 0.2)
-                p10 = base + u * l1 + n * side * w1 * (0.35 + 0.65 * f0) + UP * (0.6 * f0 + lift1 - 0.2)
-                p11 = base + u * l1 + n * side * w1 * (0.35 + 0.65 * f1) + UP * (0.6 * f1 + lift1 - 0.2)
-                quad = (p00, p10, p11, p01) if side > 0 else (p10, p00, p01, p11)
-                frame.quad('oak_weathered', *[tuple(p) for p in quad], cell=3.0)
+            for strake in range(HULL_STRAKES):
+                f0, f1 = strake / HULL_STRAKES, (strake + 1) / HULL_STRAKES
+                outer = [at(t0, side, f0), at(t1, side, f0), at(t1, side, f1), at(t0, side, f1)]
+                middle = sum(outer) / 4
+                facing(frame, 'oak_weathered', outer, middle + (middle - inside), cell=3.0)
+                liner = [at(t0, side, f0, True), at(t1, side, f0, True), at(t1, side, f1, True), at(t0, side, f1, True)]
+                facing(frame, 'oak_weathered', liner, inside, cell=3.0)
+            cap = [at(t0, side, 1.0), at(t1, side, 1.0), at(t1, side, 1.0, True), at(t0, side, 1.0, True)]
+            facing(frame, 'oak_weathered', cap, sum(cap) / 4 + UP, cell=3.0)
     for frac in (-0.25, 0.0, 0.25):
-        beam(frame, 'oak_dark', base + u * frac * length - n * 0.9 + UP * 0.35, base + u * frac * length + n * 0.9 + UP * 0.35, 0.22, 0.05, UP)
-    frame.quad('oak_dark', tuple(base - u * length * 0.42 - n * 0.6 + UP * 0.12), tuple(base + u * length * 0.42 - n * 0.6 + UP * 0.12),
-               tuple(base + u * length * 0.42 + n * 0.6 + UP * 0.12), tuple(base - u * length * 0.42 + n * 0.6 + UP * 0.12), cell=3.0)
+        t = 0.5 + frac
+        half = max(_hull_across(t, 0.35, True) - 0.03, 0.2)
+        beam(frame, 'oak_dark', base + u * frac * length - n * half + UP * 0.35, base + u * frac * length + n * half + UP * 0.35, 0.22, 0.05, UP)
+    floor = [t for t in ts if 0.12 <= t <= 0.88]
+    for t0, t1 in zip(floor, floor[1:]):
+        y0, y1 = (max(0.12, _hull_point(t, 0.0, True)[1] + 0.02) for t in (t0, t1))
+        h0, h1 = (0.9 * _hull_across(t, y, True) for t, y in ((t0, y0), (t1, y1)))
+        quad = [base + u * (t0 - 0.5) * length - n * h0 + UP * y0, base + u * (t1 - 0.5) * length - n * h1 + UP * y1,
+                base + u * (t1 - 0.5) * length + n * h1 + UP * y1, base + u * (t0 - 0.5) * length + n * h0 + UP * y0]
+        facing(frame, 'oak_dark', quad, sum(quad) / 4 + UP, cell=3.0)
     if stream.chance(0.6):
         for k in range(3):
             barrel(frame, tuple(base + u * (k - 1) * 0.9 + UP * 0.1), 0.3, 0.75)
