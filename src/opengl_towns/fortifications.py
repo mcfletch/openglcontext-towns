@@ -252,11 +252,13 @@ PARAPET_HEIGHT = 0.9
 PARAPET_THICKNESS = 0.3
 
 
-def _facing_quad(frame: Frame, material: str, points: list[np.ndarray], toward: np.ndarray, cell: float = 2.0) -> None:
-    """A quad wound so that its front is toward ``toward``."""
+def _facing_quad(frame: Frame, material: str, points: list[np.ndarray], toward: np.ndarray, cell: float = 2.0,
+                 u_axis: np.ndarray | None = None) -> None:
+    """A quad wound so that its front is toward ``toward``; with ``u_axis`` its texture runs along that horizontal direction and up the wall."""
     if float(np.dot(np.cross(points[1] - points[0], points[3] - points[0]), toward)) < 0.0:
         points = [points[0], points[3], points[2], points[1]]
-    frame.quad(material, *[tuple(float(v) for v in p) for p in points], cell=cell)
+    extra = {} if u_axis is None else {'u_axis': tuple(float(v) for v in u_axis), 'v_up': (0.0, 1.0, 0.0)}
+    frame.quad(material, *[tuple(float(v) for v in p) for p in points], cell=cell, **extra)
 
 
 def wall_stair(frame: Frame, tip: np.ndarray, heading: np.ndarray, *, base: float, top: float, side: int = 1, clear: float = 2.0,
@@ -304,10 +306,10 @@ def wall_stair(frame: Frame, tip: np.ndarray, heading: np.ndarray, *, base: floa
     ends = (0.0, length)
     t = PARAPET_THICKNESS
     _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, foot), point(ends[1], 0.0, foot), point(ends[1], 0.0, crest(ends[1])),
-                                         point(ends[0], 0.0, crest(ends[0]))], -inward)
+                                         point(ends[0], 0.0, crest(ends[0]))], -inward, u_axis=along)
     _facing_quad(frame, 'stone_blocks', [point(ends[0], t, foot), point(ends[1], t, foot), point(ends[1], t, crest(ends[1])),
-                                         point(ends[0], t, crest(ends[0]))], inward)
+                                         point(ends[0], t, crest(ends[0]))], inward, u_axis=along)
     _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, crest(ends[0])), point(ends[1], 0.0, crest(ends[1])),
-                                         point(ends[1], t, crest(ends[1])), point(ends[0], t, crest(ends[0]))], UP, cell=1.0)
+                                         point(ends[1], t, crest(ends[1])), point(ends[0], t, crest(ends[0]))], UP, cell=1.0, u_axis=along)
     _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, foot), point(ends[0], t, foot), point(ends[0], t, crest(ends[0])),
                                          point(ends[0], 0.0, crest(ends[0]))], -along)
