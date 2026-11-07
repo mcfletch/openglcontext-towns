@@ -248,6 +248,7 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
             right.append(_bend(here, after, before, h))
         left.append(right_end[(chain[-1], chain[-2])])
         right.append(left_end[(chain[-1], chain[-2])])
+        left, right = _inside_the_corners(left, right, pts[chain[1]] - pts[chain[0]], pts[chain[-1]] - pts[chain[-2]])
         way = Way(tuple(chain), kind, np.array(left), np.array(right))
         result.ways[way.nodes] = way
         if not way.inverted:
@@ -257,6 +258,20 @@ def build_surface(points: Sequence[Sequence[float]], edges: Mapping[tuple[int, i
         outward = _left(q - p)
         result.kerbs.append(Kerb(np.array([p, q]), kind, side=1 if float(np.dot(outward, (p + q) / 2 - here)) >= 0 else -1))
     return result
+
+
+def _inside_the_corners(left: list[np.ndarray], right: list[np.ndarray], first: np.ndarray, last: np.ndarray) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """The edges of a way without the bend vertices that the trimmed corners at its ends have passed.
+
+    Where the corner of a sharp junction is taken further along the way than its first vertex, the edge would run to that vertex and
+    back; the vertex lies under the junction, so it goes, on both edges, which keep as many points each as one another.
+    """
+    first, last = first / max(float(np.linalg.norm(first)), 1e-9), last / max(float(np.linalg.norm(last)), 1e-9)
+    while len(left) > 2 and (float(np.dot(left[1] - left[0], first)) < 0.0 or float(np.dot(right[1] - right[0], first)) < 0.0):
+        del left[1], right[1]
+    while len(left) > 2 and (float(np.dot(left[-1] - left[-2], last)) < 0.0 or float(np.dot(right[-1] - right[-2], last)) < 0.0):
+        del left[-2], right[-2]
+    return left, right
 
 
 def _shoelace(polygon: np.ndarray) -> float:

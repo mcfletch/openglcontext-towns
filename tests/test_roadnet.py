@@ -133,3 +133,18 @@ def test_a_way_that_is_inverted_has_no_kerb_of_its_own() -> None:
     for kerb in result.kerbs:
         assert not (np.array_equal(kerb.points, stub.left) or np.array_equal(kerb.points, stub.right))
     assert any(np.array_equal(kerb.points, result.ways[(0, 1)].left) for kerb in result.kerbs)
+
+
+def test_a_way_does_not_double_back_where_a_corner_is_trimmed_beyond_its_first_bend() -> None:
+    """A street leaving a main way at a sharp angle takes the corner further along the main way than its first vertex: that vertex is inside the junction."""
+    points = [(0, 0), (0, 4), (0, 8), (0, 12), (0, 40), (40, 30), (-40, 0)]
+    edges = {(0, 1): 'main', (1, 2): 'main', (2, 3): 'main', (3, 4): 'main', (0, 5): 'street', (0, 6): 'street'}
+    # the street leaves at about 37 degrees from the main way: the corner is some 8 m along it, past the vertices at 4 m and 8 m
+    points[5] = (24, 18)
+    result = surface(points, edges)
+    main = next(way for way in result.ways.values() if way.kind == 'main')
+    direction = np.array([0.0, 1.0])
+    for side in (main.left, main.right):
+        along = np.diff(side, axis=0) @ direction
+        assert (along > -1e-9).all(), along
+    assert len(main.left) == len(main.right)

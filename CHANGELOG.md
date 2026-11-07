@@ -44,3 +44,4 @@
 - `demos/walk_town.py` takes `--radius`, `--density`, `--thieves` and `--parishes`; `--camera` includes a bow window and a recessed door.
 - Where a road stops at the wall away from a gate it ends at a landing and a flight of stone steps up to the wall walk (`fortifications.wall_stair`).
 - A way shorter than the corners at its ends has no kerb of its own, which had left a pair of stripes across a junction.
+- A way's edges no longer double back where a sharp junction trims its corner past the first bend vertex; the vertex under the junction is dropped.
