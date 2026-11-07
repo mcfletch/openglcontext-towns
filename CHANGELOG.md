@@ -62,3 +62,4 @@
 - The river is baked as stretches of about 100 m that reflect the town only within 150 m of the viewer (`engine.river_meshes`, `reflectionRange`); the reflection, which was half a frame beside a river, is paid for along the near part of the river only. Needs an engine with `PlanarReflector.range` and `TilesTerrain.advance`, which also makes the waves of a streamed river move.
 - A stone building is stone in the coarse builds, walls and gable ends, where the far version was a plaster-coloured box.
 - Civic halls are likelier and arcades commoner near the square: streets with a centrality over 0.5 take them as the main road does (24 civic halls and 38 arcades in a city of 4,300 buildings, from 14 and 22).
+- Baking a tile no longer logs a missing image for every texture: the image nodes are made in the tile's directory, where the textures are named from, and not in the directory the command ran in.

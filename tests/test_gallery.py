@@ -102,3 +102,14 @@ def test_the_blocks_stand_in_one_world_without_overlapping(town: Town, library, 
     index = json.loads((tmp_path / 'gallery.json').read_text())
     spots = {(round(e['at'][0]), round(e['at'][2])) for e in index}
     assert len(spots) == 12                                       # no two buildings share a cell
+
+
+def test_building_a_gallery_logs_no_missing_images(town: Town, library, tmp_path: Path, monkeypatch, caplog) -> None:
+    """The textures are named relative to the tile's directory: they are read from there, not from wherever the command was run."""
+    import logging
+    elsewhere = tmp_path / 'elsewhere'
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    with caplog.at_level(logging.WARNING):
+        build_gallery(TownGeometry(town, library), library, tmp_path / 'out', count=3)
+    assert [r.getMessage() for r in caplog.records if 'image' in r.getMessage().lower()] == []
