@@ -159,7 +159,7 @@ def test_a_house_beyond_the_near_level_is_painted_massing_not_timber_framing(lib
     geometry.building(walking, spec, 1)
     geometry.building(far, spec, 2)
     names = lambda mesh: {p.extras['material'] for p in mesh.mesh().primitives}  # noqa: E731 - a local shorthand
-    assert any(n.startswith('facade_') for n in names(walking))                    # the facade is one painted picture
+    assert any(n.startswith(('front_', 'facade_')) for n in names(walking))        # the front is one picture, of the full build's or painted
     assert mesh_triangles(walking) < mesh_triangles(near) / 4
 
 

@@ -63,8 +63,8 @@ bakery, tavern, inn, crosswing, porch, bay and recess.
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500
     oglc-view samples/gallery/tileset.json
 
-The medium build of a building (its walls and roof as a few quads) wears a picture of the front of the full build on its front wall
-(`opengl_towns.elevation`, `HouseSpec.front_picture`): the full build seen square from the street, each triangle drawn with its material's colour map,
+The medium build of a building (its walls and roof as a few quads) wears a picture of each wall of the full build (the front, back and sides of a building of one block; the front of one with a wing)
+(`opengl_towns.elevation`, `HouseSpec.pictures`): the full build seen square from the street, each triangle drawn with its material's colour map,
 tint and weathering at 40 pixels a metre, so the windows, shutters, timbers, balcony, door and sign are where the full build has them. A picture is made
 the first time a process builds the medium build of a design, kept as `front_<design>_diff.png` beside the library's textures, and made again by the
 next process; the far build flattens it to its mean colour.

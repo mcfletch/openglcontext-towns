@@ -15,7 +15,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.parts import Opening, WallFrame, beam
 from opengl_towns.vecmath import cross
 
-__all__ = ['pointed_arch', 'arch_height', 'arch_opening', 'lancet_window', 'gothic_doorway', 'arch_rect', 'facing']
+__all__ = ['vault', 'pointed_arch', 'arch_height', 'arch_opening', 'lancet_window', 'gothic_doorway', 'arch_rect', 'facing']
 
 Point2 = tuple[float, float]
 
@@ -38,6 +38,14 @@ def pointed_arch(s0: float, s1: float, t_spring: float, sharp: float = 1.0, n: i
     mid = (s0 + s1) / 2
     right = [(2 * mid - s, t) for s, t in reversed(left[:-1])]
     return left + right, t_spring + rise
+
+
+def vault(frame: Frame, wall: WallFrame, s0: float, s1: float, t_spring: float, depth: float, *, material: str, sharp: float = 1.0) -> None:
+    """The inside of a pointed arch carried through ``depth`` metres behind ``wall``: the curved ceiling of a passage, facing down into it."""
+    pts, apex = pointed_arch(s0, s1, t_spring, sharp, 10)
+    inside = wall.at((s0 + s1) / 2, (t_spring + apex) / 2 - 0.5, -depth / 2)
+    for (sa, ta), (sb, tb) in zip(pts[:-1], pts[1:]):
+        facing(frame, material, [wall.at(sa, ta, 0), wall.at(sb, tb, 0), wall.at(sb, tb, -depth), wall.at(sa, ta, -depth)], inside, cell=2.0)
 
 
 def arch_height(s: float, s0: float, s1: float, t_spring: float, sharp: float = 1.0) -> float:
@@ -89,7 +97,8 @@ def arch_opening(frame: Frame, wall: WallFrame, s0: float, s1: float, t0: float,
                    u_axis=u_axis, v_up=v_up)
     for i in range(half, len(pts) - 1):
         (sa, ta), (sb, tb) = pts[i], pts[i + 1]
-        frame.quad(stone, wall.at(sa, ta, 0), wall.at(s1, ta, 0), wall.at(s1, tb, 0), wall.at(sb, tb, 0), cell=2.0,
+        # the points come down the right-hand side, so the lower edge is the second: wound from it to face out
+        frame.quad(stone, wall.at(sb, tb, 0), wall.at(s1, tb, 0), wall.at(s1, ta, 0), wall.at(sa, ta, 0), cell=2.0,
                    u_axis=u_axis, v_up=v_up)
     # the quads above can leave a sliver where the curve is vertical; that is behind the reveal
     centre = wall.at((s0 + s1) / 2, (t0 + apex) / 2, -reveal / 2)

@@ -1,9 +1,9 @@
-"""A building's front as one picture, for the medium and far builds to wear.
+"""A building's walls as pictures, for the medium and far builds to wear.
 
-The medium build of a building is its walls and roof as a few quads. Its front wall wears this picture instead of repeated painted bays:
-the full build seen square from the street, flat in the colours of its materials (a texture's mean colour, the material's tint and the
-vertex colours of the weathering), so the windows, shutters, timbers, balcony, door and sign are where the full build has them.
-The picture carries albedo only; the engine lights the wall as it lights the full build.
+The medium build of a building is its walls and roof as a few quads. A wall wears a picture instead of repeated painted bays: the full build seen
+square from the front, the back or a side, in the colours of its materials (a texture's colour map, the material's tint and the vertex colours
+of the weathering), so the windows, shutters, timbers, balcony, door and sign are where the full build has them. A picture carries albedo only;
+the engine lights the wall as it lights the full build.
 """
 from __future__ import annotations
 
@@ -17,11 +17,13 @@ from PIL import Image
 
 from opengl_towns.materials import Material, MaterialLibrary
 
-__all__ = ['PIXELS_PER_METRE', 'render_front', 'write_front']
+__all__ = ['PIXELS_PER_METRE', 'VIEWS', 'render_view', 'write_view']
 
 #: How many pixels of the picture are a metre of wall, and the factor it is drawn larger by before it is reduced, which smooths the edges.
 PIXELS_PER_METRE = 40
 SUPERSAMPLE = 2
+#: The walls a building is seen from: the front looks along -z at +z, the back the other way, and a side along -x or +x.
+VIEWS = ('front', 'back', 'left', 'right')
 #: A triangle faces the street when its normal points this far toward +z or more.
 FACING = 0.05
 
@@ -58,10 +60,28 @@ def _picture(material: Material, library: MaterialLibrary, scale: float) -> np.n
 _PICTURES: dict[tuple[Path, int], np.ndarray] = {}
 
 
-def render_front(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, width: float, height: float) -> Image.Image:
-    """The picture of the front of a building ``width`` by ``height`` metres: ``arrays`` is a component's triangles by material (positions,
-    texture coordinates, colours and indices), seen along -z. Each triangle that faces the street is drawn with its material's colour map
-    sampled at its texture coordinates, times the material's tint and the colours of its vertices, the nearest on top."""
+def _seen(corners: np.ndarray, view: str, span: tuple[float, float]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """For triangles ``corners`` (n, 3, 3), how far along the picture each corner is in metres, how near the viewer it is, and the normal's
+    component toward the viewer, as seen from ``view`` of a building whose walls span ``span`` along the picture's axis (x for the front and the
+    back, z for the sides)."""
+    lo, hi = span
+    normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    x, z = corners[:, :, 0], corners[:, :, 2]
+    if view == 'front':
+        return x - lo, z, normals[:, 2]
+    if view == 'back':
+        return hi - x, -z, -normals[:, 2]
+    if view == 'right':
+        return hi - z, x, normals[:, 0]
+    return z - lo, -x, -normals[:, 0]
+
+
+def render_view(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, view: str, span: tuple[float, float], height: float) -> Image.Image:
+    """The picture of a building seen from ``view`` (one of :data:`VIEWS`), ``span[1] - span[0]`` metres across and ``height`` up: ``arrays`` is a
+    component's triangles by material (positions, texture coordinates, colours and indices), ``span`` the building's extent along x for the front
+    and the back and along z for the sides. Each triangle that faces the viewer is drawn with its material's colour map sampled at its texture
+    coordinates, times the material's tint and the colours of its vertices, the nearest on top."""
+    width = span[1] - span[0]
     scale = PIXELS_PER_METRE * SUPERSAMPLE
     cols, rows = max(1, round(width * scale)), max(1, round(height * scale))
     canvas = np.zeros((rows, cols, 3), dtype='f4')
@@ -75,15 +95,16 @@ def render_front(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibra
         positions = np.asarray(part['positions'], dtype='f8')
         triangles = np.asarray(part['indices']).reshape(-1, 3)
         corners = positions[triangles]                                                # (n, 3, 3)
-        normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-        facing = np.nonzero(normals[:, 2] > FACING * np.maximum(np.linalg.norm(normals, axis=1), 1e-12))[0]
+        across, near, toward = _seen(corners, view, span)
+        lengths = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1)
+        facing = np.nonzero(toward > FACING * np.maximum(lengths, 1e-12))[0]
         if not len(facing):
             continue
         uvs = np.asarray(part['uvs'], dtype='f8')[triangles]                          # (n, 3, 2)
         shade = np.asarray(part['colors'], dtype='f4')[triangles][..., :3].mean(axis=1) * tint
-        px = corners[:, :, 0] * scale
+        px = across * scale
         py = (height - corners[:, :, 1]) * scale
-        pz = corners[:, :, 2]
+        pz = near
         for k in facing:
             x0, x1 = int(np.floor(px[k].min())), int(np.ceil(px[k].max()))
             y0, y1 = int(np.floor(py[k].min())), int(np.ceil(py[k].max()))
@@ -136,8 +157,8 @@ def render_front(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibra
     return image.resize((max(1, round(width * PIXELS_PER_METRE)), max(1, round(height * PIXELS_PER_METRE))), Image.Resampling.LANCZOS)
 
 
-def write_front(path: Path, arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, width: float, height: float) -> None:
-    """Write the picture of :func:`render_front` to ``path`` as a PNG, the whole file or none of it."""
-    image = render_front(arrays, library, width, height)
+def write_view(path: Path, arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, view: str, span: tuple[float, float], height: float) -> None:
+    """Write the picture of :func:`render_view` to ``path`` as a PNG, the whole file or none of it."""
+    image = render_view(arrays, library, view, span, height)
     with atomicfiles.staged_file(str(path)) as out:
         image.save(out, format='PNG')

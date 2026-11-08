@@ -29,7 +29,7 @@ def main_block_spec(spec: HouseSpec) -> HouseSpec:
 def cross_wing_spec(spec: HouseSpec) -> HouseSpec:
     """The wing: as wide as its fraction of the house, as deep as the house, its ridge toward the street, with no door or trade."""
     width = max(3.2, spec.width * spec.cross_wing)
-    return replace(spec, width=width - INSET, depth=spec.depth - INSET, front_picture='', ridge_axis='z', roof_kind='gable', hip=False, chimney='none',
+    return replace(spec, width=width - INSET, depth=spec.depth - INSET, pictures='', ridge_axis='z', roof_kind='gable', hip=False, chimney='none',
                    dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0, oriel=None, arch=None, balcony=None,
                    ext_stair=False, wing=0.0, wing_depth=0.0, front_gable=0.0, turret=0, entrance=False, back_door=False,
                    cross_wing=0.0, cross_wing_proj=0.0, pots=0.0, flowers=False, trade='', arcade=False, porch=False, civic=False,

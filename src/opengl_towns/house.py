@@ -112,8 +112,9 @@ class HouseSpec:
     back_door: bool = True
     #: How far the front door is open, 0 shut to 1 swung in square to the wall (a story's ``open`` and ``close``).
     door_ajar: float = 0.0
-    #: The material of a picture of the full build's front, which the medium and far builds wear on their front wall (:mod:`opengl_towns.elevation`).
-    front_picture: str = ''
+    #: The name of the pictures of the full build's walls, which the medium and far builds wear (:mod:`opengl_towns.elevation`): the materials ``front_<name>``,
+    #: ``back_<name>``, ``left_<name>`` and ``right_<name>`` that exist.
+    pictures: str = ''
     #: The side, -1 left or +1 right, that a wing stands against: its wall is inside the wing and has no windows (set by :mod:`opengl_towns.compose`).
     covered_side: int = 0
     #: The stretch of the back wall, along x, that a wing built against it covers: no windows there (set by :mod:`opengl_towns.compose`).
@@ -571,7 +572,7 @@ def _back_openings(spec: HouseSpec, storey: int, width: float, height: float) ->
 
 def _wing_spec(spec: HouseSpec) -> HouseSpec:
     storeys = spec.storeys[:max(1, min(spec.wing_storeys, len(spec.storeys) - 1 if len(spec.storeys) > 1 else 1))]
-    return replace(spec, width=spec.width * spec.wing, depth=spec.wing_depth, front_picture='', storeys=storeys, jetty=(0.0,) * len(storeys),
+    return replace(spec, width=spec.width * spec.wing, depth=spec.wing_depth, pictures='', storeys=storeys, jetty=(0.0,) * len(storeys),
                    ridge_axis='z', chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0,
                    oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=spec.foundation + 0.2, pots=0.0,
                    ivy=min(spec.ivy, 0.2), hip=False, back_door=True, style=spec.style[:len(storeys)],
@@ -599,7 +600,7 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
     proj = max(0.55, zf[-1] - zf[k] + spec.eave_overhang + 0.35)
     storeys = (*spec.storeys[k:], 1.3)
     styles = (*spec.style[k:], spec.style[-1])[:len(storeys)]
-    bay = replace(spec, width=bay_w, depth=proj + 3.4, front_picture='', storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
+    bay = replace(spec, width=bay_w, depth=proj + 3.4, pictures='', storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
                   roof_kind='gable', hip=False, chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0,
                   barrels=0, oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=0.0,
                   pots=0.0, ivy=0.0, back_door=False, entrance=False, turret=0, front_gable=0.0, plinth=0.0, style=styles,
@@ -615,6 +616,15 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
                     bracket_xs=[x0 + 0.12, x0 + bay_w - 0.12])
 
 
+def _turret_soffit(frame: Frame, x: float, y: float, z: float, inner: float, outer: float, sides: int, material: str) -> None:
+    """The underside of a turret's cone roof: the ring between the shaft, of radius ``inner``, and the eaves of the cone, of ``outer``, facing down,
+    which closes the roof to the walls of the shaft."""
+    for k in range(sides):
+        a0, a1 = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
+        frame.quad(material, (x + outer * math.cos(a0), y, z + outer * math.sin(a0)), (x + outer * math.cos(a1), y, z + outer * math.sin(a1)),
+                   (x + inner * math.cos(a1), y, z + inner * math.sin(a1)), (x + inner * math.cos(a0), y, z + inner * math.sin(a0)), cell=10.0)
+
+
 def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], stream: Stream, *, massing: bool = False) -> None:
     """An eight-sided turret on a front corner from the first floor up past the eaves, on a corbel, under a cone roof.
 
@@ -626,6 +636,7 @@ def _turret(frame: Frame, spec: HouseSpec, ys: list[float], zf: list[float], str
     y0, y1 = ys[1], ys[-1] + 1.7
     prism(frame, 'oak_dark', (x, y0 - 0.9, z), 0.22, 0.9, sides, radius_top=r * 0.97)
     prism(frame, spec.plaster, (x, y0, z), r, y1 - y0, sides)
+    _turret_soffit(frame, x, y1, z, r, r + 0.42, sides, spec.roof_edge)
     if massing:
         prism(frame, spec.roof, (x, y1, z), r + 0.42, r * 2.6, sides, radius_top=0.04)
         return
@@ -784,7 +795,7 @@ def _foundation(frame: Frame, stone: str, width: float, depth: float, drop: floa
 
 
 def _massing_windows(frame: Frame, width: float, z_fronts: Sequence[float], z_back: float, ys: list[float], storeys: Sequence[int], *,
-                     front: bool = True) -> None:
+                     front: bool = True, back: bool = True) -> None:
     """Dark panes on the front and back walls of the ``storeys`` built as plain walls, and a door in the front of the ground floor, so a far house is
     not a blank box. ``z_fronts`` is the front wall of each storey, the first the ground floor's."""
     count = max(1, int(width / 2.3))
@@ -802,8 +813,9 @@ def _massing_windows(frame: Frame, width: float, z_fronts: Sequence[float], z_ba
             if front:
                 frame.quad('glass', (x - 0.45, y0, z_front + 0.03), (x + 0.45, y0, z_front + 0.03),
                            (x + 0.45, y1, z_front + 0.03), (x - 0.45, y1, z_front + 0.03), cell=2.0)
-            frame.quad('glass', (x + 0.45, y0, z_back - 0.03), (x - 0.45, y0, z_back - 0.03),
-                       (x - 0.45, y1, z_back - 0.03), (x + 0.45, y1, z_back - 0.03), cell=2.0)
+            if back:
+                frame.quad('glass', (x + 0.45, y0, z_back - 0.03), (x - 0.45, y0, z_back - 0.03),
+                           (x - 0.45, y1, z_back - 0.03), (x + 0.45, y1, z_back - 0.03), cell=2.0)
 
 
 def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:
@@ -833,22 +845,37 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     stone = spec.stone if spec.stone in frame.mesh.materials else ends
     bays = max(1, round(W / BAY))
     plain_storeys: list[int] = []
-    picture = spec.front_picture if spec.front_picture in frame.mesh.materials else ''
+    def worn(view: str) -> str:
+        name = '%s_%s' % (view, spec.pictures)
+        return name if spec.pictures and name in frame.mesh.materials else ''
+
+    picture, back_picture, left_picture, right_picture = worn('front'), worn('back'), worn('left'), worn('right')
+    reach = jet + D                                                      # the length of the side walls, from the back to the front of the top storey
     for i in range(len(spec.storeys)):
         y0, y1 = ys[i], ys[i + 1]
         z = zfs[i + 1]
+        # a wall wearing its picture is that storey's part of the picture of the full build seen from that side, the horizontal
+        # coordinate along the wall as the viewer sees it; the walls that wear none are built below
+        v0, v1 = 1.0 - y0 / top, 1.0 - y1 / top
         if picture:
-            # the front of this storey is its part of the picture of the full build's front; the sides and the back are built as below
-            v0, v1 = 1.0 - y0 / top, 1.0 - y1 / top
             frame.quad(picture, (0.0, y0, z), (W, y0, z), (W, y1, z), (0.0, y1, z), cell=30.0, uv=[(0.0, v0), (1.0, v0), (1.0, v1), (0.0, v1)])
+        if back_picture:
+            frame.quad(back_picture, (W, y0, zb), (0.0, y0, zb), (0.0, y1, zb), (W, y1, zb), cell=30.0, uv=[(0.0, v0), (1.0, v0), (1.0, v1), (0.0, v1)])
+        if right_picture:
+            u = (jet - z) / reach
+            frame.quad(right_picture, (W, y0, z), (W, y0, zb), (W, y1, zb), (W, y1, z), cell=30.0, uv=[(u, v0), (1.0, v0), (1.0, v1), (u, v1)])
+        if left_picture:
+            u = (z - zb) / reach
+            frame.quad(left_picture, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0, uv=[(0.0, v0), (u, v0), (u, v1), (0.0, v1)])
         # what each storey of the full build is: stone below a stone ground or in a stone storey, flat plaster in a plastered house, timber framing
         stone_storey = spec.facade == 'stone' or (i == 0 and spec.ground == 'stone') or i < spec.stone_storeys
         if stone_storey or spec.facade == 'plaster' or not painted:
             material = stone if stone_storey else plaster if spec.facade == 'plaster' else ends
             corners = [(0.0, z), (W, z), (W, zb), (0.0, zb)]
+            skipped = (bool(picture), bool(right_picture), bool(back_picture), bool(left_picture))
             for side, ((xa, za), (xb, zc)) in enumerate(zip(corners, corners[1:] + corners[:1])):
-                if picture and side == 0:
-                    continue                                                      # the front is the picture's
+                if skipped[side]:
+                    continue                                                      # that wall is the picture's
                 frame.quad(material, (xa, y0, za), (xb, y0, zc), (xb, y1, zc), (xa, y1, za), cell=30.0)
             plain_storeys.append(i)
         else:
@@ -857,20 +884,22 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
             facade, wall = 'facade_%s_%s%s' % (tone, wall_style, timber), 'wall_%s_%s%s' % (tone, wall_style, timber)
             if facade not in frame.mesh.materials:
                 facade, wall = 'facade_%s_panel%s' % (tone, timber), 'wall_%s_panel%s' % (tone, timber)
-            # front and back, with the windows; the sides carry the same bays without them
+            side_bays = float(max(1, round((z - zb) / BAY)))
             if not picture:
                 frame.quad(facade, (0.0, y0, z), (W, y0, z), (W, y1, z), (0.0, y1, z), cell=30.0,
                            uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
-            frame.quad(facade, (W, y0, zb), (0.0, y0, zb), (0.0, y1, zb), (W, y1, zb), cell=30.0,
-                       uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
-            side_bays = float(max(1, round((z - zb) / BAY)))
-            frame.quad(wall, (W, y0, z), (W, y0, zb), (W, y1, zb), (W, y1, z), cell=30.0,
-                       uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
-            frame.quad(wall, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0,
-                       uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
+            if not back_picture:
+                frame.quad(facade, (W, y0, zb), (0.0, y0, zb), (0.0, y1, zb), (W, y1, zb), cell=30.0,
+                           uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
+            if not right_picture:
+                frame.quad(wall, (W, y0, z), (W, y0, zb), (W, y1, zb), (W, y1, z), cell=30.0,
+                           uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
+            if not left_picture:
+                frame.quad(wall, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0,
+                           uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
         if i > 0 and zfs[i + 1] > zfs[i] + 1e-3:
             frame.quad('oak_dark', (0.0, y0, zfs[i + 1]), (W, y0, zfs[i + 1]), (W, y0, zfs[i]), (0.0, y0, zfs[i]), cell=4.0)
-    _massing_windows(frame, W, zfs, zb, ys, plain_storeys, front=not picture)
+    _massing_windows(frame, W, zfs, zb, ys, plain_storeys, front=not picture, back=not back_picture)
     if 0 not in plain_storeys and not picture:
         frame.quad('door_oak', (0.1 + 0.5 * W / bays - 0.5, 0.0, zfs[1] + 0.03), (0.1 + 0.5 * W / bays + 0.5, 0.0, zfs[1] + 0.03),
                    (0.1 + 0.5 * W / bays + 0.5, 2.05, zfs[1] + 0.03), (0.1 + 0.5 * W / bays - 0.5, 2.05, zfs[1] + 0.03), cell=2.0)

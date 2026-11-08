@@ -23,8 +23,10 @@ from opengl_towns.cloth import ClothSheet
 from opengl_towns.components import Component, ComponentCache, fingerprint
 from opengl_towns.compose import build_building
 from opengl_towns.dressing import ground_color, meadow_color
-from opengl_towns.elevation import write_front
+from opengl_towns.elevation import VIEWS, write_view
 from opengl_towns.fortifications import (
+    CLOCK_GATE_HALF,
+    GATEHOUSE_HALF,
     WALL_HEIGHT,
     clock_gate,
     gatehouse,
@@ -119,6 +121,8 @@ MASSING_DETAIL = 1
 
 #: How long a piece of the town wall is built at a time, metres at most: a run that meets open water stops at the piece before it.
 WALL_PIECE = 8.0
+#: How far a wall tower stands from the side of a gatehouse at the least, metres: a tower is 3.6 m in radius with a battlemented ring beyond it.
+GATE_CLEARANCE = 7.0
 #: How far above the street a string of bunting is tied to the walls either side of it, metres.
 FESTOON_HEIGHT = 4.8
 
@@ -218,9 +222,9 @@ class TownGeometry:
         squalor, soot = self.town.plan.world.grime
         identity = fingerprint(house, wear, irregularity, squalor, soot)
         if detail >= MASSING_DETAIL:
-            # the medium and far builds wear a picture of the full build's front, named for the full build it is made from
-            picture = self._front_picture(spec, 'front_%s' % identity, house.width, sum(house.storeys), drop)
-            house = replace(house, front_picture=picture)
+            # the medium and far builds wear pictures of the full build's walls, named for the full build they are made from
+            pictures = self._wall_pictures(spec, identity, drop)
+            house = replace(house, pictures=pictures)
             identity = fingerprint(house, wear, irregularity, squalor, soot)
         size = (house.width, house.depth)
 
@@ -238,18 +242,31 @@ class TownGeometry:
 
         return self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
 
-    def _front_picture(self, spec: BuildingSpec, name: str, width: float, height: float, drop: float) -> str:
-        """The material ``name``, a picture of the front of the full build of ``spec`` (:mod:`opengl_towns.elevation`). The picture is made the first
-        time a process asks for it and kept beside the library's textures, where a medium build read from the component cache finds it; it is made
-        again by the next process, so a change to the full build or to the renderer shows in the pictures without any being left stale."""
+    def _wall_pictures(self, spec: BuildingSpec, name: str, drop: float) -> str:
+        """``name``, with the pictures of the walls of the full build of ``spec`` made and registered as the materials ``front_<name>`` and the like
+        (:mod:`opengl_towns.elevation`). The front always has one; the back and the sides do where the building is one block, since a wing or a
+        gable bay would be in the picture of a wall it does not stand on. A picture is made the first time a process asks for it and kept beside
+        the library's textures, where a medium build read from the component cache finds it, and made again by the next process, so a change to the
+        full build or to the renderer shows in the pictures without any being left stale."""
+        if name in self._pictured:
+            return name
         with self._pictures:
-            if name not in self._pictured:
-                write_front(self.library.textures / ('%s_diff.png' % name), self.house_component(spec, 0, drop).arrays, self.library, width, height)
-                if name not in self.library:
-                    material = Material(name, texture=name, scale=1.0, metallic=0.0, roughness=0.9)
-                    self.library.add(material)
-                    self._materials[name] = material
-                self._pictured.add(name)
+            if name in self._pictured:
+                return name
+            h = spec.house
+            house = replace(h, foundation=math.ceil(drop / 0.25) * 0.25)
+            arrays = self.house_component(spec, 0, drop).arrays
+            height = sum(house.storeys)
+            composed = h.wing > 0.0 or h.cross_wing > 0.0 or h.annex_depth > 0.8 or h.front_gable > 0.0 or bool(h.turret)
+            spans = {'front': (0.0, house.width), 'back': (0.0, house.width), 'left': (-house.depth, sum(house.jetty)), 'right': (-house.depth, sum(house.jetty))}
+            for view in ('front',) if composed else VIEWS:
+                material = '%s_%s' % (view, name)
+                write_view(self.library.textures / ('%s_diff.png' % material), arrays, self.library, view, spans[view], height)
+                if material not in self.library:
+                    picture = Material(material, texture=material, scale=1.0, metallic=0.0, roughness=0.9)
+                    self.library.add(picture)
+                    self._materials[material] = picture
+            self._pictured.add(name)
         return name
 
     def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
@@ -847,6 +864,45 @@ class TownGeometry:
         around = [(0.0, 0.0), (reach, 0.0), (-reach, 0.0), (0.0, reach), (0.0, -reach)]
         return bool(all(self.terrain.water(np.array([x + dx]), np.array([z + dz]))[0] for dx, dz in around))
 
+    def _gate_half(self, index: int) -> float:
+        """Half the width of gatehouse ``index``: the first gate of a town is the clock gate, the rest are gatehouses."""
+        return CLOCK_GATE_HALF if index == 0 else GATEHOUSE_HALF
+
+    def _outside_gateways(self, pa: np.ndarray, pb: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+        """The parts of the wall from ``pa`` to ``pb`` that are not inside a gateway: the ground a gatehouse stands on, less the 30 cm of it the wall
+        runs into. A wall that turns a corner at a gate has a piece to cut on the edge beside the gate's as well as on its own."""
+        parts = [(0.0, 1.0)]
+        direction = pb - pa
+        length2 = float(direction @ direction)
+        for index, gate in enumerate(self.town.streets.gates):
+            radius = self._gate_half(index) - 0.3
+            # the stretch of the piece within ``radius`` of the gate: the roots of |pa + t d - gate| = radius
+            f = pa - gate
+            b2, c = float(f @ direction), float(f @ f) - radius * radius
+            discriminant = b2 * b2 - length2 * c
+            if discriminant <= 0.0 or length2 < 1e-12:
+                continue
+            root = math.sqrt(discriminant)
+            t0, t1 = (-b2 - root) / length2, (-b2 + root) / length2
+            cut: list[tuple[float, float]] = []
+            for lo, hi in parts:
+                if t1 <= lo or t0 >= hi:
+                    cut.append((lo, hi))
+                    continue
+                if t0 > lo:
+                    cut.append((lo, t0))
+                if t1 < hi:
+                    cut.append((t1, hi))
+            parts = cut
+        return [(pa + direction * lo, pa + direction * hi) for lo, hi in parts if (hi - lo) * math.sqrt(length2) > 0.05]
+
+    def tower_wanted(self, vertex: np.ndarray, number: int) -> bool:
+        """Whether the wall has a tower at its ``number``-th corner, ``vertex``: one corner in three, never in open water and never within a
+        tower's reach of a gateway."""
+        if number % 3 != 0 or self._open_water(float(vertex[0]), float(vertex[1])):
+            return False
+        return all(float(np.linalg.norm(np.asarray(vertex) - g)) > self._gate_half(index) + GATE_CLEARANCE for index, g in enumerate(self.town.streets.gates))
+
     def wall(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], detail: int) -> None:
         """The town wall: runs of curtain between towers, and a gatehouse where each road leaves. It stops at open water."""
         if not self.town.plan.world.walls:
@@ -864,17 +920,14 @@ class TownGeometry:
                     continue
                 ha = float(self.height(a[0], a[1]))
                 length = float(np.linalg.norm(b - a))
-                # a gap in the wall where a road goes out, filled by the gatehouse
+                # a gap in the wall where a road goes out, filled by the gatehouse: the wall runs up to its sides and a little into them
                 cuts = [0.0, 1.0]
-                for g in gates:
+                for index, g in enumerate(gates):
                     t = float(np.dot(g - a, b - a)) / (length * length)
                     if 0.0 < t < 1.0 and float(np.linalg.norm(a + t * (b - a) - g)) < 4.0:
-                        half = 8.0 / length
+                        half = (self._gate_half(index) - 0.3) / length
                         cuts = sorted({0.0, max(0.0, t - half), min(1.0, t + half), 1.0})
                 for lo, hi in zip(cuts[0::1], cuts[1::1]):
-                    mid = (lo + hi) / 2
-                    if any(float(np.linalg.norm(a + mid * (b - a) - g)) < 9.0 for g in gates):
-                        continue
                     # in pieces of a few metres, so that a run which reaches the shore ends there
                     pieces = max(1, math.ceil((hi - lo) * length / WALL_PIECE))
                     for k in range(pieces):
@@ -882,8 +935,9 @@ class TownGeometry:
                         pb = a + (lo + (hi - lo) * (k + 1) / pieces) * (b - a)
                         if any(self._open_water(*p) for p in (pa, pb)):
                             continue
-                        wall_run(frame, pa, pb, float(self.height(pa[0], pa[1])), float(self.height(pb[0], pb[1])))
-                if i % 3 == 0 and not self._open_water(a[0], a[1]):
+                        for qa, qb in self._outside_gateways(pa, pb):
+                            wall_run(frame, qa, qb, float(self.height(qa[0], qa[1])), float(self.height(qb[0], qb[1])))
+                if self.tower_wanted(a, i):
                     wall_tower(frame, a[0], a[1], ha)
             for tip, heading in self.town.streets.wall_ends:
                 if x0 - 14.0 <= tip[0] <= x1 + 14.0 and z0 - 14.0 <= tip[1] <= z1 + 14.0:

@@ -121,7 +121,7 @@ def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, e
 
 
 #: What the joined meshes of the distant levels keep as pictures: the walking level its painted walls and roofs, the farthest level nothing.
-FAR_KEEP: dict[int, tuple[str, ...]] = {1: ('facade_', 'wall_', 'front_', 'roof_', 'thatch_'), 2: ()}
+FAR_KEEP: dict[int, tuple[str, ...]] = {1: ('facade_', 'wall_', 'front_', 'back_', 'left_', 'right_', 'roof_', 'thatch_'), 2: ()}
 
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,

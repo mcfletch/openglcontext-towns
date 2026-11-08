@@ -6,14 +6,17 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.gothic import arch_opening, arch_rect
+from opengl_towns.gothic import arch_opening, arch_rect, vault
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, gable_infill, gable_roof, prism, wall_panel
 from opengl_towns.rng import Stream
 from opengl_towns.vecmath import cross
 
-__all__ = ['wall_run', 'wall_tower', 'gatehouse', 'clock_gate', 'keep', 'town_hall']
+__all__ = ['CLOCK_GATE_HALF', 'GATEHOUSE_HALF', 'wall_run', 'wall_tower', 'gatehouse', 'clock_gate', 'keep', 'town_hall']
 
 UP = np.array([0.0, 1.0, 0.0])
+#: Half the width of each kind of gatehouse, metres: the wall runs up to it.
+CLOCK_GATE_HALF = 4.2
+GATEHOUSE_HALF = 6.2
 STONE = 'stone_warm'
 DRESSED = 'stone_blocks'
 
@@ -82,11 +85,9 @@ def gatehouse(frame: Frame, x: float, z: float, base: float, direction: np.ndarr
         wall_panel(g, STONE, front, total, height, [door], reveal=0.5)
         arch_opening(g, front, door.s0, door.s1, 0.0, 3.6, stone=DRESSED, sharp=1.1, reveal=0.6, glass=None, mouldings=3, hood=True)
         # the passage: two side walls, a vault of timber, a cobbled way
-        for side, o in ((-1, (-width / 2, 0.0, -depth / 2)), (1, (width / 2, 0.0, depth / 2))):
-            w = WallFrame(o, (0, 0, 1 if side < 0 else -1))
-            wall_panel(g, STONE, w, depth, 3.6, [], reveal=0.1)
-        g.quad('oak_dark', (-width / 2, 3.6, -depth / 2), (width / 2, 3.6, -depth / 2), (width / 2, 3.6, depth / 2),
-               (-width / 2, 3.6, depth / 2), cell=2.0)
+        for o, right in (((-width / 2, 0.0, depth / 2), (0, 0, -1)), ((width / 2, 0.0, -depth / 2), (0, 0, 1))):
+            wall_panel(g, STONE, WallFrame(o, right), depth, 3.6, [], reveal=0.1)                  # each facing into the passage
+        vault(g, front, door.s0, door.s1, 3.6, depth, material=STONE, sharp=1.1)
         back = WallFrame((total / 2, 0.0, -depth / 2), (-1, 0, 0))
         wall_panel(g, STONE, back, total, height, [arch_rect(total / 2 - width / 2, total / 2 + width / 2, 0.0, 3.6, 1.1)], reveal=0.5)
         arch_opening(g, back, total / 2 - width / 2, total / 2 + width / 2, 0.0, 3.6, stone=DRESSED, sharp=1.1, reveal=0.6, glass=None,
@@ -153,10 +154,9 @@ def clock_gate(frame: Frame, x: float, z: float, base: float, direction: np.ndar
                          upper.at(c + 1.1 * math.cos(a1), stage * 0.55 + 1.1 * math.sin(a1), 0.06), 0.1, 0.07, upper.normal)
         # a string course of dressed stone where the stages meet, and a vaulted passage with a cobbled floor
         g.box(DRESSED, np.array([-half - 0.15, stone_height - 0.15, -half - 0.15]), EYE, (size + 0.3, 0.3, size + 0.3))
-        for sx in (-1, 1):
-            w = WallFrame((sx * width / 2 if sx > 0 else -width / 2, 0.0, half if sx > 0 else -half), (0, 0, -1 if sx > 0 else 1))
-            wall_panel(g, STONE, w, size, 3.8, [], reveal=0.1)
-        g.quad('oak_dark', (-width / 2, 3.8, -half), (width / 2, 3.8, -half), (width / 2, 3.8, half), (-width / 2, 3.8, half), cell=2.0)
+        for o, right in (((-width / 2, 0.0, half), (0, 0, -1)), ((width / 2, 0.0, -half), (0, 0, 1))):
+            wall_panel(g, STONE, WallFrame(o, right), size, 3.8, [], reveal=0.1)                    # each facing into the passage
+        vault(g, WallFrame((-half, 0.0, half), (1, 0, 0)), arch.s0, arch.s1, 3.8, size, material=STONE, sharp=1.1)
         roof = gable_roof(g, tile='roof_tile_red', edge='oak_dark', x0=-half, x1=half, z_back=-half, z_front=half, y_eave=height,
                           ridge_axis='x', pitch=62, eave_over=0.7, gable_over=0.7, thick=0.14, ridge_cap=None, cell=1.2, hip=True)
         for sx in (-1, 1):

@@ -90,6 +90,7 @@
 - The medium build paints each storey as the full build builds it (stone, flat plaster or timber framing, in the house's timber colour: `facade_<tone>_<style>`, `_red`, `_mid`), where it painted every plaster house as timber-framed and every timber as dark oak.
 - `parts.door(ajar=)`, `HouseSpec.door_ajar` and the story edits `open` and `close`: a front door left open, its leaf swung in on its hinges.
 - The shadow proxy of a tile is dressed as an opaque material; it was dressed as the first material of the tile, which was a blended one when the build order changed, and a viewer drew it as a white copy of the town (the engine's `Shape.RenderTransparent` now skips shadow-only shapes as well).
-- The medium build wears a picture of the front of the full build (`elevation.render_front`, `HouseSpec.front_picture`, `bake.FAR_KEEP` keeps `front_`).
+- The medium build wears a picture of each wall of the full build (`elevation.render_view`, `HouseSpec.pictures`; the front, back and sides of a building of one block, the front of one with a wing; `bake.FAR_KEEP` keeps them).
+- The passage of a town gate has a pointed vault, not a flat ceiling under the arch (`gothic.vault`); the wall runs up to the gatehouse and no tower stands in the gateway; a turret's cone roof has an underside. A gothic arch has a spandrel on each side, and the side walls of a gate passage face into it.
 - A cross wing's main block has no windows on the wall the wing stands against or across the part of its back wall the wing covers: a pane there lay in the plane of the wing's wall (`HouseSpec.covered_side`, `back_blind`).
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).
