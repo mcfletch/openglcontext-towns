@@ -17,7 +17,7 @@ from PIL import Image
 
 from opengl_towns.materials import Material, MaterialLibrary
 
-__all__ = ['PIXELS_PER_METRE', 'VIEWS', 'render_view', 'write_view']
+__all__ = ['PIXELS_PER_METRE', 'VIEWS', 'emissive_path', 'render_pictures', 'render_view', 'write_view']
 
 #: How many pixels of the picture are a metre of wall, and the factor it is drawn larger by before it is reduced, which smooths the edges.
 PIXELS_PER_METRE = 40
@@ -26,6 +26,9 @@ SUPERSAMPLE = 2
 VIEWS = ('front', 'back', 'left', 'right')
 #: A triangle faces the street when its normal points this far toward +z or more.
 FACING = 0.05
+#: A material gives off light in a picture when its brightest emissive channel is this much or more: the faint fill of a room seen through glass
+#: stays with the colour picture, and only lit windows and lamps get a picture of light.
+GLOW_MIN = 0.2
 
 
 def _stored(linear: np.ndarray) -> np.ndarray:
@@ -77,20 +80,29 @@ def _seen(corners: np.ndarray, view: str, span: tuple[float, float]) -> tuple[np
 
 
 def render_view(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, view: str, span: tuple[float, float], height: float) -> Image.Image:
+    """The colour picture of :func:`render_pictures`."""
+    return render_pictures(arrays, library, view, span, height)[0]
+
+
+def render_pictures(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, view: str, span: tuple[float, float],
+                    height: float) -> tuple[Image.Image, Image.Image | None]:
     """The picture of a building seen from ``view`` (one of :data:`VIEWS`), ``span[1] - span[0]`` metres across and ``height`` up: ``arrays`` is a
     component's triangles by material (positions, texture coordinates, colours and indices), ``span`` the building's extent along x for the front
     and the back and along z for the sides. Each triangle that faces the viewer is drawn with its material's colour map sampled at its texture
-    coordinates, times the material's tint and the colours of its vertices, the nearest on top."""
+    coordinates, times the material's tint and the colours of its vertices, the nearest on top. The second result is the picture of the light the
+    emissive materials (lit windows) give off, black elsewhere, and None where no emissive triangle shows."""
     width = span[1] - span[0]
     scale = PIXELS_PER_METRE * SUPERSAMPLE
     cols, rows = max(1, round(width * scale)), max(1, round(height * scale))
     canvas = np.zeros((rows, cols, 3), dtype='f4')
     depth = np.full((rows, cols), -np.inf, dtype='f4')
     covered = np.zeros((rows, cols), dtype=bool)
-    small: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+    glow = np.zeros((rows, cols, 3), dtype='f4')
+    small: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
     for name, part in arrays.items():
         material = library[name]
         tint = np.asarray(material.tint, dtype='f4')
+        emission = np.asarray(material.emissive, dtype='f4') if max(material.emissive) >= GLOW_MIN else np.zeros(3, dtype='f4')
         picture = _picture(material, library, scale)
         positions = np.asarray(part['positions'], dtype='f8')
         triangles = np.asarray(part['indices']).reshape(-1, 3)
@@ -117,7 +129,7 @@ def render_view(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrar
                     uv = uvs[k].mean(axis=0)
                     colour = shade[k] if picture is None else picture[int((uv[1] % 1.0) * len(picture)) % len(picture),
                                                                       int((uv[0] % 1.0) * picture.shape[1]) % picture.shape[1]] * shade[k]
-                    small.append((np.array([int(cy), int(cx)]), np.array([float(pz[k].mean())]), colour))
+                    small.append((np.array([int(cy), int(cx)]), np.array([float(pz[k].mean())]), colour, emission))
                 continue
             gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
             ax, ay, bx, by, cx_, cy_ = px[k, 0], py[k, 0], px[k, 1], py[k, 1], px[k, 2], py[k, 2]
@@ -140,25 +152,42 @@ def render_view(arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrar
                 v = (w0 * uvs[k, 0, 1] + w1 * uvs[k, 1, 1] + w2 * uvs[k, 2, 1]) % 1.0
                 colour = picture[(v * picture.shape[0]).astype(int) % picture.shape[0], (u * picture.shape[1]).astype(int) % picture.shape[1]] * shade[k]
             canvas[region][nearer] = colour[nearer]
+            glow[region][nearer] = emission
             depth[region][nearer] = z[nearer]
             covered[region] |= nearer
     if small:
-        order = np.argsort([d[0] for _i, d, _c in small])
+        order = np.argsort([d[0] for _i, d, _c, _e in small])
         for index in order:
-            (cell, z, colour) = small[index]
+            (cell, z, colour, emission) = small[index]
             if z[0] >= depth[cell[0], cell[1]]:
                 canvas[cell[0], cell[1]] = colour
+                glow[cell[0], cell[1]] = emission
                 depth[cell[0], cell[1]] = z[0]
                 covered[cell[0], cell[1]] = True
     average = canvas[covered].mean(axis=0) if covered.any() else np.array([0.5, 0.5, 0.5], dtype='f4')
     canvas[~covered] = average
     stored = (_stored(canvas) * 255.0 + 0.5).astype('u1')
-    image = Image.fromarray(stored, 'RGB')
-    return image.resize((max(1, round(width * PIXELS_PER_METRE)), max(1, round(height * PIXELS_PER_METRE))), Image.Resampling.LANCZOS)
+    size = (max(1, round(width * PIXELS_PER_METRE)), max(1, round(height * PIXELS_PER_METRE)))
+    image = Image.fromarray(stored, 'RGB').resize(size, Image.Resampling.LANCZOS)
+    if not glow.any():
+        return image, None
+    return image, Image.fromarray((_stored(glow) * 255.0 + 0.5).astype('u1'), 'RGB').resize(size, Image.Resampling.LANCZOS)
 
 
 def write_view(path: Path, arrays: Mapping[str, Mapping[str, Any]], library: MaterialLibrary, view: str, span: tuple[float, float], height: float) -> None:
-    """Write the picture of :func:`render_view` to ``path`` as a PNG, the whole file or none of it."""
-    image = render_view(arrays, library, view, span, height)
+    """Write the picture of :func:`render_view` to ``path`` as a PNG, the whole file or none of it. Where lit windows show, the picture of their light
+    is written beside it, ``<name>_diff.png`` having ``<name>_emi.png``; a stale one from an earlier picture of the same name is removed."""
+    image, glow = render_pictures(arrays, library, view, span, height)
     with atomicfiles.staged_file(str(path)) as out:
         image.save(out, format='PNG')
+    companion = emissive_path(path)
+    if glow is None:
+        companion.unlink(missing_ok=True)
+        return
+    with atomicfiles.staged_file(str(companion)) as out:
+        glow.save(out, format='PNG')
+
+
+def emissive_path(picture: Path) -> Path:
+    """The picture of the light that goes with the colour picture ``picture``, which is named ``<name>_diff.png``."""
+    return picture.with_name(picture.name.removesuffix('_diff.png') + '_emi.png')

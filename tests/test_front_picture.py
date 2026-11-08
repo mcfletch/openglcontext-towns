@@ -49,6 +49,22 @@ def test_the_picture_is_written_whole_as_a_png(library, tmp_path) -> None:
     assert Image.open(path).size == (200, 104) and not list(tmp_path.glob('*.tmp')) and not list(tmp_path.glob('.*'))
 
 
+def test_a_lit_window_is_a_picture_of_light_beside_the_colour_picture(library, tmp_path) -> None:
+    spec = HouseSpec(width=6.0, storeys=(2.6, 2.4), ground='plaster', facade='plaster', plaster='plaster_cream', door_x=0.3, lit=1.0, **PLAIN)
+    path = tmp_path / 'front_lit_diff.png'
+    write_view(path, full_build(library, spec), library, 'front', (0.0, spec.width), sum(spec.storeys))
+    glow = np.asarray(Image.open(tmp_path / 'front_lit_emi.png'))
+    assert glow.shape[:2] == Image.open(path).size[::-1]
+    assert glow.max() > 200 and 0.02 < (glow.max(axis=2) > 100).mean() < 0.3         # the panes glow and the wall does not
+
+
+def test_a_wall_with_no_lit_window_has_no_picture_of_light(library, tmp_path) -> None:
+    spec = HouseSpec(width=6.0, storeys=(2.6, 2.4), ground='plaster', facade='plaster', plaster='plaster_cream', door_x=0.3, lit=0.0, **PLAIN)
+    (tmp_path / 'front_dark_emi.png').write_bytes(b'left from an earlier picture')
+    write_view(tmp_path / 'front_dark_diff.png', full_build(library, spec), library, 'front', (0.0, spec.width), sum(spec.storeys))
+    assert not (tmp_path / 'front_dark_emi.png').exists()
+
+
 def massed(library, spec: HouseSpec) -> MeshBuilder:
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)

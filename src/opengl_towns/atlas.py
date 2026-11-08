@@ -5,6 +5,8 @@ a hundred primitives for them, one for each picture, which is more than the same
 pictures of a tile side by side in one image, moves each primitive's texture coordinates into the picture's place in it, and joins
 those primitives into one that wears the image, so the walls of a tile cost one draw.
 
+A picture's companion of light (``_emi.png``, the lit windows) is packed the same way into the atlas's own.
+
 Each picture has a border of its own edge pixels around it, so a texture sample that reaches past the picture's edge, as bilinear
 filtering and the first mip levels do, finds the same colour and not a neighbour's. The image is :data:`SIDES` pixels wide, the
 smallest that holds the pictures; a tile whose pictures do not fit the largest has each reduced by the same factor until they do.
@@ -21,7 +23,7 @@ from opengl_extrusions import Mesh, Primitive
 from OpenGLContext import atomicfiles
 from PIL import Image
 
-from opengl_towns.elevation import VIEWS
+from opengl_towns.elevation import VIEWS, emissive_path
 from opengl_towns.materials import Material, MaterialLibrary
 
 __all__ = ['atlas_pictures', 'PICTURE_PREFIXES', 'SIDES', 'GUTTER']
@@ -73,11 +75,14 @@ def atlas_pictures(mesh: Mesh, library: MaterialLibrary, prefixes: tuple[str, ..
     if len(names) < 2:
         return mesh
     images: dict[str, Image.Image] = {}
+    lights: dict[str, Path] = {}
     for name in names:
         path = _path(library, name)
         assert path is not None
         with Image.open(path) as image:
             images[name] = image.convert('RGBA')
+        if emissive_path(path).is_file():
+            lights[name] = emissive_path(path)
     for factor in REDUCTIONS:
         sizes = {n: (max(1, ceil(im.width * factor)), max(1, ceil(im.height * factor))) for n, im in images.items()}
         padded = [(w + 2 * GUTTER, h + 2 * GUTTER) for w, h in sizes.values()]
@@ -89,17 +94,25 @@ def atlas_pictures(mesh: Mesh, library: MaterialLibrary, prefixes: tuple[str, ..
     side, (places, used) = fitted
     height = ceil(used / 64) * 64
     atlas = np.zeros((height, side, 4), dtype='u1')
+    glow = np.zeros((height, side, 4), dtype='u1')
+    glowing = False
     where: dict[str, tuple[int, int, int, int]] = {}
     for (name, image), (x, y) in zip(images.items(), places, strict=True):
         w, h = sizes[name]
         shown = image if (w, h) == image.size else image.resize((w, h), Image.Resampling.BOX)
         atlas[y:y + h + 2 * GUTTER, x:x + w + 2 * GUTTER] = np.pad(np.asarray(shown), ((GUTTER, GUTTER), (GUTTER, GUTTER), (0, 0)), mode='edge')
         where[name] = (x + GUTTER, y + GUTTER, w, h)
-    tag = 'atlas_' + hashlib.sha1(atlas.tobytes()).hexdigest()[:20]
+        if name in lights:
+            with Image.open(lights[name]) as lit:
+                shown = lit.convert('RGBA').resize((w, h), Image.Resampling.BOX)
+            glow[y:y + h + 2 * GUTTER, x:x + w + 2 * GUTTER] = np.pad(np.asarray(shown), ((GUTTER, GUTTER), (GUTTER, GUTTER), (0, 0)), mode='edge')
+            glowing = True
+    tag = 'atlas_' + hashlib.sha1(atlas.tobytes() + (glow.tobytes() if glowing else b'')).hexdigest()[:20]
     target = library.textures / ('%s_diff.png' % tag)
     if not target.exists():
-        with atomicfiles.staged_file(str(target)) as out:
-            Image.fromarray(atlas, 'RGBA').save(out, format='PNG', compress_level=1)
+        for image, path in ((atlas, target), *(((glow, emissive_path(target)),) if glowing else ())):
+            with atomicfiles.staged_file(str(path)) as out:
+                Image.fromarray(image, 'RGBA').save(out, format='PNG', compress_level=1)
     if tag not in library:
         library.add(Material(tag, texture=tag, scale=1.0, metallic=0.0, roughness=0.9))
     joined: dict[str, list[np.ndarray]] = {k: [] for k in _ATTRIBUTES}

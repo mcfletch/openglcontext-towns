@@ -8,6 +8,7 @@ from opengl_extrusions import Mesh, Primitive
 from PIL import Image
 
 from opengl_towns.atlas import GUTTER, SIDES, atlas_pictures
+from opengl_towns.elevation import emissive_path
 from opengl_towns.materials import Material, MaterialLibrary
 
 
@@ -94,3 +95,23 @@ def test_the_same_pictures_make_the_same_atlas(tmp_path: Path) -> None:
     first = atlas_pictures(_mesh(['front_a', 'back_b']), library)
     second = atlas_pictures(_mesh(['front_a', 'back_b']), library)
     assert [p.extras['material'] for p in first.primitives] == [p.extras['material'] for p in second.primitives]
+
+
+def test_the_light_of_a_picture_is_packed_where_the_picture_is(tmp_path: Path) -> None:
+    library = _library(tmp_path, {'front_a': ((40, 60), (200, 0, 0)), 'back_b': ((50, 30), (0, 200, 0))})
+    Image.new('RGB', (40, 60), (255, 150, 50)).save(tmp_path / 'front_a_emi.png')
+    result = atlas_pictures(_mesh(['front_a', 'back_b']), library)
+    primitive, image = _atlas_of(library, result)
+    with Image.open(emissive_path(library.colour_path(library[primitive.extras['material']]))) as lit:
+        glow = np.asarray(lit.convert('RGBA'))
+    assert glow.shape == image.shape
+    uv = primitive.attributes['TEXCOORD_0']
+    for k, expected in ((0, (255, 150, 50)), (1, (0, 0, 0))):
+        middle = uv[4 * k:4 * k + 4].mean(axis=0)
+        assert tuple(glow[int(middle[1] * glow.shape[0]), int(middle[0] * glow.shape[1])][:3]) == expected
+
+
+def test_pictures_with_no_light_make_an_atlas_with_none(tmp_path: Path) -> None:
+    library = _library(tmp_path, {'front_a': ((40, 60), (200, 0, 0)), 'back_b': ((50, 30), (0, 200, 0))})
+    primitive, _ = _atlas_of(library, atlas_pictures(_mesh(['front_a', 'back_b']), library))
+    assert not emissive_path(library.colour_path(library[primitive.extras['material']])).exists()

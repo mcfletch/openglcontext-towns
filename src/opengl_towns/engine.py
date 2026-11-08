@@ -21,6 +21,7 @@ from OpenGLContext.scenegraph.physicalmaterial import PhysicalMaterial
 from OpenGLContext.scenegraph.water import FLOWING
 
 from opengl_towns.consolidate import consolidate
+from opengl_towns.elevation import emissive_path
 from opengl_towns.materials import Material, MaterialLibrary
 from opengl_towns.views import View
 
@@ -67,6 +68,9 @@ def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
         settings.update(metallic=material.plain_metallic, roughness=material.plain_roughness)
     if any(material.emissive):
         settings['emissiveColor'] = material.emissive
+    glow = emissive_path(library.colour_path(material)) if material.texture else None
+    if glow is not None and glow.exists():
+        settings.update(emissiveTexture=cache.image(glow), emissiveColor=(1.0, 1.0, 1.0))
     appearance_settings: dict[str, Any] = {}
     if material.mask:
         appearance_settings.update(alphaMode='MASK', alphaCutoff=ALPHA_CUTOFF)
