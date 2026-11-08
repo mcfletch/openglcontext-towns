@@ -7,6 +7,7 @@ person can see from fifty metres at mid distance, and walls and a roof beyond th
 from __future__ import annotations
 
 import math
+import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -22,6 +23,7 @@ from opengl_towns.cloth import ClothSheet
 from opengl_towns.components import Component, ComponentCache, fingerprint
 from opengl_towns.compose import build_building
 from opengl_towns.dressing import ground_color, meadow_color
+from opengl_towns.elevation import write_front
 from opengl_towns.fortifications import (
     WALL_HEIGHT,
     clock_gate,
@@ -161,6 +163,8 @@ class TownGeometry:
         #: Parts built once and placed wherever they stand: buildings, stalls, barrels, leaf clumps, lamp posts, planters. With a
         #: ``component_directory`` they are kept on disk, so a second run reads them instead of building them.
         self.components = ComponentCache(self._materials, component_directory)
+        self._pictures = threading.RLock()
+        self._pictured: set[str] = set()
         # make the stages once, before any worker thread asks
         _ = town.buildings, town.streets, town.blocks
 
@@ -213,6 +217,11 @@ class TownGeometry:
         wear = round(spec.wear, 3)
         squalor, soot = self.town.plan.world.grime
         identity = fingerprint(house, wear, irregularity, squalor, soot)
+        if detail >= MASSING_DETAIL:
+            # the medium and far builds wear a picture of the full build's front, named for the full build it is made from
+            picture = self._front_picture(spec, 'front_%s' % identity, house.width, sum(house.storeys), drop)
+            house = replace(house, front_picture=picture)
+            identity = fingerprint(house, wear, irregularity, squalor, soot)
         size = (house.width, house.depth)
 
         def make(frame: Frame) -> None:
@@ -228,6 +237,20 @@ class TownGeometry:
             frame.mesh.uv_offset = (0.0, 0.0)
 
         return self.components.get(('house', detail, identity), make, detail=detail, cell=CELLS[detail])
+
+    def _front_picture(self, spec: BuildingSpec, name: str, width: float, height: float, drop: float) -> str:
+        """The material ``name``, a picture of the front of the full build of ``spec`` (:mod:`opengl_towns.elevation`). The picture is made the first
+        time a process asks for it and kept beside the library's textures, where a medium build read from the component cache finds it; it is made
+        again by the next process, so a change to the full build or to the renderer shows in the pictures without any being left stale."""
+        with self._pictures:
+            if name not in self._pictured:
+                write_front(self.library.textures / ('%s_diff.png' % name), self.house_component(spec, 0, drop).arrays, self.library, width, height)
+                if name not in self.library:
+                    material = Material(name, texture=name, scale=1.0, metallic=0.0, roughness=0.9)
+                    self.library.add(material)
+                    self._materials[name] = material
+                self._pictured.add(name)
+        return name
 
     def building(self, mesh: MeshBuilder, spec: BuildingSpec, detail: int) -> None:
         """Build one building into ``mesh`` at ``detail``.

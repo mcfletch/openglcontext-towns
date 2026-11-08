@@ -55,9 +55,12 @@ def _volumes(frame: Frame, spec: HouseSpec, stream: Stream, build: Callable[...,
     if spec.cross_wing <= 0.0 or spec.cross_wing_proj < 0.8:
         return build(frame, spec, stream)
     placed = Frame(frame.mesh, frame.point((0.0, 0.0, -spec.cross_wing_proj)), frame.yaw, None, detail=frame.detail)
-    result = build(placed, main_block_spec(spec), stream.child('main'))
     wing = cross_wing_spec(spec)
     x0 = INSET if spec.cross_wing_side < 0 else spec.width - wing.width - INSET
+    # the wing stands against one side of the main block and across its back wall, so neither wall has windows where the wing covers it: a pane there
+    # lay in the plane of the wing's wall, or showed through the wing's own window
+    main = replace(main_block_spec(spec), covered_side=spec.cross_wing_side, back_blind=(x0, x0 + wing.width))
+    result = build(placed, main, stream.child('main'))
     beside = Frame(frame.mesh, frame.point((x0, 0.0, 0.0)), frame.yaw, None, detail=frame.detail)
     other = build(beside, wing, stream.child('wing'))
     return {'ridge': max(result['ridge'], other['ridge']), 'eave': result['eave']}

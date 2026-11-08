@@ -63,6 +63,12 @@ bakery, tavern, inn, crosswing, porch, bay and recess.
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500
     oglc-view samples/gallery/tileset.json
 
+The medium build of a building (its walls and roof as a few quads) wears a picture of the front of the full build on its front wall
+(`opengl_towns.elevation`, `HouseSpec.front_picture`): the full build seen square from the street, each triangle drawn with its material's colour map,
+tint and weathering at 40 pixels a metre, so the windows, shutters, timbers, balcony, door and sign are where the full build has them. A picture is made
+the first time a process builds the medium build of a design, kept as `front_<design>_diff.png` beside the library's textures, and made again by the
+next process; the far build flattens it to its mean colour.
+
 `oglc-town gallery` builds a few hundred of a town's buildings once, as a 3D Tiles dataset with a tile for each block of fifty (`samples/gallery/tileset.json`), which the viewer streams as the camera moves and stands each as three builds in a row on flat ground: the full build,
 the medium build of the walking tiles and the far build of the distant ones (`opengl_towns.gallery`). It takes a few minutes where a
 baked town takes much longer, and it shows a difference between the levels (a missing tower, another pattern of timbers, another tone) from

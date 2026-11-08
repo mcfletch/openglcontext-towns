@@ -18,7 +18,7 @@ def geometry(library) -> TownGeometry:
 
 
 #: The materials of a building's walls and roof. Its footpath, yard, hedges and fences are laid in place with no weathering at any detail.
-WALLS = ('plaster', 'facade', 'wall_', 'roof', 'thatch', 'door_oak', 'stone_warm')
+WALLS = ('plaster', 'facade', 'front_', 'wall_', 'roof', 'thatch', 'door_oak', 'stone_warm')
 
 
 def tone(geometry: TownGeometry, library, spec, detail: int) -> float:

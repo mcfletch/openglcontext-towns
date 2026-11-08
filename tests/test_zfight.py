@@ -75,3 +75,13 @@ def overlaps(library) -> dict[tuple[str, str], int]:
 @pytest.mark.parametrize('kind', ['shutter', 'door_oak', 'glass'])
 def test_no_building_of_a_town_fights_over_its_facade(overlaps: dict[tuple[str, str], int], kind: str) -> None:
     assert {pair: n for pair, n in overlaps.items() if any(kind in material for material in pair)} == {}
+
+
+def test_a_cross_wing_leaves_no_pane_of_the_main_block_in_the_plane_of_its_own_walls(library) -> None:
+    """The main block's windows on the wall a wing stands against and across its back wall were inside the wing: panes in its wall's plane, or showing through its windows."""
+    from opengl_towns.terrain import RollingTerrain
+    from opengl_towns.town import Town
+    house = Town(small_plan(), RollingTerrain(3, relief=4.0)).building('p959b403990b5').house            # a chandler's with a cross wing
+    assert house.cross_wing > 0.0
+    found = coplanar_overlaps(triangles(built(library, house)))
+    assert [f for f in found if 'glass' in f[:2]] == []
