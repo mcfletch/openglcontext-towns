@@ -83,6 +83,20 @@ def test_a_shadow_proxy_is_one_node_of_every_solid_triangle_and_the_drawn_nodes_
     assert triangles(proxies[0]) == sum(triangles(n) for n in drawn if n.name not in masked)
 
 
+def test_the_shadow_proxy_is_dressed_as_an_opaque_material_whatever_material_comes_first(library) -> None:
+    """A proxy dressed as a blended material would be drawn in the transparent pass of a viewer that does not know it is shadow-only."""
+    from opengl_towns.engine import MaterialCache, scene_nodes
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+    frame.quad('stain', (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0))           # a blended material, first
+    frame.box('oak_mid', np.array([4.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    assert library['stain'].alpha < 1.0
+    nodes = scene_nodes(mesh.mesh(), MaterialCache(library), shadow_proxy=True)
+    proxy = next(n for n in nodes if (n.extras or {}).get('OGLC_shadowOnly'))
+    assert getattr(proxy.mesh.appearance, 'alphaMode', None) != 'BLEND'
+    assert proxy.mesh.appearance.material.baseColor is not None
+
+
 def test_cut_out_cards_are_walked_through_and_solid_materials_are_not(textures) -> None:
     """Weeds, grass and leaves are drawn as cut-out cards; a collision mesh made from the tile must leave them out."""
     from opengl_towns.engine import MaterialCache, scene_nodes, scene_shapes

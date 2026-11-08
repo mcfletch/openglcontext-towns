@@ -103,7 +103,9 @@ def scene_nodes(mesh: Mesh, cache: MaterialCache, *, join: bool = True, casts_sh
         offsets = np.cumsum([0] + [len(a['positions']) for a in parts[:-1]])
         merged: dict[str, Any] = {key: np.concatenate([a[key] for a in parts]) for key in ('positions', 'normals', 'texcoords') if key in parts[0]}
         merged['indices'] = np.concatenate([a['indices'].astype('u4') + np.uint32(offset) for a, offset in zip(parts, offsets)])
-        first = proxied[0].extras['material']
+        # dressed as an opaque material: a viewer that draws a blended one in a pass of its own would draw a proxy dressed so, shadow-only or not
+        names = [p.extras['material'] for p in proxied]
+        first = next((name for name in names if cache.library[name].alpha >= 1.0), names[0])
         nodes.append(SceneNode(mesh=PBRMesh(**merged, solid=False, appearance=cache.appearance(first)), name='shadow_proxy',
                                extras={'OGLC_shadowOnly': True}))
     return nodes
