@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import math
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +18,7 @@ import numpy as np
 from opengl_towns.files import write_text
 from opengl_towns.graph import RoadGraph
 
-__all__ = ['EYE_HEIGHT', 'SPACING', 'route_through', 'write_route']
+__all__ = ['EYE_HEIGHT', 'SPACING', 'gallery_route', 'route_through', 'write_route']
 
 #: Metres from the ground to a walker's eyes.
 EYE_HEIGHT = 1.7
@@ -127,3 +127,30 @@ def _smoothed(pts: np.ndarray, rounding: float) -> np.ndarray:
 def write_route(path: Path, points: np.ndarray, *, speed: float = 3.0) -> None:
     """The route as the JSON ``oglc-view --walk-route`` reads"""
     write_text(path, json.dumps({'speed': speed, 'points': [[round(float(v), 2) for v in p] for p in points]}))
+
+
+def gallery_route(eyes: Sequence[Sequence[float]], *, length: float = 900.0, spacing: float = SPACING) -> np.ndarray:
+    """Eye positions (n, 3) along the rows of a gallery: the eyes that look at its buildings, a row at a time, each row the other way
+
+    A row is the eyes with one z, in order of x. The route ends in the row that takes it past ``length`` metres.
+    """
+    rows: dict[float, list[np.ndarray]] = defaultdict(list)
+    for eye in eyes:
+        rows[round(float(eye[2]), 1)].append(np.asarray(eye, dtype='f8'))
+    stops: list[np.ndarray] = []
+    walked, reverse = 0.0, False
+    for z in sorted(rows):
+        for point in sorted(rows[z], key=lambda e: float(e[0]), reverse=reverse):
+            if stops:
+                walked += float(np.linalg.norm(point - stops[-1]))
+            stops.append(point)
+        reverse = not reverse
+        if walked >= length:
+            break
+    if len(stops) < 2:
+        return np.zeros((0, 3))
+    line = np.asarray(stops)
+    legs = np.linalg.norm(np.diff(line, axis=0), axis=1)
+    along = np.concatenate([[0.0], np.cumsum(legs)])
+    samples = np.arange(0.0, along[-1], spacing)
+    return np.stack([np.interp(samples, along, line[:, axis]) for axis in range(3)], axis=1)

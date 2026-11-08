@@ -2,9 +2,10 @@
 import json
 
 import numpy as np
+import pytest
 
 from opengl_towns.graph import RoadGraph
-from opengl_towns.walkroute import EYE_HEIGHT, SPACING, route_through, walk_nodes, write_route
+from opengl_towns.walkroute import EYE_HEIGHT, SPACING, gallery_route, route_through, walk_nodes, write_route
 
 
 def _grid(size=3, step=30.0):
@@ -74,3 +75,22 @@ def test_the_route_file_is_what_the_viewer_reads(tmp_path):
     assert data['speed'] == 2.5
     assert len(data['points']) == len(route)
     assert all(len(p) == 3 for p in data['points'])
+
+
+def test_a_gallery_route_walks_each_row_the_other_way():
+    eyes = [(x, 3.0, z) for z in (30.0, -30.0) for x in (0.0, 60.0, 120.0)]
+    route = gallery_route(eyes, length=10000.0, spacing=10.0)
+    assert route[0, 0] == 0.0 and route[0, 2] == -30.0
+    assert abs(route[:, 0].max() - 120.0) < 1e-6
+    turn = int(np.argmax(np.abs(np.diff(route[:, 2])) > 0.1))
+    assert route[turn, 0] == pytest.approx(120.0, abs=10.0)
+
+
+def test_a_gallery_route_stops_at_the_row_that_passes_the_length():
+    eyes = [(x, 3.0, z) for z in (0.0, 60.0, 120.0) for x in (0.0, 60.0, 120.0)]
+    route = gallery_route(eyes, length=100.0, spacing=10.0)
+    assert route[:, 2].max() <= 60.0 + 1e-6
+
+
+def test_a_gallery_of_one_eye_has_no_route():
+    assert len(gallery_route([(0.0, 3.0, 0.0)])) == 0

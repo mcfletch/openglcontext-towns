@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
     bake.add_argument('--no-cache', action='store_true', help='build every part afresh instead of reading built parts from the component cache')
     bake.add_argument('--simulate-cloth', action='store_true', help='tag awnings for the engine to simulate as soft bodies instead of leaving them draped')
     bake.add_argument('--verbose', action='store_true', help='say each cell as it is written')
-    for name in ('bake', 'walk-route'):
+    for name in ('bake', 'walk-route', 'gallery'):
         sub.choices[name].add_argument('--walk-length', '--length', dest='walk_length', type=float, default=900.0,
                                        help='metres of street in the walk route written to walk.json (oglc-view --walk-route)')
         sub.choices[name].add_argument('--walk-speed', '--speed', dest='walk_speed', type=float, default=3.0, help='metres a second to walk it at')
@@ -468,6 +468,10 @@ def _gallery(town: Town, args: argparse.Namespace, started: float) -> int:
     library = kit_library(texture_directory())
     geometry = TownGeometry(town, library, component_directory=component_directory())
     gallery = build_gallery(geometry, library, args.out, count=args.count, columns=args.columns, progress=print)
+    from opengl_towns.walkroute import gallery_route, write_route
+    route = gallery_route([entry['eye'] for entry in gallery.entries], length=args.walk_length)
+    if len(route):
+        write_route(Path(args.out) / 'walk.json', route, speed=args.walk_speed)
     print('%s: %d buildings, %.0f MB, %.0f s; open it with: oglc-view %s' % (
         gallery.path, len(gallery.entries), gallery.path.stat().st_size / 1e6, time.time() - started, gallery.path))
     return 0
