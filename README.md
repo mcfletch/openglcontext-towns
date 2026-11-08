@@ -190,6 +190,10 @@ light has no shadow and no highlight; a lamp lights the tiles beside its own, si
 
 `oglc-view` opens the dataset at the camera the root names (`asset.extras.camera`).
 
+The viewer chooses a tile's detail by its error in pixels (`--sse`, 16 by default), so a 3840 x 2160 window refines at twice the
+distance of a 1920 x 1080 one and draws about twice the shapes: 537 against 271 in an arcade street, at 20 us of Python a shape.
+`--sse 32` at 3840 x 2160 selects the tiles a 1080p window does, and takes the frame from 18.1 to 12.4 ms on a Radeon 8060S.
+
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
 
