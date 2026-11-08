@@ -102,10 +102,21 @@ def _state_edit(state: str) -> Callable[[TownPlan, Edit], TownPlan]:
     return edit
 
 
+def _door(amount: float | None) -> Callable[[TownPlan, Edit], TownPlan]:
+    """The edit that leaves a building's front door ``amount`` open, or the ``amount`` of the edit's params (default 1) when None."""
+    def edit(plan: TownPlan, edit: Edit) -> TownPlan:
+        value = float(edit.params.get('amount', 1.0)) if amount is None else amount
+        if not 0.0 <= value <= 1.0:
+            raise EditError('a door is open from 0 (shut) to 1 (wide), not %s' % value)
+        return plan.with_override(edit.target, door_ajar=value)
+    return edit
+
+
 #: The edits, by name.
 EDITS: dict[str, Callable[[TownPlan, Edit], TownPlan]] = {
     'place': _place, 'remove': _remove, 'rename': _rename, 'set_world': _set_world, 'add_zone': _add_zone, 'repaint': _repaint,
     'burn': _state_edit('burnt'), 'collapse': _state_edit('ruin'), 'restore': _state_edit(''),
+    'open': _door(None), 'close': _door(0.0),
 }
 
 
@@ -151,7 +162,7 @@ class TownState:
         if edit.kind in ('remove', 'rename'):
             feature = self.plan.feature(edit.target)
             return _around(feature.position, feature.size) if feature is not None else None
-        if edit.kind in ('repaint', 'burn', 'collapse', 'restore'):
+        if edit.kind in ('repaint', 'burn', 'collapse', 'restore', 'open', 'close'):
             return self.locate(edit.target) if self.locate is not None else None
         return None
 
@@ -297,7 +308,7 @@ _PARAMS = {
     'rename': ({'name': 'the new name'}, ('name',)),
     'set_world': ({'mood': 'day, dusk or night', 'squalor': '0 to 1', 'darkness': '0 to 1', 'density': '1 to 3', 'max_slope': 'rise over run'}, ()),
     'add_zone': ({'kind': 'slum, thieves, craft, market ...', 'polygon': '[[x, z], ...] at least 3 points', 'strength': '0 to 1'}, ('kind', 'polygon')),
-    'burn': ({}, ()), 'collapse': ({}, ()), 'restore': ({}, ()),
+    'burn': ({}, ()), 'collapse': ({}, ()), 'restore': ({}, ()), 'open': ({'amount': '0 shut to 1 wide open; 1 if left out'}, ()), 'close': ({}, ()),
     'repaint': ({'plaster': 'a plaster material', 'roof': 'a roof material', 'shutters': 'a shutter material'}, ()),
 }
 _DESCRIPTIONS = {
@@ -309,6 +320,8 @@ _DESCRIPTIONS = {
     'burn': 'Burn out a building: its walls stand blackened and its roof is gone but for a few rafters. target is its id.',
     'collapse': 'Bring a building down to a low wall and rubble. target is its id.',
     'restore': 'Put a burnt or fallen building back as it was. target is its id.',
+    'open': 'Open the front door of a building (params.amount, 0 to 1, how far). target is its id.',
+    'close': 'Shut the front door of a building. target is its id.',
     'repaint': 'Change the look of one building. target is its id; params are the fields to change.',
 }
 

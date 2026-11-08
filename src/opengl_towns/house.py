@@ -110,6 +110,8 @@ class HouseSpec:
     wing_storeys: int = 1
     #: A door and steps in the back wall.
     back_door: bool = True
+    #: How far the front door is open, 0 shut to 1 swung in square to the wall (a story's ``open`` and ``close``).
+    door_ajar: float = 0.0
     #: A gabled bay on the front from an upper storey: its width as a fraction of the house's (0 for none), where it
     #: stands along the front (0 left to 1 right), and a turret at a front corner (-1 left, 1 right, 0 none).
     front_gable: float = 0.0
@@ -281,7 +283,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             if o.kind == 'door':
                 hood = (not flat and i == 0 and stream.child('hood').chance(0.5))
                 door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step',
-                     canopy=(spec.roof, spec.roof_edge) if hood else None, reveal=spec.recess if recessed else DOOR_REVEAL)
+                     canopy=(spec.roof, spec.roof_edge) if hood else None, reveal=spec.recess if recessed else DOOR_REVEAL,
+                     ajar=spec.door_ajar if i == 0 else 0.0)
                 if flat:
                     arched_doorway(frame, fw, o, stone='stone_blocks')
             elif o.kind == 'shop':

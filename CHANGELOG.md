@@ -88,4 +88,5 @@
 - `story.tell`, `TownTiles.retell` and `TownGeometry.retold`: an edit changes the tiles it touches in a running world and no others (the engine's `GeneratedTiles.invalidate`); `walk_town.py --story-every SECONDS` tells the built-in story while you walk.
 - A gallery tile is written without a shadow proxy: a viewer drew it as a second, untextured (white) copy of the full builds.
 - The medium build paints each storey as the full build builds it (stone, flat plaster or timber framing, in the house's timber colour: `facade_<tone>_<style>`, `_red`, `_mid`), where it painted every plaster house as timber-framed and every timber as dark oak.
+- `parts.door(ajar=)`, `HouseSpec.door_ajar` and the story edits `open` and `close`: a front door left open, its leaf swung in on its hinges.
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).

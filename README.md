@@ -129,7 +129,7 @@ steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain
     python demos/tell_story.py --view
 
 `opengl_towns.story` is the edit log of a town: a `TownState` is a plan and an ordered list of `Edit` records (`place`, `remove`, `rename`,
-`set_world`, `add_zone`, `repaint`, `burn`, `collapse`, `restore`), and the same log on the same plan gives the same plan, so a saved game is `plan.json` and a log
+`set_world`, `add_zone`, `repaint`, `burn`, `collapse`, `restore`, `open`, `close`), and the same log on the same plan gives the same plan, so a saved game is `plan.json` and a log
 (`TownState.log_json`, `from_json`). Each edit names the area it changes (`touched`) and the 48 m tiles that area overlaps (`cells`), so a
 viewer builds those again and no others; an edit to the hour or a setting is the whole world. A bad edit raises `EditError` saying what
 to change. `find_buildings` (by kind, trade and nearness) and `describe_building` (kind, size, storeys, doors, features) answer what a
@@ -139,6 +139,7 @@ runs one: an edit returns the new state and a sentence, a query returns the answ
 message saying what to change. `burn` leaves a building's walls standing blackened under the rafters of a roof that is gone, `collapse` leaves its first storey as a roofless
 shell with rubble inside, and `restore` puts it back (`HouseSpec.state`, `opengl_towns.ruins`). A building's id comes from its plot, and an
 edit to the world or its zones can change the plots, so the edits that name a building follow the ones that change the map.
+`open` leaves a building's front door open by `amount` (0 to 1, 1 by default: the leaf swung in on its hinges with the doorway dark behind it, `HouseSpec.door_ajar`) and `close` shuts it.
 `building_locator(town)` is the `locate` of a `TownState` that gives those edits their bounds. A feature of a kind the tile builder has no model for (church, castle, townhall, guildhall, market, barricade and gibbet have; a barricade's `size` is its width across the street and its `angle` turns it to lie across the way) is kept in the plan and
 draws nothing. `story.tell(state, edit, tiles, node)` applies an edit to a running world: `TownTiles.retell` builds from the new plan from then on and
 `GeneratedTiles.invalidate` drops the tiles the edit touches, which are made again as the camera is near them while every other tile stays

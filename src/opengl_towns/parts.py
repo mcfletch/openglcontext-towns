@@ -405,11 +405,12 @@ def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_m
 
 def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str, frame_mat: str,
          stone: str, reveal: float = DOOR_REVEAL, step: bool = True, canopy: tuple[str, str] | None = None,
-         stream: Stream | None = None) -> None:
+         stream: Stream | None = None, ajar: float = 0.0) -> None:
     """A door standing back in the wall: lined reveal, planked leaf, battens, straps, studs, handle,
     a threshold and a stepped doorstep, and optionally a pent-roof hood on brackets.
 
-    ``canopy`` is the ``(tile, edge)`` material pair of the hood.
+    ``canopy`` is the ``(tile, edge)`` material pair of the hood. ``ajar`` is how far the leaf is open, 0 shut to 1 swung in square to the wall on its
+    hinges (the left-hand jamb), with the doorway dark behind it.
     """
     n = wall.normal
     axes = np.stack([wall.right, wall.up, wall.normal])
@@ -423,30 +424,43 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
     frame.box(frame_mat, wall.at(o.s0, h - lining, -reveal), axes, (w, lining, reveal + 0.035), long_axis=0)
     inner0, inner1 = o.s0 + lining, o.s1 - lining
     iw, ih = inner1 - inner0, h - lining
+    swing = ajar * math.pi / 2.0
+    right, up = wall.right, wall.up
+    turned = np.stack([right * math.cos(swing) - n * math.sin(swing), up, right * math.sin(swing) + n * math.cos(swing)])
+    hinge = wall.at(inner0, 0.0, back)
+
+    def leaf_box(material: str, s: float, t: float, d: float, size: tuple[float, float, float], long_axis: int | None = None) -> None:
+        """A piece of the leaf at ``s`` across from the hinge, ``t`` up and ``d`` out from the leaf's back face, turned with the leaf."""
+        if ajar <= 0.0:
+            frame.box(material, wall.at(inner0 + s, t, back + d), axes, size, long_axis=long_axis)
+        else:
+            frame.box(material, hinge + up * t + turned[0] * s + turned[2] * d, turned, size, long_axis=long_axis)
+
+    if ajar > 0.0 and 'opening_dark' in frame.mesh.materials:
+        frame.quad('opening_dark', wall.at(inner0, 0.0, back - 0.05), wall.at(inner1, 0.0, back - 0.05), wall.at(inner1, ih, back - 0.05),
+                   wall.at(inner0, ih, back - 0.05), cell=30.0)
     # leaf: vertical planks with a hair of shadow between them
     planks = max(4, round(iw / 0.15))
     pw = iw / planks
     for k in range(planks):
-        frame.box(door_mat, wall.at(inner0 + k * pw + 0.004, 0.06, back), axes, (pw - 0.008, ih - 0.06, leaf),
-                  long_axis=1)
+        leaf_box(door_mat, k * pw + 0.004, 0.06, 0.0, (pw - 0.008, ih - 0.06, leaf), 1)
     # ledges across the front, and the nails that hold them
     for t in (0.28, ih * 0.5, ih - 0.28):
-        frame.box(door_mat, wall.at(inner0 + 0.01, t - 0.07, back + leaf), axes, (iw - 0.02, 0.14, 0.03), long_axis=0)
+        leaf_box(door_mat, 0.01, t - 0.07, leaf, (iw - 0.02, 0.14, 0.03), 0)
         for k in range(1, 4):
-            frame.box(iron, wall.at(inner0 + iw * k / 4 - 0.015, t - 0.015, back + leaf + 0.03), axes,
-                      (0.03, 0.03, 0.02))
+            leaf_box(iron, iw * k / 4 - 0.015, t - 0.015, leaf + 0.03, (0.03, 0.03, 0.02))
     # strap hinges: long iron bands from the hinge side, with pintles on the jamb
     for t in (0.3, ih - 0.3):
-        frame.box(iron, wall.at(inner0, t - 0.04, back + leaf + 0.03), axes, (iw * 0.72, 0.08, 0.014), long_axis=0)
+        leaf_box(iron, 0.0, t - 0.04, leaf + 0.03, (iw * 0.72, 0.08, 0.014), 0)
         frame.box(iron, wall.at(inner0 - 0.012, t - 0.05, back + 0.02), axes, (0.05, 0.1, 0.07))
-        frame.box(iron, wall.at(inner0 + iw * 0.72 - 0.06, t - 0.06, back + leaf + 0.03), axes, (0.06, 0.12, 0.014))
+        leaf_box(iron, iw * 0.72 - 0.06, t - 0.06, leaf + 0.03, (0.06, 0.12, 0.014))
     # latch plate and a ring handle
     hx, ht = inner1 - 0.2, ih * 0.46
-    frame.box(iron, wall.at(hx - 0.05, ht - 0.12, back + leaf + 0.03), axes, (0.1, 0.24, 0.015))
+    leaf_box(iron, hx - 0.05 - inner0, ht - 0.12, leaf + 0.03, (0.1, 0.24, 0.015))
     ring = [(0.0, 0.07), (0.05, 0.05), (0.07, 0.0), (0.05, -0.05), (0.0, -0.07), (-0.05, -0.05), (-0.07, 0.0),
             (-0.05, 0.05)]
     for (rx, rt) in ring:
-        frame.box(iron, wall.at(hx + rx - 0.012, ht + rt - 0.012, back + leaf + 0.045), axes, (0.024, 0.024, 0.02))
+        leaf_box(iron, hx + rx - 0.012 - inner0, ht + rt - 0.012, leaf + 0.045, (0.024, 0.024, 0.02))
     # a studded door-head: a row of iron bosses under the lintel
     # threshold: a worn stone slab across the doorway
     frame.box(stone, wall.at(o.s0 - 0.03, -0.12, -reveal), axes, (w + 0.06, 0.2, reveal + 0.1))

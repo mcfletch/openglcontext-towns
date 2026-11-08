@@ -142,3 +142,14 @@ def test_a_barricade_across_the_way_makes_a_path_go_round_or_fail(town: Town) ->
         assert 'barricade' in str(error)
         return
     assert round_it['length'] > way['length'] + 1.0
+
+
+def test_opening_and_closing_a_door_set_how_far_a_building_door_is_open() -> None:
+    state = TownState(small_plan(), locate=lambda _id: (0.0, 0.0, 10.0, 10.0))
+    opened = state.apply(Edit('open', 'pabc', {}))
+    assert opened.plan.override_for('pabc')['door_ajar'] == 1.0
+    assert state.apply(Edit('open', 'pabc', {'amount': 0.4})).plan.override_for('pabc')['door_ajar'] == 0.4
+    assert opened.apply(Edit('close', 'pabc', {})).plan.override_for('pabc')['door_ajar'] == 0.0
+    assert opened.cells(Edit('open', 'pabc', {}), 48.0) == {(0, 0)}
+    with pytest.raises(EditError, match='from 0'):
+        state.apply(Edit('open', 'pabc', {'amount': 2.0}))
