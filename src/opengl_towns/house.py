@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from opengl_towns.arcade import arcade_bays, arcade_front
+from opengl_towns.arcade import arcade_bays, arcade_front, bay_arch
 from opengl_towns.civic import cupola, entrance_steps
 from opengl_towns.facades import BAY, TIMBER_SUFFIX
 from opengl_towns.frame import Frame
@@ -184,13 +184,28 @@ def _bay_opening(spec: HouseSpec, width: float, openings: list[Opening]) -> Open
 
 
 def _arcade_openings(width: float, storey: float, door_x: float) -> list[Opening]:
-    """The ground floor's front behind an arcade: a door in the bay nearest ``door_x`` (a fraction of the width) and a window in each other bay, all in the middle of their bay."""
+    """The ground floor's front behind an arcade: a door in the bay nearest ``door_x`` (a fraction of the width) and a window in each other bay, all in the middle of their bay.
+
+    A window is under the springing of the arches, and it and its open shutters (each about half its width) are inside the arch's opening with a hand's breadth to spare.
+    """
     centres = arcade_bays(width)
-    pitch = centres[1] - centres[0]
     door = min(range(len(centres)), key=lambda k: abs(centres[k] / width - door_x))
-    half = min(0.6, pitch / 2 - 0.7)
-    return [Opening(c - 0.5, 0.0, c + 0.5, 2.05, 'door') if k == door else Opening(c - half, 0.9, c + half, min(storey - 0.6, 2.2))
+    radius, spring = bay_arch(width, storey)
+    half = min(0.6, (radius - 0.1 - 0.03) / (1.0 + 0.98))
+    head = min(storey - 0.6, 2.2, spring - 0.05)
+    sill = min(0.9, head - 0.8)
+    return [Opening(c - 0.5, 0.0, c + 0.5, 2.05, 'door') if k == door else Opening(c - half, sill, c + half, head)
             for k, c in enumerate(centres)]
+
+
+def _upper_board(spec: HouseSpec, width: float, door: Opening | None, storeys: int, stair: Stair | None, detail: int) -> tuple[float, float] | None:
+    """The span along the front of the trade's painted board on the first upper storey, frame included, or None where the house has no board there:
+    a trade, two storeys or more, and no balcony or stair in the way (:func:`opengl_towns.trades.trade_board`)."""
+    if not spec.trade or detail > 1 or storeys < 2 or (spec.balcony is not None and detail == 0 and stair is None):
+        return None
+    centre = shop_centre(width, door.s0 if door is not None else 0.4)
+    half = min(1.6, width - 0.8) / 2 + 0.05
+    return centre - half, centre + half
 
 
 def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, float]:
@@ -286,6 +301,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                          style=wall_style, foot=spec.plinth if i == 0 else 0.0)
             if i == 0 and spec.plinth > 0:
                 _plinth(frame, stone, fw, W, spec.plinth, [o for o in openings if o.kind == 'door'])
+        board = _upper_board(spec, W, next((o for o in _front_openings if o.kind == 'door'), None), n_storeys, stair, frame.detail) if i == 1 else None
         for o in openings:
             if o.kind == 'door':
                 hood = (not flat and i == 0 and stream.child('hood').chance(0.5))
@@ -308,6 +324,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 greenery = None
                 if (spec.flowers and i == 1) or ws.chance(spec.window_boxes * (1.3 if i > 0 else 0.6)):
                     greenery = ws.choice(('flowers', 'herbs', 'trailing'), (3.0, 1.0, 1.5))
+                if greenery is not None and i == 1 and board is not None and o.s0 < board[1] and o.s1 > board[0]:
+                    greenery = None                                           # the planter would hang over the trade's board
                 window(frame, fw, o, ws, frame_mat=timber, glass=_pane(spec, ws), shutter_mat=shutter,
                        shutters='open' if shutter else 'none', reveal=frame_reveal,
                        flower_box=timber if greenery else None, greenery=greenery,

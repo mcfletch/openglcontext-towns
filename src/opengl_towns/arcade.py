@@ -13,7 +13,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.parts import prism
 
-__all__ = ['arcade_front', 'arcade_bays', 'ARCADE_DEPTH', 'PIER']
+__all__ = ['arcade_front', 'arcade_bays', 'bay_arch', 'ARCADE_DEPTH', 'PIER']
 
 #: How far the ground floor's wall stands behind the arcade, metres.
 ARCADE_DEPTH = 2.4
@@ -36,6 +36,13 @@ def arcade_bays(width: float, bay: float = BAY) -> list[float]:
     return [PIER / 2 + (k + 0.5) * pitch for k in range(bays)]
 
 
+def bay_arch(width: float, height: float, bay: float = BAY) -> tuple[float, float]:
+    """The radius of the arches of an arcade ``width`` metres across and ``height`` to the floor above, and the height they spring from."""
+    _bays_, pitch = _bays(width, bay)
+    radius = (pitch - 0.6) / 2.0
+    return radius, height - 0.4 - radius
+
+
 def _end_pier(frame: Frame, material: str, x: float, top: float, z: float, depth: float) -> None:
     """A pier from the front line back to the ground floor's wall, up to the entablature."""
     frame.box(material, np.array([x - PIER / 2, 0.0, z - depth]), np.eye(3), (PIER, top, depth))
@@ -51,8 +58,7 @@ def arcade_front(frame: Frame, width: float, height: float, *, depth: float = AR
                  z: float = 0.0, bay: float = BAY) -> None:
     """The arcade along the front line ``z`` from x = 0 to ``width``, up to ``height`` (the underside of the floor above)."""
     bays, pitch = _bays(width, bay)
-    radius = (pitch - 0.6) / 2.0
-    spring = height - 0.4 - radius
+    radius, spring = bay_arch(width, height, bay)
     steps = 9
     # the covered walk: a flagged floor and a boarded ceiling on joists
     frame.quad('flagstone', (0.0, 0.03, z - depth), (width, 0.03, z - depth), (width, 0.03, z), (0.0, 0.03, z), cell=2.0)

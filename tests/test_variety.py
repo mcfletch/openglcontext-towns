@@ -268,3 +268,47 @@ def test_a_roof_has_a_wall_facing_outward_in_each_gable_end(library, kind: str, 
         near = (np.abs(triangles[:, :, 0] - end) < 0.5).all(axis=1) & (triangles[:, :, 1].min(axis=1) >= eave - 0.1)
         facing = normals[:, 0] * outward > 0.9 * np.linalg.norm(normals, axis=1)
         assert float(areas[near & facing].sum()) >= 0.6 * expected, (end, float(areas[near & facing].sum()), expected)
+
+
+@pytest.mark.parametrize('width', [6.0, 8.5, 11.0, 14.0])
+@pytest.mark.parametrize('storey', [2.8, 3.5, 3.8])
+def test_a_window_behind_an_arcade_has_its_shutters_inside_the_arch_it_stands_behind(library, width: float, storey: float) -> None:
+    from opengl_towns.arcade import arcade_bays, bay_arch
+    mesh, frame = frame_for(library)
+    frame.openings = []
+    spec = stone_house(**{**ARCADE_HOUSE, 'width': width, 'storeys': (storey, 2.6), 'shutters': 'shutter_blue'})
+    build_building(frame, spec, Stream(1, 'a'))
+    front = next(o for wall, floor, o in frame.openings if wall == 'F' and floor == 0)
+    radius, spring = bay_arch(width, storey)
+    windows = [o for o in front if o.kind != 'door']
+    assert windows
+    for o in windows:
+        middle = (o.s0 + o.s1) / 2
+        leaf = (o.s1 - o.s0) / 2 * 0.98                                   # an open shutter is this wide, each side of the window
+        assert middle - o.s0 + 0.03 + leaf <= radius - 0.1 + 1e-9 and o.s1 - middle + 0.03 + leaf <= radius - 0.1 + 1e-9
+        assert o.t1 <= spring and o.t1 - o.t0 >= 0.7
+    assert len(arcade_bays(width)) >= len(windows)
+
+
+def test_a_window_box_is_not_hung_over_the_board_of_a_trade(library, monkeypatch) -> None:
+    from opengl_towns import house as house_module
+    from opengl_towns.trades import shop_centre
+    drawn = []
+    real = house_module.window
+
+    def spy(frame, wall, o, *args, **kwargs):
+        drawn.append((o, kwargs.get('flower_box'), round(float(wall.at(0.0, 0.0, 0.0)[1]), 2)))
+        return real(frame, wall, o, *args, **kwargs)
+    monkeypatch.setattr(house_module, 'window', spy)
+    spec = stone_house(width=9.0, depth=7.0, storeys=(3.0, 2.6, 2.4), jetty=(0.0, 0.0, 0.0), trade='bakery', shop=True, balcony=None, window_boxes=1.0, flowers=True, shutters='shutter_blue')
+    mesh, frame = frame_for(library)
+    frame.openings = []
+    build_building(frame, spec, Stream(1, 'b'))
+    upper = [o for wall, floor, openings in frame.openings if wall == 'F' and floor == 1 for o in openings]
+    door = next(o for wall, floor, openings in frame.openings if wall == 'F' and floor == 0 for o in openings if o.kind == 'door')
+    centre = shop_centre(9.0, door.s0)
+    board = (centre - min(1.6, 9.0 - 0.8) / 2 - 0.05, centre + min(1.6, 9.0 - 0.8) / 2 + 0.05)
+    under = [o for o in upper if o.kind == 'window' and o.s0 < board[1] and o.s1 > board[0]]
+    assert under, 'the board is not under a window of this house'
+    first_upper = {(o.s0, o.s1): box for o, box, base in drawn if base == 3.0}      # the first upper storey stands on the ground floor's 3.0 m
+    assert any(first_upper.values()) and not any(first_upper[(o.s0, o.s1)] for o in under)
