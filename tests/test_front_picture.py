@@ -95,3 +95,17 @@ def test_the_medium_build_of_a_town_building_is_dressed_in_a_picture_of_its_full
     again = geometry.house_component(spec, 1, drop)
     assert again is medium or set(again.arrays) == set(medium.arrays)
     assert isinstance(library, MaterialLibrary)
+
+
+def test_only_the_main_block_of_a_building_with_wings_wears_the_picture(picture_library) -> None:
+    """The picture is of the whole front, across the width of the building: a wing is a volume of its own, narrower, and stands in front of it."""
+    from opengl_towns.compose import build_building
+    spec = HouseSpec(width=8.0, depth=9.0, storeys=(2.6, 2.4), jetty=(0.0, 0.0), facade='plaster', ground='plaster', plaster='plaster_cream',
+                     front_picture='front_test', cross_wing=0.4, cross_wing_proj=2.5, cross_wing_side=1, chimney='none', dormers=0, foundation=0.0,
+                     wing=0.4, wing_depth=3.0, front_gable=0.5, turret=0)
+    mesh = MeshBuilder({n: picture_library[n] for n in picture_library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+    build_building(frame, spec, Stream(1, 'wings'), massing=True)
+    positions = mesh.chunks['front_test'].arrays()['positions']
+    assert float(np.ptp(positions[:, 0])) == pytest.approx(8.0, abs=0.2)                      # across the whole width, and no more
+    assert float(positions[:, 2].max()) < -2.4                                              # the main block's front, set back by the wing's projection

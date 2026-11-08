@@ -571,7 +571,7 @@ def _back_openings(spec: HouseSpec, storey: int, width: float, height: float) ->
 
 def _wing_spec(spec: HouseSpec) -> HouseSpec:
     storeys = spec.storeys[:max(1, min(spec.wing_storeys, len(spec.storeys) - 1 if len(spec.storeys) > 1 else 1))]
-    return replace(spec, width=spec.width * spec.wing, depth=spec.wing_depth, storeys=storeys, jetty=(0.0,) * len(storeys),
+    return replace(spec, width=spec.width * spec.wing, depth=spec.wing_depth, front_picture='', storeys=storeys, jetty=(0.0,) * len(storeys),
                    ridge_axis='z', chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0,
                    oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=spec.foundation + 0.2, pots=0.0,
                    ivy=min(spec.ivy, 0.2), hip=False, back_door=True, style=spec.style[:len(storeys)],
@@ -599,7 +599,7 @@ def _front_gable(frame: Frame, spec: HouseSpec, stream: Stream, ys: list[float],
     proj = max(0.55, zf[-1] - zf[k] + spec.eave_overhang + 0.35)
     storeys = (*spec.storeys[k:], 1.3)
     styles = (*spec.style[k:], spec.style[-1])[:len(storeys)]
-    bay = replace(spec, width=bay_w, depth=proj + 3.4, storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
+    bay = replace(spec, width=bay_w, depth=proj + 3.4, front_picture='', storeys=storeys, jetty=(0.0,) * len(storeys), ridge_axis='z',
                   roof_kind='gable', hip=False, chimney='none', dormers=0, shop=False, sign=False, awning=None, lanterns=0,
                   barrels=0, oriel=None, arch=None, balcony=None, ext_stair=False, wing=0.0, wing_depth=0.0, foundation=0.0,
                   pots=0.0, ivy=0.0, back_door=False, entrance=False, turret=0, front_gable=0.0, plinth=0.0, style=styles,
