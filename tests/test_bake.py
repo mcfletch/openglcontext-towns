@@ -115,6 +115,13 @@ def test_each_tile_names_its_pictures_by_path_instead_of_carrying_them(baked) ->
     assert tile.stat().st_size < 60e6
 
 
+def test_a_walking_tile_wears_the_pictures_of_its_walls(baked) -> None:
+    out, _ = baked
+    pictured = [image['uri'] for tile in out.glob('tiles/g1_*.glb') for image in glb_json(tile).get('images', [])
+                if image['uri'].rpartition('/')[2].startswith(('atlas_', 'front_'))]
+    assert pictured
+
+
 def test_a_cell_is_drawn_from_distant_to_walking_to_full_as_the_camera_nears(baked) -> None:
     out, result = baked
     root = json.loads(result.tileset.read_text())['root']
