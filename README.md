@@ -190,6 +190,12 @@ light has no shadow and no highlight; a lamp lights the tiles beside its own, si
 
 `oglc-view` opens the dataset at the camera the root names (`asset.extras.camera`).
 
+`oglc-town bake` also writes `walk.json`, the eye positions of a walk of about 900 m along the town's streets (`opengl_towns.walkroute`):
+it starts by the market, takes the ways it has walked least and goes straight on where it can. `oglc-town walk-route OUT.json` with a
+bake's town options writes one for a dataset already baked, and `oglc-view town/tileset.json --walk-route town/walk.json` walks it
+(`--walk-length` and `--walk-speed` set the length and the pace). `tools/walkthrough.py` in the workspace walks every sample at 3840 x 2160
+with session telemetry and judges the frames.
+
 The viewer chooses a tile's detail by its error in pixels (`--sse`, 16 by default), so a 3840 x 2160 window refines at twice the
 distance of a 1920 x 1080 one and draws about twice the shapes: 537 against 271 in an arcade street, at 20 us of Python a shape.
 `--sse 32` at 3840 x 2160 selects the tiles a 1080p window does, and takes the frame from 18.1 to 12.4 ms on a Radeon 8060S.

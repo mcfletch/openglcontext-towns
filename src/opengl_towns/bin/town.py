@@ -258,9 +258,32 @@ def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
     baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
                       plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid, camera=camera,
                       mood=plan.world.mood)
-    print('%s: %d tiles in %d cells, %.0f MB, %.0f s\nopen it with: oglc-view %s' % (
-        baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, baked.tileset))
+    extent = args.extent if args.extent is not None else tiles.extent
+    walked = _write_walk(town, geometry, extent, out / 'walk.json', args.walk_length, args.walk_speed)
+    print('%s: %d tiles in %d cells, %.0f MB, %.0f s; walk route of %d points\nopen it with: oglc-view %s' % (
+        baked.tileset, baked.tiles, baked.cells, baked.megabytes, time.time() - started, walked, baked.tileset))
     return 0
+
+
+def _write_walk(town: Town, geometry: Any, extent: float, path: Path, length: float, speed: float) -> int:
+    """Write the route a walker takes to ``path``; the points it has"""
+    from opengl_towns.walkroute import route_through, write_route
+    route = route_through(town.road_graph, geometry.height, extent=extent - 12.0, length=length)
+    if len(route):
+        write_route(path, route, speed=speed)
+    return len(route)
+
+
+def _walk_route(town: Town, args: argparse.Namespace) -> int:
+    from opengl_towns.kit import kit_library
+    from opengl_towns.streaming import TownTiles
+    from opengl_towns.tiles import TownGeometry
+    library = kit_library(args.textures or texture_directory())
+    geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
+    extent = args.extent if args.extent is not None else TownTiles(geometry, library, cell=args.cell).extent
+    count = _write_walk(town, geometry, extent, args.out, args.walk_length, args.walk_speed)
+    print('%s: %d points' % (args.out, count))
+    return 0 if count else 1
 
 
 def _view(town: Town, args: argparse.Namespace) -> int:
@@ -294,7 +317,7 @@ def _view(town: Town, args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='oglc-town', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    for name in ('export', 'plan', 'save', 'view', 'bake', 'gallery'):
+    for name in ('export', 'plan', 'save', 'view', 'bake', 'gallery', 'walk-route'):
         p = sub.add_parser(name)
         p.add_argument('out', type=Path, nargs='?' if name == 'view' else None, default=None,
                        help='the file to write' if name != 'view' else 'unused')
@@ -349,6 +372,15 @@ def main(argv: list[str] | None = None) -> int:
     bake.add_argument('--no-cache', action='store_true', help='build every part afresh instead of reading built parts from the component cache')
     bake.add_argument('--simulate-cloth', action='store_true', help='tag awnings for the engine to simulate as soft bodies instead of leaving them draped')
     bake.add_argument('--verbose', action='store_true', help='say each cell as it is written')
+    for name in ('bake', 'walk-route'):
+        sub.choices[name].add_argument('--walk-length', '--length', dest='walk_length', type=float, default=900.0,
+                                       help='metres of street in the walk route written to walk.json (oglc-view --walk-route)')
+        sub.choices[name].add_argument('--walk-speed', '--speed', dest='walk_speed', type=float, default=3.0, help='metres a second to walk it at')
+    route = sub.choices['walk-route']
+    route.add_argument('--extent', type=float, default=None, help='the route stays this far from the origin; default the wall radius and a margin')
+    route.add_argument('--cell', type=float, default=48.0)
+    route.add_argument('--textures', type=Path, default=None)
+    route.add_argument('--no-cache', action='store_true')
     export = sub.choices['export']
     export.add_argument('--region', type=float, default=110.0, help='half the side of the square built, metres')
     export.add_argument('--near', type=float, default=40.0, help='buildings nearer the market than this are built in full')
@@ -387,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
         return _view(town, args)
     if args.command == 'bake':
         return _bake(town, plan, args)
+    if args.command == 'walk-route':
+        return _walk_route(town, args)
     if args.command == 'gallery':
         return _gallery(town, args, started)
     from OpenGLContext.loaders.gltf.writer import SceneNode
