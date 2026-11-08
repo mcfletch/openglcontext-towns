@@ -167,5 +167,6 @@ def _write_block(geometry: TownGeometry, library: Any, textures: SharedTextures,
     # the textures are named relative to the tile's directory, and the image nodes made here read them from the directory they are made in
     with _working_in(path.parent):
         extra = [*scene_nodes(medium, textures, casts_shadow=False), *scene_nodes(far, textures, casts_shadow=False), *cameras]
-    _write(ground.mesh(), [], textures, path, extra)
+    # no shadow proxy: a viewer of the gallery draws it as a second, untextured copy of the full builds
+    _write(ground.mesh(), [], textures, path, extra, shadow_proxy=False)
     return entries, np.array([x_low, -0.02, z_low]), np.array([x_high, 25.0, z_high])

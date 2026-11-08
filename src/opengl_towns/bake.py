@@ -106,16 +106,16 @@ def _working_in(directory: Path) -> Iterator[None]:
 
 
 def _write(mesh: Any, cloths: list[Any], textures: SharedTextures, path: Path, extra: list[Any] | None = None, *, simulate: bool = False,
-           casts_shadow: bool = True) -> None:
+           casts_shadow: bool = True, shadow_proxy: bool = True) -> None:
     from OpenGLContext.loaders.gltf.writer import write_glb
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix('.part')
     # the textures are named relative to the tile's directory, and the image nodes read them from the directory they are made in
     with _working_in(path.parent):
         if simulate:
-            nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow, shadow_proxy=True), *cloth_nodes(cloths, textures, simulate=True), *(extra or [])]
+            nodes = [*scene_nodes(mesh, textures, casts_shadow=casts_shadow, shadow_proxy=shadow_proxy), *cloth_nodes(cloths, textures, simulate=True), *(extra or [])]
         else:
-            nodes = [*scene_nodes(with_still_cloth(mesh, cloths), textures, casts_shadow=casts_shadow, shadow_proxy=True), *(extra or [])]
+            nodes = [*scene_nodes(with_still_cloth(mesh, cloths), textures, casts_shadow=casts_shadow, shadow_proxy=shadow_proxy), *(extra or [])]
         write_glb(nodes, path=str(partial))
     partial.replace(path)
 

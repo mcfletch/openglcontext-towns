@@ -154,3 +154,12 @@ def test_the_camera_stands_in_the_street_between_rows_not_inside_a_building() ->
     deepest = 14.0
     assert deepest + 8.0 <= CAMERA_DISTANCE                         # clear of its own building
     assert deepest + 8.0 <= CELL_DEPTH - CAMERA_DISTANCE            # and of the buildings of the row in front
+
+
+def test_a_gallery_tile_has_no_shadow_proxy_a_viewer_would_draw_as_an_untextured_copy(town: Town, library, tmp_path: Path) -> None:
+    import json
+    import struct
+    build_gallery(TownGeometry(town, library), library, tmp_path / 'out', count=3)
+    data = next((tmp_path / 'out' / 'tiles').glob('*.glb')).read_bytes()
+    document = json.loads(data[20:20 + struct.unpack('<I', data[12:16])[0]])
+    assert not [n for n in document['nodes'] if n.get('name') == 'shadow_proxy']
