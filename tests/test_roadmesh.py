@@ -102,3 +102,39 @@ def test_a_kerb_stone_whose_back_reaches_into_water_is_not_laid(library) -> None
     mesh = build(library, [(0, 0), (40, 0)], {(0, 1): 'street'}, wet=bank)
     kerb = triangles(mesh, 'stone_dark').reshape(-1, 3)
     assert not (kerb[:, 2] > 2.6).any()
+
+
+def test_paving_is_mapped_in_world_space_whatever_way_the_road_runs(library) -> None:
+    """Every triangle of a road surface has the one texture scale and no shear: the cobbles are the same size on a diagonal street,
+    on a bend and on a junction fan."""
+    points = [(0, 0), (-30, -12), (30, 25), (4, 40), (-20, 34)]
+    mesh = build(library, points, {(0, 1): 'main', (0, 2): 'main', (0, 3): 'street', (0, 4): 'street'})
+    arrays = mesh.chunks['cobble_warm'].arrays()
+    scale = library['cobble_warm'].scale
+    positions, uvs = arrays['positions'][arrays['indices'].reshape(-1, 3)], arrays['uvs'][arrays['indices'].reshape(-1, 3)]
+    worst = 0.0
+    for p, uv in zip(positions, uvs, strict=True):
+        edges, shifts = np.array([p[1, [0, 2]] - p[0, [0, 2]], p[2, [0, 2]] - p[0, [0, 2]]]), np.array([uv[1] - uv[0], uv[2] - uv[0]])
+        if abs(np.linalg.det(edges)) < 1e-9:
+            continue
+        stretch = np.linalg.svd(np.linalg.solve(edges, shifts), compute_uv=False) * scale
+        worst = max(worst, float(np.abs(stretch - 1.0).max()))
+    assert worst < 0.01
+
+
+def test_a_way_meets_its_junction_with_no_step_between_them(library) -> None:
+    """The crown of a way dies away over its last row, so the way ends level with the junction fan and no open wedge shows the ground."""
+    from opengl_towns.roadmesh import JUNCTION_LIFT
+    points = [(0, 0), (-30, 0), (30, 0), (0, 30)]
+    edges = {(0, 1): 'main', (0, 2): 'main', (0, 3): 'street'}
+    surface = build_surface(points, edges, HALVES)
+    mesh = build(library, points, edges)
+    arrays = mesh.chunks['cobble_warm'].arrays()
+    vertices = arrays['positions'][np.unique(arrays['indices'])]
+    for polygon in surface.junctions.values():
+        for a, b in zip(polygon, np.roll(polygon, -1, axis=0), strict=True):
+            along = (b - a) / np.linalg.norm(b - a)
+            offset = vertices[:, [0, 2]] - a
+            on_edge = (np.abs(offset @ np.array([-along[1], along[0]])) < 0.02) & (offset @ along > -0.02) & (offset @ along < np.linalg.norm(b - a) + 0.02)
+            assert on_edge.any()
+            assert float(vertices[on_edge, 1].max()) < LIFT + JUNCTION_LIFT + 1e-6

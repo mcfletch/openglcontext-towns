@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 from OpenGLContext import atomicfiles
 
+from opengl_towns.atlas import atlas_pictures
 from opengl_towns.engine import MaterialCache, cloth_nodes, river_meshes, scene_nodes, with_still_cloth
 from opengl_towns.flatten import flatten_far
 from opengl_towns.materials import MaterialLibrary
@@ -203,7 +204,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
                     joined = mesh if joined is None else _join(joined, mesh)
                     sheets.extend(cloths)
                 if joined is not None and any(len(p.positions) for p in joined.primitives):
-                    joined = flatten_far(joined, library, FAR_KEEP[band])
+                    joined = atlas_pictures(flatten_far(joined, library, FAR_KEEP[band]), library)
                     uri = 'tiles/g%d_%d_%d.glb' % (level, group[0], group[1])
                     _write(joined, sheets, textures, directory / uri, simulate=simulate_cloth, casts_shadow=band == 1)
                     count += 1

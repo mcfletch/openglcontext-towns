@@ -28,7 +28,7 @@ from opengl_towns.trees import TreeCatalogue, place_tree
 from opengl_towns.vecmath import cross
 from opengl_towns.yard import cart, fence, haystack, stone_wall, tree, trough, well, woodpile
 
-__all__ = ['footpath', 'dress_yard', 'yard_kind', 'pocket_square', 'plant_tree', 'FOOTPATH_RISE']
+__all__ = ['footpath', 'dress_yard', 'yard_kind', 'pocket_square', 'plant_tree', 'FOOTPATH_RISE', 'HEDGES', 'boundary_style']
 
 UP = np.array([0.0, 1.0, 0.0])
 #: How far a street footpath stands above the street, metres.
@@ -161,6 +161,15 @@ def _lived_in(mesh: MeshBuilder, height: Ground, spec: BuildingSpec, s: Stream, 
         if not any(float(distance_to_polyline(p[None, :], np.vstack([shape, shape[:1]]))[0]) <= 0.4 for shape in footprints(spec)):
             return
         ladder(Frame(mesh, (float(p[0]), float(height(p[0], p[1])), float(p[1])), yaw, None, detail=0), height=spec.house.storeys[0] + 1.0)
+
+
+#: Whether a plot boundary or a verge may be a hedge. Off, :func:`boundary_style` gives a fence where the draw chose a hedge.
+HEDGES = False
+
+
+def boundary_style(style: str) -> str:
+    """``style`` as built: a ``'hedge'`` is a ``'fence'`` while :data:`HEDGES` is off; any other style is unchanged."""
+    return 'fence' if style == 'hedge' and not HEDGES else style
 
 
 def hedge(frame: Frame, p: np.ndarray, q: np.ndarray, height: Ground, stream: Stream) -> None:
@@ -354,7 +363,7 @@ def dress_yard(mesh: MeshBuilder, spec: BuildingSpec, height: Ground, detail: in
     # and a retaining wall wherever the terrace stands more than 0.3 m from the ground beside it
     for (a0, t0), (a1, t1) in (((0, 0), (0, depth)), ((width, 0), (width, depth)), ((0, depth), (width, depth))):
         p, q = at(a0, t0), at(a1, t1)
-        style = 'wall' if wealth > 0.6 else ('fence' if s.child('b', a0, t0).chance(0.5) else 'hedge')
+        style = boundary_style('wall' if wealth > 0.6 else ('fence' if s.child('b', a0, t0).chance(0.5) else 'hedge'))
         for k, (pa, pb) in enumerate(_pieces(p, q)):
             mid = (pa + pb) / 2
             ground_here = float(terrain(mid[0], mid[1]))

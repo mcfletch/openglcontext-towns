@@ -22,6 +22,7 @@ import numpy as np
 from OpenGLContext import atomicfiles
 from OpenGLContext.loaders.gltf.writer import camera_node
 
+from opengl_towns.atlas import atlas_pictures
 from opengl_towns.bake import FAR_KEEP, SharedTextures, _working_in, _write
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.engine import scene_nodes
@@ -162,7 +163,7 @@ def _write_block(geometry: TownGeometry, library: Any, textures: SharedTextures,
     z_high, z_low = max(rows) + CELL_DEPTH, min(rows) - CELL_DEPTH
     ground.quad('flagstone', (x_low, -0.02, z_high), (x_high, -0.02, z_high), (x_high, -0.02, z_low), (x_low, -0.02, z_low), cell=40.0,
                 u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
-    medium = flatten_far(meshes[1].mesh(), library, FAR_KEEP[1])
+    medium = atlas_pictures(flatten_far(meshes[1].mesh(), library, FAR_KEEP[1]), library)
     far = flatten_far(meshes[2].mesh(), library, FAR_KEEP[2])
     # the textures are named relative to the tile's directory, and the image nodes made here read them from the directory they are made in
     with _working_in(path.parent):

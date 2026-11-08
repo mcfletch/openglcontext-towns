@@ -669,7 +669,7 @@ class TownGeometry:
     def verge_boundaries(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], focus: Focus, levels: Levels) -> None:
         """A low wall, a hedge or a fence along open ground beside a street, in runs with a gap for a gate every so often."""
         from opengl_towns.yard import fence, stone_wall
-        from opengl_towns.yards import _lifted, hedge
+        from opengl_towns.yards import _lifted, boundary_style, hedge
         x0, z0, x1, z1 = bounds
         for ident, kind, pts in self.town.streets.lines:
             if kind not in ('main', 'street'):
@@ -701,7 +701,7 @@ class TownGeometry:
                     while end + 1 < len(edge) and valid[end + 1] and end - k < 8:
                         end += 1
                     s = Stream(self.seed, 'verge', ident, int(side), k)
-                    style = s.choice(('wall', 'hedge', 'fence', 'none'), (3.0, 3.0, 2.0, 1.5))
+                    style = boundary_style(s.choice(('wall', 'hedge', 'fence', 'none'), (3.0, 3.0, 2.0, 1.5)))
                     if style != 'none' and end - k >= 3:
                         a, b = edge[k + 1], edge[end - 1]
                         if style == 'wall':

@@ -38,6 +38,10 @@ RISE = 0.19
 #: How high a handrail stands over the treads beside it, metres.
 RAIL = 0.95
 UP3 = np.array([0.0, 1.0, 0.0])
+#: The texture axes of every road surface, ways and junctions alike: the paving is mapped in world space, so its scale and direction
+#: do not change from one piece to the next.
+WORLD_U = np.array([1.0, 0.0, 0.0])
+WORLD_V = np.array([0.0, 0.0, -1.0])
 TREAD = 0.34
 #: A junction lies this much above the ways that meet in it, so that where they overlap one of them is on top.
 JUNCTION_LIFT = 0.004
@@ -89,12 +93,13 @@ def _rows(way: Way) -> tuple[np.ndarray, np.ndarray]:
 
 def _ribbon(mesh: MeshBuilder, way: Way, height: Heights, wet: Wet, bounds: tuple[float, float, float, float], material: str, crown: float) -> None:
     right, left = _rows(way)
-    across = (left - right) / np.maximum(np.linalg.norm(left - right, axis=1, keepdims=True), 1e-9)
     middle = (right + left) / 2.0
     dry = ~(wet(right[:, 0], right[:, 1]) | wet(left[:, 0], left[:, 1]) | wet(middle[:, 0], middle[:, 1]))
     levels = [height(p[:, 0], p[:, 1]) + LIFT for p in (right, middle, left)]
     columns = [np.column_stack([p[:, 0], lv, p[:, 1]]) for p, lv in zip((right, middle, left), levels)]
-    columns[1][:, 1] += crown
+    # the crown dies away over the first and last row, so a way ends level with the junction fan it meets and no wedge of open air shows
+    arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(middle, axis=0), axis=1))])
+    columns[1][:, 1] += crown * np.clip(np.minimum(arc, arc[-1] - arc) / ROW, 0.0, 1.0)
     for r in range(len(right) - 1):
         if not (dry[r] and dry[r + 1]) or not _inside(middle[r], bounds):
             continue
@@ -104,11 +109,8 @@ def _ribbon(mesh: MeshBuilder, way: Way, height: Heights, wet: Wet, bounds: tupl
             _steps(mesh, columns[0][r], columns[0][r + 1], columns[2][r], columns[2][r + 1], levels[0][r], levels[2][r],
                    levels[0][r + 1], levels[2][r + 1], 'stone_step')
             continue
-        along = np.array([middle[r + 1][0] - middle[r][0], 0.0, middle[r + 1][1] - middle[r][1]])
-        along /= max(float(np.linalg.norm(along)), 1e-9)
-        u_axis = np.array([across[r][0], 0.0, across[r][1]])
         for c in (0, 1):
-            mesh.quad(material, *_up(columns[c][r], columns[c + 1][r], columns[c + 1][r + 1], columns[c][r + 1]), cell=40.0, u_axis=u_axis, v_up=along)
+            mesh.quad(material, *_up(columns[c][r], columns[c + 1][r], columns[c + 1][r + 1], columns[c][r + 1]), cell=40.0, u_axis=WORLD_U, v_up=WORLD_V)
 
 
 def _steps(mesh: MeshBuilder, right_0: np.ndarray, right_1: np.ndarray, left_0: np.ndarray, left_1: np.ndarray, hr_0: float, hl_0: float,
@@ -167,7 +169,7 @@ def _fan(mesh: MeshBuilder, polygon: np.ndarray, height: Heights, wet: Wet, boun
         corners = [lifted[0], lifted[a], lifted[b]]
         if float(cross(corners[1] - corners[0], corners[2] - corners[0])[1]) < 0.0:
             corners = [corners[0], corners[2], corners[1]]
-        mesh.polygon(material, corners, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
+        mesh.polygon(material, corners, u_axis=WORLD_U, v_up=WORLD_V)
 
 
 def _kerb(mesh: MeshBuilder, kerb: Kerb, paving: Paving, height: Heights, wet: Wet, bounds: tuple[float, float, float, float], material: str,

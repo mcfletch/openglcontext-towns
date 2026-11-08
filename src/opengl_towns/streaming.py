@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 from OpenGLContext.loaders.tiles3d.boundingvolume import SphereBV
 
+from opengl_towns.atlas import atlas_pictures
 from opengl_towns.engine import MaterialCache, cloth_shapes, river_meshes, scene_shapes, with_still_cloth
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
@@ -86,6 +87,8 @@ class TownTiles:
         centre = ((ix + 0.5) * c, (iz + 0.5) * c)
         levels = (Levels(1.0e9, 1.0e9), Levels(-1.0, 1.0e9), Levels(-1.0, -1.0))[band]
         mesh = self.geometry.region(bounds, centre, levels, ground=True, props=band == FULL, apron=False, cloths=cloths)
+        if band == WALKING:
+            mesh = atlas_pictures(mesh, self.geometry.library)
         return mesh, cloths
 
     def generate(self, key: Any) -> tuple[Any, int]:

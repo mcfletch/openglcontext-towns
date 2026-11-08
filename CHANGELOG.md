@@ -94,3 +94,6 @@
 - The passage of a town gate has a pointed vault, not a flat ceiling under the arch (`gothic.vault`); the wall runs up to the gatehouse and no tower stands in the gateway; a turret's cone roof has an underside. A gothic arch has a spandrel on each side, and the side walls of a gate passage face into it.
 - A cross wing's main block has no windows on the wall the wing stands against or across the part of its back wall the wing covers: a pane there lay in the plane of the wing's wall (`HouseSpec.covered_side`, `back_blind`).
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).
+- The wall pictures of a medium tile are packed into one atlas image and the tile's walls are one primitive (`opengl_towns.atlas`, used by `bake`, `gallery` and `TownTiles`): a tile of thirty buildings drew about ninety primitives, sixty of them wall pictures, against thirty-seven for the same tile in full.
+- Hedges are off (`yards.HEDGES`): a boundary or verge the draw makes a hedge is a fence.
+- Road paving is mapped in world space on ways and junctions alike (`roadmesh.WORLD_U`, `WORLD_V`); a way's last row at a junction no longer carries its crown, so it meets the junction fan level and shows no gap.
