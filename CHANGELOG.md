@@ -95,6 +95,7 @@
 - A cross wing's main block has no windows on the wall the wing stands against or across the part of its back wall the wing covers: a pane there lay in the plane of the wing's wall (`HouseSpec.covered_side`, `back_blind`).
 - Flights of steps have a handrail 95 cm high along each side and a post at the end of each row (`roadmesh._rail`).
 - The wall pictures of a medium tile are packed into one atlas image and the tile's walls are one primitive (`opengl_towns.atlas`, used by `bake`, `gallery` and `TownTiles`): a tile of thirty buildings drew about ninety primitives, sixty of them wall pictures, against thirty-seven for the same tile in full.
+- The river's reflection of the town is drawn only for a viewer in a box of space from which its water can be seen: `reflectionzones` finds those boxes from the ground, the buildings and the course, and the bake, export and streamed apron write them as `OGLC_zone` nodes naming the river's stretches (`ZoneNode.mirrors`). Needs an engine whose `ZoneNode` has `mirrors`.
 - A wall picture has a second image of the light the full build gives off (lit windows and lamps; `elevation.write_view` writes `<name>_emi.png`), the atlas packs those, and `appearance_for` uses it as the material's emissive map: medium houses glow at dusk as the full build does.
 - The walking band of a bake keeps its wall atlas; it was flattened to vertex colour.
 - Hedges are off (`yards.HEDGES`): a boundary or verge the draw makes a hedge is a fence.

@@ -19,6 +19,7 @@ import math
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from opengl_extrusions import Mesh
@@ -392,6 +393,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from opengl_towns.engine import MaterialCache, cloth_nodes, river_meshes, write_scene
     from opengl_towns.kit import kit_library
+    from opengl_towns.reflectionzones import town_water_zones
     from opengl_towns.tiles import Levels, TownGeometry
     library = kit_library(args.textures or texture_directory())
     geometry = TownGeometry(town, library, component_directory=None if args.no_cache else component_directory())
@@ -414,7 +416,8 @@ def main(argv: list[str] | None = None) -> int:
         from opengl_towns.tiles import _join
         mesh = _join(mesh, plan_overlay(town, library, bounds, lambda x, z: float(geometry.height(x, z)) + 0.15))
     water = river_meshes(town.terrain, (bounds[0] - 700, bounds[1] - 700, bounds[2] + 700, bounds[3] + 700), reflect=town.plan.world.reflections)
-    extra = [SceneNode(mesh=sheet, name='river-%d' % k) for k, sheet in enumerate(water)]
+    extra: list[Any] = [SceneNode(mesh=sheet, name='river-%d' % k) for k, sheet in enumerate(water)]
+    extra.extend(town_water_zones(town, town.terrain, max(abs(v) for v in bounds), list(extra)))
     extra.extend(cloth_nodes(cloths, MaterialCache(library)))
     write_scene(mesh, library, args.out, views=views, extra=extra)
     print('%s: %d triangles, %.0f MB, %.0f s; cameras: %s' % (

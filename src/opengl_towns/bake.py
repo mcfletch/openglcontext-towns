@@ -28,6 +28,7 @@ from opengl_towns.engine import MaterialCache, cloth_nodes, river_meshes, scene_
 from opengl_towns.flatten import flatten_far
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.moods import MOODS, environment
+from opengl_towns.reflectionzones import town_water_zones
 from opengl_towns.streaming import TownTiles
 
 #: A position in metres.
@@ -219,7 +220,9 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
     apron_mesh, _ = tiles.build(tiles.APRON)
     water = river_meshes(tiles.geometry.terrain, tiles._water_bounds(tiles.APRON), reflect=tiles.geometry.town.plan.world.reflections)
     from OpenGLContext.loaders.gltf.writer import SceneNode
-    _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [SceneNode(mesh=sheet, name='river-%d' % k) for k, sheet in enumerate(water)], casts_shadow=False)
+    stretches = [SceneNode(mesh=sheet, name='river-%d' % k) for k, sheet in enumerate(water)]
+    zones = town_water_zones(tiles.geometry.town, tiles.geometry.terrain, reach, stretches)
+    _write(apron_mesh, [], textures, directory / 'tiles' / 'apron.glb', [*stretches, *zones], casts_shadow=False)
     count += 1
     low, high = _box(apron_mesh, (-reach, -reach, reach, reach))
     apron = BakedTile(BoundingBox(low, high), 0.0, ['tiles/apron.glb'], [], refine=REFINE_REPLACE)

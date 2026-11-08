@@ -21,6 +21,7 @@ from opengl_towns.engine import MaterialCache, cloth_shapes, river_meshes, scene
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.plan import TownPlan
+from opengl_towns.reflectionzones import reflection_zone_nodes, town_water_view
 from opengl_towns.tiles import Levels, TownGeometry
 
 __all__ = ['TownTiles']
@@ -103,9 +104,12 @@ class TownTiles:
             # one ribbon for the whole river rides with the apron tile, so no two tiles draw the same water
             rivers = (river_meshes(self.geometry.terrain, self._water_bounds(key), reflect=self.geometry.town.plan.world.reflections)
                       if key == self.APRON else [])
-            for river in rivers:
-                from OpenGLContext.scenegraph.shape import Shape
-                nodes.append(Shape(geometry=river, appearance=river.appearance))
+            from OpenGLContext.scenegraph.shape import Shape
+            stretches = [Shape(geometry=river, appearance=river.appearance) for river in rivers]
+            nodes.extend(stretches)
+            found = town_water_view(self.geometry.town, self.geometry.terrain, self.extent) if stretches else None
+            if found is not None:
+                nodes.extend(reflection_zone_nodes(found[0], stretches, found[1], found[2]))
         from OpenGLContext.scenegraph.group import Group
         positions = [p.positions for p in mesh.primitives if len(p.positions)]
         nbytes = sum(a.nbytes * 3 for a in positions)
