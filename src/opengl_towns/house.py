@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
@@ -9,7 +10,7 @@ import numpy as np
 
 from opengl_towns.arcade import arcade_bays, arcade_front
 from opengl_towns.civic import cupola, entrance_steps
-from opengl_towns.facades import BAY
+from opengl_towns.facades import BAY, TIMBER_SUFFIX
 from opengl_towns.frame import Frame
 from opengl_towns.parts import (
     BALCONY_DEPTH,
@@ -770,10 +771,12 @@ def _foundation(frame: Frame, stone: str, width: float, depth: float, drop: floa
     frame.box(stone, np.array([-0.06, -drop, z_back - 0.06]), EYE, (width + 0.12, drop, z_front - z_back + 0.12))
 
 
-def _massing_windows(frame: Frame, width: float, z_front: float, z_back: float, ys: list[float]) -> None:
-    """Dark panes on the front and back walls, and a door in the front, so a far house is not a blank box."""
+def _massing_windows(frame: Frame, width: float, z_fronts: Sequence[float], z_back: float, ys: list[float], storeys: Sequence[int]) -> None:
+    """Dark panes on the front and back walls of the ``storeys`` built as plain walls, and a door in the front of the ground floor, so a far house is
+    not a blank box. ``z_fronts`` is the front wall of each storey, the first the ground floor's."""
     count = max(1, int(width / 2.3))
-    for storey in range(len(ys) - 1):
+    for storey in storeys:
+        z_front = z_fronts[storey + 1]
         y0 = ys[storey] + (0.9 if storey == 0 else 0.8)
         y1 = min(y0 + 1.2, ys[storey + 1] - 0.3)
         for k in range(count):
@@ -812,15 +815,26 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     ends = spec.stone if stone_walls else plaster                  # what the walls and the gable ends are made of when they are not painted
     tone = plaster[8:] if plaster.startswith('plaster_') else ''
     painted = spec.facade != 'stone' and 'facade_%s_panel' % tone in frame.mesh.materials
-    if painted:
-        bays = max(1, round(W / BAY))
-        for i in range(len(spec.storeys)):
-            y0, y1 = ys[i], ys[i + 1]
-            z = zfs[i + 1]
+    stone = spec.stone if spec.stone in frame.mesh.materials else ends
+    bays = max(1, round(W / BAY))
+    plain_storeys: list[int] = []
+    for i in range(len(spec.storeys)):
+        y0, y1 = ys[i], ys[i + 1]
+        z = zfs[i + 1]
+        # what each storey of the full build is: stone below a stone ground or in a stone storey, flat plaster in a plastered house, timber framing
+        stone_storey = spec.facade == 'stone' or (i == 0 and spec.ground == 'stone') or i < spec.stone_storeys
+        if stone_storey or spec.facade == 'plaster' or not painted:
+            material = stone if stone_storey else plaster if spec.facade == 'plaster' else ends
+            corners = [(0.0, z), (W, z), (W, zb), (0.0, zb)]
+            for (xa, za), (xb, zc) in zip(corners, corners[1:] + corners[:1]):
+                frame.quad(material, (xa, y0, za), (xb, y0, zc), (xb, y1, zc), (xa, y1, za), cell=30.0)
+            plain_storeys.append(i)
+        else:
             wall_style = spec.style[min(i, len(spec.style) - 1)] if spec.style else 'panel'
-            facade, wall = 'facade_%s_%s' % (tone, wall_style), 'wall_%s_%s' % (tone, wall_style)
+            timber = TIMBER_SUFFIX.get(spec.timber, '')
+            facade, wall = 'facade_%s_%s%s' % (tone, wall_style, timber), 'wall_%s_%s%s' % (tone, wall_style, timber)
             if facade not in frame.mesh.materials:
-                facade, wall = 'facade_%s_panel' % tone, 'wall_%s_panel' % tone
+                facade, wall = 'facade_%s_panel%s' % (tone, timber), 'wall_%s_panel%s' % (tone, timber)
             # front and back, with the windows; the sides carry the same bays without them
             frame.quad(facade, (0.0, y0, z), (W, y0, z), (W, y1, z), (0.0, y1, z), cell=30.0,
                        uv=[(0.0, 1.0), (float(bays), 1.0), (float(bays), 0.0), (0.0, 0.0)])
@@ -831,18 +845,14 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
                        uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
             frame.quad(wall, (0.0, y0, zb), (0.0, y0, z), (0.0, y1, z), (0.0, y1, zb), cell=30.0,
                        uv=[(0.0, 1.0), (side_bays, 1.0), (side_bays, 0.0), (0.0, 0.0)])
-            if i > 0 and zfs[i + 1] > zfs[i] + 1e-3:
-                frame.quad('oak_dark', (0.0, y0, zfs[i + 1]), (W, y0, zfs[i + 1]), (W, y0, zfs[i]), (0.0, y0, zfs[i]), cell=4.0)
+        if i > 0 and zfs[i + 1] > zfs[i] + 1e-3:
+            frame.quad('oak_dark', (0.0, y0, zfs[i + 1]), (W, y0, zfs[i + 1]), (W, y0, zfs[i]), (0.0, y0, zfs[i]), cell=4.0)
+    _massing_windows(frame, W, zfs, zb, ys, plain_storeys)
+    if 0 not in plain_storeys:
         frame.quad('door_oak', (0.1 + 0.5 * W / bays - 0.5, 0.0, zfs[1] + 0.03), (0.1 + 0.5 * W / bays + 0.5, 0.0, zfs[1] + 0.03),
                    (0.1 + 0.5 * W / bays + 0.5, 2.05, zfs[1] + 0.03), (0.1 + 0.5 * W / bays - 0.5, 2.05, zfs[1] + 0.03), cell=2.0)
-    else:
-        corners = [(0.0, zf), (W, zf), (W, zb), (0.0, zb)]
-        wall = ends
-        for (x0, z0), (x1, z1) in zip(corners, corners[1:] + corners[:1]):
-            frame.quad(wall, (x0, 0.0, z0), (x1, 0.0, z1), (x1, top, z1), (x0, top, z0), cell=30.0)
-        _massing_windows(frame, W, zf, zb, ys)
     # the openings of the ground floor that are open at full detail: a carriage arch, the bays of an arcade
-    front = zfs[1] + 0.04 if painted else zf + 0.04
+    front = zfs[1] + 0.04
     openings = []
     if spec.arch is not None:
         as0 = max(0.4, min(W - spec.arch_width - 0.4, spec.arch * W - spec.arch_width / 2))
