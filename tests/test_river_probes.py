@@ -9,15 +9,14 @@ import pygltflib
 import pytest
 from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
 
-from opengl_towns.probes import (
-    EYE_RISE, MARGIN, retarget, river_stretches, write_probed_apron)
+from opengl_towns.probes import EYE_RISE, MARGIN, retarget, river_stretches, write_probed_apron
 
 
 def _apron(tmp_path: Path, stretches: int = 2) -> Path:
     """An apron holding ``stretches`` river sheets, each at its own place along x."""
+    from OpenGLContext.scenegraph.appearance import Appearance
     from OpenGLContext.scenegraph.pbrmesh import PBRMesh
     from OpenGLContext.scenegraph.physicalmaterial import PhysicalMaterial
-    from OpenGLContext.scenegraph.appearance import Appearance
     nodes = []
     for k in range(stretches):
         x = 100.0 * k
@@ -90,3 +89,11 @@ def test_a_tileset_that_does_not_name_the_apron_is_refused():
         retarget(json.dumps({'root': {}}), 'tiles/apron.glb', 'tiles/apron-night.glb')
 
 
+
+
+def test_the_command_describes_itself(capsys):
+    from opengl_towns.bin.town import main
+    with pytest.raises(SystemExit) as stopped:
+        main(['river-probes', '--help'])
+    assert stopped.value.code == 0
+    assert '--margin' in capsys.readouterr().out

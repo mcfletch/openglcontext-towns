@@ -203,6 +203,19 @@ distance of a 1920 x 1080 one and draws about twice the shapes: 537 against 271 
 `oglc-town view` walks the same town from the generator instead, on the ground with the buildings solid, and draws grass and
 small flowers over the open ground from the forest demo's baked cover (`--fly` flies, `--no-grass` leaves the grass out).
 
+### The river's reflection as a probe
+
+A stretch's reflection of the town is a second draw of it. `oglc-town river-probes DIR` (or `oglc-town bake ... --river-probes`) replaces
+that draw with a probe: for each mood the dataset has a `tileset-<mood>.json` for, it opens the baked town in an offscreen GL context,
+streams the whole town in around each stretch, and captures the town from a point 0.4 m above the middle of the stretch's water into six
+faces of scene-linear radiance. It writes `tiles/river-<k>-<mood>.hdr` (a Radiance picture, 256 texels a face by default, `--size`),
+`tiles/apron-<mood>.glb` (the apron with each water tag naming its probe, its capture point and the half-size of the box it is read
+through) and points that mood's tileset at the new apron. `tiles/apron.glb` is left as baked. The box is the stretch's bounds with a margin
+of 35 m across the water and 30 m up (`--margin ACROSS UP`); near banks move across the water as the viewer does, and a bridge over the
+stretch is placed by the box and not by where it is. The probe holds the town as it stood at capture, in the mood's light. A stretch with
+a probe is drawn no view of the scene, so `reflectionRange`, the zones above and `--no-reflections` have nothing to decide for it; an engine
+that cannot read the file draws the stretch's reflection as before. See the engine's `docs/reflections.rst`.
+
 ## Streets and lots
 
 A town's streets follow one of two layouts. A radial town has routes from its gates to the market, with ring streets crossing them

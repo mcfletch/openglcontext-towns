@@ -258,6 +258,9 @@ def _bake(town: Town, plan: TownPlan, args: argparse.Namespace) -> int:
     baked = bake_town(tiles, library, out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
                       plan_json=plan.to_json(), simulate_cloth=args.simulate_cloth, near=args.near, mid=args.mid, camera=camera,
                       mood=plan.world.mood)
+    if args.river_probes:
+        from opengl_towns.probes import bake_river_probes
+        bake_river_probes(out, progress=lambda text: print(text, flush=True))
     extent = args.extent if args.extent is not None else tiles.extent
     walked = _write_walk(town, geometry, extent, out / 'walk.json', args.walk_length, args.walk_speed)
     print('%s: %d tiles in %d cells, %.0f MB, %.0f s; walk route of %d points\nopen it with: oglc-view %s' % (
@@ -314,7 +317,26 @@ def _view(town: Town, args: argparse.Namespace) -> int:
     return 0
 
 
+def _river_probes(argv: list[str]) -> int:
+    """``oglc-town river-probes DIRECTORY``: the river of a baked town reflects probes of the town captured from it"""
+    from opengl_towns.probes import MARGIN, SIZE, bake_river_probes
+    parser = argparse.ArgumentParser(prog='oglc-town river-probes', description=_river_probes.__doc__)
+    parser.add_argument('directory', type=Path, help='a baked town: its tileset-<mood>.json files and tiles/apron.glb')
+    parser.add_argument('--size', type=int, default=SIZE, help='texels on a side of a probe face (default %(default)s)')
+    parser.add_argument('--margin', type=float, nargs=2, default=MARGIN, metavar=('ACROSS', 'UP'),
+                        help='metres beyond a stretch the box a probe is read through reaches, across the water and up')
+    parser.add_argument('--moods', default=None, help='comma-separated moods to capture; default every mood the town has a tileset for')
+    args = parser.parse_args(argv)
+    written = bake_river_probes(args.directory, size=args.size, margin=args.margin,
+                                moods=args.moods.split(',') if args.moods else None, progress=lambda text: print(text, flush=True))
+    print('%d probes written' % written)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    args_in = sys.argv[1:] if argv is None else argv
+    if args_in and args_in[0] == 'river-probes':
+        return _river_probes(args_in[1:])
     parser = argparse.ArgumentParser(prog='oglc-town', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ('export', 'plan', 'save', 'view', 'bake', 'gallery', 'walk-route'):
@@ -372,6 +394,8 @@ def main(argv: list[str] | None = None) -> int:
     bake.add_argument('--no-cache', action='store_true', help='build every part afresh instead of reading built parts from the component cache')
     bake.add_argument('--simulate-cloth', action='store_true', help='tag awnings for the engine to simulate as soft bodies instead of leaving them draped')
     bake.add_argument('--verbose', action='store_true', help='say each cell as it is written')
+    bake.add_argument('--river-probes', action='store_true',
+                      help='then capture the river\'s reflection probes (oglc-town river-probes); needs an offscreen GL context')
     for name in ('bake', 'walk-route', 'gallery'):
         sub.choices[name].add_argument('--walk-length', '--length', dest='walk_length', type=float, default=900.0,
                                        help='metres of street in the walk route written to walk.json (oglc-view --walk-route)')
