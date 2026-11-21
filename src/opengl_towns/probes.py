@@ -91,7 +91,7 @@ def river_stretches(apron: Path | str) -> list[RiverStretch]:
     blob = document.binary_blob()
     found = []
     for node in document.nodes:
-        if not (node.name or '').startswith('river-') or node.mesh is None:
+        if not (node.name or '').startswith('river') or node.mesh is None:
             continue
         primitive = document.meshes[node.mesh].primitives[0]
         if primitive.material is None or not _is_water(document.materials[primitive.material]):
