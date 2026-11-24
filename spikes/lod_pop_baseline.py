@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+from OpenGLContext import atomicfiles
 from PIL import Image
 
 SLOT = 20.0
@@ -65,7 +66,7 @@ def main() -> None:
     medium = float(np.mean([r['medium'] for r in rows]))
     far = float(np.mean([r['far'] for r in rows]))
     print('mean: medium %.1f   far %.1f' % (medium, far))
-    (args.out / 'baseline.json').write_text(json.dumps({'rows': rows, 'medium': medium, 'far': far}, indent=1))
+    atomicfiles.write_text(str(args.out / 'baseline.json'), json.dumps({'rows': rows, 'medium': medium, 'far': far}, indent=1))
 
 
 if __name__ == '__main__':
