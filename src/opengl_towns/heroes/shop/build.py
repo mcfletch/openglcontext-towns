@@ -1,0 +1,257 @@
+"""The magic shop assembled as a glTF document: levels of detail, the interior shown by zones, the doors that open, the stock as separate nodes and the lights.
+
+The document's nodes:
+
+- ``exterior`` - the building from outside, three levels (``MSFT_lod``), and ``sign`` its hanging sign;
+- ``interior`` - the shop, the storeroom and the stair, two levels, with their furnishings and every item for sale as a node of its own
+  (``item-<kind>-<n>``, its ``extras.item`` the name, kind, price and tags), shown only to a camera inside, at the open door or at the window;
+- ``workshop`` - the workshop's shell and the attic, two levels, shown to a camera on the upper floors and at the stair's head; the
+  workshop's furnishings are placed beside the shell as children of ``workshop``;
+- ``standin`` - the shop as masses, shown to a camera far in front of the open door or the window;
+- ``door-closed`` and ``door-open`` - the front door shut and standing open, ``store-door-closed`` and ``store-door-open`` the door to the
+  storeroom. The application shows one of each pair and hides the other; the zones that look through the front door are children of
+  ``door-open``. The engine builds its collision mesh once from every node, so the leaf hidden when the file is written does not collide and the door's
+  state at load is the one walked.
+
+Zones: ``inside-view`` (the ground floor), ``workshop-view``, ``attic-view`` and ``stair-top`` show the rooms to a camera in them,
+``window-near`` and ``window-far`` the interior and the stand-in through the window, ``door-near`` and ``door-far`` the same through the open door.
+"""
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from OpenGLContext.loaders.gltf.writer import (
+    PunctualLight,
+    SceneNode,
+    ZoneNode,
+    camera_node,
+    write_glb,
+    zone_box,
+)
+
+from opengl_towns.engine import MaterialCache
+from opengl_towns.frame import Frame, Weathering
+from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store
+from opengl_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
+from opengl_towns.heroes.model import Model, build_model, placed
+from opengl_towns.heroes.shop import door, exterior, inside, sign, standin, workshop
+from opengl_towns.heroes.shop.layout import Placement, layout
+from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.materials import MaterialLibrary
+from opengl_towns.rng import Stream
+from opengl_towns.views import View
+
+__all__ = ['Shop', 'build_shop', 'write_shop', 'VIEWS', 'INDOOR_SKY']
+
+log = logging.getLogger(__name__)
+
+#: The modules whose import registers the shop's pieces.
+PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_store)
+
+#: How much of the sky's light reaches the rooms.
+INDOOR_SKY = 0.12
+
+#: The distance within which an open door or the window shows the interior, and the distance to which they show the stand-in.
+NEAR, FAR = 6.0, 60.0
+
+VIEWS = (
+    View('street', (4.0, 1.7, 14.0), (0.0, 4.2, 0.0), 58.0),
+    View('door', (1.2, 1.6, 3.6), (1.0, 1.7, -1.5), 64.0),
+    View('shop', (-0.6, 1.62, -3.9), (0.3, 1.3, -0.6), 66.0),
+    View('shelves', (0.4, 1.6, -2.1), (-1.5, 1.5, -5.3), 66.0),
+    View('storeroom', (0.1, 1.65, -5.95), (-0.4, 1.3, -9.5), 68.0),
+    View('stairs', (1.4, 1.6, -6.2), (2.6, 2.4, -9.0), 66.0),
+    View('workshop', (1.2, 4.95, -9.6), (-0.6, 4.2, -2.0), 68.0),
+    View('aerial', (15.0, 15.0, 17.0), (0.0, 5.0, -4.0), 52.0),
+)
+
+
+@dataclass
+class Shop:
+    """The assembled building: its nodes, the pieces it places, and what is missing."""
+
+    root: SceneNode
+    nodes: dict[str, SceneNode]
+    placements: list[Placement]
+    missing: list[str] = field(default_factory=list)
+    models: dict[str, Model] = field(default_factory=dict)
+
+    def items(self) -> list[Placement]:
+        """The placements that are for sale."""
+        return [p for p in self.placements if p.is_item]
+
+    def triangles(self, name: str, level: int = 0) -> int:
+        """The triangles of the model ``name`` at ``level``."""
+        return self.models[name].triangles(level)
+
+
+def coverage(radius: float, near: float, far: float, *, fov_degrees: float = 60.0) -> list[float]:
+    """The screen-coverage figures for a three-level chain whose second level takes over at ``near`` metres and third at ``far``.
+
+    Coverage is the object's bounding sphere's share of the window's height: ``radius / (distance * tan(fov / 2))``.
+    """
+    scale = radius / math.tan(math.radians(fov_degrees) / 2.0)
+    return [min(1.0, scale / near), min(1.0, scale / far), 0.0]
+
+
+def _weathering(seed: int, age: float = 0.8) -> Callable[[], Weathering]:
+    def make() -> Weathering:
+        return Weathering(Stream(seed, 'age'), age=age, height=12.0, size=(14.0, 14.0), irregularity=0.3)
+    return make
+
+
+def _model_coverage(model: Model, near: float, far: float) -> list[float]:
+    """The screen-coverage figures of ``model``: its bounding sphere's share of the window at ``near`` and ``far`` metres."""
+    low, high = model.bounds()
+    return coverage(float(np.linalg.norm(high - low)) / 2.0, near, far)
+
+
+def _light(name: str, position: tuple[float, float, float], colour: tuple[float, float, float], intensity: float, light_range: float) -> SceneNode:
+    return SceneNode(name='light-%s' % name, translation=position, light=PunctualLight('point', colour, intensity, range=light_range, name=name))
+
+
+def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
+               store_door_open: bool = False) -> Shop:
+    """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``."""
+    plan = plan or ShopPlan()
+    cache = MaterialCache(library)
+    missing: list[str] = []
+    models: dict[str, Model] = {}
+
+    def lay(name: str, builder: Callable[[Frame], None], levels: tuple[int, ...] = (0, 1, 2), cell: float | tuple[float, ...] = 1.0,
+            weathering: Callable[[], Weathering | None] | None = None) -> Model:
+        models[name] = build_model(library, name, builder, levels=levels, cell=cell, weathering=weathering)
+        return models[name]
+
+    log.debug('registered pieces: %d', len(PIECE_MODULES))
+    ext = lay('exterior', lambda f: exterior.build_exterior(f, plan, Stream(seed, 'ext')), cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
+    ground_shell = lay('ground-shell', lambda f: inside.build_ground_shell(f, plan, Stream(seed, 'in')), levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.6))
+
+    def upstairs(f: Frame) -> None:
+        workshop.build_workshop_shell(f, plan, Stream(seed, 'up'))
+        workshop.build_attic(f, plan)
+
+    up_shell = lay('workshop-shell', upstairs, levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.6))
+    stand = lay('standin', lambda f: standin.build_standin(f, plan), levels=(0,))
+    lay('door-front-leaf', door.build_front_leaf, levels=(0, 1, 2))
+    lay('door-store-leaf', door.build_store_leaf, levels=(0, 1, 2))
+    sign_model = lay('shop-sign', sign.build_shop_sign)
+
+    no_collision = {'OGLC_collides': False}
+    exterior_node = placed(ext, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=coverage(9.0, 40.0, 110.0))
+    sx, sy, sz, _reach = plan.sign
+    sign_node = placed(sign_model, cache, (sx, sy - 1.3, sz), -math.pi / 2, name='sign', coverage=_model_coverage(sign_model, 18.0, 60.0))
+    shell_node = placed(ground_shell, cache, (0.0, 0.0, 0.0), 0.0, name='interior-shell', coverage=[0.5, 0.0])
+    workshop_shell = placed(up_shell, cache, (0.0, 0.0, 0.0), 0.0, name='workshop-shell', coverage=[0.5, 0.0])
+    standin_node = placed(stand, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras=no_collision)
+
+    placements = layout(plan, seed)
+    furnishings: list[SceneNode] = []
+    for p in placements:
+        if p.name not in SHOP_PIECES:
+            if p.name not in missing:
+                missing.append(p.name)
+            continue
+        if p.name not in models:
+            models[p.name] = shop_model(library, p.name)
+        model = models[p.name]
+        size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
+        near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
+        furnishings.append(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)))
+    interior_group = SceneNode(name='interior', children=[shell_node, *furnishings])
+    workshop_group = SceneNode(name='workshop', children=[workshop_shell])
+
+    lights: list[SceneNode] = []
+    outside_lights: list[SceneNode] = []
+    for lamp in plan.lanterns():
+        node = _light(lamp.name, (lamp.x, lamp.y, lamp.z), lamp.colour, lamp.intensity, lamp.range)
+        (outside_lights if lamp.name.startswith('door-') else lights).append(node)
+    for lamp in plan.lanterns():
+        if lamp.name.startswith('door-'):
+            colour = 'violet' if lamp.name.endswith('left') else 'green'
+            if 'lantern_' + colour not in models:
+                models['lantern_' + colour] = shop_model(library, 'lantern_' + colour)
+            outside_lights.append(placed(models['lantern_' + colour], cache, (lamp.x, lamp.y - 0.11, lamp.z), 0.0, name='door-lantern-%s' % colour,
+                                         coverage=_model_coverage(models['lantern_' + colour], 12.0, 40.0), extras=no_collision))
+
+    # the front door: one leaf hung at the right jamb, shut or swung inward
+    opening = plan.opening('front-door')
+    hinge_x = opening.x1 - 0.02
+    leaf_z = -0.45 + door.FRONT_LEAF[2]
+    shut = None if not door_open else no_collision
+    swung = no_collision if not door_open else None
+    closed_group = SceneNode(name='door-closed', visible=not door_open,
+                             children=[placed(models['door-front-leaf'], cache, (hinge_x, 0.0, leaf_z), 0.0, name='door-closed-leaf', extras=shut)])
+    near_z0, near_z1 = -1.2, NEAR
+    far_z0, far_z1 = NEAR - 1.5, FAR
+    near_box = zone_box((5.0, 3.6, near_z1 - near_z0))
+    centre_x = opening.centre
+    door_near = SceneNode(name='door-near', translation=(centre_x, 1.8, (near_z0 + near_z1) / 2.0),
+                          zone=ZoneNode('door-near', near_box, priority=3, shows=(interior_group,)))
+    door_near_hide = SceneNode(name='door-near-hide', translation=(centre_x, 1.8, (near_z0 + near_z1) / 2.0), zone=ZoneNode('door-near-hide', near_box, priority=4, hides=(standin_node,)))
+    door_far = SceneNode(name='door-far', translation=(centre_x, 3.0, (far_z0 + far_z1) / 2.0),
+                         zone=ZoneNode('door-far', zone_box((14.0, 6.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
+    open_group = SceneNode(name='door-open', visible=door_open,
+                           children=[placed(models['door-front-leaf'], cache, (hinge_x, 0.0, leaf_z), -math.radians(88.0), name='door-open-leaf', extras=swung),
+                                     door_near, door_near_hide, door_far])
+    # the storeroom door, hung at the left jamb in the middle of the partition
+    store = plan.opening('storeroom-door')
+    pz = (plan.partition_z[0] + plan.partition_z[1]) / 2.0 + door.STORE_LEAF[2] / 2.0
+    store_shut = None if not store_door_open else no_collision
+    store_swung = no_collision if not store_door_open else None
+    store_closed = SceneNode(name='store-door-closed', visible=not store_door_open,
+                             children=[placed(models['door-store-leaf'], cache, (store.x0 + 0.01, 0.0, pz), 0.0, name='store-door-closed-leaf', extras=store_shut)])
+    store_open = SceneNode(name='store-door-open', visible=store_door_open,
+                           children=[placed(models['door-store-leaf'], cache, (store.x0 + 0.01, 0.0, pz), math.radians(88.0), name='store-door-open-leaf', extras=store_swung)])
+
+    xl, xr = plan.inner_left, plan.inner_right
+    width = xr - xl + 0.4
+    ground_depth = -plan.front_stone - plan.inner_rear
+    ground_zc = (-plan.front_stone + plan.inner_rear) / 2.0
+    inside_view = SceneNode(name='inside-view', translation=(0.0, 1.7, ground_zc),
+                            zone=ZoneNode('inside-view', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY},
+                                          shows=(interior_group,)))
+    inside_hide = SceneNode(name='inside-hide', translation=(0.0, 1.7, ground_zc),
+                            zone=ZoneNode('inside-hide', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, hides=(standin_node,)))
+    wz = (plan.front_inner(1) + plan.inner_rear) / 2.0
+    wdepth = plan.front_inner(1) - plan.inner_rear
+    workshop_view = SceneNode(name='workshop-view', translation=(0.0, plan.workshop_floor + 1.4, wz),
+                              zone=ZoneNode('workshop-view', zone_box((width, 3.0, wdepth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY},
+                                            shows=(workshop_group, interior_group)))
+    attic_view = SceneNode(name='attic-view', translation=(0.0, plan.attic_floor + 2.2, wz),
+                           zone=ZoneNode('attic-view', zone_box((width, 4.4, wdepth + 0.4)), priority=5, environment={'intensity': INDOOR_SKY}, shows=(workshop_group,)))
+    stair = plan.stair
+    stair_top = SceneNode(name='stair-top', translation=((stair.x0 + stair.x1) / 2.0, 2.65, stair.top + 1.35),
+                          zone=ZoneNode('stair-top', zone_box((1.2, 1.4, 3.7)), priority=6, shows=(workshop_group,)))
+    window = plan.opening('shop-window')
+    wnear_box = zone_box((window.width + 1.4, 2.6, NEAR))
+    window_near = SceneNode(name='window-near', translation=(window.centre, 1.5, NEAR / 2.0), zone=ZoneNode('window-near', wnear_box, priority=3, shows=(interior_group,)))
+    window_hide = SceneNode(name='window-near-hide', translation=(window.centre, 1.5, NEAR / 2.0), zone=ZoneNode('window-near-hide', wnear_box, priority=4, hides=(standin_node,)))
+    window_far = SceneNode(name='window-far', translation=(window.centre - 4.0, 1.5, (NEAR - 1.5 + FAR) / 2.0),
+                           zone=ZoneNode('window-far', zone_box((14.0, 3.0, FAR - NEAR + 1.5)), priority=2, shows=(standin_node,)))
+    light_zone = SceneNode(name='inside-lights', translation=(0.0, 5.0, -5.0),
+                           zone=ZoneNode('inside-lights', zone_box((plan.width + 2.0, 12.0, plan.depth + 2.0)), priority=1, lights=tuple(lights)))
+
+    nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'sign': sign_node, 'interior': interior_group, 'workshop': workshop_group, 'standin': standin_node,
+                                   'door-closed': closed_group, 'door-open': open_group, 'store-door-closed': store_closed, 'store-door-open': store_open}
+    children: list[SceneNode] = [exterior_node, sign_node, interior_group, workshop_group, standin_node, closed_group, open_group, store_closed, store_open, *lights,
+                                 *outside_lights, inside_view, inside_hide, workshop_view, attic_view, stair_top, window_near, window_hide, window_far, light_zone]
+    if ground:
+        models['ground'] = build_model(library, 'ground', lambda f: exterior.build_ground(f), levels=(0,), cell=2.0)
+        children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
+    root = SceneNode(name='hand-and-eye', children=children, extras={'title': 'The Hand and Eye', 'kind': 'shop'})
+    return Shop(root, nodes, placements, missing, models)
+
+
+def write_shop(path: str | Path, library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
+               store_door_open: bool = False, views: tuple[View, ...] = VIEWS) -> Shop:
+    """Build the shop and write it as a GLB at ``path``; the cameras of ``views`` are in the file."""
+    shop = build_shop(library, plan, seed=seed, ground=ground, door_open=door_open, store_door_open=store_door_open)
+    cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
+    write_glb([shop.root, *cameras], path=str(path))
+    return shop

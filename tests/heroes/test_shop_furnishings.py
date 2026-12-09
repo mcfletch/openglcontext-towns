@@ -1,0 +1,113 @@
+"""The shop's furnishings and stock: each builds at three levels, within its triangle budget and size, from the hero library's materials."""
+import numpy as np
+import pytest
+
+from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
+from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES, shop_model
+from opengl_towns.heroes.model import Model
+
+#: Triangle budgets at level 0: a piece of the room's fittings and a small item.
+BUDGET_PIECE, BUDGET_ITEM = 1500, 800
+_BUILT: dict[str, Model] = {}
+
+
+def built(library, name):
+    if name not in _BUILT:
+        _BUILT[name] = shop_model(library, name)
+    return _BUILT[name]
+
+
+class TestRegistry:
+    def test_every_item_is_a_piece_and_carries_a_kind_a_price_and_tags(self):
+        assert set(SHOP_ITEMS) <= set(SHOP_PIECES)
+        for name, item in SHOP_ITEMS.items():
+            assert item.kind == name and item.name and item.price > 0 and item.tags, name
+
+    def test_there_are_a_few_dozen_item_kinds(self):
+        assert 35 <= len(SHOP_ITEMS) <= 60
+
+    def test_each_piece_carries_its_name_a_size_and_notes(self):
+        for name, piece in SHOP_PIECES.items():
+            assert piece.name == name and len(piece.size) == 3 and min(piece.size) > 0 and piece.notes
+
+    def test_the_shop_registry_shares_no_name_with_the_taverns(self):
+        from opengl_towns.heroes.furnishings import FURNISHINGS
+        assert not set(SHOP_PIECES) & set(FURNISHINGS)
+
+
+@pytest.mark.parametrize('name', sorted(SHOP_PIECES))
+class TestEachPiece:
+    def test_it_builds_at_three_levels_that_get_smaller(self, hero_lib, name):
+        counts = [built(hero_lib, name).triangles(level) for level in range(3)]
+        assert len(built(hero_lib, name).levels) == 3 and counts[0] > counts[1] > counts[2] > 0, counts
+
+    def test_the_levels_meet_their_budgets(self, hero_lib, name):
+        counts = [built(hero_lib, name).triangles(level) for level in range(3)]
+        budget = BUDGET_ITEM if name in SHOP_ITEMS else BUDGET_PIECE
+        assert counts[0] <= budget and counts[1] <= 0.85 * counts[0] and counts[2] < 100, counts
+
+    def test_it_stands_within_its_size(self, hero_lib, name):
+        low, high = built(hero_lib, name).bounds()
+        size = np.asarray(SHOP_PIECES[name].size)
+        assert np.all(np.abs((high - low) - size) <= 0.15 * size + 0.01), (high - low, size)
+
+    def test_it_rests_on_the_floor(self, hero_lib, name):
+        low, _high = built(hero_lib, name).bounds()
+        assert low[1] >= -0.02, low[1]
+
+    def test_it_is_centred_on_its_footprint(self, hero_lib, name):
+        low, high = built(hero_lib, name).bounds()
+        centre = (low + high) / 2
+        size = SHOP_PIECES[name].size
+        assert abs(centre[0]) < 0.15 * max(1.0, size[0]) + 0.02 and abs(centre[2]) < 0.15 * max(1.0, size[2]) + 0.05
+
+    def test_every_material_is_in_the_hero_library(self, hero_lib, name):
+        model = built(hero_lib, name)
+        used = {p.extras['material'] for level in model.levels for p in level.primitives}
+        assert [m for m in used if m not in hero_lib] == []
+
+    def test_two_builds_are_identical(self, hero_lib, name):
+        first, second = built(hero_lib, name), shop_model(hero_lib, name)
+        for a, b in zip(first.levels, second.levels, strict=True):
+            for p, q in zip(a.primitives, b.primitives, strict=True):
+                assert np.array_equal(np.asarray(p.positions), np.asarray(q.positions)) and np.array_equal(np.asarray(p.indices), np.asarray(q.indices))
+
+
+class TestShapes:
+    def test_the_counter_top_is_level_and_a_metre_up(self, hero_lib):
+        model = built(hero_lib, 'shop_counter')
+        heights = []
+        for primitive in model.levels[0].primitives:
+            position, normal = np.asarray(primitive.positions), np.asarray(primitive.attributes['NORMAL'])
+            up = (normal[:, 1] > 0.95) & (position[:, 1] > 1.04) & (position[:, 1] < 1.06)
+            heights.extend(position[up, 1])
+        assert len(heights) > 4 and max(heights) - min(heights) < 0.006 and min(heights) == pytest.approx(1.05, abs=0.003)
+
+    def test_the_shelf_bay_has_six_boards_at_the_plans_heights(self, hero_lib):
+        from opengl_towns.heroes.shop.plan import ShopPlan
+        model = built(hero_lib, 'shop_shelf_bay')
+        tops = set()
+        for primitive in model.levels[0].primitives:
+            position, normal = np.asarray(primitive.positions), np.asarray(primitive.attributes['NORMAL'])
+            up = normal[:, 1] > 0.95
+            tops.update(round(float(y), 3) for y in position[up, 1])
+        for h in ShopPlan().shop_shelf_heights():
+            assert any(abs(t - (h + 0.015)) < 0.002 for t in tops), h
+
+    def test_a_lantern_glows_in_its_own_colour(self, hero_lib):
+        for colour in ('teal', 'violet', 'amber', 'green'):
+            used = {p.extras['material'] for p in built(hero_lib, 'lantern_' + colour).levels[0].primitives}
+            assert 'glint_' + colour in used
+
+    def test_a_shimmering_vial_holds_its_own_liquid(self, hero_lib):
+        for colour in ('teal', 'violet', 'amber', 'green'):
+            used = {p.extras['material'] for p in built(hero_lib, 'vial_' + colour).levels[0].primitives}
+            assert 'liquid_' + colour in used
+
+    def test_the_odd_book_is_bound_in_pale_hide(self, hero_lib):
+        used = {p.extras['material'] for p in built(hero_lib, 'tome_skin').levels[0].primitives}
+        assert 'skin_pale' in used and 'velvet_blue' not in used
+
+    def test_the_fire_is_made_of_glowing_cards(self, hero_lib):
+        used = {p.extras['material'] for p in built(hero_lib, 'shop_fire').levels[0].primitives}
+        assert {'flame', 'tavern_ember'} <= used

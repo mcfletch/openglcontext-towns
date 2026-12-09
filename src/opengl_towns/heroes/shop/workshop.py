@@ -1,0 +1,163 @@
+"""The shell of the workshop and the attic above it: floor with the stair's opening, beamed ceiling with the attic hatch, timbered walls with windows barred on the inside, the chimney breast.
+
+The shell holds what is built into the building. Its furnishing (tables, bookcases, the bed corner, the summoning circle, the drapes,
+the hanging lanterns) is placed from the data in :mod:`opengl_towns.heroes.shop.plan`.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from opengl_towns.frame import Frame
+from opengl_towns.heroes.shop.inside import ceiling, fireplace
+from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.tavern.framing import timbered_face
+from opengl_towns.parts import EYE, Opening, WallFrame, beam
+from opengl_towns.rng import Stream
+
+__all__ = ['build_workshop_shell', 'build_attic', 'workshop_faces']
+
+UP = np.array([0.0, 1.0, 0.0])
+
+
+def workshop_faces(plan: ShopPlan) -> dict[str, tuple[WallFrame, float]]:
+    """The four walls of the workshop seen from inside, from the floor up, each with its length."""
+    xl, xr = plan.inner_left, plan.inner_right
+    fl = plan.workshop_floor
+    zf, zb = plan.front_inner(1), plan.inner_rear
+    return {
+        'front': (WallFrame((xr, fl, zf), (-1.0, 0.0, 0.0)), xr - xl),
+        'back': (WallFrame((xl, fl, zb), (1.0, 0.0, 0.0)), xr - xl),
+        'left': (WallFrame((xl, fl, zf), (0.0, 0.0, -1.0)), zf - zb),
+        'right': (WallFrame((xr, fl, zb), (0.0, 0.0, 1.0)), zf - zb),
+    }
+
+
+def _floor(frame: Frame, plan: ShopPlan) -> None:
+    """Broad planks over the whole storey but the stair's opening, scorched in the circle."""
+    xl, xr = plan.inner_left, plan.inner_right
+    zf, zb = plan.front_inner(1), plan.inner_rear
+    y = plan.workshop_floor
+    hx0, hx1, hz0, hz1 = plan.stairwell
+    pieces = [(xl, hx0, zb, zf), (hx1, xr, zb, zf), (hx0, hx1, zb, hz0), (hx0, hx1, hz1, zf)]
+    for a, b, c, d in pieces:
+        if b - a > 0.01 and d - c > 0.01:
+            frame.quad('floor_worn', (a, y, d), (b, y, d), (b, y, c), (a, y, c), cell=3.0, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
+    # the edge of the opening: a trimmer board all round
+    for p, q in (((hx0, hz1), (hx0, hz0)), ((hx0, hz0), (hx1, hz0)), ((hx1, hz1), (hx0, hz1))):
+        frame.quad('oak_weathered', (p[0], y - 0.3, p[1]), (q[0], y - 0.3, q[1]), (q[0], y, q[1]), (p[0], y, p[1]))
+    if frame.detail >= 2:
+        return
+    x, z, radius = plan.circle
+    n = 32 if frame.detail == 0 else 16
+    inner = radius * 0.72
+    for k in range(n):
+        a0, a1 = 2 * np.pi * k / n, 2 * np.pi * (k + 1) / n
+        frame.quad('scorch', (x + inner * np.cos(a0), y + 0.004, z + inner * np.sin(a0)), (x + radius * np.cos(a0), y + 0.004, z + radius * np.sin(a0)),
+                   (x + radius * np.cos(a1), y + 0.004, z + radius * np.sin(a1)), (x + inner * np.cos(a1), y + 0.004, z + inner * np.sin(a1)))
+
+
+def _window_lining(frame: Frame, wall: WallFrame, o: Opening, plan: ShopPlan) -> None:
+    """The lining between the plaster reveal and the glass in the thickness of the timber wall, and the iron bars across the inside of the opening."""
+    axes = np.stack([wall.right, wall.up, wall.normal])
+    depth = plan.timber - 0.14 - 0.02
+    w, h = o.s1 - o.s0, o.t1 - o.t0
+    inner = -0.14
+    for s in (o.s0, o.s1 - 0.04):
+        frame.box('oak_dark', wall.at(s, o.t0, inner - depth), axes, (0.04, h, depth))
+    frame.box('oak_dark', wall.at(o.s0, o.t0, inner - depth), axes, (w, 0.04, depth))
+    frame.box('oak_dark', wall.at(o.s0, o.t1 - 0.04, inner - depth), axes, (w, 0.04, depth))
+    if frame.detail >= 2:
+        return
+    for k in range(7 if frame.detail == 0 else 3):
+        s = o.s0 + 0.06 + k * (w - 0.12) / (6 if frame.detail == 0 else 2)
+        frame.box('iron', wall.at(s - 0.012, o.t0 - 0.02, -0.04), axes, (0.024, h + 0.04, 0.024), long_axis=1)
+    for t in (o.t0 + h * 0.33, o.t0 + h * 0.67):
+        frame.box('iron', wall.at(o.s0, t, -0.04), axes, (w, 0.022, 0.022), long_axis=0)
+    frame.box('oak_dark', wall.at(o.s0 - 0.04, o.t0 - 0.05, -0.15), axes, (w + 0.08, 0.05, 0.16))
+
+
+def _walls(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
+    """Timbered faces on all four walls, each window cased, lined and barred."""
+    faces = workshop_faces(plan)
+    height = plan.workshop_clear
+    for name, (wall, width) in faces.items():
+        openings: list[Opening] = []
+        for o in plan.windows(1):
+            if o.wall != name:
+                continue
+            a, b = sorted(((o.x0 - wall.origin[0]) * wall.right[0], (o.x1 - wall.origin[0]) * wall.right[0]))
+            openings.append(Opening(a, o.sill - plan.workshop_floor, b, o.head - plan.workshop_floor, 'window'))
+        timbered_face(frame, wall, width, height, openings, stream.child(name), plaster='plaster_smoked', dado=None)
+        if frame.detail < 2:
+            for cut in openings:
+                _window_lining(frame, wall, cut, plan)
+
+
+def _stair_rail(frame: Frame, plan: ShopPlan) -> None:
+    """A rail of turned posts and a handrail across the front of the stair's opening and down its room side from there to the top of the stair, leaving the top step open."""
+    hx0, hx1, hz0, hz1 = plan.stairwell
+    y = plan.workshop_floor
+    posts = [(hx0 - 0.03, hz1)] + [(hx0 - 0.03, hz1 - k * 0.5) for k in range(1, 6) if hz1 - k * 0.5 > hz0 + 0.5] + [(hx1 - 0.04, hz1)]
+    for x, z in posts:
+        frame.box('oak_dark', np.array([x - 0.035, y, z - 0.035]), EYE, (0.07, 0.95, 0.07), long_axis=1)
+    beam(frame, 'oak_mid', np.array([hx0 - 0.03, y + 0.95, hz1]), np.array([hx1 - 0.04, y + 0.95, hz1]), 0.07, 0.07, UP)
+    z_last = posts[-2][1] if len(posts) > 2 else hz1
+    beam(frame, 'oak_mid', np.array([hx0 - 0.03, y + 0.95, hz1]), np.array([hx0 - 0.03, y + 0.95, z_last]), 0.07, 0.07, UP)
+    if frame.detail == 0:
+        for z in np.linspace(hz1 - 0.1, z_last + 0.1, 5):
+            frame.box('oak_dark', np.array([hx0 - 0.045, y, z - 0.012]), EYE, (0.03, 0.9, 0.024), long_axis=1)
+
+
+def _hatch(frame: Frame, plan: ShopPlan) -> None:
+    """The attic hatch's trimmer in the ceiling and the folding ladder's flap standing open."""
+    x0, x1, z0, z1 = plan.hatches['attic']
+    y, top = plan.workshop_floor + plan.workshop_clear, plan.attic_floor
+    for p, q in (((x0, z1), (x0, z0)), ((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1))):
+        frame.quad('oak_weathered', (p[0], y, p[1]), (q[0], y, q[1]), (q[0], top, q[1]), (p[0], top, p[1]))
+    if frame.detail >= 2:
+        return
+    # two rails of a ladder going up through the opening, and its rungs
+    for sx in (x0 + 0.1, x1 - 0.1):
+        beam(frame, 'oak_mid', np.array([sx, plan.workshop_floor, z1 + 0.5]), np.array([sx, top + 0.4, z0 + 0.2]), 0.05, 0.05, np.array([1.0, 0.0, 0.0]))
+    for k in range(9 if frame.detail == 0 else 4):
+        t = (k + 0.5) / (9 if frame.detail == 0 else 4)
+        a = np.array([x0 + 0.1, plan.workshop_floor + t * (top + 0.4 - plan.workshop_floor), z1 + 0.5 + t * (z0 + 0.2 - z1 - 0.5)])
+        b = a + np.array([x1 - x0 - 0.2, 0.0, 0.0])
+        beam(frame, 'oak_dark', a, b, 0.035, 0.035, UP)
+
+
+def build_workshop_shell(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
+    """The workshop's floor, walls, ceiling and fittings built in."""
+    _floor(frame, plan)
+    _walls(frame, plan, stream.child('walls'))
+    xl, xr = plan.inner_left, plan.inner_right
+    zf, zb = plan.front_inner(1), plan.inner_rear
+    beams_y = plan.workshop_floor + plan.workshop_clear
+    ceiling(frame, plan, xl, xr, zb, zf, beams_y, stream.child('ceiling'), hole=plan.hatches['attic'], spacing=1.15)
+    fireplace(frame, plan, y0=plan.workshop_floor, height=plan.workshop_clear)
+    if frame.detail < 2:
+        _stair_rail(frame, plan)
+        _hatch(frame, plan)
+
+
+def build_attic(frame: Frame, plan: ShopPlan) -> None:
+    """The attic: floor boards over the workshop's beams with the hatch cut in them, the stack standing through, the gable window's reveal and a few old crates."""
+    xl, xr = plan.inner_left, plan.inner_right
+    zf, zb = plan.front_inner(2), plan.inner_rear
+    y = plan.attic_floor
+    x0, x1, z0, z1 = plan.hatches['attic']
+    pieces = [(xl, x0, zb, zf), (x1, xr, zb, zf), (x0, x1, zb, z0), (x0, x1, z1, zf)]
+    for a, b, c, d in pieces:
+        if b - a > 0.01 and d - c > 0.01:
+            frame.quad('oak_weathered', (a, y, d), (b, y, d), (b, y, c), (a, y, c), cell=3.0)
+    if frame.detail >= 2:
+        return
+    # the front gable's face and the rear's, seen from inside, in plaster; the window's reveal is the exterior's
+    tan = float(np.tan(np.radians(plan.pitch)))
+    for z, sign in ((zf, 1.0), (zb, -1.0)):
+        half = plan.width / 2.0
+        base = plan.plate
+        pts = [(-half, base, z), (half, base, z), (0.0, base + half * tan, z)]
+        frame.polygon('plaster_smoked', pts if sign < 0 else pts[::-1], u_axis=np.array([1.0, 0.0, 0.0]), v_up=UP)
+    for sx, z in ((-1.9, -3.0), (1.6, -6.0), (-0.8, -8.5)):
+        frame.box('oak_weathered', np.array([sx - 0.3, y, z - 0.2]), EYE, (0.6, 0.4, 0.4), faces='xXyYzZ')

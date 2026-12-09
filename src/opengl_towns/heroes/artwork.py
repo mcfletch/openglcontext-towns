@@ -21,6 +21,15 @@ from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_leather import LEATHER_TONES, leather
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
 from opengl_towns.heroes.artwork_rooms import MAP_ASPECT, map_parchment, quilt_patch, rug_braided, rug_rag
+from opengl_towns.heroes.artwork_shop import (
+    DOOR_ASPECT,
+    EYE_ASPECT,
+    ashlar,
+    door_runes,
+    roundel_glass,
+    sign_eye,
+    tile_red,
+)
 from opengl_towns.heroes.artwork_signs import GATE_ASPECT, WYVERN_ASPECT, notice, sign_gate, sign_wyvern
 from opengl_towns.heroes.artwork_surfaces import (
     bar_top,
@@ -85,6 +94,12 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('velvet_blue', (24, 36, 90), size=256, scale=0.5, double_sided=True),
     _art('sign_wyvern', (120, 90, 60), size=512, scale=0.9, tiled=False, aspect=WYVERN_ASPECT),
     _art('sign_gate', (130, 50, 40), size=512, scale=0.8, tiled=False, aspect=GATE_ASPECT),
+    # the magic shop: ashlar, red clay tiles, the runed door, the sign and bottle-glass roundels
+    _art('ashlar', (122, 116, 104), scale=2.4),
+    _art('tile_red', (150, 70, 44), scale=1.3),
+    _art('door_runes', (52, 34, 20), size=1024, scale=1.2, tiled=False, glows=True, aspect=DOOR_ASPECT),
+    _art('sign_eye', (60, 40, 90), size=512, scale=0.9, tiled=False, aspect=EYE_ASPECT),
+    _art('roundel_glass', (70, 120, 120), size=512, scale=0.6, roughness=0.2, double_sided=True),
     # leathers
     *(_art(name, tone, scale=0.3, roughness=1.0, metallic=1.0) for name, tone in LEATHER_TONES.items()),
     # the living rooms: a patchwork quilt, two rugs and a map
@@ -113,7 +128,9 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
                           ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
                           ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),
                           ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),
-                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate)):
+                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate),
+                          ('ashlar', ashlar), ('tile_red', tile_red), ('door_runes', door_runes), ('sign_eye', sign_eye),
+                          ('roundel_glass', roundel_glass)):
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 __all__ = ['ShopPlan', 'Room', 'Opening', 'Block', 'Lantern', 'Lane', 'Bookcase', 'Drape', 'Hint', 'StairPlan', 'HINTS', 'LEVEL_NAMES']
 
@@ -124,7 +124,7 @@ class Lantern:
     colour: tuple[float, float, float]
     intensity: float
     range: float
-    #: The length of chain or bracket above it, 0 where it stands on something.
+    #: The length of chain above a hung lantern's cap, 0 where it stands on something.
     hang: float = 0.0
 
 
@@ -537,9 +537,9 @@ class ShopPlan:
                 Block('stair', 0, stair.x0, stair.x1, stair.top, stair.foot, 0.0, self.workshop_floor),
                 Block('stair-screen', 0, stair.x0 - 0.1, stair.x0, stair.top, stair.foot - 0.5, 0.0, 1.1),
                 Block('wall-shelves', 0, xl, xl + 0.45, -9.9, -5.9, 0.0, 2.5),
-                Block('rear-shelves', 0, -1.9, 1.9, self.inner_rear, self.inner_rear + 0.5, 0.0, 2.5),
-                Block('island-1', 0, -1.5, -0.7, -9.4, -6.6, 0.0, 2.4),
-                Block('island-2', 0, 0.25, 1.05, -9.4, -6.6, 0.0, 2.4),
+                Block('rear-shelves', 0, -2.0, 2.0, self.inner_rear, self.inner_rear + 0.45, 0.0, 2.5),
+                Block('island-1', 0, -1.5, -0.7, -9.5, -6.5, 0.0, 2.4),
+                Block('island-2', 0, 0.25, 1.05, -9.5, -6.5, 0.0, 2.4),
                 Block('chest', 0, xl, xl + 0.9, self.inner_rear, self.inner_rear + 0.55, 0.0, 0.7),
                 Block('barrow', 0, 0.6, 1.9, -10.3, -9.7, 0.0, 0.6),
                 Block('ladder', 0, xl + 0.45, xl + 0.7, -6.5, -6.2, 0.0, 2.5),
@@ -648,21 +648,22 @@ class ShopPlan:
         fire = (1.0, 0.45, 0.15)
         wh = self.workshop_floor
         beam = wh + self.workshop_clear
+        lamp_y = self.ground_clear - 0.51
         out = [
-            Lantern('shop-fire', 0, self.inner_left + 0.55, 0.5, self.fire_z, fire, 30.0, 5.5),
-            Lantern('shop-teal', 0, -1.4, 2.2, -1.5, teal, 6.0, 3.5, 0.5),
-            Lantern('shop-violet', 0, 0.3, 2.2, -2.7, violet, 6.0, 3.5, 0.5),
-            Lantern('shop-amber', 0, -0.8, 2.25, -4.5, amber, 5.0, 3.0, 0.45),
-            Lantern('storeroom-amber', 0, -0.2, 2.2, -8.2, amber, 6.0, 4.5, 0.5),
-            Lantern('storeroom-door', 0, 1.55, 2.2, -6.6, amber, 4.0, 3.5, 0.5),
+            Lantern('shop-fire', 0, self.inner_left + 0.55, 0.5, self.fire_z, fire, 20.0, 3.6),
+            Lantern('shop-teal', 0, -1.4, lamp_y, -1.5, teal, 4.5, 2.6, 0.31),
+            Lantern('shop-violet', 0, 0.3, lamp_y, -2.7, violet, 4.5, 2.6, 0.31),
+            Lantern('shop-amber', 0, -0.8, lamp_y, -4.5, amber, 4.5, 2.4, 0.31),
+            Lantern('storeroom-amber', 0, -0.2, lamp_y, -8.2, amber, 4.5, 3.0, 0.31),
+            Lantern('storeroom-door', 0, 1.55, lamp_y, -6.6, amber, 3.5, 2.4, 0.31),
             Lantern('door-left', 0, 0.15, 2.45, 0.28, violet, 4.0, 3.5),
             Lantern('door-right', 0, 2.25, 2.45, 0.28, green, 4.0, 3.5),
-            Lantern('workshop-fire', 1, self.inner_left + 0.55, wh + 0.5, self.fire_z, fire, 25.0, 6.0),
+            Lantern('workshop-fire', 1, self.inner_left + 0.55, wh + 0.5, self.fire_z, fire, 10.0, 3.4),
         ]
         spots = ((-1.9, -1.8, violet), (1.9, -1.8, teal), (-1.9, -5.6, green), (1.9, -5.0, amber), (-1.6, -9.3, teal), (0.4, -8.6, violet))
         for k, (x, z, colour) in enumerate(spots):
-            out.append(Lantern('workshop-%d' % (k + 1), 1, x, beam - 0.55, z, colour, 8.0, 5.0, 0.35))
-        out.append(Lantern('circle-glow', 1, self.circle[0], wh + 0.15, self.circle[1], violet, 5.0, 3.0))
+            out.append(Lantern('workshop-%d' % (k + 1), 1, x, beam - 0.51, z, colour, 4.0, 3.2, 0.31))
+        out.append(Lantern('circle-glow', 1, self.circle[0], wh + 0.15, self.circle[1], violet, 3.0, 2.4))
         return out
 
     # ------------------------------------------------------------------ the street

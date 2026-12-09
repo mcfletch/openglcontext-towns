@@ -249,7 +249,6 @@ class TestTheStorey:
 
     def test_the_summoning_circle_is_inside_the_workshop_and_clear_of_everything_fixed(self, plan):
         x, z, radius = plan.circle
-        circle = Block('circle', 1, x - radius, x + radius, z - radius, z + radius)
         assert plan.rooms()['workshop'].contains(x, z, radius + 0.5)
         for b in plan.blocks(1):
             assert not b.near(x, z, radius + 0.3), b.name

@@ -43,4 +43,38 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     library.add(Material('steel_bright', tint=(0.78, 0.8, 0.84), plain_roughness=0.2, plain_metallic=1.0))
     library.add(Material('steel_blued', tint=(0.2, 0.22, 0.3), plain_roughness=0.3, plain_metallic=1.0))
     library.add(Material('rope_silk', tint=(0.74, 0.66, 0.5), plain_roughness=0.45))
+    _add_shop_materials(library)
     return library
+
+
+def _add_shop_materials(library: MaterialLibrary) -> None:
+    """The magic shop's own materials: bottle glass, blackened glass, the glowing things, the red tile's ridge and the black of crows and soot."""
+    library.add(Material('ashlar_pale', texture='ashlar', scale=1.4, tint=(1.25, 1.18, 1.05)))
+    library.add(Material('shop_glass', texture='roundel_glass', scale=0.6, alpha=0.55, double_sided=True))
+    library.add(Material('jar_glass', tint=(0.4, 0.55, 0.5), alpha=0.1, double_sided=True, plain_roughness=0.35, plain_metallic=0.0))
+    library.add(Material('glass_black', tint=(0.015, 0.012, 0.02), plain_roughness=0.15, plain_metallic=0.0, double_sided=True))
+    library.add(Material('violet_seep', tint=(0.5, 0.15, 1.0), emissive=(0.55, 0.12, 1.0), plain_roughness=0.6, double_sided=True))
+    library.add(Material('glow_green', tint=(0.3, 1.0, 0.5), emissive=(0.25, 1.0, 0.45), plain_roughness=0.5, double_sided=True))
+    for name, colour in (('teal', (0.2, 0.9, 0.8)), ('violet', (0.6, 0.3, 1.0)), ('amber', (1.0, 0.7, 0.3)), ('green', (0.4, 1.0, 0.5))):
+        library.add(Material('glint_' + name, tint=colour, emissive=tuple(c * 0.55 for c in colour), plain_roughness=0.25, plain_metallic=0.0))
+    library.add(Material('tile_red_ridge', texture='tile_red', scale=0.7, tint=(0.78, 0.72, 0.7)))
+    library.add(Material('pot_scorched', tint=(0.12, 0.08, 0.06), plain_roughness=0.95))
+    library.add(Material('crow', tint=(0.03, 0.03, 0.04), plain_roughness=0.55))
+    for name, colour in (('teal', (0.1, 0.75, 0.7)), ('violet', (0.5, 0.2, 0.9)), ('amber', (0.95, 0.6, 0.15)), ('green', (0.3, 0.85, 0.3)), ('red', (0.7, 0.08, 0.1))):
+        library.add(Material('liquid_' + name, tint=colour, emissive=tuple(c * 0.25 for c in colour), plain_roughness=0.2))
+    library.add(Material('skin_pale', tint=(0.72, 0.6, 0.5), plain_roughness=0.7))
+    library.add(Material('scorch', tint=(0.03, 0.025, 0.02), plain_roughness=1.0))
+    library.add(Material('eyeball', tint=(0.86, 0.82, 0.74), plain_roughness=0.25))
+    library.add(Material('fur_dark', tint=(0.07, 0.05, 0.04), plain_roughness=1.0))
+    library.add(Material('skin_dried', tint=(0.38, 0.24, 0.15), plain_roughness=0.85))
+    library.add(Material('guano', tint=(0.09, 0.07, 0.06), plain_roughness=0.95))
+    library.add(Material('root', tint=(0.5, 0.38, 0.22), plain_roughness=0.9))
+    library.add(Material('frog_dried', tint=(0.32, 0.34, 0.14), plain_roughness=0.9))
+    library.add(Material('newt', tint=(0.55, 0.28, 0.08), plain_roughness=0.5))
+    library.add(Material('crystal_violet', tint=(0.5, 0.25, 0.9), emissive=(0.12, 0.04, 0.3), plain_roughness=0.1))
+    library.add(Material('crystal_teal', tint=(0.2, 0.8, 0.8), emissive=(0.04, 0.22, 0.22), plain_roughness=0.1))
+    library.add(Material('light_orb', tint=(1.0, 0.95, 0.75), emissive=(1.0, 0.9, 0.6), plain_roughness=0.3))
+    library.add(Material('wax_green', tint=(0.35, 0.6, 0.3), emissive=(0.02, 0.06, 0.02), plain_roughness=0.6))
+    library.add(Material('wax_violet', tint=(0.5, 0.25, 0.65), emissive=(0.04, 0.01, 0.07), plain_roughness=0.6))
+    library.add(Material('flame_green', tint=(0.5, 1.0, 0.5), emissive=(0.3, 1.0, 0.4), plain_roughness=0.5))
+    library.add(Material('flame_violet', tint=(0.7, 0.4, 1.0), emissive=(0.6, 0.25, 1.0), plain_roughness=0.5))
