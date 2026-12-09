@@ -17,13 +17,16 @@ from dataclasses import dataclass, field
 from opengl_towns.heroes.cathedral.site import SitePlan
 from opengl_towns.heroes.shop.plan import Block, Lane, Lantern, Room, StairPlan
 
-__all__ = ['NunneryPlan', 'Wall', 'Opening', 'Hearth', 'KINDS', 'GROUND', 'UPPER', 'LIGHT_BUDGET']
+__all__ = ['HANGING_LAMPS', 'NunneryPlan', 'Wall', 'Opening', 'Hearth', 'KINDS', 'GROUND', 'UPPER', 'LIGHT_BUDGET']
 
 #: The levels: 0 is the ground floor and 1 the upper floor.
 GROUND, UPPER = 0, 1
 
 #: Opening kinds. A ``slit`` is a small window of a cell, a ``hatch`` a serving hatch that is looked and passed through but not walked, a ``hearth`` a fireplace.
 KINDS = ('door', 'window', 'slit', 'hatch', 'hearth')
+
+#: The lights that are a hanging oil lamp.
+HANGING_LAMPS = ('hall', 'study-lamp', 'library-north', 'library-south', 'refectory-north', 'refectory-south', 'kitchen-lamp', 'landing', 'dormitory', 'oratory')
 
 #: The most point lights the whole range may hold.
 LIGHT_BUDGET = 14
@@ -98,6 +101,8 @@ class Hearth:
     stack_out: float
     stack_wide: float
     top: float
+    #: The height of the hearth's floor.
+    floor: float = 0.15
 
 
 def _room(name: str, level: int, x0: float, x1: float, z0: float, z1: float, floor: float, height: float) -> Room:
@@ -320,7 +325,7 @@ class NunneryPlan:
         out = [Opening('north-door', 'north', 'door', GROUND, 0.0, 1.4, 0.0, 2.5),
                Opening('north-window-w', 'north', 'window', GROUND, -2.2, 0.7, 1.3, 2.3), Opening('north-window-e', 'north', 'window', GROUND, 2.2, 0.7, 1.3, 2.3)]
         # the doors between the rooms stand in a line at x = -2.4, and the refectory's serving hatch is in the wall to the kitchen
-        for k, edge in enumerate(edges):
+        for k in range(len(edges)):
             out.append(Opening('door-%s' % rooms[self.ground_depths[k + 1][0]].name, 'p%d' % (k + 1), 'door', GROUND, -2.4, 1.0, 0.0, 2.2))
         out.append(Opening('serving-hatch', 'p4', 'hatch', GROUND, 1.8, 1.2, 0.95, 1.95))
         out.append(Opening('stair-light', 'north', 'slit', GROUND, 3.4, 0.25, 2.6, 3.1))
@@ -405,7 +410,7 @@ class NunneryPlan:
             s = self.stair
             out.append(Block('stair', GROUND, s.x0, s.x1, s.top, s.foot, 0.0, self.floor_up))
             for h in self.hearths():
-                out.append(Block('hearth-%s' % h.room, GROUND, self.x_in - 0.45, self.x_in, h.z - h.width / 2.0, h.z + h.width / 2.0, 0.0, 0.15))
+                out.append(Block('hearth-%s' % h.room, GROUND, self.x_in - 0.45, self.x_in, h.z - h.width / 2.0, h.z + h.width / 2.0, 0.0, h.floor))
         else:
             x0, x1, z0, z1 = self.stairwell
             out.append(Block('stairwell', UPPER, x0, x1, z0, z1, self.floor_up, self.floor_up + 1.0))
@@ -416,7 +421,7 @@ class NunneryPlan:
         lanes: list[Lane] = []
         if level == GROUND:
             line = -2.4
-            zs = [self.z_in - 0.5, *self.ground_edges(), -self.z_in + 0.5]
+            zs = [self.z_in - 1.2, *self.ground_edges(), -self.z_in + 1.2]
             lanes.append(Lane('enfilade', GROUND, tuple((line, z) for z in zs), 0.8))
             lanes.append(Lane('north-door', GROUND, ((0.0, self.z_out - 0.3), (0.0, self.stair_foot), (line, self.stair_foot - 0.6)), 0.8))
             stair = self.stair
@@ -428,6 +433,7 @@ class NunneryPlan:
             lanes.append(Lane('yard-door', GROUND, ((self.x_in - 0.1, kitchen.centre), (self.x_in - 1.6, kitchen.centre), (line, self.rooms()['kitchen'].z0 + 1.2)), 0.8))
         else:
             stair = self.stair
+            lanes.append(Lane('oratory-aisle', UPPER, ((0.0, self.oratory_north - 0.3), (0.0, -19.0)), 0.8))
             lanes.append(Lane('stair-top', UPPER, (((stair.x0 + stair.x1) / 2.0, stair.top - 0.5), (0.0, self.landing_south + 0.5), (0.0, self.oratory_north + 0.6)), 0.8))
             for room in self.level_rooms(UPPER):
                 if room.name.startswith(('cell-', 'abbess', 'sick', 'wash', 'linen')):
@@ -438,7 +444,11 @@ class NunneryPlan:
         return lanes
 
     def lanterns(self) -> list[Lantern]:
-        """The point lights: at most :data:`LIGHT_BUDGET` for the whole range, each in a room, the hearths' fires and the oil lamps among them."""
+        """The point lights: at most :data:`LIGHT_BUDGET` for the whole range, each in a room.
+
+        The names in :data:`HANGING_LAMPS` are lit by a hanging oil lamp whose flame is at the light's height; the others are the hearths' fires, the
+        abbess's candle and the lantern at the door.
+        """
         warm = (1.0, 0.74, 0.46)
         fire = (1.0, 0.5, 0.2)
         up = self.floor_up
@@ -449,19 +459,19 @@ class NunneryPlan:
 
         return [
             at('door-lantern', GROUND, 0.9, 2.6, self.z_out + 0.5, warm, 6.0, 6.0),
-            at('hall', GROUND, -1.0, 2.9, 17.4, warm, 7.0, 8.0, 0.4),
+            at('hall', GROUND, -1.0, 2.45, 17.4, warm, 7.0, 8.0, 0.4),
             at('study-hearth', GROUND, self.x_in - 0.5, 1.0, 10.7, fire, 5.0, 7.0),
-            at('study-lamp', GROUND, -0.5, 2.7, 10.5, warm, 9.0, 9.0, 0.5),
-            at('library-north', GROUND, 0.0, 2.8, 3.4, warm, 8.0, 9.0, 0.5),
-            at('library-south', GROUND, 0.0, 2.8, -0.2, warm, 8.0, 9.0, 0.5),
-            at('refectory-north', GROUND, 0.0, 2.8, -6.0, warm, 8.0, 9.0, 0.5),
-            at('refectory-south', GROUND, 0.0, 2.8, -9.4, warm, 8.0, 9.0, 0.5),
+            at('study-lamp', GROUND, -0.5, 2.45, 10.5, warm, 9.0, 9.0, 0.5),
+            at('library-north', GROUND, 0.0, 2.45, 3.4, warm, 8.0, 9.0, 0.5),
+            at('library-south', GROUND, 0.0, 2.45, -0.2, warm, 8.0, 9.0, 0.5),
+            at('refectory-north', GROUND, 0.0, 2.45, -6.0, warm, 8.0, 9.0, 0.5),
+            at('refectory-south', GROUND, 0.0, 2.45, -9.4, warm, 8.0, 9.0, 0.5),
             at('kitchen-fire', GROUND, self.x_in - 0.6, 0.9, -13.5, fire, 7.0, 8.0),
-            at('kitchen-lamp', GROUND, -0.6, 2.7, -14.2, warm, 7.0, 8.0, 0.5),
-            at('landing', UPPER, -0.6, up + 2.7, 16.8, warm, 7.0, 8.0, 0.5),
-            at('dormitory', UPPER, 0.0, up + 2.8, (self.landing_south + self.cell_edges()[-1]) / 2.0, warm, 7.0, 9.0, 0.4),
+            at('kitchen-lamp', GROUND, -0.6, 2.45, -14.2, warm, 7.0, 8.0, 0.5),
+            at('landing', UPPER, -0.6, up + 2.65, 16.8, warm, 7.0, 8.0, 0.5),
+            at('dormitory', UPPER, 0.0, up + 2.65, (self.landing_south + self.cell_edges()[-1]) / 2.0, warm, 7.0, 9.0, 0.4),
             at('abbess', UPPER, (rooms['abbess'].x0 + rooms['abbess'].x1) / 2.0, up + 1.0, (rooms['abbess'].z0 + rooms['abbess'].z1) / 2.0, warm, 4.0, 5.0),
-            at('oratory', UPPER, 0.0, up + 2.6, -17.6, (1.0, 0.82, 0.6), 6.0, 7.0, 0.5),
+            at('oratory', UPPER, 0.0, up + 2.65, -17.6, (1.0, 0.82, 0.6), 6.0, 7.0, 0.5),
         ]
 
     # ------------------------------------------------------------------ the covered walks

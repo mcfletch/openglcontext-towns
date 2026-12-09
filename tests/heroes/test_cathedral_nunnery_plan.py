@@ -35,7 +35,7 @@ class TestTheFootprint:
 
 class TestTheRooms:
     def test_the_ground_floor_runs_hall_study_library_refectory_kitchen_larder_from_the_north_door(self, plan):
-        rooms = [r for r in plan.level_rooms(GROUND)]
+        rooms = list(plan.level_rooms(GROUND))
         names = [r.name for r in sorted(rooms, key=lambda r: -r.z1)]
         assert names == ['hall', 'study-hall', 'library', 'refectory', 'kitchen', 'larder']
 
