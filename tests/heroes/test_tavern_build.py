@@ -59,7 +59,7 @@ class TestWhatIsBuilt:
         assert len({n['mesh'] for n in tables}) == 1
 
     def test_the_yard_is_there(self, tavern):
-        assert {'stable', 'woodpile', 'chopping_block', 'garden'} <= set(tavern.nodes)
+        assert {'stable', 'woodpile', 'chopping_block', 'garden', 'hen_coop', 'kennel', 'washing_line'} <= set(tavern.nodes)
 
 
 class TestLevelsOfDetail:

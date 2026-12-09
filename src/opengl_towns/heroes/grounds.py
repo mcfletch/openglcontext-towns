@@ -22,7 +22,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.heroes.model import Model, build_model
 from opengl_towns.leafcards import card_uv
 from opengl_towns.materials import MaterialLibrary
-from opengl_towns.parts import EYE, beam
+from opengl_towns.parts import EYE, beam, gable_roof
 from opengl_towns.rng import Stream, hash_u64
 
 __all__ = ['GROUNDS', 'Furnishing', 'Solid', 'Stamps', 'blade_solid', 'cylinder_solid', 'disc_solid', 'grounds_model', 'sphere_solid', 'yaw_axes']
@@ -1586,14 +1586,11 @@ def build_hen_coop(frame: Frame) -> None:
         frame.box('plain_dark', np.array([x0 + 0.52, 0.45, z1 - 0.045]), EYE, (0.28, 0.34, 0.01), faces='Z')
         gable_roof(frame, tile='roof_planks', edge='oak_dark', x0=x0, x1=x1, z_back=z0, z_front=z1, y_eave=1.2, ridge_axis='x', pitch=24.0,
                    eave_over=0.18, gable_over=0.14, thick=0.05, cell=0.8)
-        frame.polygon('oak_weathered', [(x0, 1.2, z1), (x1, 1.2, z1), ((x0 + x1) / 2, 1.2 + 0.7 * math.tan(math.radians(24.0)), z1)][:3], u_axis=np.array([1.0, 0, 0])) if False else None
         # the ramp and the nest box
-        beam(frame, 'oak_mid', np.array([x1 - 0.5, 0.4, z1 + 0.5]), np.array([x1 - 0.5, 0.05, z1 + 0.5]), 0.01, 0.01, UP) if False else None
-        frame.box('oak_mid', np.array([x1 - 0.5, 0.0, z1 - 0.05]), EYE, (0.01, 0.01, 0.01), faces='Y') if False else None
         # a run of stakes and woven withies, 1 m high
         run = (x1, x1 + 1.1, z0, z1)
         corners = [(run[0], run[2]), (run[1], run[2]), (run[1], run[3]), (run[0], run[3])]
-        for (ax, az), (bx, bz) in zip(corners[1:], corners[2:] + [corners[0]]) if False else [(corners[0], corners[1]), (corners[1], corners[2]), (corners[2], corners[3])]:
+        for (ax, az), (bx, bz) in ((corners[0], corners[1]), (corners[1], corners[2]), (corners[2], corners[3])):
             length = math.hypot(bx - ax, bz - az)
             count = max(2, round(length / 0.4))
             for k in range(count + 1):
@@ -1607,8 +1604,6 @@ def build_hen_coop(frame: Frame) -> None:
                         out = np.array([-(bz - az), 0.0, bx - ax]) / length * 0.03 * sign
                         st.rod('oak_mid', np.array([ax + (bx - ax) * a_, 0.1 + i * 0.14, az + (bz - az) * a_]) + out,
                                np.array([ax + (bx - ax) * b_, 0.1 + i * 0.14, az + (bz - az) * b_]) - out, 0.016, sides=4, caps='none', smooth=False)
-        st.rod('oak_mid', (x1 - 0.2, 0.4, z1 - 0.1), (x1 + 0.4, 0.05, z1 + 0.1), 0.05, sides=4, caps='none') if False else None
-        frame.box('oak_mid', np.array([x1 - 0.55, 0.0, z0 + 0.2]), EYE, (0.5, 0.02, 0.01), faces='Y') if False else None
         if detail == 0:
             for k in range(4):
                 s = stream.child('hen', k)
@@ -1617,7 +1612,25 @@ def build_hen_coop(frame: Frame) -> None:
                 s = stream.child('straw', k)
                 st.add('hay', disc_solid(4), (x1 + 0.1 + s.uniform(0.0, 1.0), 0.01 + 0.001 * k, s.uniform(z0 + 0.1, z1 - 0.1)), scale=(s.uniform(0.08, 0.18), 1.0, 0.012),
                        roll=s.uniform(0, 3), colour=tone(s, 0.7, 1.0))
-        st.add('oak_mid', cylinder_solid(4, 1.0, 'top', False), (x1 - 0.55, 0.38, z1 + 0.28), scale=(0.2, 0.03, 0.2), axis=(0.0, 0.0, 0.0) if False else (0.0, 1.0, 0.0))
+
+
+def _dog(st: Stamps, at: Vec, yaw: float, s: Stream) -> None:
+    """A dog asleep on its side at ``at``, nose toward ``yaw``: body, chest, head, ears, four legs and a tail."""
+    x, y, z = at
+    forward = np.array([math.cos(yaw), 0.0, -math.sin(yaw)])
+    side = np.array([math.sin(yaw), 0.0, math.cos(yaw)])
+    coat = s.choice(('sack', 'leather', 'hay'))
+    base = np.array([x, y, z])
+    st.ball(coat, base + UP * 0.12, (0.3, 0.12, 0.14), sides=8, rings=4, yaw=yaw, colour=tone(s, 0.8, 1.0))
+    st.ball(coat, base + forward * 0.22 + UP * 0.14, (0.13, 0.12, 0.12), sides=7, rings=4, colour=tone(s, 0.8, 1.0))
+    head = base + forward * 0.38 + UP * 0.09
+    st.ball(coat, head, (0.1, 0.07, 0.07), sides=7, rings=4, yaw=yaw, colour=tone(s, 0.8, 1.0))
+    st.ball('plain_dark', head + forward * 0.09 + UP * 0.01, 0.022, sides=5, rings=3)
+    for k in (-1, 1):
+        st.ball('leather', head - forward * 0.03 + side * 0.06 * k + UP * 0.03, (0.04, 0.07, 0.025), sides=5, rings=3, colour=(0.8, 0.8, 0.8))
+        st.rod(coat, base + forward * 0.16 + side * 0.09 * k + UP * 0.05, base + forward * (0.3 - 0.35 * (k > 0)) + side * 0.13 * k + UP * 0.03, 0.03, 0.022,
+               sides=5, caps='top', colour=tone(s, 0.8, 1.0))
+    st.rod(coat, base - forward * 0.28 + UP * 0.1, base - forward * 0.5 + side * 0.12 + UP * 0.05, 0.03, 0.012, sides=5, caps='none')
 
 
 def build_kennel(frame: Frame) -> None:
@@ -1630,7 +1643,7 @@ def build_kennel(frame: Frame) -> None:
         frame.box('oak_weathered', np.array([x0, 0.0, z0]), EYE, (w, h + 0.2, d))
         return
     door = (-0.26, 0.26, 0.0, 0.62)
-    for xa, xb, ya, yb in ((x0, door[0], 0.0, h), (door[1], x1 := w / 2, 0.0, h), (door[0], door[1], door[3], h)):
+    for xa, xb, ya, yb in ((x0, door[0], 0.0, h), (door[1], w / 2, 0.0, h), (door[0], door[1], door[3], h)):
         frame.box('oak_weathered', np.array([xa, ya, d / 2 - 0.04]), EYE, (xb - xa, yb - ya, 0.04), long_axis=1, color=tone(stream.child('f', int(xa * 10)), 0.75, 1.0))
     frame.box('oak_weathered', np.array([x0, 0.0, z0]), EYE, (w, h, 0.04), long_axis=1)
     for xs in (x0, w / 2 - 0.04):
@@ -1642,7 +1655,12 @@ def build_kennel(frame: Frame) -> None:
                gable_over=0.12, thick=0.05, ridge_cap='oak_dark', cell=0.5)
     if detail == 0:
         with Stamps(frame) as st:
-            st.rod('iron', (w / 2 + 0.05, 0.3, d / 2 - 0.05), (w / 2 + 0.6, 0.02, d / 2 + 0.2), 0.008, sides=4, caps='none')
+            start, end = np.array([w / 2 + 0.05, 0.3, d / 2 - 0.05]), np.array([w / 2 + 0.6, 0.03, d / 2 + 0.2])
+            for k in range(10):
+                a, b = start + (end - start) * k / 10, start + (end - start) * (k + 0.8) / 10
+                st.rod('iron', a, b, 0.007, sides=4, caps='none')
+                st.ball('iron', (a + b) / 2, (0.012, 0.008, 0.012), sides=4, rings=2)
+            _dog(st, (0.78, 0.0, d / 2 + 0.2), 3.4, stream.child('dog'))
             st.add('pewter', cylinder_solid(10, 0.85, 'bottom', True), (0.0, 0.0, d / 2 + 0.35), scale=(0.11, 0.07, 0.11))
             st.add('water', disc_solid(10), (0.0, 0.058, d / 2 + 0.35), scale=0.095)
             for k in range(6):
@@ -1656,22 +1674,28 @@ def build_washing_line(frame: Frame) -> None:
     detail = frame.detail
     half = 1.75
     top = 1.9
+    if detail == 2:
+        for x in (-half, half):
+            frame.quad('oak_dark', (x - 0.06, 0.0, 0.0), (x + 0.06, 0.0, 0.0), (x + 0.06, top, 0.0), (x - 0.06, top, 0.0), cell=4.0)
+        frame.quad('linen', (-1.5, 0.8, 0.0), (-0.6, 0.8, 0.0), (-0.6, top - 0.1, 0.0), (-1.5, top - 0.1, 0.0), cell=4.0)
+        return
     with Stamps(frame) as st:
         for x in (-half, half):
             st.rod('oak_dark', (x, 0.0, 0.0), (x, top, 0.0), 0.055, 0.045, sides=6, caps='top', colour=tone(stream.child('post', int(x)), 0.7, 0.95))
             if detail == 0:
-                st.rod('oak_dark', (x, top - 0.25, 0.0), (x + (0.5 if x < 0 else -0.5), top - 0.9, 0.35), 0.02, sides=4, caps='none')
+                for lean in (-0.35, 0.35):
+                    st.rod('oak_dark', (x, top - 0.25, 0.0), (x + (0.5 if x < 0 else -0.5), top - 0.9, lean), 0.02, sides=4, caps='none')
         sag = 0.18
-        points = [(x, top - 0.08 - sag * (1.0 - (x / half) ** 2), 0.0) for x in np.linspace(-half, half, 9 if detail < 2 else 2)]
+        points = [(x, top - 0.08 - sag * (1.0 - (x / half) ** 2), 0.0) for x in np.linspace(-half, half, 17 if detail == 0 else 5)]
         for a, b in zip(points, points[1:]):
             st.rod('sack', a, b, 0.006, sides=3, caps='none')
-        if detail == 0:
-            st.rod('oak_dark', (-half - 0.05, 0.9, 0.0), (-half - 0.05, top - 0.1, 0.0), 0.012, sides=4, caps='none') if False else None
+
     def line_y(x: float) -> float:
         return top - 0.08 - sag * (1.0 - (x / half) ** 2)
-    items = ((-1.5, 0.95, 1.05, 'linen'), (0.0, 0.62, 0.8, 'wool_red'), (0.8, 0.5, 0.75, 'linen'), (1.35, 0.3, 0.45, 'wool_grey'))
+    items = ((-1.1, 0.95, 1.05, 'linen'), (-0.35, 0.3, 0.4, 'wool_grey'), (0.0, 0.62, 0.8, 'wool_red'), (0.45, 0.28, 0.42, 'wool_grey'),
+             (0.8, 0.5, 0.75, 'linen'), (1.2, 0.22, 0.5, 'wool_grey'), (1.45, 0.22, 0.5, 'wool_grey'))
     for k, (x, width, height, material) in enumerate(items):
-        if detail == 2 and k:
+        if detail == 1 and k % 2:
             continue
         s = stream.child('cloth', k)
         w2 = width / 2
@@ -1683,12 +1707,11 @@ def build_washing_line(frame: Frame) -> None:
             for px in (x - w2 * 0.8, x + w2 * 0.8):
                 frame.box('oak_mid', np.array([px - 0.012, line_y(px) - 0.07, -0.02]), EYE, (0.024, 0.1, 0.04))
     if detail == 0:
-        frame.box('oak_dark', np.array([-0.4, 0.0, 0.25]), EYE, (0.8, 0.02, 0.01), faces='Y') if False else None
         with Stamps(frame) as st:
-            st.rod('oak_mid', (-0.9, 0.0, 0.5), (-0.9, 0.34, 0.5), 0.2, 0.17, sides=10, caps='bottom')
-            st.rod('iron', (-0.9, 0.08, 0.5), (-0.9, 0.1, 0.5), 0.206, sides=10, caps='none')
-            st.rod('iron', (-0.9, 0.26, 0.5), (-0.9, 0.28, 0.5), 0.176, sides=10, caps='none')
-            st.add('linen', sphere_solid(6, 3), (-0.9, 0.36, 0.5), scale=(0.15, 0.06, 0.15))
+            st.rod('oak_mid', (-0.9, 0.0, 0.35), (-0.9, 0.34, 0.35), 0.2, 0.17, sides=10, caps='bottom')
+            st.rod('iron', (-0.9, 0.08, 0.35), (-0.9, 0.1, 0.35), 0.206, sides=10, caps='none')
+            st.rod('iron', (-0.9, 0.26, 0.35), (-0.9, 0.28, 0.35), 0.176, sides=10, caps='none')
+            st.add('linen', sphere_solid(6, 3), (-0.9, 0.36, 0.35), scale=(0.15, 0.06, 0.15))
 
 
 def _build_stable(frame: Frame) -> None:
@@ -1702,9 +1725,9 @@ def _build_stable(frame: Frame) -> None:
 # ---------------------------------------------------------------------------------------------------------------------
 
 GROUNDS: dict[str, Furnishing] = {f.name: f for f in (
-    Furnishing('hen_coop', build_hen_coop, (2.4, 1.6, 1.6), 'a hen house on legs, a wattle run and four hens'),
-    Furnishing('kennel', build_kennel, (1.5, 1.0, 1.6), 'a plank dog kennel with a chain and a bowl'),
-    Furnishing('washing_line', build_washing_line, (3.6, 2.0, 1.0), 'two posts, a rope and linen hung out to dry'),
+    Furnishing('hen_coop', build_hen_coop, (2.6, 1.5, 1.75), 'a hen house on legs, a wattle run and four hens'),
+    Furnishing('kennel', build_kennel, (2.0, 1.2, 1.65), 'a plank dog kennel with a chain and a bowl'),
+    Furnishing('washing_line', build_washing_line, (3.8, 1.9, 0.9), 'two posts, a rope and linen hung out to dry'),
     Furnishing('stable', _build_stable, (10.0, 5.2, 5.5), 'two stalls, a tack nook and a hayloft under thatch, with the interior drawn'),
     Furnishing('woodpile', build_woodpile, (4.4, 2.2, 2.4), 'firewood 4 m long and 1.8 m high under a lean-to of shakes'),
     Furnishing('chopping_block', build_chopping_block, (1.4, 1.0, 1.2), 'a stump with an axe, kindling, a saw horse and chips'),

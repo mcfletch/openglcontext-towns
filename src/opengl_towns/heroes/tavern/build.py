@@ -53,7 +53,8 @@ __all__ = ['Tavern', 'build_tavern', 'write_tavern', 'coverage', 'VIEWS']
 log = logging.getLogger(__name__)
 
 #: Where the stable, the woodpile, the chopping block and the garden stand in the tavern's frame, as (name, x, z, yaw).
-YARD = (('stable', -16.5, -11.5, 0.0), ('woodpile', -8.5, -17.5, 0.0), ('chopping_block', -3.5, -16.0, 0.4), ('garden', 0.0, -22.0, 0.0))
+YARD = (('stable', -16.5, -11.5, 0.0), ('woodpile', -8.5, -17.5, 0.0), ('chopping_block', -3.5, -16.0, 0.4), ('garden', 0.0, -22.0, 0.0),
+        ('hen_coop', -12.0, -19.0, 0.3), ('kennel', 4.5, -14.5, -0.4), ('washing_line', 9.0, -16.5, 0.0))
 
 #: The distance within which the open door shows the full interior, and the distance to which it shows the stand-in.
 NEAR, FAR = 18.0, 70.0
