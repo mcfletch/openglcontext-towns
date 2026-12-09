@@ -129,7 +129,7 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
         return models[name]
 
     log.debug('registered pieces: %d', len(PIECE_MODULES))
-    ext = lay('exterior', lambda f: exterior.build_exterior(f, plan, Stream(seed, 'ext')), cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
+    ext = lay('exterior', lambda f: exterior.build_exterior(f, plan, Stream(seed, 'ext')), cell=(1.0, 2.5, 8.0), weathering=_weathering(seed, 0.55))
     ground_shell = lay('ground-shell', lambda f: inside.build_ground_shell(f, plan, Stream(seed, 'in')), levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.6))
 
     def upstairs(f: Frame) -> None:
