@@ -17,7 +17,7 @@ from opengl_towns.heroes.furnishings_base import Furnishing
 from opengl_towns.heroes.model import Model, build_model
 from opengl_towns.materials import MaterialLibrary
 
-__all__ = ['CATHEDRAL_PIECES', 'PieceInfo', 'PIECE_INFO', 'piece', 'piece_model', 'register_pieces', 'LEVELS']
+__all__ = ['CATHEDRAL_PIECES', 'PieceInfo', 'PIECE_INFO', 'piece', 'piece_model', 'register_pieces', 'LEVELS', 'known_piece', 'any_model']
 
 #: The levels every piece is built at.
 LEVELS = (0, 1, 2)
@@ -69,3 +69,19 @@ def piece_model(library: MaterialLibrary, name: str) -> Model:
     """The piece ``name`` built at levels 0, 1 and 2."""
     register_pieces()
     return build_model(library, name, CATHEDRAL_PIECES[name].build, levels=LEVELS)
+
+
+def known_piece(name: str) -> bool:
+    """Whether ``name`` is a piece of this site or one of the tavern's general furnishings (a bench, a stool, a chest, a candle stand)."""
+    register_pieces()
+    from opengl_towns.heroes.furnishings import FURNISHINGS
+    return name in CATHEDRAL_PIECES or name in FURNISHINGS
+
+
+def any_model(library: MaterialLibrary, name: str) -> Model:
+    """The model ``name`` from this site's registry or, where it has none, from the tavern's general furnishings."""
+    register_pieces()
+    if name in CATHEDRAL_PIECES:
+        return piece_model(library, name)
+    from opengl_towns.heroes.furnishings import furnishing_model
+    return furnishing_model(library, name)
