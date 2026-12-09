@@ -13,13 +13,14 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.heroes.court_wall import block_solid
 from opengl_towns.heroes.furnishings_base import bar, nail, obox, revolve
 from opengl_towns.heroes.grounds import SEED, Stamps, disc_solid, noise, sphere_solid, tone
 from opengl_towns.parts import EYE
 from opengl_towns.rng import Stream
 
 __all__ = ['build_hitching_rail', 'build_mounting_block', 'build_trough_pump', 'build_trough_wood', 'build_hay_rack', 'build_feed_sacks',
-           'build_hay_bundles', 'build_horse_litter']
+           'build_hay_bundles', 'build_horse_litter', 'build_well']
 
 UP = np.array([0.0, 1.0, 0.0])
 Vec = tuple[float, float, float]
@@ -336,3 +337,47 @@ def build_horse_litter(frame: Frame) -> None:
             for k in range(3):
                 s = stream.child('dung', k)
                 st.ball('manure', (s.uniform(-1.0, 1.0), 0.02, s.uniform(-0.6, 0.6)), (0.1, 0.04, 0.08), sides=5, rings=2)
+
+
+def build_well(frame: Frame) -> None:
+    """A well head of three courses of fieldstone 1.2 m across and 0.65 m high on a flagged apron, two oak posts with a windlass, a bucket on its rope, a stone slab to lay over it and a wet patch."""
+    detail = frame.detail
+    stream = Stream(SEED, 'well')
+    if detail >= 2:
+        frame.box('stone_rubble', np.array([-0.62, 0.0, -0.62]), EYE, (1.24, 0.65, 1.24), faces='xXyYzZ')
+        frame.box('oak_dark', np.array([-0.9, 1.7, -0.1]), EYE, (1.8, 0.2, 0.2))
+        return
+    sides = 14 if detail == 0 else 8
+    rng = noise(stream.child('shape'))
+    with Stamps(frame) as st:
+        st.add('flagstone', disc_solid(sides + 2), (0.0, 0.01, 0.0), scale=(1.5, 1.0, 1.5))
+        if detail == 0:
+            for course in range(3):
+                for k in range(12):
+                    s = stream.child('stone', course, k)
+                    a = (k + 0.5 * (course % 2)) * 2 * math.pi / 12
+                    r = 0.58 + s.uniform(-0.02, 0.025)
+                    st.add('stone_rubble', block_solid(0.85), (math.cos(a) * r, course * 0.21, math.sin(a) * r), scale=(0.17, 0.2, 0.16), rotation=_yaw(math.pi / 2 - a),
+                           colour=tone(s, 0.65, 1.0), wobble=rng, wobble_amount=0.04, box_uv=True)
+            st.add('water', disc_solid(12), (0.0, 0.5, 0.0), scale=0.44)
+        else:
+            st.rod('stone_rubble', (0.0, 0.0, 0.0), (0.0, 0.65, 0.0), 0.62, 0.6, sides=sides, caps='top')
+        for sx in (-0.8, 0.8):
+            st.rod('oak_dark', (sx, 0.0, 0.0), (sx, 1.7, 0.0), 0.07, 0.065, sides=6, caps='both')
+        st.rod('oak_dark', (-0.9, 1.75, 0.0), (0.9, 1.75, 0.0), 0.07, sides=6)
+        if detail == 0:
+            st.rod('oak_mid', (-0.85, 1.35, 0.0), (0.85, 1.35, 0.0), 0.06, sides=8)
+            st.rod('sack', (-0.1, 1.35, 0.0), (-0.1, 0.78, 0.0), 0.012, sides=4, caps='none')
+            st.rod('oak_dark', (-0.1, 0.5, 0.0), (-0.1, 0.74, 0.0), 0.13, 0.15, sides=8, caps='bottom', colour=(0.85, 0.85, 0.85))
+            st.rod('iron', (0.85, 1.35, 0.0), (1.02, 1.35, 0.0), 0.012, sides=4)
+            st.rod('iron', (1.02, 1.35, 0.0), (1.02, 1.1, 0.08), 0.012, sides=4)
+            st.add('puddle', disc_solid(14), (0.4, 0.014, 0.95), scale=(0.7, 1.0, 0.3))
+            st.add('stone_grey', block_solid(0.85), (1.35, 0.0, -0.6), scale=(0.35, 0.07, 0.3), rotation=np.eye(3), colour=(0.8, 0.8, 0.78), box_uv=True)
+    if detail < 2:
+        frame.box('oak_dark', np.array([-0.95, 1.75, -0.12]), EYE, (1.9, 0.12, 0.24), long_axis=0)
+
+
+def _yaw(angle: float) -> np.ndarray:
+    """A turn of ``angle`` radians about +y."""
+    c, s = math.cos(angle), math.sin(angle)
+    return np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])

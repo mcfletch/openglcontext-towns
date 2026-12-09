@@ -14,19 +14,29 @@ arithmetic. :mod:`opengl_towns.heroes.court_models` draws each named piece.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.rng import hash_u64
 
-__all__ = ['HEIGHT', 'THICKNESS', 'PIER', 'BAY', 'FRONT_Z', 'REAR_Z', 'WEST_X', 'EAST_X', 'STREET_GATE', 'REAR_GATE', 'POSTERN', 'GATE_CLEAR',
+__all__ = ['HEIGHT', 'WALK', 'THICKNESS', 'PIER_ALONG', 'PIER_ACROSS', 'BAY', 'MERLON', 'EMBRASURE', 'SILL', 'WALK_WIDTH', 'STAIR', 'STAIR_WIDTH', 'PINS', 'FRONT_Z', 'REAR_Z', 'WEST_X', 'EAST_X', 'STREET_GATE', 'REAR_GATE', 'POSTERN', 'GATE_CLEAR',
            'Piece', 'Spot', 'Patch', 'wall_pieces', 'court_spots', 'keep_clear', 'court_lamps', 'footprint', 'inside_holding',
            'run_pieces', 'tower_foot', 'STABLE_STRIPS']
 
-#: Height of the wall to the top of its coping, its thickness and the width of a pier, metres.
-HEIGHT, THICKNESS, PIER = 2.8, 0.8, 1.3
+#: Height of the wall-walk, of the top of the merlons, and the wall's thickness, metres.
+WALK, HEIGHT, THICKNESS = 4.0, 5.1, 1.4
+#: A buttress's width along the wall and across it (it stands 0.25 m proud of each face).
+PIER_ALONG, PIER_ACROSS = 1.4, 1.9
 #: The length of one bay of the wall before it is stretched or squeezed (up to 15 percent) to fit between two piers.
 BAY = 4.0
+#: Three merlons and three embrasures make a bay: each merlon is ``MERLON`` wide, each embrasure ``EMBRASURE``, and the embrasure's sill is ``SILL`` high.
+MERLON = 0.85
+EMBRASURE = BAY / 3.0 - MERLON
+SILL = 4.4
+#: The clear width of the wall-walk between the parapet and the low kerb on the inner edge.
+WALK_WIDTH = 0.95
+#: The stair up to the wall-walk: the number of steps, the rise of each and the going of each, metres.
+STAIR = (20, 0.2, 0.3)
 
 #: Centre lines of the four sides: the street front, the rear, the west side against the stable and the east side against the annex.
 FRONT_Z, REAR_Z, WEST_X, EAST_X = 23.0, -51.5, -21.8, 22.4
@@ -42,6 +52,9 @@ GATE_REACH = {'street_gate': 3.8, 'rear_gate': 2.6, 'wall_postern': 1.6}
 
 #: The porch's right pier (its outer face) and the plane its hanging sign's arm starts in; the skull's height above the door's lintel.
 PORCH_PIER_X, PORCH_SIGN_Z, SKULL_Y = 2.45, 13.27, 3.05
+
+#: The width out from the wall of the stairs up to the wall-walk, metres.
+STAIR_WIDTH = 1.3
 
 #: The wall's ends at the buildings it joins: the stable's front and back corners (z) and the annex's (z), at the pier centres.
 STABLE_FRONT, STABLE_BACK = -7.85, -14.6
@@ -120,8 +133,15 @@ def run_pieces(a: tuple[float, float], b: tuple[float, float], yaw: float, *, fi
     return out
 
 
-#: The bay models, in the order a run takes them. Most are plain; some carry ivy; one is mended with a patch of other stone.
-BAYS = ('wall_bay_a', 'wall_bay_b', 'wall_bay_ivy', 'wall_bay_c', 'wall_bay_a', 'wall_bay_ivy', 'wall_bay_b', 'wall_bay_mended')
+#: The bay models a run draws from, by a fixed shuffle. Most are plain or ivy-covered; the rest show what the centuries did.
+BAYS = ('wall_bay_a', 'wall_bay_b', 'wall_bay_ivy', 'wall_bay_c', 'wall_bay_a', 'wall_bay_ivy', 'wall_bay_b', 'wall_bay_mended', 'wall_bay_a',
+        'wall_bay_loops', 'wall_bay_broken_a', 'wall_bay_b', 'wall_bay_broken_b', 'wall_bay_a', 'wall_bay_blocked')
+
+#: Bays that are always a particular one, by the place nearest them: the street front's broken merlons, the scar of the garrison's stair on the east side,
+#: arrow loops and a loop blocked with newer masonry.
+PINS = (('wall_bay_broken_a', -12.0, FRONT_Z), ('wall_bay_broken_b', 13.0, FRONT_Z), ('wall_bay_blocked', 17.0, FRONT_Z), ('wall_bay_loops', -17.0, FRONT_Z),
+        ('wall_bay_scar', EAST_X, 14.0), ('wall_bay_broken_a', EAST_X, -32.0), ('wall_bay_broken_b', -9.0, REAR_Z), ('wall_bay_loops', EAST_X, -40.0),
+        ('wall_bay_scar', 12.0, REAR_Z))
 
 
 def bay_name(index: int) -> str:
@@ -154,6 +174,10 @@ def wall_pieces() -> list[Piece]:
                       (EAST_X, ANNEX_FRONT, math.pi / 2), (EAST_X, ANNEX_BACK, math.pi / 2), (WEST_X, STABLE_FRONT, -math.pi / 2),
                       (WEST_X, STABLE_BACK, -math.pi / 2)):
         pieces.append(Piece('wall_pier', x, z, yaw))
+    for name, x, z in PINS:
+        bays = [k for k, p in enumerate(pieces) if p.name.startswith('wall_bay')]
+        nearest = min(bays, key=lambda k: math.dist((pieces[k].x, pieces[k].z), (x, z)))
+        pieces[nearest] = replace(pieces[nearest], name=name)
     return pieces
 
 
@@ -164,15 +188,18 @@ def court_spots(plan: TavernPlan | None = None) -> list[Spot]:
     out: list[Spot] = [
         # the forecourt: rails for the guests' horses on either side of the way to the porch, a block to climb from, a trough with a pump
         Spot('hitching_rail', -9.0, 16.2), Spot('hitching_rail', 9.0, 16.2),
-        Spot('hitching_rail', -10.5, wall_in - 0.9), Spot('hitching_rail', 10.5, wall_in - 0.9),
+        Spot('hitching_rail', -14.6, wall_in - 0.9), Spot('hitching_rail', 10.5, wall_in - 0.9),
         Spot('mounting_block', -6.2, 16.9, 0.15), Spot('mounting_block', 6.4, 20.6, -0.2),
-        Spot('trough_pump', -15.0, 17.5, math.pi / 2), Spot('hay_bundles', -14.8, 21.2, 0.3),
-        Spot('hitching_ring', -6.0, wall_in, math.pi, 0.9), Spot('hitching_ring', 6.0, wall_in, math.pi, 0.9),
-        Spot('horse_litter', -9.0, 17.0), Spot('horse_litter', 9.0, 17.0, 0.4), Spot('horse_litter', -10.5, wall_in - 1.7, 0.2),
+        Spot('trough_pump', -15.0, 17.5, math.pi / 2), Spot('hay_bundles', -19.3, 21.0, 0.3),
+        Spot('hitching_ring', 6.0, wall_in, math.pi, 0.9),
+        Spot('horse_litter', -9.0, 17.0), Spot('horse_litter', 9.0, 17.0, 0.4), Spot('horse_litter', -14.6, wall_in - 1.7, 0.2),
         Spot('horse_litter', 10.5, wall_in - 1.7, -0.3),
+        # the stairs up to the wall-walk, on the inner face of the street wall west of the gate and of the rear wall east of the rear gate; a well and barrels
+        Spot('wall_stair', -8.0, wall_in - STAIR_WIDTH / 2.0 - 0.01, math.pi), Spot('wall_stair', 7.0, REAR_Z + THICKNESS / 2 + STAIR_WIDTH / 2.0 + 0.01, 0.0),
+        Spot('court_well', 16.5, 15.5), Spot('barrel_big', 13.5, wall_in - 0.7), Spot('barrel_big', 14.9, wall_in - 0.9, 0.5),
         # before the stable: a rail, a trough, feed and a hay rack on the west wall; the strip along the stable's front stays clear
         Spot('hitching_rail', -18.8, -4.8), Spot('trough_wood', -15.8, -3.9, 0.1), Spot('hay_rack', WEST_X + THICKNESS / 2, -2.6, math.pi / 2),
-        Spot('feed_sacks', -20.2, -3.4, 0.4), Spot('horse_litter', -18.8, -4.1, 0.2),
+        Spot('feed_sacks', -19.9, -3.4, 0.4), Spot('horse_litter', -18.8, -4.1, 0.2),
         # the woodyard against the stable's east gable
         Spot('woodpile', -10.12, -11.3, math.pi / 2), Spot('chopping_block', -6.6, -12.8, 0.4), Spot('drying_stack', -8.6, -17.0, 0.2),
         Spot('round_logs', -4.2, -17.8, -0.15), Spot('woodyard_barrow', -5.2, -15.3, 0.7),

@@ -38,8 +38,7 @@ from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.heroes.court import court_lamps, court_spots, wall_pieces
 from opengl_towns.heroes.court_ground import build_ground
-from opengl_towns.heroes.court_models import COURT, any_model, court_model
-from opengl_towns.heroes.court_wall import build_collider
+from opengl_towns.heroes.court_models import any_model, collider_for
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
@@ -127,40 +126,39 @@ def _model_coverage(model: Model, near: float, far: float) -> list[float]:
 
 
 def _court_nodes(library: MaterialLibrary, cache: MaterialCache, models: dict[str, Model], nodes: dict[str, SceneNode], missing: list[str]) -> list[SceneNode]:
-    """The nodes of the court: the wall's bays and piers and the gates, each model built once and placed where :mod:`~opengl_towns.heroes.court` says.
+    """The nodes of the court: the wall's bays, buttresses and gates, the stairs and the furnishings, each model built once and placed where
+    :mod:`~opengl_towns.heroes.court` says.
 
-    A bay's visible model does not collide; a box inside its core does, so the walker meets twelve triangles of wall where the eye sees two thousand.
+    A bay's or a stair's visible model does not collide; a plain solid of its own does (a box under the walk, its sill and its merlons; a slope under the steps),
+    so the walker meets a dozen triangles where the eye sees two thousand, and the wall-walk is walkable.
     """
     out: list[SceneNode] = []
-    models['wall_collider'] = build_model(library, 'wall_collider', build_collider, levels=(0,))
-    for piece in wall_pieces():
-        if piece.name not in COURT:
-            missing.append(piece.name)
-            continue
-        if piece.name not in models:
-            models[piece.name] = court_model(library, piece.name)
-        bay = piece.name.startswith('wall_bay')
-        node = placed(models[piece.name], cache, (piece.x, 0.0, piece.z), piece.yaw, name=piece.name, coverage=_model_coverage(models[piece.name], *COURT_REACH['wall']),
-                      extras={'OGLC_collides': False} if bay else None)
-        if piece.stretch != 1.0:
-            node.scale = (piece.stretch, 1.0, 1.0)
-        nodes.setdefault(piece.name, node)
-        out.append(node)
-        if bay:
-            proxy = placed(models['wall_collider'], cache, (piece.x, 0.0, piece.z), piece.yaw, name='wall-collider', extras={'OGLC_castsShadow': False})
-            if piece.stretch != 1.0:
-                proxy.scale = (piece.stretch, 1.0, 1.0)
-            out.append(proxy)
-    for spot in court_spots():
-        if spot.name not in models:
+
+    def place(name: str, x: float, y: float, z: float, yaw: float, stretch: float, reach: tuple[float, float]) -> None:
+        if name not in models:
             try:
-                models[spot.name] = any_model(library, spot.name)
+                models[name] = any_model(library, name)
             except KeyError:
-                missing.append(spot.name)
-                continue
-        node = placed(models[spot.name], cache, (spot.x, spot.y, spot.z), spot.yaw, name=spot.name, coverage=_model_coverage(models[spot.name], *COURT_REACH['furnishing']))
-        nodes.setdefault(spot.name, node)
+                missing.append(name)
+                return
+        solid = collider_for(name)
+        node = placed(models[name], cache, (x, y, z), yaw, name=name, coverage=_model_coverage(models[name], *reach), extras={'OGLC_collides': False} if solid else None)
+        if stretch != 1.0:
+            node.scale = (stretch, 1.0, 1.0)
+        nodes.setdefault(name, node)
         out.append(node)
+        if solid:
+            if solid[0] not in models:
+                models[solid[0]] = build_model(library, solid[0], solid[1], levels=(0,))
+            proxy = placed(models[solid[0]], cache, (x, y, z), yaw, name=solid[0], extras={'OGLC_castsShadow': False})
+            if stretch != 1.0:
+                proxy.scale = (stretch, 1.0, 1.0)
+            out.append(proxy)
+
+    for piece in wall_pieces():
+        place(piece.name, piece.x, 0.0, piece.z, piece.yaw, piece.stretch, COURT_REACH['wall'])
+    for spot in court_spots():
+        place(spot.name, spot.x, spot.y, spot.z, spot.yaw, 1.0, COURT_REACH['wall'] if spot.name == 'wall_stair' else COURT_REACH['furnishing'])
     return out
 
 
