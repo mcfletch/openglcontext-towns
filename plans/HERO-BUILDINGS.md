@@ -1,0 +1,99 @@
+# Hero buildings
+
+Single buildings made to be walked into and used as stages: public and commercial first. Each has a history that every
+part of it carries, wear and build-up throughout, an exterior in three levels of detail, an interior in three more,
+furnishings modelled once and placed many times, and zones that show the interior only to a camera that can see it.
+The code is `opengl_towns.heroes`; `heroes.tavern` is the first building.
+
+## The Sleeping Wyrm (tavern)
+
+### History
+
+A border keep of the old marcher lords: a round drum tower with walls 2.5 m thick at the foot, built of fieldstone
+gathered from the river meadows. In the Winter of Ash a wyrm broke the top of the tower; the upper storeys fell
+inward and what was left was a stump. The town was granted the stump a generation later and a quartermaster's
+family roofed it over: the old great hearth became the tavern's hearth, the fallen beams its ceiling timbers,
+the fallen stone its chimney. The upper tower was rebuilt in timber with large windows where the arrow slits had
+been. The family kept the keep's wards: glyphs cut into the door against the wyrm that is said to sleep under the
+hill, and a window of coloured glass for each of the six beasts of the siege. The sign shows the wyrm asleep
+around a cask.
+
+What carries the story:
+
+- the lower tower is original fieldstone; the break is visible at the second storey, where stone gives way to
+  timber and plaster, and a scorched streak runs up the outside from the break;
+- the six windows are the beasts of the siege: dragon, wyvern, serpent, wolf, basilisk, griffin (`glass_*`);
+- the door is oak, iron-banded, with ward glyphs cut into the planks (`door_glyphs`);
+- the ceiling timbers are the fallen beams of the keep, relief carved and runed (`relief_*`, `relief_band`);
+- the hearth is the keep's great hearth; its lintel is a single stone with the lord's arms worn nearly smooth;
+- the floor is worn to a trough along the route from the bar to the door and round the hearth;
+- the stair treads are dished, the bar top is polished along its front edge and ring-stained, the settles' arms
+  are darkened by hands, the door's lower rail is scuffed by boots.
+
+### Site plan
+
+Metres. Origin at the centre of the tower on the ground, +y up, +z toward the street, the front door on +z, +x to the
+right of someone facing the door from the street.
+
+| Part | Where |
+| --- | --- |
+| Street | along z = +17; cobbled forecourt from z = 11 |
+| Tower | centre (0, 0); inner radius 8.5, outer radius 11.0 at the foot (batter 0.4 m over the first storey) |
+| Front door | at +z, through the wall; arch 1.7 m wide, 2.6 m high, door set 0.6 m back from the face |
+| Annex (two private rooms, a corridor, store above) | x 10 to 21, z -5 to 5, against the east flank; passage through the tower wall at +x |
+| Stable (two stalls, tack nook, hayloft) | x -20.5 to -10.5, z -13 to -7.5, rear west; stall doors face +z |
+| Woodpile and chopping place | x -10 to -5, z -17 to -13.5 |
+| Rear court | z -12 to -20, between the stable, the woodpile and the garden gate |
+| Vegetable garden | x -20 to 16, z -20 to -48, fenced, gate at (0, -20) |
+
+### The common room
+
+- Floor at y = 0, ceiling at y = 5.2 (the underside of the timbers).
+- Centre: a double-sided hearth of heavy stone, 3.4 m (x) by 2.2 m (z), a fire opening on +z and one on -z, a
+  common flue rising through the upper floor and the roof.
+- Around it a gap 1.5 m wide where the cooking pots, the stew crane, the spits and the bread oven stand.
+- Round that, a walking lane 1.2 m wide where the bartender and the cooks go, and the bar counter at its outer edge, with
+  a hinged flap at each end. Kegs on cradles stand on the counter with taps toward the customers. A jobs board stands at
+  the counter's end by the door.
+- Between the bar and the wall: trestle tables and benches, a ring of timber columns 1.5 m from the wall
+  (radius 7.0), and in the wall, deep alcoves 1.6 m deep with velvet curtains and a settle and a small table.
+- Radial timbers, from the hearth's stone to slots in the wall, carry the upper floor. They rest on the column
+  ring and on a ring beam.
+- A gallery 3 m wide at y = 2.9 on the column ring and corbels, rail 1.0 m, reached by a wide stair along the
+  wall just inside the door; a stair in the thickness of the wall leads from it to the upper floor.
+
+### Above the ceiling
+
+- Upper floor at y = 5.6 round the chimney stack, five rooms in wedges; the best two have four-post beds with
+  velvet curtains. Stone wall to y = 8.9 with a ragged top on the front arc; timber and plaster infill with large
+  windows above it, to the eaves at y = 11.2; a conical roof to y = 15.5 over a ring of rafters.
+
+### Annex, stable, yard
+
+- Annex: ground floor of fieldstone, upper floor timber and plaster. Two private rooms, each with a table, a settle, and
+  a hatch to the corridor for service; a store above with a hoist door.
+- Stable: fieldstone to 1.2 m, timber above, thatch; two stalls with half doors, a tack nook, a hayloft with a hatch.
+- Woodpile: a stack 4 m long and 1.8 m high under a lean-to, a chopping block with an axe in it, a saw horse.
+- Garden: raised beds in rows, cabbages, leeks, onions, carrots, bean teepees, a pumpkin patch, a herb bed, cold
+  frames, a scarecrow, a compost heap, a rain barrel, bee skeps, a wattle fence and a gate.
+
+## Levels of detail and visibility
+
+| Part | Levels | Chosen by |
+| --- | --- | --- |
+| Exterior (tower, roof, annex, stable, yard) | L0 near, L1 medium, L2 far (walls and roofs) | `MSFT_lod` with screen coverage |
+| Interior shell | L0 full, L1 without small relief, L2 | `MSFT_lod` |
+| Furnishings | 3 levels each, one mesh shared by every placement | `MSFT_lod` per placement |
+| Room stand-in | one lit box per room, a back wall with a glowing hearth | zones |
+
+Zones (`OGLC_zone` with `KHR_node_visibility`) decide what is drawn:
+
+- the interior (shell, furnishings, lights) is drawn for a camera inside the building and for no other;
+- with the door open, a zone in front of it shows the interior within 14 m and a zone beyond it, to 70 m, shows the
+  room stand-in instead; both zones are children of the `door-open` node, which starts hidden, so a closed door shows
+  neither;
+- the closed door and the open door are two nodes; the application shows one and hides the other.
+
+## Status
+
+Work is on branch `hero-buildings`. The engine's writer carries what the zones need (branch `hero-writer` of openglcontext).
