@@ -1,6 +1,8 @@
 """Stained glass: six lancet windows of the beasts and a rose window, drawn as cut pieces between lead came."""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -129,7 +131,7 @@ def _finish(size: int, ids: Array, base: Array, paint: Array, rng: np.random.Gen
                    metallic=fit(metal), emissive=np.clip(fit(emissive), 0, 1), wrap=False)
 
 
-def _colours(ids: Array, chooser) -> Array:
+def _colours(ids: Array, chooser: Callable[[int], tuple[float, float, float]]) -> Array:
     """Colour each distinct id with ``chooser(id)``; returns ``(h, w, 3)`` of 0 to 1."""
     unique, inverse = np.unique(ids, return_inverse=True)
     table = np.array([chooser(int(i)) for i in unique], dtype='f4') / 255.0
@@ -140,7 +142,8 @@ def _hash_colour(colour: tuple[int, int, int], key: int, spread: float = 0.12) -
     r = np.random.default_rng(key & 0xFFFFFF)
     tone = 1.0 + r.uniform(-spread, spread)
     shift = r.uniform(-spread * 0.5, spread * 0.5, 3)
-    return tuple(float(np.clip(c * tone * (1 + s), 0, 255)) for c, s in zip(colour, shift, strict=True))  # type: ignore[return-value]
+    red, green, blue = (float(np.clip(c * tone * (1 + s), 0, 255)) for c, s in zip(colour, shift, strict=True))
+    return red, green, blue
 
 
 def glass_beast(size: int, name: str) -> Picture:
@@ -183,7 +186,7 @@ def glass_beast(size: int, name: str) -> Picture:
     ids = np.where(in_round & (r > radius * 0.35), 4_000_000 + wedge * 2 + (r > radius * 0.7), ids)
     ids = np.where(r <= radius * 0.35, 4_100_000, ids)
     # the beast
-    cells = _up(_nearest(height, width, 30, rng), ss)
+    cells = _up(_nearest(height, width, 56, rng), ss)
     label = layers.label.astype('i4')
     covered = label >= 0
     part_kind = np.array([p.kind for p in beast.parts] + [''])

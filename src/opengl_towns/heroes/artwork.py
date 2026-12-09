@@ -13,12 +13,21 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
+from PIL import Image
+
 from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, tapestry_hunt, tapestry_meadow
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
 from opengl_towns.heroes.artwork_signs import notice, sign_wyrm
-from opengl_towns.heroes.artwork_surfaces import bar_top, fieldstone, fieldstone_sooted, floor_worn, plaster_smoked, velvet
+from opengl_towns.heroes.artwork_surfaces import (
+    bar_top,
+    fieldstone,
+    fieldstone_sooted,
+    floor_worn,
+    plaster_smoked,
+    velvet,
+)
 from opengl_towns.materials import Material
 
 __all__ = ['ARTWORK', 'Art', 'bake_artwork', 'artwork_materials']
@@ -97,12 +106,12 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
                           ('tapestry_meadow', tapestry_meadow), ('sign_wyrm', sign_wyrm)):
         table[name] = plain(painter)
     for beast in SIEGE:
-        table['relief_' + beast] = plain(partial(relief_beast, name=beast))  # type: ignore[arg-type] # Painter takes the size only
-        table['glass_' + beast] = plain(partial(glass_beast, name=beast))  # type: ignore[arg-type] # Painter takes the size only
+        table['relief_' + beast] = plain(partial(relief_beast, name=beast))
+        table['glass_' + beast] = plain(partial(glass_beast, name=beast))
     for tone in ('red', 'green', 'blue'):
         table['velvet_' + tone] = lambda art, size: velvet(size, art.colour)
     for variant in 'abc':
-        table['notice_' + variant] = plain(partial(notice, variant=variant))  # type: ignore[arg-type] # Painter takes the size only
+        table['notice_' + variant] = plain(partial(notice, variant=variant))
     return table
 
 
@@ -114,8 +123,16 @@ def _files(art: Art) -> list[str]:
     return [pattern % art.name for pattern in names]
 
 
+def _current(directory: Path, art: Art, side: int) -> bool:
+    """Whether ``directory`` holds the complete texture set of ``art`` drawn at ``side`` pixels."""
+    if not all((directory / name).exists() for name in _files(art)):
+        return False
+    with Image.open(directory / ('%s_diff.png' % art.name)) as picture:
+        return picture.size[0] == side
+
+
 def bake_artwork(directory: Path, size: int | None = None) -> None:
-    """Draw and write every picture of :data:`ARTWORK` whose texture set is not complete in ``directory``.
+    """Draw and write every picture of :data:`ARTWORK` whose texture set is not in ``directory`` complete and at its size.
 
     ``size`` replaces every picture's own side in pixels, which lets a test bake the whole table quickly.
     """
@@ -123,9 +140,10 @@ def bake_artwork(directory: Path, size: int | None = None) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     painters = _painters()
     for art in ARTWORK.values():
-        if all((directory / name).exists() for name in _files(art)):
+        side = size or art.size
+        if _current(directory, art, side):
             continue
-        write_picture(directory, art.name, painters[art.name](art, size or art.size))
+        write_picture(directory, art.name, painters[art.name](art, side))
 
 
 def artwork_materials() -> list[Material]:

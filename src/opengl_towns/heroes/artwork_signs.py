@@ -119,12 +119,11 @@ def _sketch_coins(sketch: Sketch, mask: Image.Image, box: tuple[float, float, fl
     sketch.line(mask, [(cx - w * 0.38, top + 0.008), (cx + w * 0.38, top + 0.008)], 0.003)
     sketch.polygon(mask, [(cx - w * 0.3, top), (cx - w * 0.5, top - 0.03), (cx, top - 0.01), (cx + w * 0.5, top - 0.03),
                           (cx + w * 0.3, top)], smooth=False)
-    for k, (dx, dy) in enumerate(((0.07, -0.06), (0.11, -0.025), (0.08, 0.0), (0.135, 0.015))):
+    for dx, dy in ((0.07, -0.06), (0.11, -0.025), (0.08, 0.0), (0.135, 0.015)):
         c = (x1 - 0.1 + dx - 0.02, y1 + dy - 0.012)
         sketch.ellipse(mask, c, 0.026, 0.026, value=255)
         sketch.ellipse(mask, c, 0.019, 0.019, value=0)
         sketch.line(mask, [(c[0] - 0.008, c[1]), (c[0] + 0.008, c[1])], 0.002)
-        del k
 
 
 def _scribble(sketch: Sketch, mask: Image.Image, origin: tuple[float, float], rng: np.random.Generator) -> None:
@@ -152,7 +151,6 @@ def notice(size: int, variant: str) -> Picture:
     ink = sketch.mask()
     wax = sketch.mask()
     w = NOTICE_ASPECT
-    unit = 1.0
     # heading and its rules
     _script_row(sketch, ink, 0.16, w - 0.16, 0.095, 0.034, rng, 0.0042)
     sketch.line(ink, [(0.1, 0.125), (w - 0.1, 0.125)], 0.003)
@@ -176,7 +174,6 @@ def notice(size: int, variant: str) -> Picture:
     else:
         _seal(sketch, wax, (w * 0.28, 0.92), 0.046, rng)
         _scribble(sketch, ink, (w * 0.5, 0.94), rng)
-    del unit
     ink_a = blur(_square(ink, size), 0.5, False)
     ink_a = np.clip(ink_a * (0.8 + 0.3 * fbm(size, rng, 4, 40, 0.5)), 0, 1)
     wax_a = np.clip(blur(_square(wax, size), 0.6, False) * 1.4, 0, 1)
@@ -198,11 +195,10 @@ def notice(size: int, variant: str) -> Picture:
     wax_rgb = np.array([0.52, 0.1, 0.09], dtype='f4') * (0.8 + 0.4 * blur(fbm(size, rng, 6, 50, 0.6), 1.0, False)[..., None])
     colour = mix(colour, wax_rgb, wax_a[..., None])
     crumple = blur(fbm(size, rng, 2, 14, 1.4), 2.0, False)
-    height = 0.5 * crumple + 0.02 * fibre - 0.25 * fold + 0.05 * ink_a + 0.45 * wax_a * (1.0 + 0.0 * fibre)
-    height = height + 0.2 * wax_a * np.exp(-((np.hypot(u - 0.5, v - 0.5)) / 0.4) ** 2) * 0.0
+    height = 0.2 * crumple + 0.01 * fibre - 0.25 * fold + 0.05 * ink_a + 0.45 * wax_a
     ao = cavity(height, size / 50.0, 1.2, False)
     rough = np.clip(0.88 - 0.08 * ink_a - 0.4 * wax_a, 0.3, 1.0)
-    return Picture(np.clip(colour * (0.85 + 0.15 * ao[..., None]), 0, 1), height, strength=0.7, ao=ao, roughness=rough, wrap=False)
+    return Picture(np.clip(colour * (0.85 + 0.15 * ao[..., None]), 0, 1), height, strength=0.5, ao=ao, roughness=rough, wrap=False)
 
 
 def sign_wyrm(size: int) -> Picture:
@@ -257,8 +253,6 @@ def sign_wyrm(size: int) -> Picture:
     paint.paste((52, 36, 26), (0, 0), ink)
     # a pale border painted round the board, with a thin gold line inside it
     frame = 0.04
-    for inset, colour in ((0.0, (222, 210, 174)), (frame, (30, 52, 86))):
-        pass
     border = Image.new('L', paint.size, 0)
     bp = ImageDraw.Draw(border)
     bp.rectangle([0, 0, width * ss, size * ss], fill=255)
@@ -282,8 +276,7 @@ def sign_wyrm(size: int) -> Picture:
     cracks = (1.0 - smoothstep(0.4, 1.6, edge_distance)) * crack_gate
     seam_crack = 1.0 - smoothstep(0.5, 2.0, seam)
     flake_noise = 0.5 + 0.28 * fbm(size, rng, 3, 14, 1.2) + 0.1 * fbm(size, rng, 10, 60, 0.8)
-    near_edge = 1.0 - smoothstep(0.0, 0.16, np.minimum(np.minimum(u, 1 - u * 0 - 0.0 * u), 1.0))
-    wear = 0.6 * smoothstep(0.0, 0.25, np.minimum(np.minimum(u * aspect, aspect - u * aspect), np.minimum(v, 1 - v)) * -1 + 0.25)
+    wear = 0.6 * (1.0 - smoothstep(0.0, 0.25, np.minimum(np.minimum(u * aspect, aspect - u * aspect), np.minimum(v, 1 - v))))
     flake = smoothstep(0.92 - 0.2 * wear - 0.1 * seam_crack, 1.0 - 0.2 * wear - 0.1 * seam_crack, flake_noise)
     fade = colour * 0.82 + (colour @ np.array([0.3, 0.59, 0.11], dtype='f4'))[..., None] * 0.18
     grime = 0.78 + 0.22 * np.clip(0.5 + 0.5 * streaks(size, rng, 60, 3.0), 0, 1)
@@ -295,5 +288,4 @@ def sign_wyrm(size: int) -> Picture:
     height = 0.3 * (1.0 - flake) + 0.04 * ridges - 0.12 * cracks * (1 - flake) - 0.2 * seam_crack + 0.04 * blur(fbm(size, rng, 3, 20, 1.0), 1.5, False)
     ao = cavity(height, size / 80.0, 3.0, False)
     rough = np.where(flake > 0.5, 0.93, 0.55 + 0.15 * cracks)
-    del near_edge
     return Picture(np.clip(out * (0.75 + 0.25 * ao[..., None]), 0, 1), height, strength=1.1, ao=ao, roughness=rough, wrap=False)

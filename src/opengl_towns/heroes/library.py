@@ -10,10 +10,13 @@ from opengl_towns.materials import Material, MaterialLibrary
 __all__ = ['hero_library']
 
 
-def hero_library(textures: Path) -> MaterialLibrary:
-    """The kit's materials with the hero buildings' artwork baked into ``textures`` and added."""
+def hero_library(textures: Path, *, artwork_size: int | None = None) -> MaterialLibrary:
+    """The kit's materials with the hero buildings' artwork baked into ``textures`` and added.
+
+    ``artwork_size`` draws every picture at that many pixels a side, for a test or a quick look.
+    """
     library = kit_library(textures)
-    bake_artwork(textures)
+    bake_artwork(textures, artwork_size)
     for material in artwork_materials():
         library.add(material)
     library.add(Material('tavern_ember', tint=(1.0, 0.42, 0.1), emissive=(1.0, 0.32, 0.06), plain_roughness=0.9))

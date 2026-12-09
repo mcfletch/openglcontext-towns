@@ -142,7 +142,7 @@ def test_a_baked_picture_has_no_problems(baked, name):
 class TestMaps:
     def test_bar_top_roughness_stays_between_a_third_and_seven_tenths(self, baked):
         rough = _read(baked, 'bar_top')['arm'][..., 1]
-        assert 0.25 < rough.min() and rough.max() < 0.75 and rough.std() > 0.02
+        assert rough.min() > 0.25 and rough.max() < 0.75 and rough.std() > 0.02
 
     def test_lead_is_rough_metal_and_glass_is_smooth(self, baked):
         for name in ('glass_dragon', 'glass_rose'):

@@ -53,10 +53,10 @@ def _stone_fields(size: int) -> tuple[Array, Array, Array, Array, Array]:
     edge = blur(edge[sy, sx], size / 400.0)
     count = len(sites)
     radius = (sites[:, 2] * size)[ident]
-    # each stone is a dome: the profile climbs from its rim to a crown that stands about 45 percent of its radius in
+    # each stone is a dome: its height climbs from the rim to a crown
     palette = []
-    for colour, weight in _STONE_COLOURS:
-        palette.extend([colour] * weight)
+    for rgb, weight in _STONE_COLOURS:
+        palette.extend([rgb] * weight)
     choice = rng.integers(0, len(palette), count)
     base = np.array([palette[i] for i in choice], dtype='f4') / 255.0
     tone = rng.uniform(0.86, 1.1, count).astype('f4')
@@ -65,13 +65,8 @@ def _stone_fields(size: int) -> tuple[Array, Array, Array, Array, Array]:
     t = np.clip((edge - gap) / (0.5 * radius + 3.0), 0.0, 1.0)
     dome = np.sqrt(1.0 - (1.0 - t) ** 2)
     crown = rng.uniform(0.6, 1.0, count).astype('f4')[ident]
-    tilt_x = rng.normal(0, 0.18, count).astype('f4')[ident]
-    tilt_y = rng.normal(0, 0.18, count).astype('f4')[ident]
-    y, x = np.mgrid[0:size, 0:size].astype('f4')
-    local = np.stack([x / size, y / size])
     fine = fbm(size, rng, 6, 220, 1.3)
     height = dome * crown + 0.03 * fine * dome
-    height += 0.05 * (tilt_x * np.sin(local[0] * 40.0) + tilt_y * np.sin(local[1] * 40.0)) * dome
     mortar = 1.0 - smoothstep(gap - 0.5, gap + 1.5, edge)
     # grain and speckle inside each stone
     speck = fbm(size, rng, 40, 400, 0.4)
@@ -109,7 +104,7 @@ def fieldstone_sooted(size: int) -> Picture:
     soot = np.clip(soot * (0.85 + 0.3 * fbm(size, rng, 4, 40, 1.0)), 0.0, 1.0)
     streak = np.clip(0.5 + 0.25 * streaks(size, rng, 30, 2.0), 0.0, 1.0)
     soot = np.clip(soot * (0.9 + 0.3 * streak), 0.0, 1.0)
-    colour = mix(picture.colour, np.array([0.045, 0.04, 0.038], dtype='f4') * (0.7 + 0.6 * picture.ao)[..., None],
+    colour = mix(picture.colour, np.array([0.045, 0.04, 0.038], dtype='f4') * (0.7 + 0.6 * np.asarray(picture.ao))[..., None],
                  (0.93 * soot)[..., None])
     rough = mix(picture.roughness, 0.97, soot)
     return Picture(colour, picture.height, strength=picture.strength, ao=picture.ao, roughness=rough)
@@ -260,7 +255,7 @@ def plaster_smoked(size: int) -> Picture:
     rng = seeded('plaster_smoked')
     lumps = blur(fbm(size, rng, 2, 12, 1.6), 2.0) + 0.25 * fbm(size, rng, 12, 60, 1.2)
     fine = fbm(size, rng, 60, 500, 0.3)
-    base = ramp(np.clip(0.5 + 0.22 * lumps + 0.03 * fine, 0, 1), [(0, (172, 156, 132)), (0.5, (200, 184, 156)), (1, (216, 202, 172))])
+    base = ramp(np.clip(0.5 + 0.22 * lumps + 0.03 * fine, 0, 1), [(0, (182, 170, 150)), (0.5, (206, 194, 170)), (1, (224, 214, 192))])
     smoke = smoothstep(0.0, 1.0, 0.5 + 0.3 * fbm(size, rng, 1.5, 5, 1.6) + 0.08 * fbm(size, rng, 5, 30, 1.0))
     colour = mix(base, base * np.array([0.58, 0.56, 0.54], dtype='f4') + 0.015, (0.55 * smoke)[..., None])
     damp = 0.5 + 0.3 * fbm(size, rng, 2, 8, 1.4)
@@ -281,9 +276,9 @@ def plaster_smoked(size: int) -> Picture:
         cracks.append(pts)
     crack = blur(wrap_lines(size, cracks, max(1.0, size / 600.0)), 0.5)
     colour = colour * (1.0 - 0.4 * crack[..., None])
-    height = 0.6 * lumps + 0.015 * fine - 0.8 * crack
-    ao = cavity(height, size / 60.0, 0.7)
-    return Picture(np.clip(colour, 0, 1), height, strength=0.3, ao=np.clip(ao * (1 - 0.2 * crack), 0, 1),
+    height = 0.3 * blur(lumps, 2.0) + 0.006 * fine - 0.5 * crack
+    ao = cavity(height, size / 60.0, 0.5)
+    return Picture(np.clip(colour, 0, 1), height, strength=0.25, ao=np.clip(ao * (1 - 0.2 * crack), 0, 1),
                    roughness=np.clip(0.92 - 0.1 * smoke, 0, 1))
 
 

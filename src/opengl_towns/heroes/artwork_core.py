@@ -131,7 +131,7 @@ def blur(field: Array, sigma: float, wrap: bool = True) -> Array:
     return out[pad:pad + field.shape[0], pad:pad + field.shape[1]]
 
 
-def smoothstep(low: float, high: float, value: Array) -> Array:
+def smoothstep(low: Array | float, high: Array | float, value: Array) -> Array:
     """0 below ``low``, 1 above ``high``, smooth between."""
     t = np.clip((value - low) / (high - low), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
@@ -139,7 +139,7 @@ def smoothstep(low: float, high: float, value: Array) -> Array:
 
 def mix(a: Array | float, b: Array | float, t: Array | float) -> Array:
     """``a`` where ``t`` is 0 and ``b`` where it is 1."""
-    return a + (b - a) * t
+    return np.asarray(a + (b - a) * t)
 
 
 def ramp(t: Array, stops: Sequence[tuple[float, Sequence[float]]]) -> Array:
@@ -177,6 +177,8 @@ def weighted_voronoi(size: int, sites: Array, *, buckets: int = 8) -> tuple[Arra
     ``distance - weight`` for every pixel, and the distance in pixels from that pixel to the cell's edge
     and from the pixel to its site's rim (``distance - weight``).
     """
+    while size % buckets:
+        buckets -= 1
     per = size // buckets
     bucket_of = np.floor(sites[:, :2] * buckets).astype(int) % buckets
     cells: dict[tuple[int, int], list[int]] = {}
