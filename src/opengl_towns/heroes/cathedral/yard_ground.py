@@ -50,9 +50,12 @@ def _patch(frame: Frame, material: str, rect: Rect, y: float, stream: Stream, *,
     _fan(frame, material, wobbly_rect(rect.x0, rect.z0, rect.x1, rect.z1, stream, jitter=jitter, step=step, round_corners=corner), y)
 
 
-def _disc(frame: Frame, material: str, centre: Point, radius: float, y: float, count: int = 32) -> None:
-    """A disc of ground of ``radius`` about ``centre``."""
-    ring = [(centre[0] + radius * math.cos(math.tau * k / count), centre[1] + radius * math.sin(math.tau * k / count)) for k in range(count)]
+def _disc(frame: Frame, material: str, centre: Point, radius: float, y: float, count: int = 32, *, wobble: float = 0.0, stream: Stream | None = None) -> None:
+    """A disc of ground of ``radius`` about ``centre``; with ``wobble`` the radius of each of the ``count`` points varies by that share of itself."""
+    ring = []
+    for k in range(count):
+        r = radius * (1.0 + (wobble * stream.child('r', k).uniform(-1.0, 1.0) if stream is not None else 0.0))
+        ring.append((centre[0] + r * math.cos(math.tau * k / count), centre[1] + r * math.sin(math.tau * k / count)))
     _fan(frame, material, ring, y)
 
 
@@ -91,10 +94,10 @@ def build_ground(frame: Frame, plan: YardPlan) -> None:
     _patch(frame, 'yard_mud', Rect(poultry.x1 - 5.5, poultry.x1 - 0.2, -17.0, -22.5), EARTH_Y, stream.child('woodyard'), jitter=0.4, step=1.0, corner=1.0)
     _patch(frame, 'yard_mud', Rect(poultry.x1 - 4.2, poultry.x1 - 0.5, -43.0, -48.0), EARTH_Y, stream.child('compost'), jitter=0.4, step=1.0, corner=1.0)
     well = next(s for s in plan.spots if s.name == 'yard_well')
-    _disc(frame, 'yard_mud', (well.x, well.z), 2.2, EARTH_Y)
+    _disc(frame, 'yard_mud', (well.x, well.z), 2.2, EARTH_Y, 24, wobble=0.18, stream=stream.child('well'))
     # the dust bath the hens have scratched, and the feathers about it
     bath = (run.centre[0] + 1.6, run.centre[1] + 1.4)
-    _disc(frame, 'dirt_dark', bath, 0.7, WEAR_Y + 0.003, 14)
+    _disc(frame, 'dirt_dark', bath, 0.7, WEAR_Y + 0.003, 14, wobble=0.15, stream=stream.child('bath'))
     for k in range(9):
         s = stream.child('feather', k)
         a, r = s.uniform(0.0, math.tau), s.uniform(0.2, 1.2)

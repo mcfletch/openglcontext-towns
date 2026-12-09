@@ -142,6 +142,11 @@ def _draw_foliage(f: Frame, tufts: list[Array], branches: list[Branch]) -> None:
         r = s.uniform(0.2, 1.5) ** 1.0
         centre = (math.cos(a) * r, HEART + s.uniform(-0.6, 0.9) - 0.3 * (r / 1.5), math.sin(a) * r)
         cross_cards(f, 'card_apple_leaf_dark', 'apple_leaf', centre, 1.5, 1.4, count=2, yaw=s.uniform(0.0, math.pi))
+    # the skirt: dark cards low round the crown, where the limbs spread and the underside would show daylight
+    for k in range(12 if f.detail == 0 else 6):
+        s = stream.child('skirt', k)
+        a, r = math.tau * k / (12 if f.detail == 0 else 6) + s.uniform(-0.2, 0.2), s.uniform(1.3, 2.1)
+        cross_cards(f, 'card_apple_leaf_dark', 'apple_leaf', (math.cos(a) * r, s.uniform(2.3, 2.9), math.sin(a) * r), 1.2, 1.1, count=2, yaw=a)
     # the outer crown: pale sprays on the leaves' skyward side
     for k in range(14 if f.detail == 0 else 7):
         s = stream.child('skin', k)

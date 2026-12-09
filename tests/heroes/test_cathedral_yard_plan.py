@@ -319,3 +319,26 @@ class TestTheEdging:
 
     def test_every_kerb_is_inside_the_garth(self, plan, site):
         assert all(k.within(site.garth) for k in plan.edging)
+
+
+class TestTheFences:
+    def test_the_hen_run_is_closed_on_four_sides(self, plan):
+        sides = [f for f in plan.fences if f.name.startswith('run_')]
+        assert len(sides) == 4
+        for a, b in zip(sides, sides[1:] + sides[:1], strict=True):
+            assert a.b == pytest.approx(b.a)
+
+    def test_the_kitchen_garden_is_fenced_on_four_sides_with_two_gates(self, plan):
+        sides = [f for f in plan.fences if f.name.startswith('garden_')]
+        assert len(sides) == 4 and sum(len(f.gates) for f in sides) == 2
+
+    def test_a_fence_section_is_never_stretched_beyond_the_allowed_share(self, plan):
+        for fence in plan.fences:
+            for piece in fence.pieces():
+                assert abs(piece.stretch - 1.0) <= 0.15 or piece.name == 'yard_fence_gate', (fence.name, piece)
+
+    def test_the_run_and_the_garden_fences_stay_clear_of_the_church_buttresses_and_the_range(self, plan, site):
+        for fence in plan.fences:
+            for point in (fence.a, fence.b):
+                assert point[0] > site.church.buttress_x + 0.5
+                assert not site.range.overlaps(Rect(point[0] - 0.1, point[0] + 0.1, point[1] + 0.1, point[1] - 0.1))
