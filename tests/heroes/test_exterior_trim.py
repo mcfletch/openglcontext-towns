@@ -16,7 +16,7 @@ from opengl_towns.heroes.tavern.exterior_trim import (
     spans_outside,
 )
 from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.heroes.tavern.tower import ROOF, build_exterior
+from opengl_towns.heroes.tavern.tower import ROOF, _dormer, build_exterior
 from opengl_towns.heroes.trim import STRING_COURSE
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
@@ -217,3 +217,17 @@ class TestMouldings:
     def test_spans_outside_cuts_the_skipped_arcs_out(self):
         assert spans_outside((-3.0, 3.0), [(-1.0, 1.0)]) == [(-3.0, -1.0), (1.0, 3.0)]
         assert spans_outside((0.0, 4.0), [(1.0, 2.0), (3.0, 5.0)]) == [(0.0, 1.0), (2.0, 3.0)]
+
+
+class TestDormers:
+    def test_each_cheek_wall_is_drawn_from_outside_and_from_the_roof_space(self, hero_lib):
+        frame = make_frame(hero_lib, 0)
+        _dormer(frame, 0.0)
+        corners = triangles(frame, 'plaster_cream')
+        normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        normals /= np.linalg.norm(normals, axis=1)[:, None]
+        side = np.abs(normals[:, 0]) > 0.99
+        for sign in (-1.0, 1.0):
+            on_that_side = side & (np.sign(corners[:, :, 0].mean(axis=1)) == sign)
+            assert np.any(on_that_side & (normals[:, 0] * sign > 0)), sign
+            assert np.any(on_that_side & (normals[:, 0] * sign < 0)), sign

@@ -695,13 +695,17 @@ def _dormer(frame: Frame, angle: float) -> None:
     axes = np.stack([tangent, xt.UP, radial])
     for sign in (-1, 1):
         x = sign * half
-        frame.quad('plaster_cream', at(r_back, x, base - 0.5) if sign > 0 else at(r_front, x, base),
-                   at(r_front, x, base) if sign > 0 else at(r_back, x, base),
-                   at(r_front, x, wall_top) if sign > 0 else at(r_back, x, wall_top),
-                   at(r_back, x, wall_top) if sign > 0 else at(r_front, x, wall_top))
+        # the cheek faces outward on the outside and inward on the roof room's side
+        outer = [at(r_back, x, base - 0.5), at(r_front, x, base), at(r_front, x, wall_top), at(r_back, x, wall_top)]
+        frame.quad('plaster_cream', *(outer if sign < 0 else outer[::-1]))
+        frame.quad('plaster_cream', *(outer[::-1] if sign < 0 else outer))
         # a corner post at the front, and a wall plate along the top of the cheek
         frame.box('oak_dark', at(r_front - 0.03, x - 0.06, base + 0.45), axes, (0.12, wall_top - base - 0.45, 0.12), long_axis=1, faces='xXzZ')
         frame.box('oak_dark', at(r_back, x - 0.06, wall_top - 0.1), axes, (0.12, 0.12, r_front - r_back), long_axis=2, faces='xXyYZ')
+        # a stud mid-way along the cheek and a rail across its lower third divide the plaster into panels
+        middle = (r_front + r_back) / 2.0
+        frame.box('oak_dark', at(middle, x - 0.06, base + 0.2), axes, (0.1, wall_top - base - 0.2, 0.1), long_axis=1, faces='xXzZ')
+        frame.box('oak_dark', at(r_back, x - 0.06, base + (wall_top - base) * 0.4), axes, (0.12, 0.1, r_front - r_back), long_axis=2, faces='xXyYZ')
     # the gable end and the two slopes of the little roof
     frame.polygon('plaster_cream', [at(r_front, -half - 0.05, wall_top), at(r_front, half + 0.05, wall_top), at(r_front, 0.0, ridge)])
     over = 0.18
