@@ -400,14 +400,14 @@ def casement(frame: Frame, wall: WallFrame, o: Opening, *, lintel: bool = True, 
     width, height = o.s1 - o.s0, o.t1 - o.t0
     for k in range(1, 4 if detail == 0 else 1):
         s = o.s0 + width * k / 4
-        beam(frame, 'lead', wall.at(s, o.t0, d + 0.01), wall.at(s, o.t1, d + 0.01), 0.018, 0.02, n)
+        beam(frame, 'lead', wall.at(s, o.t0, d + 0.01), wall.at(s, o.t1, d + 0.01), 0.018, 0.02, n, both_sides=True)
     for k in range(1, 6 if detail == 0 else 1):
         t = o.t0 + height * k / 6
-        beam(frame, 'lead', wall.at(o.s0, t, d + 0.01), wall.at(o.s1, t, d + 0.01), 0.018, 0.02, n)
+        beam(frame, 'lead', wall.at(o.s0, t, d + 0.01), wall.at(o.s1, t, d + 0.01), 0.018, 0.02, n, both_sides=True)
     for t in (o.t0 + 0.04, o.t1 - 0.04):
-        beam(frame, 'oak_dark', wall.at(o.s0 - 0.04, t, 0.02), wall.at(o.s1 + 0.04, t, 0.02), 0.09, 0.1, n)
+        beam(frame, 'oak_dark', wall.at(o.s0 - 0.04, t, 0.02), wall.at(o.s1 + 0.04, t, 0.02), 0.09, 0.1, n, both_sides=True)
     for s in (o.s0 + 0.04, o.s1 - 0.04, (o.s0 + o.s1) / 2):
-        beam(frame, 'oak_dark', wall.at(s, o.t0, 0.02), wall.at(s, o.t1, 0.02), 0.09 if s != (o.s0 + o.s1) / 2 else 0.12, 0.1, n)
+        beam(frame, 'oak_dark', wall.at(s, o.t0, 0.02), wall.at(s, o.t1, 0.02), 0.09 if s != (o.s0 + o.s1) / 2 else 0.12, 0.1, n, both_sides=True)
     if detail >= 2:
         return
     # the casing, mitred at the corners, with the sill under it

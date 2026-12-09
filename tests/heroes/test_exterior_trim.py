@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.tavern import annex
+from opengl_towns.heroes.tavern import annex, upstairs
+from opengl_towns.heroes.tavern.annex_inside import inner_windows
 from opengl_towns.heroes.tavern.exterior_trim import (
     CASING,
     arc_run,
@@ -231,3 +232,27 @@ class TestDormers:
             on_that_side = side & (np.sign(corners[:, :, 0].mean(axis=1)) == sign)
             assert np.any(on_that_side & (normals[:, 0] * sign > 0)), sign
             assert np.any(on_that_side & (normals[:, 0] * sign < 0)), sign
+
+
+class TestWindowsMatchInside:
+    @staticmethod
+    def vertices(frame, material):
+        batch = frame.mesh.chunks[material]
+        return {tuple(np.round(p, 3)) for p in np.concatenate(batch.positions)}
+
+    def test_each_timber_bay_window_is_lined_through_from_the_room_to_its_glass(self, hero_lib):
+        outside = make_frame(hero_lib, 0)
+        build_exterior(outside, PLAN, Stream(7, 'ext'))
+        glass = [p for p in np.concatenate(outside.mesh.chunks['glass_clear'].positions) if 7.4 < p[1] < 9.6]
+        room = make_frame(hero_lib, 0)
+        upstairs.build_upstairs(room, PLAN, Stream(7, 'up'))
+        lining = self.vertices(room, 'plaster_cream')
+        assert len(glass) >= 6 * 4
+        assert [p for p in glass if tuple(np.round(p, 3)) not in lining] == []
+
+    @pytest.mark.parametrize('face', ['north', 'south'])
+    def test_the_annex_room_windows_stand_where_the_outer_ones_do(self, face):
+        x0, x1 = 12.0, annex.Annex.x1 - 0.45
+        for (lo, hi), window in zip(annex.lower_window_spans(face), sorted(inner_windows(face, x0, x1), key=lambda o: o.s0 if face == 'south' else -o.s1)):
+            span = (x0 + window.s0, x0 + window.s1) if face == 'south' else (x1 - window.s1, x1 - window.s0)
+            assert span == pytest.approx((lo, hi))

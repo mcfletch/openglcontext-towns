@@ -91,8 +91,11 @@ def wall_panel(frame: Frame, material: str, wall: WallFrame, width: float, heigh
 
 
 def beam(frame: Frame, material: str, a: np.ndarray, b: np.ndarray, width: float, depth: float,
-         normal: np.ndarray, *, extend: float = 0.0) -> None:
-    """A square-ended beam from ``a`` to ``b`` (local points), ``depth`` along ``normal`` and ``width`` across."""
+         normal: np.ndarray, *, extend: float = 0.0, both_sides: bool = False) -> None:
+    """A square-ended beam from ``a`` to ``b`` (local points), ``depth`` along ``normal`` and ``width`` across.
+
+    The face against the wall is left out unless ``both_sides`` says the beam is seen from behind as well.
+    """
     along = unit_vector(b - a)
     length = float(np.linalg.norm(b - a)) + 2 * extend
     if length < 1e-4:
@@ -102,7 +105,8 @@ def beam(frame: Frame, material: str, a: np.ndarray, b: np.ndarray, width: float
     axes = np.stack([along, n, across])
     origin = a - along * extend - n * depth * 0.5 - across * width * 0.5
     # the face against the wall is never seen; at lower detail neither are the ends
-    frame.box(material, origin, axes, (length, depth, width), long_axis=0, faces='xXYzZ' if frame.detail == 0 else 'YzZ')
+    faces = ('xXyYzZ' if frame.detail == 0 else 'yYzZ') if both_sides else ('xXYzZ' if frame.detail == 0 else 'YzZ')
+    frame.box(material, origin, axes, (length, depth, width), long_axis=0, faces=faces)
 
 
 def prism(frame: Frame, material: str, center: Sequence[float], radius: float, height: float,

@@ -185,6 +185,16 @@ def _arcs_between(survivors: list[tuple[float, float]]) -> list[tuple[float, flo
     return gaps
 
 
+def bay_window(width: float, height: float) -> Opening | None:
+    """The window of a bay ``width`` by ``height``, measured from the bay's left edge and foot; the room side of the bay is pierced to match."""
+    if height > 2.5:
+        margin = min(0.5, 0.25 * width)
+        return Opening(margin, 0.65, width - margin, 2.6, 'window')
+    if height > 1.0:
+        return Opening(width / 2 - 0.3, 0.3, width / 2 + 0.3, height - 0.3, 'window')
+    return None
+
+
 def _bay(frame: Frame, plan: TavernPlan, stream: Stream, radius: float, left: float, right: float, y0: float, y1: float,
          openings: bool) -> None:
     """One flat bay of timber and plaster standing on the circle of ``radius`` between two angles."""
@@ -194,11 +204,9 @@ def _bay(frame: Frame, plan: TavernPlan, stream: Stream, radius: float, left: fl
     width = float(np.linalg.norm(along))
     height = y1 - y0
     items = []
-    if openings and height > 2.5:
-        margin = min(0.5, 0.25 * width)
-        items.append(Opening(margin, 0.65, width - margin, 2.6, 'window'))
-    elif openings and height > 1.0:
-        items.append(Opening(width / 2 - 0.3, 0.3, width / 2 + 0.3, height - 0.3, 'window'))
+    window = bay_window(width, height)
+    if openings and window is not None:
+        items.append(window)
     key = stream.child('bay', round(left * 1000))
     timber_frame(frame, wall, width, height, items, key, timber='oak_dark', plaster='plaster_worn' if 'plaster_worn' in frame.mesh.materials else 'plaster_cream',
                  style='close' if key.uniform() < 0.4 else 'panel', post=0.2)

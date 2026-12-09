@@ -6,12 +6,18 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.tavern.annex import Annex
+from opengl_towns.heroes.tavern.annex import Annex, lower_window_spans
 from opengl_towns.heroes.tavern.framing import timbered_face
 from opengl_towns.parts import Opening, WallFrame, beam
 from opengl_towns.rng import Stream
 
-__all__ = ['build_annex_interior']
+__all__ = ['build_annex_interior', 'inner_windows']
+
+
+def inner_windows(face: str, x0: float, x1: float) -> list[Opening]:
+    """The outer windows of the ``'north'`` or ``'south'`` face as the room's face of that wall has them: it runs from ``x1`` back to ``x0`` on the north and from ``x0`` to ``x1`` on the south."""
+    return [Opening((x1 - hi) if face == 'north' else (lo - x0), 0.9, (x1 - lo) if face == 'north' else (hi - x0), 2.0, 'window')
+            for lo, hi in lower_window_spans(face)]
 
 
 def build_annex_interior(frame: Frame, stream: Stream) -> None:
@@ -33,12 +39,7 @@ def build_annex_interior(frame: Frame, stream: Stream) -> None:
         if name == 'east':
             openings = [Opening(width / 2 - 0.6, 0.0, width / 2 + 0.6, 2.2, 'door')]
         else:
-            # the windows' places seen from the other side of the wall: mirrored along the wall
-            openings = []
-            for s0 in (3.0, 7.2):
-                # the outer face runs from x0 to x1 and its windows sit at s0 along it; this face runs the other way from x1 - 0.45
-                s_here = (x1 - (a.x0 + s0 + 1.1)) if name == 'north' else (a.x0 + s0 - x0)
-                openings.append(Opening(s_here, 0.9, s_here + 1.1, 2.0, 'window'))
+            openings = inner_windows(name, x0, x1)
         timbered_face(frame, wall, width, top, openings, stream.child('wall', name), style='close' if name == 'east' else 'panel')
     # the two partitions along the corridor, each with a door and a service hatch
     for sign in (-1, 1):

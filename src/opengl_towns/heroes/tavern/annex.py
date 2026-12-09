@@ -80,6 +80,16 @@ JETTY: Profile = [(0.0, -0.12), (0.08, -0.12), (0.2, 0.0), (0.22, 0.0), (0.22, 0
 LOWER_WINDOWS = ((3.0, 4.1), (7.2, 8.3))
 
 
+def lower_window_spans(face: str) -> list[tuple[float, float]]:
+    """The x range each ground-floor window of the ``'north'`` or ``'south'`` face covers, in the building's frame, lowest first."""
+    wall = next(w for name, w, _ in _faces() if name == face)
+    spans = []
+    for s0, s1 in LOWER_WINDOWS:
+        xs = sorted((float(wall.at(s0, 0.0)[0]), float(wall.at(s1, 0.0)[0])))
+        spans.append((xs[0], xs[1]))
+    return sorted(spans)
+
+
 def build_annex_exterior(frame: Frame, stream: Stream) -> None:
     """Both storeys' outer walls with their plinth, quoins, jetty bearer, corner posts and window and door trim, the roof with its fascia, rafter ends and bargeboards, the hoist, the chimney and the back door."""
     a = Annex
@@ -90,7 +100,7 @@ def build_annex_exterior(frame: Frame, stream: Stream) -> None:
             lower.append(Opening(width / 2 - 0.6, 0.0, width / 2 + 0.6, 2.2, 'door'))
             upper.append(Opening(width / 2 - 0.5, 0.2, width / 2 + 0.5, 1.9, 'door'))
         else:
-            lower += [Opening(3.0, 0.9, 4.1, 2.0, 'window'), Opening(7.2, 0.9, 8.3, 2.0, 'window')]
+            lower += [Opening(s0, 0.9, s1, 2.0, 'window') for s0, s1 in LOWER_WINDOWS]
             upper += [Opening(2.0, 0.8, 3.1, 2.0, 'window'), Opening(6.0, 0.8, 7.1, 2.0, 'window')]
         wall_panel(frame, 'fieldstone', wall, width, a.lower, lower, reveal=0.3, reveal_material='stone_warm')
         upper_wall = WallFrame(wall.at(0, a.lower), wall.right)
