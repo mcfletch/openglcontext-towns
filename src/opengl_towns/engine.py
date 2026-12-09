@@ -76,6 +76,7 @@ def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
         appearance_settings.update(alphaMode='MASK', alphaCutoff=ALPHA_CUTOFF)
     elif material.alpha < 1.0:
         appearance_settings.update(alphaMode='BLEND')
+        settings['transparency'] = 1.0 - material.alpha
     return Appearance(material=PhysicalMaterial(**settings), **appearance_settings)
 
 
