@@ -113,6 +113,7 @@ def shop_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> l
     cx, cz = (counter.x0 + counter.x1) / 2.0, (counter.z0 + counter.z1) / 2.0
     top = counter.y1 + 0.05
     _put(out, namer, 'shop_counter', cx, 0.0, cz)
+    _put(out, namer, 'shop_counter_stock', cx, 0.0, cz, solid=False)
     # the shelves: three bays on the partition, the boards' contents packed from the tiers above
     x0, x1 = plan.shop_shelf_run
     bays = 3

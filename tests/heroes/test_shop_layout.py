@@ -105,7 +105,7 @@ class TestTheShopRoom:
 
     def test_the_things_on_the_counter_stand_on_its_top(self, plan, shop):
         top = plan.counter.y1 + 0.05
-        on = [p for p in shop if plan.counter.z0 <= p.z <= plan.counter.z1 and plan.counter.x0 <= p.x <= plan.counter.x1 and p.name != 'shop_counter']
+        on = [p for p in shop if plan.counter.z0 <= p.z <= plan.counter.z1 and plan.counter.x0 <= p.x <= plan.counter.x1 and not p.name.startswith('shop_counter')]
         names = {p.name for p in on}
         assert {'shop_ledger', 'shop_till', 'shop_scales', 'shop_bell', 'shop_case_rings', 'stuffed_raven'} <= names
         for p in on:

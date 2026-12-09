@@ -29,7 +29,7 @@ def shop_counter(f: Frame) -> None:
         massing(f, ('oak_dark', (-w / 2, 0.0, -d / 2), (w / 2, h, d / 2)), ('bar_top', (-w / 2 - 0.02, h, -d / 2 - 0.05), (w / 2 + 0.02, h + 0.05, d / 2 + 0.05)))
         return
     # the carcass and the top, which overhangs a little toward the customers
-    box(f, 'oak_dark', (-w / 2 + 0.05, 0.08, -d / 2), (w / 2 - 0.05, h - 0.02, d / 2 - 0.05), grain=0)
+    _counter_carcass(f)
     box(f, 'bar_top', (-w / 2 - 0.02, h - 0.02, -d / 2 - 0.05), (w / 2 + 0.02, h + 0.05, d / 2 + 0.05), bevel=0.012, grain=0)
     box(f, 'oak_dark', (-w / 2, 0.0, -d / 2), (w / 2, 0.08, d / 2 + 0.02), bevel=0.01, grain=0)
     # panels on the customers' side: stiles every 0.7 m, each panel framed, a band of carving under the top
@@ -57,6 +57,84 @@ def shop_counter(f: Frame) -> None:
         box(f, 'brass', (x0, h - 0.03, -d / 2 - 0.05), (x1, h + 0.055, d / 2 + 0.05))
     # a pale hollow where hands have rested
     f.quad('oak_mid', (-0.9, h + 0.052, 0.15), (-0.2, h + 0.052, 0.15), (-0.2, h + 0.052, -0.05), (-0.9, h + 0.052, -0.05))
+
+
+#: The heights of the boards inside the counter, from the floor of the carcass: the keeper's side is open between them.
+COUNTER_SHELVES = (0.36, 0.66)
+#: What stands on each shelf of each of the counter's three sections, as ``(kind, x offset from the section's middle)``; the lowest board is the carcass floor.
+COUNTER_STOCK = (
+    (('strongbox', -0.38), ('ledgers', 0.05), ('crate', 0.42)),
+    (('parcel', -0.4), ('jar', -0.12), ('jar', 0.05), ('ledgers', 0.4)),
+    (('crate', -0.4), ('jar', -0.1), ('cashbox', 0.3)),
+    (('ledgers', -0.42), ('parcel', 0.0), ('jar', 0.3), ('jar', 0.43)),
+    (('jar', -0.4), ('crate', -0.05), ('strongbox', 0.38)),
+    (('parcel', -0.36), ('ledgers', 0.05), ('jar', 0.4)),
+    (('cashbox', -0.4), ('jar', -0.1), ('jar', 0.05), ('parcel', 0.4)),
+    (('crate', -0.42), ('ledgers', 0.0), ('jar', 0.33)),
+    (('strongbox', -0.3), ('jar', 0.05), ('parcel', 0.4)),
+)
+
+
+def _counter_carcass(f: Frame) -> None:
+    """The counter's body: end panels and a front board under the top, an open back on the keeper's side with two boards in three sections, and the stock standing on them."""
+    w, d, h = COUNTER_LENGTH, COUNTER_DEPTH, COUNTER_HEIGHT
+    xl, xr, zb, zf = -w / 2 + 0.05, w / 2 - 0.05, -d / 2, d / 2 - 0.05
+    top = h - 0.02
+    for x0, x1 in ((xl, xl + 0.04), (xr - 0.04, xr)):
+        box(f, 'oak_dark', (x0, 0.08, zb), (x1, top, zf), grain=1)
+    box(f, 'oak_dark', (xl, 0.08, zf - 0.04), (xr, top, zf), grain=0)
+    sections = 3
+    step = (xr - xl) / sections
+    for k in range(1, sections):
+        x = xl + k * step
+        box(f, 'oak_mid', (x - 0.025, 0.08, zb), (x + 0.025, top, zf - 0.04), grain=1, bevel=0.004)
+    box(f, 'oak_mid', (xl, top - 0.1, zb), (xr, top, zb + 0.035), grain=0, bevel=0.004)
+    if f.detail >= 2:
+        return
+    for y in COUNTER_SHELVES:
+        box(f, 'oak_weathered', (xl + 0.04, y, zb + 0.02), (xr - 0.04, y + 0.025, zf - 0.04), grain=0, bevel=0.004)
+
+
+@piece('shop_counter_stock', (COUNTER_LENGTH - 0.35, 0.81, 0.27), 'what stands on the boards inside the counter: strongboxes, a cashbox, crates, ledgers, parcels and jars; it stands where the counter does')
+def shop_counter_stock(f: Frame) -> None:
+    w, d = COUNTER_LENGTH, COUNTER_DEPTH
+    xl, xr, zb, zf = -w / 2 + 0.05, w / 2 - 0.05, -d / 2, d / 2 - 0.05
+    step = (xr - xl) / 3
+    boards = (0.08, *(y + 0.025 for y in COUNTER_SHELVES))
+    if f.detail >= 1:
+        # one low mass for each board, spanning the sections' stock
+        for y in boards[: 3 - f.detail]:
+            massing(f, ('oak_mid', (xl + 0.2, y, zb + 0.1), (xr - 0.2, y + 0.15, zf - 0.1)))
+        return
+    for n, (y, row) in enumerate(zip(boards * 3, COUNTER_STOCK, strict=True)):
+        section = n // len(boards)
+        cx = xl + (section + 0.5) * step
+        for kind, dx in row:
+            _counter_stock(f, kind, cx + dx, y, (zb + zf) / 2.0 - 0.02)
+
+
+def _counter_stock(f: Frame, kind: str, x: float, y: float, z: float) -> None:
+    """One thing standing on a board of the counter at ``(x, y, z)``: a strongbox, a cashbox, a crate, a stack of ledgers, a wrapped parcel or a jar."""
+    if kind == 'jar':
+        profile = [(0.0, 0.0), (0.05, 0.0), (0.052, 0.1), (0.032, 0.125), (0.03, 0.15), (0.0, 0.15)]
+        revolve(f, 'pot_scorched', (x, y, z), profile, 8, materials=['pot_scorched'] * 4 + ['cork'])
+    elif kind == 'strongbox':
+        box(f, 'oak_dark', (x - 0.14, y, z - 0.12), (x + 0.14, y + 0.17, z + 0.12))
+        box(f, 'iron', (x - 0.1 - 0.012, y, z - 0.123), (x - 0.1 + 0.012, y + 0.17, z + 0.123))
+        box(f, 'brass', (x - 0.018, y + 0.1, z + 0.12), (x + 0.018, y + 0.14, z + 0.127))
+    elif kind == 'cashbox':
+        box(f, 'iron', (x - 0.11, y, z - 0.08), (x + 0.11, y + 0.1, z + 0.08))
+        box(f, 'brass', (x - 0.015, y + 0.05, z + 0.08), (x + 0.015, y + 0.075, z + 0.087))
+    elif kind == 'crate':
+        box(f, 'oak_mid', (x - 0.15, y, z - 0.13), (x + 0.15, y + 0.2, z + 0.13), grain=0)
+        box(f, 'oak_dark', (x - 0.152, y + 0.1, z - 0.132), (x + 0.152, y + 0.115, z + 0.132), grain=0)
+    elif kind == 'ledgers':
+        for n, (ln, wd, th, material) in enumerate(((0.3, 0.22, 0.04, 'leather'), (0.28, 0.2, 0.035, 'oak_dark'), (0.26, 0.2, 0.03, 'leather'))):
+            lo = y + sum(t for _, _, t, _ in ((0.3, 0.22, 0.04, 0), (0.28, 0.2, 0.035, 0))[:n])
+            box(f, material, (x - ln / 2, lo, z - wd / 2), (x + ln / 2, lo + th, z + wd / 2), grain=0)
+    else:
+        box(f, 'parchment', (x - 0.14, y, z - 0.1), (x + 0.14, y + 0.12, z + 0.1))
+        box(f, 'leather', (x - 0.142, y + 0.05, z - 0.102), (x + 0.142, y + 0.06, z + 0.102))
 
 
 @piece('shop_shelf_bay', (1.225, 2.68, 0.4), 'one bay of the shelves behind the counter: a plinth, two posts, a battened back panel, six boards with a lip and a stepped cornice with dentils')

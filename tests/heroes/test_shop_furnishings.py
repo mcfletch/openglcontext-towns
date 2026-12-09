@@ -123,3 +123,16 @@ class TestShapes:
     def test_the_fire_is_made_of_glowing_cards(self, hero_lib):
         used = {p.extras['material'] for p in built(hero_lib, 'shop_fire').levels[0].primitives}
         assert {'flame', 'tavern_ember'} <= used
+
+
+class TestCounterShelves:
+    def test_each_bay_inside_the_counter_clears_the_tallest_thing_standing_in_it(self):
+        from opengl_towns.heroes.furnishings_shop_pieces import COUNTER_HEIGHT, COUNTER_SHELVES
+        floors = (0.08, *(y + 0.025 for y in COUNTER_SHELVES))
+        tallest = 0.2
+        gaps = [upper - lower for lower, upper in zip(floors, (*COUNTER_SHELVES, COUNTER_HEIGHT - 0.02), strict=True)]
+        assert all(gap >= tallest + 0.02 for gap in gaps), gaps
+
+    def test_the_stock_has_a_row_for_every_board_of_every_section(self):
+        from opengl_towns.heroes.furnishings_shop_pieces import COUNTER_SHELVES, COUNTER_STOCK
+        assert len(COUNTER_STOCK) == 3 * (len(COUNTER_SHELVES) + 1)
