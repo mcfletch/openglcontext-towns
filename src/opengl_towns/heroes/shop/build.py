@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from OpenGLContext.loaders.gltf.animationwriter import Animation
 from OpenGLContext.loaders.gltf.writer import (
     PunctualLight,
     SceneNode,
@@ -39,23 +40,16 @@ from OpenGLContext.loaders.gltf.writer import (
 
 from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.heroes import (
-    furnishings_cellar,
-    furnishings_shop_hearth,
-    furnishings_shop_pieces,
-    furnishings_shop_store,
-    furnishings_store_boxes,
-    furnishings_store_cases,
-    furnishings_store_crates,
-    furnishings_store_racks,
-    furnishings_workshop,
-)
 from opengl_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
 from opengl_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
-from opengl_towns.heroes.model import Model, build_model, placed
+from opengl_towns.heroes.model import Model, build_model, part_nodes, placed
 from opengl_towns.heroes.shop import cellar, cellar_door, door, exterior, inside, sign, standin, workshop
 from opengl_towns.heroes.shop.cellar_layout import cellar_layout
 from opengl_towns.heroes.shop.layout import Placement, layout
+from opengl_towns.heroes.shop.motion import MotionPlan, motion_plan
+from opengl_towns.heroes.shop.motion_build import animation as motion_animation
+from opengl_towns.heroes.shop.motion_build import hang
+from opengl_towns.heroes.shop.pieces import PIECE_MODULES
 from opengl_towns.heroes.shop.plan import ShopPlan
 from opengl_towns.heroes.shop.store_layout import StorePlacement
 from opengl_towns.heroes.shop.workshop_layout import Placement as WorkshopPlacement
@@ -68,10 +62,6 @@ from opengl_towns.views import View
 __all__ = ['Shop', 'build_shop', 'write_shop', 'VIEWS', 'INDOOR_SKY']
 
 log = logging.getLogger(__name__)
-
-#: The modules whose import registers the shop's pieces.
-PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_hearth, furnishings_shop_store, furnishings_workshop, furnishings_cellar, furnishings_store_boxes, furnishings_store_cases,
-                 furnishings_store_crates, furnishings_store_racks)
 
 #: How much of the sky's light reaches the rooms.
 INDOOR_SKY = 0.12
@@ -105,6 +95,9 @@ class Shop:
     missing: list[str] = field(default_factory=list)
     models: dict[str, Model] = field(default_factory=dict)
     cellar_placements: list[StorePlacement] = field(default_factory=list)
+    #: What moves, and the one animation that moves it; None for a shop built without motion.
+    motion: MotionPlan | None = None
+    animation: Animation | None = None
 
     def items(self) -> list[Placement]:
         """The placements that are for sale."""
@@ -134,6 +127,12 @@ def _model_coverage(model: Model, near: float, far: float) -> list[float]:
     """The screen-coverage figures of ``model``: its bounding sphere's share of the window at ``near`` and ``far`` metres."""
     low, high = model.bounds()
     return coverage(float(np.linalg.norm(high - low)) / 2.0, near, far)
+
+
+def _dress(node: SceneNode, model: Model, cache: MaterialCache) -> SceneNode:
+    """``node`` with the nodes that place ``model``'s moving parts as its children."""
+    node.children = [*node.children, *part_nodes(model, cache, node.name or model.name)]
+    return node
 
 
 def _light(name: str, position: tuple[float, float, float], colour: tuple[float, float, float], intensity: float, light_range: float) -> SceneNode:
@@ -171,7 +170,7 @@ def _cellar_nodes(library: MaterialLibrary, cache: MaterialCache, plan: ShopPlan
         model = models[p.name]
         size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
-        furnishings.append(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)))
+        furnishings.append(_dress(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)), model, cache))
     group = SceneNode(name='cellar', children=[placed(shell, cache, (0.0, 0.0, 0.0), 0.0, name='cellar-shell', coverage=[0.5, 0.0]), *furnishings])
 
     # the trapdoor: two leaves, each shut or stood up on its hinge; neither collides, so the stairwell is open to a walker whichever state is shown
@@ -221,10 +220,13 @@ def _cellar_nodes(library: MaterialLibrary, cache: MaterialCache, plan: ShopPlan
 
 
 def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
-               store_door_open: bool = False, drapes: str = 'open', cellar_open: bool = False, sewer_door_open: bool = False) -> Shop:
+               store_door_open: bool = False, drapes: str = 'open', cellar_open: bool = False, sewer_door_open: bool = False, motion: bool = True) -> Shop:
     """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``.
 
     ``cellar_open`` starts the trapdoor to the cellar standing open and ``sewer_door_open`` the cellar's door to the sewer.
+
+    ``motion`` writes the animation that moves the sign, the hanging pieces, the parts of the machines, the flames and the lights; without it
+    the shop is the same nodes at rest.
 
     ``drapes`` is ``'open'`` (the workshop's velvet gathered at the sides of its windows) or ``'drawn'`` (across them).
     """
@@ -255,7 +257,7 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     no_collision = {'OGLC_collides': False}
     exterior_node = placed(ext, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=coverage(9.0, 40.0, 110.0))
     sx, sy, sz, _reach = plan.sign
-    sign_node = placed(sign_model, cache, (sx, sy - 1.3, sz), -math.pi / 2, name='sign', coverage=_model_coverage(sign_model, 18.0, 60.0))
+    sign_node = _dress(placed(sign_model, cache, (sx, sy - 1.3, sz), -math.pi / 2, name='sign', coverage=_model_coverage(sign_model, 18.0, 60.0)), sign_model, cache)
     shell_node = placed(ground_shell, cache, (0.0, 0.0, 0.0), 0.0, name='interior-shell', coverage=[0.5, 0.0])
     workshop_shell = placed(up_shell, cache, (0.0, 0.0, 0.0), 0.0, name='workshop-shell', coverage=[0.5, 0.0])
     standin_node = placed(stand, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras=no_collision)
@@ -272,31 +274,31 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
         model = models[p.name]
         size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
-        furnishings.append(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)))
+        furnishings.append(_dress(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)), model, cache))
     interior_group = SceneNode(name='interior', children=[shell_node, *furnishings])
     workshop_placements = workshop_layout(plan)
     workshop_nodes: list[SceneNode] = []
-    for p in workshop_placements:
-        if p.name not in WORKSHOP_PIECES:
-            if p.name not in missing:
-                missing.append(p.name)
+    for w in workshop_placements:
+        if w.name not in WORKSHOP_PIECES:
+            if w.name not in missing:
+                missing.append(w.name)
             continue
-        if p.name not in models:
-            models[p.name] = workshop_model(library, p.name)
-        model = models[p.name]
+        if w.name not in models:
+            models[w.name] = workshop_model(library, w.name)
+        model = models[w.name]
         size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
-        node = placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node if not p.window else p.node + '-cloth', extras=p.extras(), coverage=_model_coverage(model, near, far))
-        if p.window:
+        node = _dress(placed(model, cache, (w.x, w.y, w.z), w.yaw, name=w.node if not w.window else w.node + '-cloth', extras=w.extras(), coverage=_model_coverage(model, near, far)), model, cache)
+        if w.window:
             # a drape is a wrapper that the application shows or hides, named for its window and state
-            shown = (p.state == 'drawn') == (drapes == 'drawn')
-            node = SceneNode(name=p.node, visible=shown, children=[node])
+            shown = (w.state == 'drawn') == (drapes == 'drawn')
+            node = SceneNode(name=w.node, visible=shown, children=[node])
         workshop_nodes.append(node)
     # the workshop's fire burns in the same firebox as the shop's, one storey up
     if 'shop_fire' not in models:
         models['shop_fire'] = shop_model(library, 'shop_fire')
-    workshop_nodes.append(placed(models['shop_fire'], cache, (plan.inner_left - 0.25, plan.workshop_floor + 0.12, plan.fire_z), math.pi / 2, name='workshop-fire-logs', extras=no_collision,
-                                 coverage=_model_coverage(models['shop_fire'], 8.0, 22.0)))
+    workshop_nodes.append(_dress(placed(models['shop_fire'], cache, (plan.inner_left - 0.25, plan.workshop_floor + 0.12, plan.fire_z), math.pi / 2, name='workshop-fire-logs', extras=no_collision,
+                                        coverage=_model_coverage(models['shop_fire'], 8.0, 22.0)), models['shop_fire'], cache))
     workshop_group = SceneNode(name='workshop', children=[workshop_shell, *workshop_nodes])
 
     lights: list[SceneNode] = []
@@ -386,14 +388,17 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     children += cellar_children
     nodes.update(cellar_named)
     root = SceneNode(name='hand-and-eye', children=children, extras={'title': 'The Hand and Eye', 'kind': 'shop'})
-    return Shop(root, nodes, placements, workshop_placements, missing, models, cellar_placements)
+    moving = motion_plan(plan, seed)
+    hang(root, moving.hangs)
+    clip = motion_animation(moving, root, cache) if motion else None
+    return Shop(root, nodes, placements, workshop_placements, missing, models, cellar_placements, moving, clip)
 
 
 def write_shop(path: str | Path, library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
-               store_door_open: bool = False, drapes: str = 'open', cellar_open: bool = False, sewer_door_open: bool = False, views: tuple[View, ...] = VIEWS) -> Shop:
-    """Build the shop and write it as a GLB at ``path``; the cameras of ``views`` are in the file."""
+               store_door_open: bool = False, drapes: str = 'open', cellar_open: bool = False, sewer_door_open: bool = False, motion: bool = True, views: tuple[View, ...] = VIEWS) -> Shop:
+    """Build the shop and write it as a GLB at ``path``; the cameras of ``views`` are in the file, and the animation of its motion unless ``motion`` is false."""
     shop = build_shop(library, plan, seed=seed, ground=ground, door_open=door_open, store_door_open=store_door_open, drapes=drapes, cellar_open=cellar_open,
-                      sewer_door_open=sewer_door_open)
+                      sewer_door_open=sewer_door_open, motion=motion)
     cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
-    write_glb([shop.root, *cameras], path=str(path))
+    write_glb([shop.root, *cameras], path=str(path), animations=[shop.animation] if shop.animation is not None else [])
     return shop

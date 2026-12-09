@@ -116,7 +116,7 @@ def still_copper(f: Frame) -> None:
     # the receiver: a flask of glowing liquid and rising bubbles
     flask(f, 0.27, 0.0, 0.0, 1.0, 'ws_liquid_green', fill=0.7, bubbles=9, seed=5)
     if f.detail == 0:
-        bubbles(f, 'ws_gem_teal', (tx, 0.0, 0.0), 0.07, 0.06, 0.34, 7, 6)
+        bubbles(f.split('bubbles', (tx, 0.0, 0.0)), 'ws_gem_teal', (tx, 0.0, 0.0), 0.07, 0.06, 0.34, 7, 6)
         tube(f, 'ws_gem_green', [(0.2, 0.025, 0.0), (0.24, 0.026, 0.0), (0.27, 0.04, 0.0)], 0.0045, count=4)
 
 
@@ -149,8 +149,9 @@ def tesla_coil(f: Frame) -> None:
             y = 0.68 + 0.022 * k
             gap = 0.11 - 0.09 * (y - 0.66) / 0.24
             rungs.append((gap * (1.0 if k % 2 else -1.0), y, 0.0))
-        tube(f, 'ws_glow_teal', rungs, 0.0035, count=4, ends=False)
-        tube(f, 'ws_halo_violet', [(0.0, 0.7, 0.0), (0.0, 0.8, 0.0)], 0.03, count=8)
+        arc = f.split('arc', (0.0, 0.68, 0.0))
+        tube(arc, 'ws_glow_teal', rungs, 0.0035, count=4, ends=False)
+        tube(arc, 'ws_halo_violet', [(0.0, 0.7, 0.0), (0.0, 0.8, 0.0)], 0.03, count=8)
         ellipsoid(f, DARK, (0.0, 0.94, 0.0), (0.018, 0.018, 0.018), count=6, rows=4)
 
 
@@ -171,10 +172,11 @@ def smoke_globe(f: Frame) -> None:
     ring(f, DARK, (0.0, 0.3, 0.0), 0.121, 0.004, axis=(0.0, 1.0, 0.0), count=18, sides=4)
     if f.detail > 0:
         return
+    swirl = f.split('swirl', (0.0, 0.3, 0.0))
     for k in range(4):
         path = [(0.07 * math.sin(t * 2.6 + k * 1.6), 0.3 + 0.09 * math.cos(t * 1.7 + k) * (1.0 - 0.5 * t), 0.07 * math.cos(t * 2.6 + k * 1.6)) for t in np.linspace(0.0, 1.0, 14)]
-        tube(f, 'ws_glow_violet' if k % 2 else 'ws_halo_violet', path, [0.004 + 0.012 * math.sin(math.pi * t) for t in np.linspace(0.0, 1.0, 14)], count=6)
-    ellipsoid(f, 'ws_glow_green', (0.06, 0.34, -0.03), (0.008, 0.008, 0.008), count=6, rows=4)
+        tube(swirl, 'ws_glow_violet' if k % 2 else 'ws_halo_violet', path, [0.004 + 0.012 * math.sin(math.pi * t) for t in np.linspace(0.0, 1.0, 14)], count=6)
+    ellipsoid(swirl, 'ws_glow_green', (0.06, 0.34, -0.03), (0.008, 0.008, 0.008), count=6, rows=4)
 
 
 @workshop('ws_gyroscope', (0.31, 0.43, 0.27), 'a brass gimbal on a pedestal: three rings nested at different tilts about a heavy disc on an axle, an amber bead at one end of the axle', kind='apparatus', budget=2600,
@@ -186,15 +188,17 @@ def gyroscope(f: Frame) -> None:
     n = 14 if f.detail == 0 else 8
     lathe(f, DARK, (0.0, 0.0, 0.0), [(0.0, 0.0), (0.1, 0.0), (0.105, 0.015), (0.045, 0.04), (0.03, 0.08), (0.04, 0.12), (0.025, 0.14), (0.0, 0.15)], count=n)
     c = (0.0, 0.27, 0.0)
+    # the outer ring turns about the vertical, the two inside it and the disc on its axle about the axle, +x
+    outer, inner = f.split('outer', c), f.split('inner', c)
     for k, (axis, r) in enumerate((((0.0, 0.0, 1.0), 0.15), ((0.0, 1.0, 0.0), 0.128), ((math.sin(0.5), 0.0, math.cos(0.5)), 0.106))):
-        ring(f, BRASS if k != 1 else DARK, c, r, 0.0055, axis=axis, count=24 if f.detail == 0 else 12, sides=5 if f.detail == 0 else 3)
+        ring(outer if k == 0 else inner, BRASS if k != 1 else DARK, c, r, 0.0055, axis=axis, count=24 if f.detail == 0 else 12, sides=5 if f.detail == 0 else 3)
     bar(f, DARK, (c[0], 0.15, c[2]), (c[0], c[1] - 0.15, c[2]), 0.012, 0.012)
-    tube(f, 'steel_bright', [(-0.1, c[1], 0.0), (0.0, c[1], 0.0), (0.1, c[1], 0.0)], 0.004, count=5)
-    lathe(f, IRON, c, [(0.0, -0.012), (0.065, -0.008), (0.08, -0.003), (0.08, 0.003), (0.065, 0.008), (0.0, 0.012)], count=n, axis=(1.0, 0.0, 0.0))
-    ellipsoid(f, 'ws_glow_amber', (0.108, c[1], 0.0), (0.012, 0.012, 0.012), count=6, rows=4)
+    tube(inner, 'steel_bright', [(-0.1, c[1], 0.0), (0.0, c[1], 0.0), (0.1, c[1], 0.0)], 0.004, count=5)
+    lathe(inner, IRON, c, [(0.0, -0.012), (0.065, -0.008), (0.08, -0.003), (0.08, 0.003), (0.065, 0.008), (0.0, 0.012)], count=n, axis=(1.0, 0.0, 0.0))
+    ellipsoid(inner, 'ws_glow_amber', (0.108, c[1], 0.0), (0.012, 0.012, 0.012), count=6, rows=4)
     if f.detail == 0:
         for sx in (-1, 1):
-            bar(f, DARK, (sx * 0.15, c[1], 0.0), (sx * 0.15, 0.15, 0.0), 0.007, 0.007)
+            bar(outer, DARK, (sx * 0.15, c[1], 0.0), (sx * 0.15, 0.15, 0.0), 0.007, 0.007)
 
 
 @workshop('ws_crystal_cradle', (0.28, 0.42, 0.28), 'a cluster of violet crystal cradled in a ring of brass on three legs, copper wire wound round the foot of each crystal and running down to two terminals', kind='apparatus',
@@ -210,11 +214,12 @@ def crystal_cradle(f: Frame) -> None:
         a = 2 * math.pi * k / 3 + 0.2
         tube(f, BRASS, [(0.1 * math.cos(a), 0.02, 0.1 * math.sin(a)), (0.115 * math.cos(a), 0.1, 0.115 * math.sin(a)), (0.09 * math.cos(a), 0.17, 0.09 * math.sin(a))], 0.008, count=5)
     ring(f, BRASS, (0.0, 0.17, 0.0), 0.09, 0.008, count=18 if f.detail == 0 else 10, sides=5 if f.detail == 0 else 3)
+    cluster = f.split('crystals', (0.0, 0.09, 0.0))
     for height, tilt, yaw, radius in ((0.34, 0.0, 0.0, 0.05), (0.26, 0.4, 0.8, 0.036), (0.24, -0.45, -1.2, 0.034), (0.2, 0.5, 2.6, 0.03), (0.18, -0.4, 4.0, 0.026)):
         axis = (math.sin(tilt) * math.cos(yaw), math.cos(tilt), math.sin(tilt) * math.sin(yaw))
         base = np.array([0.04 * math.sin(tilt) * math.cos(yaw), 0.09, 0.04 * math.sin(tilt) * math.sin(yaw)])
-        lathe(f, 'ws_gem_violet', base, [(0.0, 0.0), (radius, 0.0), (radius, height * 0.7), (0.0, height)], count=6, axis=axis)
-    ellipsoid(f, 'ws_glow_violet', (0.0, 0.22, 0.0), (0.02, 0.07, 0.02), count=6, rows=4)
+        lathe(cluster, 'ws_gem_violet', base, [(0.0, 0.0), (radius, 0.0), (radius, height * 0.7), (0.0, height)], count=6, axis=axis)
+    ellipsoid(cluster, 'ws_glow_violet', (0.0, 0.22, 0.0), (0.02, 0.07, 0.02), count=6, rows=4)
     if f.detail == 0:
         for k in range(3):
             a = 2 * math.pi * k / 3 + 1.0

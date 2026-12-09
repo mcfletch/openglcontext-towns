@@ -201,19 +201,26 @@ def shop_till(f: Frame) -> None:
         box(f, 'gold', (-0.1 + k * 0.045, 0.13, -0.05), (-0.065 + k * 0.045, 0.138, -0.02 + 0.02 * (k % 2)))
 
 
+#: The pin the scales' beam turns on, in the model's frame; the pans hang from the beam's ends 0.15 m either side of it.
+SCALES_PIN = (0.0, 0.36, 0.0)
+
+
 @piece('shop_scales', (0.34, 0.42, 0.14), 'a brass balance on a turned foot, a pan at each end of the beam, one weighing a small black thing')
 def shop_scales(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('brass', (-0.17, 0.0, -0.07), (0.17, 0.42, 0.07)))
         return
     revolve(f, 'brass', (0.0, 0.0, 0.0), [(0.0, 0.0), (0.06, 0.0), (0.05, 0.02), (0.015, 0.05), (0.012, 0.36), (0.0, 0.37)], 8 if f.detail == 0 else 5)
-    bar(f, 'brass', (-0.15, 0.35, 0.0), (0.15, 0.37, 0.0), 0.012, 0.012)
-    for sx, drop in ((-1.0, 0.0), (1.0, 0.03)):
+    # the beam turns on the central pin and each pan hangs from its end, level, rising and falling with it
+    bar(f.split('beam', SCALES_PIN), 'brass', (-0.15, 0.35, 0.0), (0.15, 0.37, 0.0), 0.012, 0.012)
+    for name, sx, drop in (('pan_left', -1.0, 0.0), ('pan_right', 1.0, 0.03)):
         x = sx * 0.15
+        pan = f.split(name, (x, 0.36, 0.0))
         for k in (-1.0, 1.0):
-            bar(f, 'brass', (x, 0.36, 0.0), (x + k * 0.045, 0.22 - drop, 0.0), 0.004, 0.004)
-        revolve(f, 'brass', (x, 0.205 - drop, 0.0), [(0.0, 0.0), (0.045, 0.0), (0.05, 0.015), (0.0, 0.01)], 9 if f.detail == 0 else 6)
-    sphere(f, 'guano', (0.15, 0.225, 0.0), 0.016, 6)
+            bar(pan, 'brass', (x, 0.36, 0.0), (x + k * 0.045, 0.22 - drop, 0.0), 0.004, 0.004)
+        revolve(pan, 'brass', (x, 0.205 - drop, 0.0), [(0.0, 0.0), (0.045, 0.0), (0.05, 0.015), (0.0, 0.01)], 9 if f.detail == 0 else 6)
+        if sx > 0:
+            sphere(pan, 'guano', (0.15, 0.225, 0.0), 0.016, 6)
 
 
 @piece('shop_bell', (0.1, 0.1, 0.1), 'a brass service bell with a turned handle')
@@ -291,10 +298,12 @@ def shop_fire(f: Frame) -> None:
     for k in range(count):
         x = -0.3 + 0.6 * k / max(count - 1, 1)
         h = 0.3 + 0.14 * (1.0 - abs(2.0 * k / max(count - 1, 1) - 1.0)) + 0.03 * (k % 2)
+        # each flame is a part standing at its base, so it grows and shrinks on its own
+        flame = f.split('flame%d' % k, (x, 0.14, 0.0))
         for a in ((0.0, 1.2) if f.detail == 0 else (0.6,)):
-            _tongue(f, 'fire_orange', x, 0.14, 0.0 if f.detail else 0.04 * (k % 3 - 1), h, 0.14, a)
+            _tongue(flame, 'fire_orange', x, 0.14, 0.0 if f.detail else 0.04 * (k % 3 - 1), h, 0.14, a)
             if f.detail == 0:
-                _tongue(f, 'flame', x, 0.14, 0.04 * (k % 3 - 1), h * 0.55, 0.07, a)
+                _tongue(flame, 'flame', x, 0.14, 0.04 * (k % 3 - 1), h * 0.55, 0.07, a)
 
 
 def _lantern(f: Frame, glow: str) -> None:

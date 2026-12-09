@@ -186,6 +186,10 @@ def parcel_cloth(f: Frame) -> None:
 # ------------------------------------------------------------------------------------------------ the hoist
 
 
+#: Where the hoist's chain and hook hang from, in the model's frame: the pulley's axle.
+HOIST_PIVOT = (0.0, 0.77, 0.0)
+
+
 @piece('store_hoist', (0.12, 1.0, 0.4), 'a block and tackle hung from a ceiling beam: an iron plate bolted to the beam, a pulley in oak cheeks, a chain and a hook')
 def store_hoist(f: Frame) -> None:
     if f.detail >= 2:
@@ -198,7 +202,9 @@ def store_hoist(f: Frame) -> None:
     chain(f, (0.0, 0.96, 0.0), (0.0, 0.82, 0.0))
     box(f, 'oak_dark', (-0.05, 0.7, -0.07), (0.05, 0.84, 0.07), bevel=0.004, grain=1)
     revolve(f, 'iron', (0.0, 0.77, 0.0), [(0.0, -0.045), (0.05, -0.045), (0.05, 0.045), (0.0, 0.045)], 12 if f.detail == 0 else 8, axis=(1.0, 0.0, 0.0))
-    chain(f, (0.0, 0.7, 0.0), (0.0, 0.2, 0.0))
+    # the chain and the hook hang from the pulley's axle, and sway there
+    tackle = f.split('tackle', HOIST_PIVOT)
+    chain(tackle, (0.0, 0.7, 0.0), (0.0, 0.2, 0.0))
     for a in range(8):
         t0, t1 = math.pi * 1.15 * a / 8, math.pi * 1.15 * (a + 1) / 8
-        bar(f, 'iron', (0.0, 0.2 - 0.07 * math.sin(t0) + 0.07 * 0.0, 0.05 - 0.07 * math.cos(t0)), (0.0, 0.2 - 0.07 * math.sin(t1), 0.05 - 0.07 * math.cos(t1)), 0.018, 0.018)
+        bar(tackle, 'iron', (0.0, 0.2 - 0.07 * math.sin(t0) + 0.07 * 0.0, 0.05 - 0.07 * math.cos(t0)), (0.0, 0.2 - 0.07 * math.sin(t1), 0.05 - 0.07 * math.cos(t1)), 0.018, 0.018)

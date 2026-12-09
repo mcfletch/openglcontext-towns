@@ -21,7 +21,7 @@ from opengl_towns.frame import Frame, Weathering
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 
-__all__ = ['Model', 'build_model', 'placed', 'quaternion_y', 'mesh_primitives', 'FURNISHING_COVERAGE']
+__all__ = ['Model', 'build_model', 'placed', 'part_nodes', 'quaternion_y', 'mesh_primitives', 'FURNISHING_COVERAGE']
 
 #: What a model's builder is given: the frame to draw in (its ``detail`` is the level being made).
 Builder = Callable[[Frame], None]
@@ -35,9 +35,17 @@ class Model:
     levels: list[Mesh]
     #: Each level's primitives as the engine draws them, made once per document by :meth:`primitives`.
     _drawn: dict[int, list[PBRMesh]] = field(default_factory=dict, repr=False)
+    #: The parts that move on their own, by name: models whose origin is the pivot (see :meth:`~opengl_towns.frame.Frame.split`).
+    parts: dict[str, Model] = field(default_factory=dict)
+    #: Each part's pivot in this model's frame.
+    pivots: dict[str, tuple[float, ...]] = field(default_factory=dict)
 
     def triangles(self, level: int = 0) -> int:
-        """How many triangles the level ``level`` holds."""
+        """How many triangles the level ``level`` holds, with those of its parts."""
+        return self.body_triangles(level) + sum(part.triangles(level) for part in self.parts.values())
+
+    def body_triangles(self, level: int = 0) -> int:
+        """How many triangles the level ``level`` holds without its parts."""
         return sum(int(np.asarray(p.indices).size) for p in self.levels[min(level, len(self.levels) - 1)].primitives) // 3
 
     def primitives(self, cache: MaterialCache, level: int = 0) -> list[PBRMesh]:
@@ -48,9 +56,11 @@ class Model:
         return self._drawn[level]
 
     def bounds(self) -> tuple[np.ndarray, np.ndarray]:
-        """The lowest and highest corner of the finest level."""
-        points = np.concatenate([np.asarray(p.positions) for p in self.levels[0].primitives])
-        return points.min(axis=0), points.max(axis=0)
+        """The lowest and highest corner of the finest level, with the parts at rest at their pivots."""
+        points = [np.asarray(p.positions) for p in self.levels[0].primitives]
+        points += [np.asarray(p.positions) + np.asarray(self.pivots[key]) for key, part in self.parts.items() for p in part.levels[0].primitives]
+        every = np.concatenate(points)
+        return every.min(axis=0), every.max(axis=0)
 
 
 def mesh_primitives(mesh: Mesh, cache: MaterialCache) -> list[PBRMesh]:
@@ -69,14 +79,23 @@ def build_model(library: MaterialLibrary, name: str, builder: Builder, *, levels
     level, since a far level need not follow the wobble of a wall.
     """
     made = []
+    part_levels: dict[str, dict[int, Mesh]] = {}
+    pivots: dict[str, tuple[float, ...]] = {}
     cells = [float(cell)] * len(levels) if isinstance(cell, (int, float)) else list(cell)
-    for detail, cell_size in zip(levels, cells):
+    for level, (detail, cell_size) in enumerate(zip(levels, cells)):
         mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=cell_size)
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, weathering() if weathering is not None else None, detail=detail)
+        frame.parts = {}
         with frame.active():
             builder(frame)
         made.append(mesh.mesh(name))
-    return Model(name, made)
+        for part, (part_mesh, pivot) in frame.parts.items():
+            part_mesh.flush_colors()
+            part_levels.setdefault(part, {})[level] = part_mesh.mesh('%s/%s' % (name, part))
+            pivots[part] = pivot
+    # a part the builder leaves out of a level has nothing there: it is not drawn from that far
+    parts = {part: Model('%s/%s' % (name, part), [found.get(k) or Mesh([], '%s/%s' % (name, part)) for k in range(len(made))]) for part, found in part_levels.items()}
+    return Model(name, made, parts=parts, pivots=pivots)
 
 
 def quaternion_y(angle: float) -> tuple[float, float, float, float]:
@@ -97,7 +116,7 @@ def placed(model: Model, cache: MaterialCache, position: Sequence[float], yaw: f
     ``coverage`` is the share of the window's height at which each level takes over, one figure for each
     level, as ``MSFT_screencoverage``; the default suits a piece of furniture.
     """
-    levels = [SceneNode(mesh=model.primitives(cache, level), name='%s-L%d' % (name or model.name, level))
+    levels = [SceneNode(mesh=model.primitives(cache, level) or None, name='%s-L%d' % (name or model.name, level))
               for level in range(len(model.levels))]
     figures = list(coverage if coverage is not None else FURNISHING_COVERAGE[:len(levels)])
     if len(figures) != len(levels):
@@ -105,3 +124,11 @@ def placed(model: Model, cache: MaterialCache, position: Sequence[float], yaw: f
     return SceneNode(mesh=levels[0].mesh, name=name or model.name, translation=tuple(float(v) for v in position),
                      rotation=quaternion_y(yaw), scale=(scale, scale, scale) if scale != 1.0 else None, extras=extras,
                      lod=levels[1:], lod_coverage=figures if len(levels) > 1 else None)
+
+
+def part_nodes(model: Model, cache: MaterialCache, name: str) -> list[SceneNode]:
+    """The nodes that place ``model``'s moving parts, each at its pivot in the model's frame and named ``<name>-<part>``.
+
+    They are the children of the node that places the model. A part does not collide: it moves, and the collision mesh is made from the rest pose.
+    """
+    return [placed(part, cache, model.pivots[key], 0.0, name='%s-%s' % (name, key), extras={'OGLC_collides': False}) for key, part in model.parts.items()]

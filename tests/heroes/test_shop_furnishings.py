@@ -121,7 +121,8 @@ class TestShapes:
         assert 'skin_pale' in used and 'velvet_blue' not in used
 
     def test_the_fire_is_made_of_glowing_cards(self, hero_lib):
-        used = {p.extras['material'] for p in built(hero_lib, 'shop_fire').levels[0].primitives}
+        fire = built(hero_lib, 'shop_fire')
+        used = {p.extras['material'] for model in (fire, *fire.parts.values()) for p in model.levels[0].primitives}
         assert {'flame', 'tavern_ember'} <= used
 
 

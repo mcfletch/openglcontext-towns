@@ -43,7 +43,7 @@ def built(library, name):
 
 
 def used(model: Model, level: int = 0) -> set[str]:
-    return {p.extras['material'] for p in model.levels[level].primitives}
+    return {p.extras['material'] for part in (model, *model.parts.values()) for p in part.levels[level].primitives}
 
 
 class TestRegistry:

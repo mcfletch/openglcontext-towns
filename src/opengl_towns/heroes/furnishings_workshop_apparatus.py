@@ -99,11 +99,13 @@ def armillary(f: Frame) -> None:
         bar(f, DARK_BRASS, (0.04 * math.cos(a), 0.12, 0.04 * math.sin(a)), (0.1 * math.cos(a), 0.0, 0.1 * math.sin(a)), 0.012, 0.012)
     tilt = math.radians(23.5)
     axes = [(0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (math.sin(tilt), math.cos(tilt), 0.0), (0.0, math.cos(tilt), math.sin(tilt))]
+    # the rings turn together about the polar axis, round the earth
+    rings = f.split('rings', centre)
     for k, axis in enumerate(axes):
-        ring(f, BRASS, centre, 0.15 - 0.012 * k, 0.005 + 0.002 * (k == 0), axis=axis, count=count, sides=sides)
+        ring(rings, BRASS, centre, 0.15 - 0.012 * k, 0.005 + 0.002 * (k == 0), axis=axis, count=count, sides=sides)
     tube(f, BRASS, [(0.0, 0.12, 0.0), (0.0, 0.3, 0.0), (0.0, 0.48, 0.0)], 0.004, count=5)
     ellipsoid(f, 'stone_grey', centre, (0.032, 0.032, 0.032), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4, bumps=lambda n: 1.0 + 0.1 * np.sin(n[:, 0] * 9.0) * np.cos(n[:, 2] * 7.0))
-    ellipsoid(f, 'ws_gem_amber', (0.1, 0.3 + 0.07, 0.1), (0.012, 0.012, 0.012), count=6, rows=4)
+    ellipsoid(rings, 'ws_gem_amber', (0.1, 0.3 + 0.07, 0.1), (0.012, 0.012, 0.012), count=6, rows=4)
 
 
 @workshop('ws_orrery', (0.44, 0.3, 0.44), 'a brass orrery: a glowing amber sun on a pillar, three arms carrying a copper, a blued-steel and a teal planet, geared to a round base', kind='apparatus',
@@ -123,10 +125,11 @@ def orrery(f: Frame) -> None:
     for k, (r, mat, size, height, yaw) in enumerate(((0.1, 'copper', 0.018, 0.255, 0.4), (0.17, 'steel_blued', 0.028, 0.24, 2.4), (0.24 - 0.02, 'ws_gem_teal', 0.022, 0.225, -1.0))):
         a = yaw
         tip = (r * math.cos(a), height, r * math.sin(a))
-        tube(f, BRASS, [(0.0, height, 0.0), (tip[0] / 2, height + 0.005, tip[2] / 2), tip], 0.005, count=5)
-        ellipsoid(f, mat, (tip[0], height - size * 0.4, tip[2]), (size, size, size), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
+        arm = f.split('arm%d' % k, (0.0, height, 0.0))
+        tube(arm, BRASS, [(0.0, height, 0.0), (tip[0] / 2, height + 0.005, tip[2] / 2), tip], 0.005, count=5)
+        ellipsoid(arm, mat, (tip[0], height - size * 0.4, tip[2]), (size, size, size), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
         if f.detail == 0 and k == 1:
-            ring(f, 'bone', (tip[0], height - size * 0.4, tip[2]), size * 1.6, 0.003, axis=(0.3, 1.0, 0.1), count=12, sides=3)
+            ring(arm, 'bone', (tip[0], height - size * 0.4, tip[2]), size * 1.6, 0.003, axis=(0.3, 1.0, 0.1), count=12, sides=3)
 
 
 @workshop('ws_crystal', (0.2, 0.33, 0.2), 'a cluster of violet crystal that glows from within, held in three brass claws on a round foot', kind='apparatus', budget=600, tags=('apparatus', 'glow'))

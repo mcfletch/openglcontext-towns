@@ -10,6 +10,7 @@ from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
 from opengl_towns.heroes.shop.build import VIEWS, build_shop, coverage, write_shop
+from opengl_towns.heroes.shop.motion import pivot_name
 from opengl_towns.heroes.shop.plan import ShopPlan
 from opengl_towns.heroes.shop.workshop_layout import workshop_lamps
 
@@ -298,7 +299,8 @@ class TestTheWorkshopsFurnishing:
         for p in shop.workshop_placements:
             if p.window:
                 continue
-            assert index_of(document, p.node) in under, p.node
+            hung = any(n.get('name') == pivot_name(p.node) for n in document['nodes'])
+            assert index_of(document, pivot_name(p.node) if hung else p.node) in under, p.node
 
     def test_each_window_has_a_drawn_and_an_open_wrapper_one_of_them_shown(self, shop, written):
         document, _ = written

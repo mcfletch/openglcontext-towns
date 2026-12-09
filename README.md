@@ -139,6 +139,12 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
 - A game that places the shop in a town supplies the sun: the file carries only its own lights, so a viewer that adds a default rig only when a file has none
   needs `oglc-view --lights on` to light the outside.
 - The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop`, `trapdoor`, `cellar`, `sewer` and `aerial`. `--no-ground` leaves out the strip of paving.
+- Motion: the file carries one animation of 60 seconds, which `oglc-view` and the walk demo play in a loop. The sign's board swings on its bracket; the lamps, cages, herbs, dried bats and fish and the skeleton hang from pivot nodes and sway a few degrees, none in step with another;
+  the flames of the two fires change size and the lights of the fires, the door lanterns and the cellar flicker three to eight times a second while the magic lanterns and the workshop's glows pulse slowly; the balance's beam rocks on its pin with its pans level; the
+  workshop's clock has a pendulum (period 2 s) and seven turning wheels, the gyroscope's rings, the armillary's rings, the orrery's three arms, the smoke globe's curls, the crystal on its cradle and the automaton's chest gears turn and its head looks about; the coil's arc flickers,
+  the still's bubbles bob, the hoist's chain sways, the emissive glass and glows breathe, and the sewer water flows along its channel. The moving parts are nodes of their own under the node that places the model (`<node>-<part>`, pivot at the point the real part turns on;
+  `Frame.split`, `Model.parts`, `part_nodes`); `opengl_towns.heroes.shop.motion` holds what each does as data and `motion_build` makes the animation. The stuffed raven, the drapes and the furniture stand still, and nothing that collides moves.
+  `--still` (`oglc-hero shop`, `demos/walk_shop.py`) writes the same nodes without the animation.
 
 The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.

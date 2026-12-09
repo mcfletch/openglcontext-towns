@@ -318,13 +318,37 @@ charts, stacks of old papers, scrolls and small objects.
   The new pictures are 18 texture sets of 4.9 MB. The document is 68.0 MB without the new pieces and 84.9 MB with them: 5.8 MB of pictures and 10.4 MB of vertices, 64 bytes each, 16 of them a `COLOR_0` that is white on every furnishing vertex.
 
 Open: the shop room's shelves keep their own stock and do not use `book` or `fill_opening`; a run's books are one mesh, so the books of two neighbouring bays that use the same run are identical; the pictures of the charts are 288 pixels and read at a metre but not at arm's length; pieces cannot lean, so a leaning book is built into its run;
-the clockwork man, the clock and the gyroscope stand still; the bubbles are static spheres.
+the clockwork man, the clock and the gyroscope stand still; the bubbles are static spheres (the Motion section below moves them).
+
+### Motion
+
+"Get basic motion happening in the shop." The glTF writer in OpenGLContext writes animation (`Animation`, `AnimationChannel`, `spin`, `swing`, `bob`, `pulse`, `flicker`, `scroll`; `docs/baking.rst`, section Animation); the shop is written with one
+animation of 60 seconds and `--still` writes it without. `oglc-view` plays one animation at a time, wraps its clock by the animation's length (there is no loop flag in glTF) and holds a channel that ends early at its last value, so every channel
+is written to 60 seconds and every period is 60 divided by a whole number: 2, 5, 6, 7.5, 10, 12, 15, 20, 30 s. The helpers write the keys of a whole cycle at a time and each ends where it began.
+
+- Plan: `heroes.shop.motion` is data with no mesh: `motion_plan(plan, seed)` lists a `Move` for each thing that moves (the node or light it names, the channel, the kind, axis, amount, period, phase, flicker seed and rate), a `Hang` for each piece that hangs by a point,
+  and `PARTS` says what each part of each model does. Phases are multiples of the golden ratio within a group, so no two pieces of a kind start together, and the hung pieces swing about axes in different vertical planes. `heroes.shop.motion_build` makes the pivots (`hang`) and the animation.
+- Parts: a model's moving part is a mesh of its own whose origin is its pivot. `Frame.split(name, pivot)` returns a frame that draws into the part with the model's own coordinates; `build_model` collects the parts into `Model.parts` and `Model.pivots`,
+  `part_nodes(model, cache, name)` places them as children of the node that places the model, named `<node>-<part>`, with `OGLC_collides: false`. A part is built at the levels the builder draws it at and is empty at the others, so the coarser levels
+  of a model carry no part; `Model.triangles(level)` counts the body and its parts and `Model.bounds()` holds the parts at rest. 13 models have 32 parts: the sign's board; the balance's beam and its two pans; the fire's five flames; the hoist's tackle;
+  the clock's pendulum and seven wheels; the gyroscope's outer ring and inner rings with the disc; the armillary's rings; the orrery's three arms; the coil's arc; the still's bubbles; the globe's curls; the crystals of the cradle; the automaton's head and three chest wheels.
+- Hanging pieces: 31 pieces (the shop's and storeroom's lanterns and the door lanterns, the herb bundles, the workshop's lanterns, cages, skeleton, dried bats, herbs and fish, the wire constellations) are under a pivot node `<node>-pivot` at the top of the model, 2 to 4 degrees each side
+  in a period of 10 to 20 s; the wire constellations turn about their thread in 30 s.
+- Lights: 34. Fires, the door lanterns, the coil and the cellar's lanterns flicker (depth 0.15 to 0.45, 2 to 8 changes a second, keys from a seed taken from the lamp's name); the magic lanterns pulse 20 per cent in 10 to 30 s; the circle, the still, the jar, the rune and the sewer glow pulse 20 to 35 per cent. A lamp is animated through its own `PunctualLight`
+  (every lamp has a name of its own, since equal lights are one glTF light).
+- Materials: the eight emissive materials of the lantern glass and the workshop glows pulse 20 to 25 per cent in 10 to 20 s, and the sewer water's three textures slide 2 widths in 60 s. A material is shared by every piece drawn with it, so these move together.
+- Still: the raven, the drapes, the furniture and the doors. Nothing that carries a collider moves; the collision mesh is the rest pose and the hung solid pieces (the herb bundles) are above 1.85 m.
+
+Numbers: 110 channels of 16,363 keys over 68 nodes, 34 lights and 9 materials; the animation is 204 KB of the 85.3 MB document (85.05 MB without it). `Player.evaluate` over all channels: 0.5 ms a frame on this machine (4.5 microseconds a channel, most of it the field set); the engine's player took 1.1 ms for the same channels before it sampled in scalar arithmetic and wrote through channels compiled once. `tests/heroes/test_shop_motion.py` holds the plan as arithmetic, the nodes it names, that every channel ends where it began, that nothing jumps where the minute wraps and the cost of a frame.
+
+Open: the player evaluates every channel whatever the camera sees, including those of the workshop while the camera is in the street; skipping the channels of nodes a zone hides would need the player to be told the pass's hidden set. Parts are drawn at every distance their coarsest level reaches (a coarser level is empty, so a distant part is a node with nothing in it);
+the candle flames, the creatures in the cages, the raven's eye and the shelves' stock do not move; the emissive materials pulse together; the hoist's chain is two straight segments that tilt as one, not a chain that bends; a flame scales evenly and does not lick.
 
 ### Status
 
-Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`, `cellar_plan`, `cellar`, `cellar_sewer`, `cellar_door`, `cellar_layout`, `store_layout`;
+Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`, `cellar_plan`, `cellar`, `cellar_sewer`, `cellar_door`, `cellar_layout`, `store_layout`, `motion`, `motion_build`, `pieces`;
 `heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`, `furnishings_cellar`, `furnishings_store_boxes`, `furnishings_store_cases`, `furnishings_store_crates`, `furnishings_store_racks`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`, `heroes.artwork_cellar`, `heroes.library_cellar`; `heroes.shop.workshop_layout`, `heroes.shop.workshop_dressing`, `heroes.shop.workshop_pieces`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
-tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_shop_cellar_plan`, `test_shop_cellar`, `test_shop_store`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
+tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_shop_cellar_plan`, `test_shop_cellar`, `test_shop_store`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`, `test_shop_motion`.
 
 Open items:
 

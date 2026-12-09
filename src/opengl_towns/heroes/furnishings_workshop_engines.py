@@ -47,19 +47,20 @@ def automaton(f: Frame) -> None:
         y = 0.2 + 0.035 * k
         ring(f, DARK, (cx, y, -0.005), 0.052 - 0.0 * k, 0.003, axis=(0.0, 1.0, 0.0), count=16 if f.detail == 0 else 8, sides=3)
     box(f, BRASS, (cx + 0.07, 0.17, 0.03), (cx + 0.074, 0.36, 0.13), bevel=0.002)
-    gear(f, DARK, (cx - 0.02, 0.29, -0.02), 0.04, 14)
-    gear(f, BRASS, (cx + 0.035, 0.25, -0.02), 0.028, 10)
-    gear(f, COPPER, (cx - 0.03, 0.21, -0.02), 0.026, 10, spokes=4)
+    gear(f.split('gear_big', (cx - 0.02, 0.29, -0.02)), DARK, (cx - 0.02, 0.29, -0.02), 0.04, 14)
+    gear(f.split('gear_mid', (cx + 0.035, 0.25, -0.02)), BRASS, (cx + 0.035, 0.25, -0.02), 0.028, 10)
+    gear(f.split('gear_small', (cx - 0.03, 0.21, -0.02)), COPPER, (cx - 0.03, 0.21, -0.02), 0.026, 10, spokes=4)
     lathe(f, 'steel_blued', (cx + 0.01, 0.31, 0.0), [(0.0, 0.0), (0.03, 0.0), (0.03, 0.03), (0.0, 0.03)], count=n, axis=(0.0, 0.0, 1.0))
     tube(f, 'steel_blued', [(cx + 0.01, 0.325, 0.0), (cx + 0.01, 0.325, 0.03)], 0.02, count=n)
     # the neck and the head: a brass sphere with a jaw hanging on a hinge
     tube(f, DARK, [(cx, 0.36, -0.01), (cx, 0.4, -0.01)], 0.015, count=n)
-    ellipsoid(f, BRASS, (cx, 0.44, 0.0), (0.048, 0.055, 0.05), count=n + 4, rows=8)
-    ellipsoid(f, 'ws_eye_amber', (cx - 0.02, 0.455, 0.044), (0.012, 0.012, 0.01), count=7, rows=5)
-    ellipsoid(f, 'plain_dark', (cx + 0.02, 0.455, 0.044), (0.012, 0.012, 0.01), count=7, rows=5)
-    box(f, DARK, (cx - 0.03, 0.385, 0.015), (cx + 0.03, 0.4, 0.05), bevel=0.003)
+    head = f.split('head', (cx, 0.4, -0.01))
+    ellipsoid(head, BRASS, (cx, 0.44, 0.0), (0.048, 0.055, 0.05), count=n + 4, rows=8)
+    ellipsoid(head, 'ws_eye_amber', (cx - 0.02, 0.455, 0.044), (0.012, 0.012, 0.01), count=7, rows=5)
+    ellipsoid(head, 'plain_dark', (cx + 0.02, 0.455, 0.044), (0.012, 0.012, 0.01), count=7, rows=5)
+    box(head, DARK, (cx - 0.03, 0.385, 0.015), (cx + 0.03, 0.4, 0.05), bevel=0.003)
     if f.detail == 0:
-        tube(f, DARK, [(cx + 0.045, 0.45, 0.0), (cx + 0.07, 0.46, 0.0)], 0.006, count=5)
+        tube(head, DARK, [(cx + 0.045, 0.45, 0.0), (cx + 0.07, 0.46, 0.0)], 0.006, count=5)
         box(f, DARK, (cx - 0.012, 0.3, -0.07), (cx + 0.012, 0.34, -0.05))
         tube(f, BRASS, [(cx, 0.32, -0.07), (cx, 0.32, -0.1)], 0.006, count=5)
         ring(f, BRASS, (cx, 0.32, -0.115), 0.018, 0.004, axis=(0.0, 0.0, 1.0), count=10, sides=3)
@@ -96,12 +97,12 @@ def clock_bare(f: Frame) -> None:
     obox(f, 'ws_oak_stained', (-0.22, 0.56, 0.17), spin_y(math.radians(-72.0)), (0.12, 0.4, 0.01), bevel=0.003, grain=1)
     box(f, 'oak_mid', (-0.18, 0.99, -0.12), (0.18, 1.04, 0.12), bevel=0.008, grain=0)
     # the pendulum inside the trunk and two weights behind it
-    swing = math.radians(7.0)
     pivot = np.array([0.0, 1.22, 0.0])
-    tip = pivot + np.array([math.sin(swing), -math.cos(swing), 0.0]) * 0.72
-    tube(f, 'steel_bright', [tuple(pivot), tuple((pivot + tip) / 2), tuple(tip)], 0.0045, count=5)
-    lathe(f, BRASS, tuple(tip + np.array([0.0, -0.01, 0.0])), [(0.0, -0.012), (0.07, -0.007), (0.09, 0.0), (0.07, 0.007), (0.0, 0.012)], count=18 if f.detail == 0 else 10, axis=(0.0, 0.0, 1.0))
-    ellipsoid(f, 'ws_glow_amber', tuple(tip + np.array([0.0, -0.01, 0.0])), (0.018, 0.018, 0.022), count=8, rows=5)
+    rod = f.split('pendulum', tuple(pivot))
+    tip = pivot + np.array([0.0, -1.0, 0.0]) * 0.72
+    tube(rod, 'steel_bright', [tuple(pivot), tuple((pivot + tip) / 2), tuple(tip)], 0.0045, count=5)
+    lathe(rod, BRASS, tuple(tip + np.array([0.0, -0.01, 0.0])), [(0.0, -0.012), (0.07, -0.007), (0.09, 0.0), (0.07, 0.007), (0.0, 0.012)], count=18 if f.detail == 0 else 10, axis=(0.0, 0.0, 1.0))
+    ellipsoid(rod, 'ws_glow_amber', tuple(tip + np.array([0.0, -0.01, 0.0])), (0.018, 0.018, 0.022), count=8, rows=5)
     for x, drop, h in ((-0.075, 0.5, 0.16), (0.075, 0.28, 0.18)):
         top = np.array([x, 1.3, -0.04])
         bottom = np.array([x, 1.3 - drop - h, -0.04])
@@ -115,8 +116,9 @@ def clock_bare(f: Frame) -> None:
     for z in (-0.03, 0.04):
         box(f, DARK, (-0.11, 1.18, z - 0.003), (0.11, 1.55, z + 0.003), bevel=0.002)
     for k, (x, y, r, t) in enumerate(((-0.04, 1.42, 0.062, 24), (0.05, 1.34, 0.045, 18), (-0.045, 1.3, 0.035, 14), (0.0, 1.51, 0.04, 16), (0.06, 1.48, 0.03, 12), (-0.07, 1.52, 0.025, 10), (0.065, 1.25, 0.03, 12))):
-        gear(f, BRASS if k % 2 == 0 else DARK, (x, y, 0.0), r, t // 2, width=0.008, spokes=4)
-        tube(f, 'steel_bright', [(x, y, -0.05), (x, y, 0.06)], 0.0045, count=4)
+        wheel = f.split('gear%d' % k, (x, y, 0.0))
+        gear(wheel, BRASS if k % 2 == 0 else DARK, (x, y, 0.0), r, t // 2, width=0.008, spokes=4)
+        tube(wheel, 'steel_bright', [(x, y, -0.05), (x, y, 0.06)], 0.0045, count=4)
     ring(f, 'steel_bright', (0.0, 1.22, 0.0), 0.03, 0.004, axis=(0.0, 0.0, 1.0), count=14, sides=3)
     box(f, 'oak_dark', (-0.17, 1.6, -0.12), (0.17, 1.64, 0.11), bevel=0.006, grain=0)
     lathe(f, 'oak_dark', (0.0, 1.64, 0.0), [(0.14, 0.0), (0.14, 0.02), (0.12, 0.06), (0.08, 0.09), (0.0, 0.1)], count=n, axis=(0.0, 1.0, 0.0))
