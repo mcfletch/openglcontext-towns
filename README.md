@@ -90,7 +90,35 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 
-The pictures (carved panels, tapestries, fieldstone and floor) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+### The Hand and Eye (magic shop)
+
+    oglc-hero shop shop.glb --no-ground
+    oglc-view shop.glb --camera shop
+    python demos/walk_shop.py --camera storeroom
+
+`oglc-hero shop` writes a narrow street building 7 m wide and 11.5 m deep that opens straight on the pavement: a dressed-ashlar ground floor with a
+1.3 by 2.35 m oak door cut with runes (a picture with a glow map, a knocker in the shape of an eye), a barred window of bottle-glass roundels and
+iron lanterns either side of the door; two timber-and-plaster storeys that overhang it on carved bearers and corbels, the first with blackened
+casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, crows and a hanging sign on an iron bracket.
+
+- Ground floor: the shop room (6.0 by 4.7 m, dark, lit by a stone fireplace and three magic lanterns of teal, violet and amber glass as low-range
+  lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, shelves from floor to ceiling behind it with
+  jars of eyes, shrunken monkey heads, vials of shimmering liquid, balls of bat guano, mandrake roots and the like, and a plank door to the storeroom.
+  The storeroom (6.0 by 5.4 m) holds racks of planks on posts with crates of wands, scrolls, potions, rings, amulets, boots, cloaks, daggers, orbs, tomes and
+  masks, a chest, a ladder, a barrow, a cellar hatch, and the steep stair (17 risers) to the workshop along the right wall behind a half-height door.
+- Every item is a node of its own, `item-<kind>-<n>`, with `extras.item` = `{name, kind, price, tags}` for a game that sells and buys; items of one kind
+  are one mesh in three levels, shared by every node that places it. The shop and storeroom hold about 270 items of 40 kinds.
+- The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by a hatch.
+  The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, and the ceiling with the attic hatch. The plan in `opengl_towns.heroes.shop.plan`
+  holds the places of the bed corner, the summoning circle, the bookcases, the drapes, the hanging lanterns and the lanes that stay clear.
+- Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
+  `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
+  its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.
+- A game that places the shop in a town supplies the sun: the file carries only its own lights, so a viewer that adds a default rig only when a file has none
+  needs `oglc-view --lights on` to light the outside.
+- The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop` and `aerial`. `--no-ground` leaves out the strip of paving.
+
+The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
 
 ## Reviewing buildings

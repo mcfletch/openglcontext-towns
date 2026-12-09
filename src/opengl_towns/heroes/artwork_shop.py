@@ -26,13 +26,15 @@ from opengl_towns.heroes.artwork_core import (
 from opengl_towns.heroes.artwork_signs import _weathered
 from opengl_towns.heroes.artwork_surfaces import oak_grain
 
-__all__ = ['ashlar', 'tile_red', 'door_runes', 'sign_eye', 'roundel_glass', 'DOOR_ASPECT', 'EYE_ASPECT']
+__all__ = ['ashlar', 'tile_red', 'door_runes', 'sign_eye', 'roundel_glass', 'label_neat', 'label_spiky', 'DOOR_ASPECT', 'EYE_ASPECT', 'LABEL_ASPECT']
 
 Array = np.ndarray
 
 #: Width over height of the runed door leaf's picture and of the shop's sign.
 DOOR_ASPECT = 1.2 / 2.35
 EYE_ASPECT = 0.85
+#: Width over height of a jar label's picture.
+LABEL_ASPECT = 0.8
 
 
 def ashlar(size: int) -> Picture:
@@ -281,3 +283,47 @@ def roundel_glass(size: int) -> Picture:
     rough = np.where(inside, 0.08, 0.55)
     metal = np.where(inside, 0.0, 0.85)
     return Picture(np.clip(colour, 0, 1), blur(height, 0.8), strength=2.0, roughness=rough, metallic=metal)
+
+
+def _label(size: int, name: str, spiky: bool) -> Picture:
+    """A scrap of parchment with rows of handwriting that are not letters: round and even, or angular, tall and slanted."""
+    rng = seeded(name)
+    aspect = LABEL_ASPECT
+    sketch = Sketch(size, aspect)
+    ink = sketch.mask()
+    rows = 5 if not spiky else 4
+    for r in range(rows):
+        y = 0.2 + r * (0.6 / rows)
+        x = 0.1
+        while x < aspect - 0.12:
+            step = rng.uniform(0.03, 0.05) if not spiky else rng.uniform(0.04, 0.07)
+            if spiky:
+                top = y - rng.uniform(0.07, 0.12)
+                sketch.line(ink, [(x, y), (x + step * 0.4, top), (x + step, y + 0.01)], 0.008)
+            else:
+                sketch.line(ink, [(x, y), (x + step * 0.3, y - 0.035), (x + step * 0.6, y), (x + step, y - 0.02)], 0.009)
+            x += step + (0.01 if not spiky else 0.02)
+    cover = np.clip(sketch.field(ink), 0.0, 1.0)
+    from opengl_towns.heroes.artwork_relief import _to_square
+    mark = _to_square(cover, size)
+    v, u = np.mgrid[0:size, 0:size].astype('f4') / size
+    fibre = fbm(size, rng, 4, 60, 0.9)
+    paper = np.array([0.80, 0.72, 0.55], dtype='f4') * (0.9 + 0.1 * fibre[..., None])
+    stain = smoothstep(0.5, 0.9, 0.5 + 0.4 * fbm(size, rng, 2, 8, 1.0))
+    paper = paper * (1.0 - 0.25 * stain[..., None])
+    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+    paper = paper * (0.65 + 0.35 * smoothstep(0.0, 0.06, edge))[..., None]
+    ink_rgb = np.array([0.07, 0.04, 0.12] if spiky else [0.12, 0.08, 0.05], dtype='f4')
+    colour = mix(paper, ink_rgb, np.clip(mark * 0.95, 0, 1)[..., None])
+    height = 0.5 - 0.1 * mark + 0.03 * fibre
+    return Picture(np.clip(colour, 0, 1), blur(height, 0.6, False), strength=0.8, roughness=0.9, wrap=False)
+
+
+def label_neat(size: int) -> Picture:
+    """A jar label in the shopkeeper's round, even hand."""
+    return _label(size, 'label_neat', False)
+
+
+def label_spiky(size: int) -> Picture:
+    """A jar label in a tall, angular hand that is not the shopkeeper's, in violet-black ink."""
+    return _label(size, 'label_spiky', True)

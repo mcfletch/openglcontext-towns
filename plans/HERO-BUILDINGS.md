@@ -183,6 +183,33 @@ someone facing the door, y up; the ground floor's front wall stands on `z = 0` a
 
 The plan holds the hints of the shopkeeper's other work, each with what and where (`heroes.shop.plan.HINTS`).
 
+### History
+
+- Plan first: `ShopPlan` as data with tests for clearances, the stair (17 risers of 0.194 m, 0.24 m treads, 2 m headroom over every tread, the opening in the workshop floor
+  where the joists would cut it), walking routes (a 0.6 m walker reaches the counter, both doors, the stair, every window), and no opening in a party wall.
+- Then the exterior, the ground floor, the workshop shell, 40 kinds of items and their layout, the document with its zones and doors, the CLI and the demo.
+- The workshop's furnishing is a second agent's: it starts from the plan's bed corner, circle, bookcases, drapes, lanes and hanging lanterns.
+
+### The shop room, the storeroom and the stock
+
+- Lighting: the viewer's automatic exposure brightens a dark room, so the dark is made of light that does not reach: a fire (20 cd, 3.6 m) and three lanterns (4.5 cd, 2.4 to 2.6 m) cover
+  a corner of the shop room and leave another outside every range. The workshop has six hung lanterns (4 cd, 3.2 m), a fire and a glow at the circle.
+- Items: `furnishings_shop` (registry `SHOP_PIECES`, apart from the tavern's `FURNISHINGS` so the tavern's counts do not change) holds the components (eye jars, a shrunken monkey head, four shimmering vials, bat guano, mandrake root, dried frogs, newts, spiders, teeth, feathers,
+  bottled light, crystals, seeds, a jar with something that moves, skull candles, violet candles, a stuffed raven, hanging herbs); `furnishings_shop_store` the stock
+  (wands, a staff, scrolls, potions, rings, amulets, boots, a cloak, a dagger, orbs, a crystal ball, tomes, a lamp, a mask) and the racks, crates, barrels, chest, ladder, barrow, hatch and stair gate;
+  `furnishings_shop_pieces` the counter, shelves, cabinet, till, scales, bell, ledger, case, fire, lanterns, rug and stool.
+- Hints, each in `heroes.shop.plan.HINTS` with what and where: the sigil among the leaves of the door's lintel and again over the storeroom door; the stained drain; the blackened workshop windows with a violet seep (bars inside);
+  the scorched pot with a green glow; the scraped cellar hatch in the paving; crows and bones; the odd ashlar; the worn step; the eye knocker; violet and green candles; the jar labelled in another hand
+  (`jar_odd`); the tome bound in pale hide (`tome_skin`); the rug over a scorched ring; the stained stair; the iron chest with a second lock; the cellar hatch's new padlock; the ledger with two columns.
+
 ### Status
 
-Plan committed with its tests (`tests/heroes/test_shop_plan.py`), the walking grid (`heroes.shop.walk`). Exterior, shop room, storeroom and workshop shell follow.
+Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`;
+`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`; `heroes.artwork_shop`; tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`.
+
+Open items:
+
+- Cat on the counter and an animated jar are not modelled.
+- Level 2 of an item is one box; a camera more than 9 m from a 0.1 m item sees the box.
+- The door of the storeroom and the front door toggle their picture and zones at run time, not their collider.
+- The exterior's party walls are plain plaster and ashlar for as far as the street sees them.

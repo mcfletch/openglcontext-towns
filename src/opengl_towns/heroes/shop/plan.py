@@ -257,18 +257,18 @@ class StairPlan:
 
 #: Everything that shows the shopkeeper's other work. The first column is the name the document's nodes and the tests use.
 HINTS: tuple[Hint, ...] = (
-    Hint('lintel-sigil', 'front, the foliage band of the ground floor lintel', 'one leaf of the carved foliage is a sigil, and it repeats over the storeroom door inside'),
+    Hint('lintel-sigil', 'front, the foliage band of the door lintel', 'a small sigil among the carved leaves, the same ward as on the door, repeated over the storeroom door inside'),
     Hint('stained-drain', 'street, the grate in front of the step', 'the grate and the stones round it are stained dark'),
     Hint('blackened-glass', 'front, the workshop windows', 'the glass is blackened from inside and a violet glow seeps at its edges at night'),
     Hint('scorched-pot', 'roof, the chimney', 'the pot is scorched and its mouth glows faintly green at night'),
     Hint('scraped-hatch', 'street, the cellar hatch in the paving', 'the iron is new and bright, and the stone at its lip is scraped by something dragged'),
-    Hint('eaves-crows', 'front eaves and gutter', 'crows and rats sit on the eaves and bones lie in the gutter'),
+    Hint('eaves-crows', 'ridge, eaves and gutter', 'crows sit on the ridge and the eave, and bones lie in the left gutter'),
     Hint('barred-inside', 'workshop windows', 'iron bars on the inside of the glass, none outside'),
     Hint('odd-ashlar', 'front, left of the window', 'one ashlar is cut with a different hand\'s mark'),
     Hint('worn-step', 'the door step', 'the wear on the step runs toward the storeroom door, not the counter'),
-    Hint('eye-knocker', 'the front door', 'the knocker is an eye, and it is open on the inside and shut by day'),
+    Hint('eye-knocker', 'the front door', 'the knocker is an eye with a glowing green iris, set in the sigil at head height'),
     Hint('wrong-candles', 'the mantel and the shelves', 'some candles burn green and violet, and their wax is not wax'),
-    Hint('second-hand', 'the shelves of the shop', 'one jar label is in a hand that is not the shopkeeper\'s, and it names something that is not stock'),
+    Hint('second-hand', 'the shelves of the shop, second bay', 'one jar is labelled in a tall angular hand that is not the shopkeeper\'s (item jar_odd)'),
     Hint('skin-book', 'the shop shelves, among the books for sale', 'one tome is bound in something that is not leather'),
     Hint('scorched-rug', 'the shop floor before the counter', 'a rug lies over a scorched ring'),
     Hint('stained-stair', 'the storeroom stair', 'the treads are polished along a path and stained dark at the foot'),

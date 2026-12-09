@@ -129,9 +129,9 @@ class TestTheRoomsAreShownByZones:
         shown = self.zone(document, 'workshop-view')['extensions']['KHR_node_visibility']
         assert set(shown['nodes']) == {index_of(document, 'workshop'), index_of(document, 'interior')} and shown['visible'] is True
 
-    def test_a_camera_in_the_attic_and_one_at_the_stairs_head_see_the_workshop(self, written):
+    def test_a_camera_in_the_attic_and_one_by_the_stair_see_the_workshop(self, written):
         document, _ = written
-        for name in ('attic-view', 'stair-top'):
+        for name in ('attic-view', 'stair-view'):
             assert self.zone(document, name)['extensions']['KHR_node_visibility']['nodes'] == [index_of(document, 'workshop')]
 
     def test_the_zones_sit_in_the_rooms_they_name(self, written):
@@ -149,9 +149,9 @@ class TestTheRoomsAreShownByZones:
         assert x0 <= plan.inner_left and x1 >= plan.inner_right and y0 <= 0.2 and plan.ground_clear < y1 <= plan.workshop_floor + 0.2
         (_x0, _x1), (y0, y1), _z = extent('workshop-view')
         assert y0 <= plan.workshop_floor + 0.5 and y1 >= plan.workshop_floor + plan.workshop_clear
-        (sx0, sx1), (sy0, sy1), (sz0, sz1) = extent('stair-top')
+        (sx0, sx1), (sy0, sy1), (sz0, sz1) = extent('stair-view')
         stair = plan.stair
-        assert sx0 <= stair.x0 and sx1 >= stair.x1 and sz0 <= stair.top and sz1 >= stair.top + 2.0 and sy1 >= plan.workshop_floor - 0.1
+        assert sx0 <= stair.x0 - 1.0 and sx1 >= stair.x1 and sz0 <= stair.top and sz1 >= stair.foot and sy0 <= 0.1 and sy1 >= plan.workshop_floor - 0.1
 
     def test_the_door_zones_show_the_interior_near_and_the_stand_in_far(self, written):
         document, _ = written

@@ -88,14 +88,20 @@ def sphere(f: Frame, material: str, centre: Sequence[float], radius: float, coun
     revolve(f, material, (cx, cy, cz), profile, count if f.detail == 0 else max(5, count // 2))
 
 
-def glass_jar(f: Frame, x: float, y: float, z: float, radius: float, height: float, liquid: str, *, lid: str = 'oak_mid', fill: float = 0.82) -> None:
-    """A jar of clear glass with a cork lid, filled to ``fill`` of its height with ``liquid``."""
+def glass_jar(f: Frame, x: float, y: float, z: float, radius: float, height: float, liquid: str, *, lid: str = 'oak_mid', fill: float = 0.82,
+              label: str | None = 'label_neat') -> None:
+    """A jar of clear glass with a cork lid, filled to ``fill`` of its height with ``liquid`` and wearing a paper ``label`` on its front."""
     n = 12 if f.detail == 0 else 7
     r, h = radius, height
     revolve(f, 'jar_glass', (x, y, z), [(0.0, 0.0), (r * 0.9, 0.0), (r, h * 0.08), (r, h * 0.8), (r * 0.7, h * 0.92), (r * 0.62, h * 0.96), (r * 0.62, h)], n)
     revolve(f, liquid, (x, y + 0.004, z), [(0.0, 0.0), (r * 0.9, 0.0), (r * 0.96, h * 0.08), (r * 0.96, h * fill), (0.0, h * fill)], n)
     if lid and f.detail == 0:
         revolve(f, lid, (x, y + h - 0.004, z), [(r * 0.66, 0.0), (r * 0.66, h * 0.1), (0.0, h * 0.1)], n)
+    if label and f.detail == 0:
+        half = r * 0.62
+        zf = z + r * 0.985
+        f.quad(label, (x - half, y + h * 0.3, zf), (x + half, y + h * 0.3, zf), (x + half, y + h * 0.3 + 2 * half / 0.8, zf), (x - half, y + h * 0.3 + 2 * half / 0.8, zf),
+               uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])
 
 
 def vial(f: Frame, x: float, y: float, z: float, liquid: str, *, radius: float = 0.022, height: float = 0.12) -> None:
@@ -118,6 +124,14 @@ def eye_jar(f: Frame) -> None:
         sphere(f, 'eyeball', (dx, dy, dz), 0.022)
         if f.detail == 0:
             sphere(f, 'glint_green' if k % 2 else 'glint_amber', (dx * 0.9, dy, dz + 0.017), 0.012, 6)
+
+
+@item('jar_odd', (0.11, 0.2, 0.11), 'Jar, label in another hand', 1, ('component', 'unlabelled', 'unknown'), 'jar_glass', 'a jar of dark violet liquid with a pale thing in it, its label in a tall angular hand')
+def jar_odd(f: Frame) -> None:
+    glass_jar(f, 0.0, 0.0, 0.0, 0.055, 0.2, 'liquid_violet', fill=0.9, label='label_spiky')
+    sphere(f, 'fur_dark', (0.0, 0.1, 0.0), 0.03, 8)
+    if f.detail == 0:
+        sphere(f, 'glint_green', (0.0, 0.11, 0.028), 0.008, 5)
 
 
 @item('monkey_head', (0.14, 0.17, 0.1), 'Shrunken monkey head', 120, ('component', 'monkey', 'cursed'), 'skin_dried', 'a dried head on a cord, the lips sewn shut')

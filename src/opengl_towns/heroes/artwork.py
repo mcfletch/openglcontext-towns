@@ -24,8 +24,11 @@ from opengl_towns.heroes.artwork_rooms import MAP_ASPECT, map_parchment, quilt_p
 from opengl_towns.heroes.artwork_shop import (
     DOOR_ASPECT,
     EYE_ASPECT,
+    LABEL_ASPECT,
     ashlar,
     door_runes,
+    label_neat,
+    label_spiky,
     roundel_glass,
     sign_eye,
     tile_red,
@@ -100,6 +103,7 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('door_runes', (52, 34, 20), size=1024, scale=1.2, tiled=False, glows=True, aspect=DOOR_ASPECT),
     _art('sign_eye', (60, 40, 90), size=512, scale=0.9, tiled=False, aspect=EYE_ASPECT),
     _art('roundel_glass', (70, 120, 120), size=512, scale=0.6, roughness=0.2, double_sided=True),
+    *(_art(label, (200, 180, 130), size=128, scale=0.08, tiled=False, aspect=LABEL_ASPECT) for label in ('label_neat', 'label_spiky')),
     # leathers
     *(_art(name, tone, scale=0.3, roughness=1.0, metallic=1.0) for name, tone in LEATHER_TONES.items()),
     # the living rooms: a patchwork quilt, two rugs and a map
@@ -130,7 +134,7 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
                           ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),
                           ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate),
                           ('ashlar', ashlar), ('tile_red', tile_red), ('door_runes', door_runes), ('sign_eye', sign_eye),
-                          ('roundel_glass', roundel_glass)):
+                          ('roundel_glass', roundel_glass), ('label_neat', label_neat), ('label_spiky', label_spiky)):
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))

@@ -103,6 +103,11 @@ def _door_surround(frame: Frame, plan: ShopPlan, wall: WallFrame, o: Opening) ->
     frame.box('ashlar_pale', wall.at(o.s0 - 0.3, o.t1, 0.0), axes, (o.s1 - o.s0 + 0.6, lintel_h, 0.09), faces='xXyYZ')
     if frame.detail == 0:
         carved_quad(frame, wall.at(o.s0 - 0.3, o.t1 + 0.02, 0.092), wall.at(o.s1 + 0.3, o.t1 + 0.02, 0.092), wall.up, lintel_h - 0.04, normal=n, lift=0.0, tile=3.0)
+    if frame.detail == 0:
+        # the sigil among the leaves: the door's own ward, cut small in the middle of the band
+        mid = (o.s0 + o.s1) / 2.0
+        frame.quad('door_runes', wall.at(mid - 0.14, o.t1 + 0.05, 0.095), wall.at(mid + 0.14, o.t1 + 0.05, 0.095), wall.at(mid + 0.14, o.t1 + 0.29, 0.095), wall.at(mid - 0.14, o.t1 + 0.29, 0.095),
+                   uv=[(0.1, 0.47), (0.9, 0.47), (0.9, 0.07), (0.1, 0.07)])
     top = o.t1 + lintel_h
     run(frame, 'ashlar_pale', wall.at(o.s0 - 0.42, top, 0.0), wall.at(o.s1 + 0.42, top, 0.0), LINTEL, n, wall.up)
     for sign, s in ((-1.0, o.s0 - 0.42), (1.0, o.s1 + 0.42)):

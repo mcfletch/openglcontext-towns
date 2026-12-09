@@ -5,7 +5,7 @@ The document's nodes:
 - ``exterior`` - the building from outside, three levels (``MSFT_lod``), and ``sign`` its hanging sign;
 - ``interior`` - the shop, the storeroom and the stair, two levels, with their furnishings and every item for sale as a node of its own
   (``item-<kind>-<n>``, its ``extras.item`` the name, kind, price and tags), shown only to a camera inside, at the open door or at the window;
-- ``workshop`` - the workshop's shell and the attic, two levels, shown to a camera on the upper floors and at the stair's head; the
+- ``workshop`` - the workshop's shell and the attic, two levels, shown to a camera on the upper floors and in the half of the storeroom that holds the stair; the
   workshop's furnishings are placed beside the shell as children of ``workshop``;
 - ``standin`` - the shop as masses, shown to a camera far in front of the open door or the window;
 - ``door-closed`` and ``door-open`` - the front door shut and standing open, ``store-door-closed`` and ``store-door-open`` the door to the
@@ -13,7 +13,7 @@ The document's nodes:
   ``door-open``. The engine builds its collision mesh once from every node, so the leaf hidden when the file is written does not collide and the door's
   state at load is the one walked.
 
-Zones: ``inside-view`` (the ground floor), ``workshop-view``, ``attic-view`` and ``stair-top`` show the rooms to a camera in them,
+Zones: ``inside-view`` (the ground floor), ``workshop-view``, ``attic-view`` and ``stair-view`` show the rooms to a camera in them,
 ``window-near`` and ``window-far`` the interior and the stand-in through the window, ``door-near`` and ``door-far`` the same through the open door.
 """
 from __future__ import annotations
@@ -225,9 +225,10 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
                                             shows=(workshop_group, interior_group)))
     attic_view = SceneNode(name='attic-view', translation=(0.0, plan.attic_floor + 2.2, wz),
                            zone=ZoneNode('attic-view', zone_box((width, 4.4, wdepth + 0.4)), priority=5, environment={'intensity': INDOOR_SKY}, shows=(workshop_group,)))
-    stair = plan.stair
-    stair_top = SceneNode(name='stair-top', translation=((stair.x0 + stair.x1) / 2.0, 2.65, stair.top + 1.35),
-                          zone=ZoneNode('stair-top', zone_box((1.2, 1.4, 3.7)), priority=6, shows=(workshop_group,)))
+    # a camera by the stair can look up through its opening, so the workshop is drawn to one in the storeroom's half that holds the stair
+    stair_x0 = 0.4
+    stair_view = SceneNode(name='stair-view', translation=((stair_x0 + plan.inner_right) / 2.0, 1.7, (plan.partition_z[1] + plan.inner_rear) / 2.0),
+                           zone=ZoneNode('stair-view', zone_box((plan.inner_right - stair_x0, 3.4, plan.partition_z[1] - plan.inner_rear)), priority=6, shows=(workshop_group,)))
     window = plan.opening('shop-window')
     wnear_box = zone_box((window.width + 1.4, 2.6, NEAR))
     window_near = SceneNode(name='window-near', translation=(window.centre, 1.5, NEAR / 2.0), zone=ZoneNode('window-near', wnear_box, priority=3, shows=(interior_group,)))
@@ -240,7 +241,7 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'sign': sign_node, 'interior': interior_group, 'workshop': workshop_group, 'standin': standin_node,
                                    'door-closed': closed_group, 'door-open': open_group, 'store-door-closed': store_closed, 'store-door-open': store_open}
     children: list[SceneNode] = [exterior_node, sign_node, interior_group, workshop_group, standin_node, closed_group, open_group, store_closed, store_open, *lights,
-                                 *outside_lights, inside_view, inside_hide, workshop_view, attic_view, stair_top, window_near, window_hide, window_far, light_zone]
+                                 *outside_lights, inside_view, inside_hide, workshop_view, attic_view, stair_view, window_near, window_hide, window_far, light_zone]
     if ground:
         models['ground'] = build_model(library, 'ground', lambda f: exterior.build_ground(f), levels=(0,), cell=2.0)
         children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))

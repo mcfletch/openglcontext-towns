@@ -21,7 +21,7 @@ BOARD = 0.015
 #: The footprint (width along the shelf, depth) of each shop component, for packing a shelf.
 ITEM_FOOTPRINT = {
     'guano_bowl': (0.22, 0.22), 'seed_sack': (0.22, 0.2), 'mortar_pestle': (0.17, 0.17), 'toad_jar': (0.13, 0.13), 'eye_jar': (0.11, 0.11),
-    'newt_jar': (0.1, 0.1), 'bottled_light': (0.1, 0.1), 'horn_cup': (0.09, 0.09), 'dried_frogs': (0.24, 0.15), 'teeth_dish': (0.15, 0.15),
+    'jar_odd': (0.11, 0.11), 'newt_jar': (0.1, 0.1), 'bottled_light': (0.1, 0.1), 'horn_cup': (0.09, 0.09), 'dried_frogs': (0.24, 0.15), 'teeth_dish': (0.15, 0.15),
     'vial_teal': (0.045, 0.045), 'vial_violet': (0.045, 0.045), 'vial_amber': (0.045, 0.045), 'vial_green': (0.045, 0.045),
     'mandrake_root': (0.17, 0.07), 'crystal_cluster': (0.14, 0.1), 'monkey_head': (0.14, 0.1), 'skull_candle': (0.1, 0.1),
     'candle_violet': (0.045, 0.045), 'feather_cup': (0.09, 0.09), 'spider_bundle': (0.12, 0.12), 'bat_wings': (0.2, 0.15), 'stuffed_raven': (0.16, 0.3),
@@ -116,6 +116,7 @@ def shop_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> l
     bays = 3
     bay_w = (x1 - x0) / bays
     heights = plan.shop_shelf_heights()
+    odd = 'unplaced'
     z_shelf = plan.shop_back + plan.shelf_depth / 2.0
     for b in range(bays):
         bx = x0 + (b + 0.5) * bay_w
@@ -125,6 +126,8 @@ def shop_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> l
             for kind, off in row:
                 if kind == 'stuffed_raven' and tier != 5:
                     continue
+                if kind == 'eye_jar' and b == 1 and odd == 'unplaced':
+                    kind, odd = 'jar_odd', 'placed'
                 depth = ITEM_FOOTPRINT[kind][1]
                 z = plan.shop_back + plan.shelf_depth - 0.06 - depth / 2.0 - stream.child('z', b, tier, off).uniform(0.0, 0.05)
                 yaw = stream.child('yaw', b, tier, off).uniform(-0.3, 0.3)

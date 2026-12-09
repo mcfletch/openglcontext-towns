@@ -139,6 +139,11 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     wall_b, width_b = faces['back']
     store = _opening_on(plan, 'storeroom-door', wall_b)
     _panelled(frame, wall_b, width_b, height, [store], upper='plaster_smoked', reveal=plan.partition / 2.0)
+    if frame.detail == 0:
+        # the same sigil as over the street door, cut small over the storeroom door
+        mid = (store.s0 + store.s1) / 2.0
+        frame.quad('door_runes', wall_b.at(mid - 0.14, store.t1 + 0.1, 0.02), wall_b.at(mid + 0.14, store.t1 + 0.1, 0.02), wall_b.at(mid + 0.14, store.t1 + 0.34, 0.02),
+                   wall_b.at(mid - 0.14, store.t1 + 0.34, 0.02), uv=[(0.1, 0.47), (0.9, 0.47), (0.9, 0.07), (0.1, 0.07)])
     fireplace(frame, plan)
     # the window's lining is the glass's recess: a plain stone sill inside, a board across it
     frame.box('oak_dark', wall.at(window.s0 - 0.06, window.t0 - 0.0, -0.3 + 0.02), np.stack([wall.right, wall.up, wall.normal]), (window.s1 - window.s0 + 0.12, 0.05, 0.3 + 0.08), faces='xXyYZ')
@@ -197,6 +202,8 @@ def _storeroom(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     top = plan.workshop_floor
     for p, q in (((hx0, hz1), (hx0, hz0)), ((hx0, hz0), (hx1, hz0)), ((hx1, hz1), (hx0, hz1))):
         frame.quad('oak_weathered', (p[0], height, p[1]), (q[0], height, q[1]), (q[0], top, q[1]), (p[0], top, p[1]))
+    # the party wall's face between the ceiling and the workshop's floor, along the opening
+    frame.quad('fieldstone', (plan.inner_right, height, hz0), (plan.inner_right, height, hz1), (plan.inner_right, top, hz1), (plan.inner_right, top, hz0))
     for name in ('left', 'right'):
         wall, width = faces[name]
         wall_panel(frame, 'fieldstone', wall, width, height, [], reveal=0.1)
