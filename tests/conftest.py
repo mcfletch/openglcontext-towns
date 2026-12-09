@@ -20,3 +20,10 @@ def textures(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture(scope='session')
 def library(textures: Path) -> MaterialLibrary:
     return kit_library(textures)
+
+
+@pytest.fixture(scope='session')
+def hero_lib(textures: Path) -> MaterialLibrary:
+    """The kit's materials with the hero buildings' artwork, as flat stand-ins where the real pictures are slow to draw."""
+    from opengl_towns.heroes.library import hero_library
+    return hero_library(textures)

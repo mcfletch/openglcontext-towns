@@ -1,0 +1,33 @@
+"""The materials a hero building is drawn with: the kit's, the artwork and a few plain ones of its own."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from opengl_towns.heroes.artwork import artwork_materials, bake_artwork
+from opengl_towns.kit import kit_library
+from opengl_towns.materials import Material, MaterialLibrary
+
+__all__ = ['hero_library']
+
+
+def hero_library(textures: Path) -> MaterialLibrary:
+    """The kit's materials with the hero buildings' artwork baked into ``textures`` and added."""
+    library = kit_library(textures)
+    bake_artwork(textures)
+    for material in artwork_materials():
+        library.add(material)
+    library.add(Material('tavern_ember', tint=(1.0, 0.42, 0.1), emissive=(1.0, 0.32, 0.06), plain_roughness=0.9))
+    library.add(Material('stew', tint=(0.28, 0.14, 0.06), plain_roughness=0.35))
+    library.add(Material('candle', tint=(0.92, 0.86, 0.7), plain_roughness=0.7))
+    library.add(Material('flame', tint=(1.0, 0.8, 0.4), emissive=(1.0, 0.62, 0.2), plain_roughness=0.5))
+    library.add(Material('pewter', tint=(0.55, 0.56, 0.58), plain_roughness=0.4, plain_metallic=0.9))
+    library.add(Material('copper', tint=(0.72, 0.38, 0.22), plain_roughness=0.38, plain_metallic=0.95))
+    library.add(Material('brass', tint=(0.74, 0.58, 0.24), plain_roughness=0.35, plain_metallic=0.95))
+    library.add(Material('ale', tint=(0.55, 0.32, 0.08), plain_roughness=0.3))
+    library.add(Material('parchment', tint=(0.74, 0.66, 0.5), plain_roughness=0.95, double_sided=True))
+    library.add(Material('wool_grey', tint=(0.34, 0.32, 0.3), plain_roughness=1.0, double_sided=True))
+    library.add(Material('wool_red', tint=(0.5, 0.14, 0.1), plain_roughness=1.0, double_sided=True))
+    library.add(Material('linen', tint=(0.78, 0.74, 0.64), plain_roughness=1.0, double_sided=True))
+    library.add(Material('leather', tint=(0.28, 0.16, 0.09), plain_roughness=0.6))
+    library.add(Material('candle_wax_old', tint=(0.7, 0.62, 0.45), plain_roughness=0.8))
+    return library
