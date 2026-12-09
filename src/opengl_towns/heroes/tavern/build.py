@@ -38,7 +38,7 @@ from opengl_towns.frame import Frame, Weathering
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
-from opengl_towns.heroes.tavern import annex, hearth, inside, upstairs
+from opengl_towns.heroes.tavern import annex, annex_inside, hearth, inside, upstairs
 from opengl_towns.heroes.tavern.door import LEAF_WIDTH, build_door_leaf
 from opengl_towns.heroes.tavern.layout import Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
@@ -146,7 +146,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
         hearth.build_hearth(frame, plan, Stream(seed, 'hearth'))
         hearth.build_bar(frame, plan, Stream(seed, 'bar'))
         upstairs.build_upstairs(frame, plan, Stream(seed, 'up'))
-        annex.build_annex_interior(frame, Stream(seed, 'annex-in'))
+        annex_inside.build_annex_interior(frame, Stream(seed, 'annex-in'))
 
     interior = lay('interior', shell, levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.7))
     upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), levels=(1,))
