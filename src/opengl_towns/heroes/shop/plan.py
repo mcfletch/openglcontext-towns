@@ -662,7 +662,7 @@ class ShopPlan:
         ]
         spots = ((-1.9, -1.8, violet), (1.9, -1.8, teal), (-1.9, -5.6, green), (1.9, -5.0, amber), (-1.6, -9.3, teal), (0.4, -8.6, violet))
         for k, (x, z, colour) in enumerate(spots):
-            out.append(Lantern('workshop-%d' % (k + 1), 1, x, beam - 0.51, z, colour, 4.0, 3.2, 0.31))
+            out.append(Lantern('workshop-%d' % (k + 1), 1, x, beam - 0.51, z, colour, 7.0, 4.4, 0.31))
         out.append(Lantern('circle-glow', 1, self.circle[0], wh + 0.15, self.circle[1], violet, 3.0, 2.4))
         return out
 
