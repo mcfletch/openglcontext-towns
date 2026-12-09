@@ -1,4 +1,4 @@
-"""The outbuildings and grounds of the Sleeping Wyrm: every model builds at three levels, within its size, from the hero materials."""
+"""The outbuildings and grounds of the Wyvern's Nest: every model builds at three levels, within its size, from the hero materials."""
 from __future__ import annotations
 
 import numpy as np

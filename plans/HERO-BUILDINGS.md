@@ -5,24 +5,27 @@ part of it carries, wear and build-up throughout, an exterior in three levels of
 furnishings modelled once and placed many times, and zones that show the interior only to a camera that can see it.
 The code is `opengl_towns.heroes`; `heroes.tavern` is the first building.
 
-## The Sleeping Wyrm (tavern)
+## The Wyvern's Nest (tavern)
 
 ### History
 
 A border keep of the old marcher lords: a round drum tower with walls 2.5 m thick at the foot, built of fieldstone
-gathered from the river meadows. In the Winter of Ash a wyrm broke the top of the tower; the upper storeys fell
-inward and what was left was a stump. The town was granted the stump a generation later and a quartermaster's
-family roofed it over: the old great hearth became the tavern's hearth, the fallen beams its ceiling timbers,
-the fallen stone its chimney. The upper tower was rebuilt in timber with large windows where the arrow slits had
-been. The family kept the keep's wards: glyphs cut into the door against the wyrm that is said to sleep under the
-hill, and a window of coloured glass for each of the six beasts of the siege. The sign shows the wyrm asleep
-around a cask.
+gathered from the river meadows. Wyverns broke the top of the tower in a siege a generation back and then nested in
+the stump; the town let it stand empty. Torvald Hask, a sellsword who had come home with a bad knee, cleared the nest
+with his wife Mirelle, a thief by her first trade, and bought the ruin for the price of the work. They roofed the stump,
+made the old great hearth the tavern's hearth, the fallen beams its ceiling timbers and the fallen stone its
+chimney, and rebuilt the upper tower in timber with large windows where the broken wall let the weather in. Their
+son Pip was born in the tower. The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
+a wyvern's skull hangs over the door, and the glyphs cut into the door are the wards the wyverns' last survivor
+is said to have been afraid of. Torvald's plate and battle axe hang over the bar, Mirelle's leathers hang
+opposite, and both sleeping areas upstairs have a way out that the guests do not know about: the thick old wall
+still holds the stair the keep's garrison used.
 
 What carries the story:
 
-- the lower tower is original fieldstone; the break is visible at the second storey, where stone gives way to
-  timber and plaster, and a scorched streak runs up the outside from the break;
-- the six windows are the beasts of the siege: dragon, wyvern, serpent, wolf, basilisk, griffin (`glass_*`);
+- the lower tower is original fieldstone with arrow slits, a few of them still open to the room; the break is visible
+  at the second storey, where stone gives way to timber and plaster, and a scorched streak runs up the outside from the
+  break;
 - the door is oak, iron-banded, with ward glyphs cut into the planks (`door_glyphs`);
 - the ceiling timbers are the fallen beams of the keep, relief carved and runed (`relief_*`, `relief_band`);
 - the hearth is the keep's great hearth; its lintel is a single stone with the lord's arms worn nearly smooth;
@@ -102,14 +105,14 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | Module | What it holds |
 | --- | --- |
 | `heroes.masonry` | round walls with gaps, reveals, stairs, niches, surfaces of revolution |
-| `heroes.tavern.plan` | the dimensions and the angle of every opening, column, alcove, window and table |
+| `heroes.tavern.plan` | the dimensions and the angle of every opening, column, alcove, arrow slit and table |
 | `heroes.tavern.tower`, `annex`, `upstairs`, `inside`, `hearth`, `door`, `standin` | the architecture |
 | `heroes.trim`, `tavern.inside_trim`, `hearth_trim`, `framing`, `exterior_trim` | mouldings swept along paths, the finish of every wall, opening and join; timber-framed faces with plaster panels |
 | `heroes.furnishings_iron` | torches, fire baskets, firebacks, firedogs, hooks, door furniture and other forged pieces |
 | `heroes.tavern.layout` | every furnishing and lamp as data |
 | `heroes.tavern.build` | the document: levels, zones, door, lights |
 | `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodpile, garden and yard pieces, each in three levels |
-| `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, stained glass, tapestries, velvet, sign, notices |
+| `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, sign, notices |
 | `heroes.doorcontrol` | opens and shuts the door of a loaded scene |
 
 Triangles (finest to coarsest): exterior 56,400 / 21,600 / 3,500; interior shell 63,300 / 32,200; stand-in room 680; stable 10,400 / 4,900 / 78; garden

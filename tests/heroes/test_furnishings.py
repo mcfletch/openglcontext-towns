@@ -1,4 +1,4 @@
-"""The furnishings of the Sleeping Wyrm: each builds at three levels, within its triangle budget and size, from the hero library's materials."""
+"""The furnishings of the Wyvern's Nest: each builds at three levels, within its triangle budget and size, from the hero library's materials."""
 import numpy as np
 import pytest
 

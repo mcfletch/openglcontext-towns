@@ -1,4 +1,4 @@
-"""The outside of the Sleeping Wyrm: its trim at the three levels of detail, the string course, the eaves, the casings and the triangle budgets."""
+"""The outside of the Wyvern's Nest: its trim at the three levels of detail, the string course, the eaves, the casings and the triangle budgets."""
 import math
 
 import numpy as np

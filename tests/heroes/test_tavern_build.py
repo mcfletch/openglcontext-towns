@@ -1,4 +1,4 @@
-"""The Sleeping Wyrm as a document: the levels, the zones that show the interior, the door that opens, the lights."""
+"""The Wyvern's Nest as a document: the levels, the zones that show the interior, the door that opens, the lights."""
 import json
 import struct
 

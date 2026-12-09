@@ -1,4 +1,4 @@
-"""The stable of the Sleeping Wyrm: two stalls, a tack nook and a hayloft under thatch, interior drawn.
+"""The stable of the Wyvern's Nest: two stalls, a tack nook and a hayloft under thatch, interior drawn.
 
 The building is 9.6 m long and 5 m deep inside a fieldstone footing 1.3 m high, with a timber frame and plaster above it,
 a thatched roof at 44 degrees, a raised gable over the hay door, and plank half-doors to the two stalls with their top

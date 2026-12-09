@@ -1,4 +1,4 @@
-"""The outbuildings and grounds of the Sleeping Wyrm: the stable, the woodpile, the chopping place and the kitchen garden.
+"""The outbuildings and grounds of the Wyvern's Nest: the stable, the woodpile, the chopping place and the kitchen garden.
 
 Each model is a function that draws into a :class:`~opengl_towns.frame.Frame` at its origin (on the ground, centred on
 its footprint, +z the front, y up, metres) and reads ``frame.detail``: 0 draws everything, 1 about two fifths of the

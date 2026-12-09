@@ -1,4 +1,4 @@
-"""Mouldings, brackets and ironwork for the outside of the Sleeping Wyrm.
+"""Mouldings, brackets and ironwork for the outside of the Wyvern's Nest.
 
 The pieces here are the ones that join one part of the building to another: a stone course under a timber stage, a casing
 round a window, a bracket under a beam, a strap on a door, a quoin at a corner. :func:`moulding` sweeps a convex or notched

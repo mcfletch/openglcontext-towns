@@ -1,4 +1,4 @@
-"""Where each furnishing of the Sleeping Wyrm stands, as data: a name, a position, a turn, and the room it belongs to.
+"""Where each furnishing of the Wyvern's Nest stands, as data: a name, a position, a turn, and the room it belongs to.
 
 The layout is a list of :class:`Placement` records derived from the :class:`~opengl_towns.heroes.tavern.plan.TavernPlan`, with no
 mesh and no document, so the rules (no table in the doorway, a settle at the back of every alcove, a curtain across its mouth) are

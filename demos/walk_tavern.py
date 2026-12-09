@@ -1,4 +1,4 @@
-"""Walk the Sleeping Wyrm, a tavern in an old keep, and open its door.
+"""Walk the Wyvern's Nest, a tavern in an old keep, and open its door.
 
     python demos/walk_tavern.py                 # write the tavern if needed and walk it, starting in the street
     python demos/walk_tavern.py --camera hearth # start by the hearth; PageUp and PageDown step through the cameras
@@ -16,7 +16,7 @@ from pathlib import Path
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--out', type=Path, default=Path('samples/sleeping-wyrm.glb'), help='where the building is written; made if it is missing')
+    parser.add_argument('--out', type=Path, default=Path('samples/wyverns-nest.glb'), help='where the building is written; made if it is missing')
     parser.add_argument('--rebuild', action='store_true', help='write the building again')
     parser.add_argument('--door', choices=('closed', 'open'), default='closed')
     parser.add_argument('--camera', default='street', help='the camera to start at: street, door, hearth, bar, alcoves, gallery, upstairs, annex, stable, garden, aerial')

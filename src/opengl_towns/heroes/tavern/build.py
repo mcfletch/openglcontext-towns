@@ -1,4 +1,4 @@
-"""The Sleeping Wyrm assembled as a glTF document: levels of detail, the interior shown by zones, the door that opens, the furnishings and the lights.
+"""The Wyvern's Nest assembled as a glTF document: levels of detail, the interior shown by zones, the door that opens, the furnishings and the lights.
 
 The document's nodes:
 
@@ -229,7 +229,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     if ground:
         models['ground'] = _ground_model(library)
         children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
-    root = SceneNode(name='sleeping-wyrm', children=children, extras={'title': 'The Sleeping Wyrm', 'kind': 'tavern'})
+    root = SceneNode(name='wyverns-nest', children=children, extras={'title': "The Wyvern's Nest", 'kind': 'tavern'})
     return Tavern(root, nodes, missing, models)
 
 

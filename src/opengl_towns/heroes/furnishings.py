@@ -1,4 +1,4 @@
-"""The furnishings of the Sleeping Wyrm, modelled once each at three levels of detail.
+"""The furnishings of the Wyvern's Nest, modelled once each at three levels of detail.
 
 ``FURNISHINGS`` maps a name to its :class:`Furnishing`; :func:`furnishing_model` builds one as a
 :class:`~opengl_towns.heroes.model.Model` with levels 0 (everything), 1 (medium) and 2 (massing). The models themselves are in

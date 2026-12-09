@@ -1,4 +1,4 @@
-"""Where everything in the Sleeping Wyrm stands: the dimensions of the tower, the rings of the common room, and the angle of every opening.
+"""Where everything in the Wyvern's Nest stands: the dimensions of the tower, the rings of the common room, and the angle of every opening.
 
 The plan holds numbers and layout rules and nothing that draws, so the placing of columns, alcoves, tables and windows is
 tested without a mesh. Lengths are metres, angles radians from +z toward +x (the front door is angle 0), and heights are
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from opengl_towns.rng import Stream
 
-__all__ = ['TavernPlan', 'Table', 'Alcove', 'Window', 'RISE']
+__all__ = ['TavernPlan', 'Table', 'Alcove', 'RISE']
 
 TAU = 2.0 * math.pi
 
@@ -38,17 +38,6 @@ class Alcove:
     depth: float
     curtain: str
     drawn: bool
-
-
-@dataclass(frozen=True)
-class Window:
-    """An opening through the wall: its centre angle, the heights of sill and head, the width, and the glass in it."""
-
-    angle: float
-    sill: float
-    head: float
-    width: float
-    glass: str
 
 
 @dataclass(frozen=True)
@@ -157,18 +146,15 @@ class TavernPlan:
             out.append(Alcove(angle, 1.9, 1.75, curtain, stream.child('drawn', k).uniform(0, 1) < 0.45))
         return out
 
-    def windows(self) -> list[Window]:
-        """The stained-glass windows of the common room: one for each of the beasts, set between the alcoves."""
-        beasts = ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')
-        taken = [a.angle for a in self.alcoves()] + [0.0, self.passage, self.stable_door, self.mural_stair[0]]
-        candidates = [wrap(math.radians(5.0) + k * TAU / 36.0) for k in range(36)]
-        chosen: list[float] = []
-        for beast_index in range(len(beasts)):
-            target = wrap(math.radians(20.0) + beast_index * TAU / len(beasts) * 1.0)
-            best = min((c for c in candidates if all(separation(c, t) > math.radians(11.0) for t in taken + chosen)),
-                       key=lambda c: separation(c, target))
-            chosen.append(best)
-        return [Window(angle, 3.05, 4.75, 0.95, 'glass_' + beast) for angle, beast in zip(chosen, beasts)]
+    def arrow_slits(self) -> list[float]:
+        """The angles of the arrow slits that pierce the lower wall, clear of the doors, the stairs and the alcoves."""
+        taken = sorted(wrap(t) for t in [a.angle for a in self.alcoves()] + [0.0, self.passage, self.stable_door, self.mural_stair[0], *self.stair])
+        out = []
+        for here, there in zip(taken, [*taken[1:], taken[0] + TAU]):
+            span = there - here
+            for k in range(int(span / math.radians(38.0))):
+                out.append(wrap(here + span * (k + 1) / (int(span / math.radians(38.0)) + 1)))
+        return out
 
     def bar_reach(self, angle: float) -> float:
         """How far the bar's customers' face, with its overhang, reaches from the axis along the ray at ``angle``."""

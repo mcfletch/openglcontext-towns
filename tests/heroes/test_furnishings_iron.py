@@ -1,4 +1,4 @@
-"""The iron fixtures and torches of the Sleeping Wyrm: levels, budgets, sizes, materials and flames."""
+"""The iron fixtures and torches of the Wyvern's Nest: levels, budgets, sizes, materials and flames."""
 import numpy as np
 import pytest
 
