@@ -17,7 +17,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.parts import WallFrame
 from opengl_towns.vecmath import cross
 
-__all__ = ['shifted_outline', 'ring_quads', 'draw_ring', 'outline_sides', 'EPSILON', 'wall_quads', 'skin', 'lining', 'mirrored', 'outline_area', 'wall_frame', 'inner_frame', 'Quad', 'Outline']
+__all__ = ['region_quads', 'skin_region', 'shifted_outline', 'ring_quads', 'draw_ring', 'outline_sides', 'EPSILON', 'wall_quads', 'skin', 'lining', 'mirrored', 'outline_area', 'wall_frame', 'inner_frame', 'Quad', 'Outline']
 
 Point2 = tuple[float, float]
 Outline = Sequence[Point2]
@@ -59,21 +59,39 @@ def wall_quads(s_range: tuple[float, float], t_range: tuple[float, float], holes
     """
     s_lo, s_hi = s_range
     t_lo, t_hi = t_range
-    heights = sorted({t_lo, t_hi, *(t for hole in holes for _, t in hole if t_lo < t < t_hi)})
+    return region_quads([(s_lo, t_lo), (s_hi, t_lo), (s_hi, t_hi), (s_lo, t_hi)], holes)
+
+
+def region_quads(region: Outline, holes: Sequence[Outline] = ()) -> list[Quad]:
+    """The trapezoids that cover ``region`` (a counter-clockwise outline convex across any horizontal line, such as a wall with an arched top) except the ``holes`` in it."""
+    t_lo, t_hi = min(t for _, t in region), max(t for _, t in region)
+    heights = sorted({*(t for _, t in region), *(t for hole in holes for _, t in hole if t_lo < t < t_hi)})
     quads: list[Quad] = []
     for t_a, t_b in zip(heights, heights[1:], strict=False):
         if t_b - t_a < EPSILON:
             continue
+        bounds = outline_sides(region, t_a, t_b)
+        if bounds is None:
+            continue
         spans = [(sides, hole) for hole in holes if (sides := outline_sides(hole, t_a, t_b)) is not None]
         spans.sort(key=lambda item: item[0][0][0] + item[0][0][1])
-        edge_a = edge_b = s_lo
+        (left_a, left_b), (right_a, right_b) = bounds
+        edge_a, edge_b = left_a, left_b
         for (left, right), _hole in spans:
             if left[0] - edge_a > EPSILON or left[1] - edge_b > EPSILON:
                 quads.append(((edge_a, t_a), (left[0], t_a), (left[1], t_b), (edge_b, t_b)))
             edge_a, edge_b = right
-        if s_hi - edge_a > EPSILON or s_hi - edge_b > EPSILON:
-            quads.append(((edge_a, t_a), (s_hi, t_a), (s_hi, t_b), (edge_b, t_b)))
+        if right_a - edge_a > EPSILON or right_b - edge_b > EPSILON:
+            quads.append(((edge_a, t_a), (right_a, t_a), (right_b, t_b), (edge_b, t_b)))
     return quads
+
+
+def skin_region(frame: Frame, material: str, wall: WallFrame, region: Outline, holes: Sequence[Outline] = (), *, depth: float = 0.0, cell: float | None = None) -> int:
+    """Draw the face of ``wall`` over ``region`` with ``holes`` cut out; returns the quads drawn."""
+    quads = region_quads(region, holes)
+    for (a, b, c, d) in quads:
+        frame.quad(material, wall.at(*a, depth), wall.at(*b, depth), wall.at(*c, depth), wall.at(*d, depth), u_axis=wall.right, v_up=wall.up, cell=cell)
+    return len(quads)
 
 
 def ring_quads(outer: Outline, inner: Outline) -> list[Quad]:

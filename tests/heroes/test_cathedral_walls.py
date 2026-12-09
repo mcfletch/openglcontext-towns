@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
-from opengl_towns.heroes.cathedral.walls import mirrored, outline_area, ring_quads, wall_quads
+from opengl_towns.heroes.cathedral.walls import mirrored, outline_area, region_quads, ring_quads, wall_quads
 
 
 def quad_area(quad):
@@ -97,3 +97,28 @@ class TestTheStepsOfAStackedOpening:
             covered = sum(inside(point, list(q)) for q in quads)
             expected = 1 if inside(point, a) and not inside(point, b) else 0
             assert covered == expected, point
+
+
+class TestAWallWithAnArchedTop:
+    def lunette(self, plan):
+        rib = plan.vault.wall
+        half = plan.bay / 2.0
+        return [(0.0, 0.0), (plan.bay, 0.0), (plan.bay, plan.vault_spring), *[(half + s, t) for s, t in reversed(rib.points(14))][1:-1], (0.0, plan.vault_spring)]
+
+    def test_the_area_is_the_region_less_the_holes(self, plan):
+        region = self.lunette(plan)
+        window = [(s + plan.bay / 2.0, t) for s, t in plan.clerestory_window().outline(14)]
+        lower = [(s + plan.bay / 2.0, t) for s, t in plan.lower_arch.__class__(0.0, plan.bay - plan.pier_depth, plan.lower_spring, plan.lower_rise).points(14)]
+        lower_hole = [(plan.bay / 2.0 - 2.1, 0.0), (plan.bay / 2.0 + 2.1, 0.0), *reversed(lower)]
+        quads = region_quads(region, [window, lower_hole])
+        total = sum(quad_area(q) for q in quads)
+        assert total == pytest.approx(outline_area(region) - outline_area(window) - outline_area(lower_hole), rel=1e-9)
+
+    def test_no_point_above_the_rib_is_covered(self, plan):
+        region = self.lunette(plan)
+        quads = region_quads(region, [])
+        rng = np.random.default_rng(8)
+        for _ in range(500):
+            point = (float(rng.uniform(0.0, plan.bay)), float(rng.uniform(0.0, 24.0)))
+            covered = sum(inside(point, list(q)) for q in quads)
+            assert covered == (1 if inside(point, region) else 0), point

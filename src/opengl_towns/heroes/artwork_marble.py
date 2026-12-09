@@ -60,11 +60,11 @@ def marble_white(size: int) -> Picture:
     colour = mix(base, VEIN[None, None, :] * (0.9 + 0.2 * fbm(size, rng, 8.0, 40.0, 0.8))[..., None], (0.62 * veins)[..., None])
     joint = 1.0 - smoothstep(0.0, 1.4 * size / 1024.0, d_joint)
     colour = colour * (1.0 - 0.1 * joint[..., None]) * (1.0 + 0.012 * fbm(size, rng, 60.0, size / 2.0, 0.2)[..., None])
-    height = -0.6 * joint + 0.02 * fbm(size, rng, 20.0, 120.0, 0.6) - 0.04 * veins
-    height = blur(height, 0.6)
+    height = -0.6 * joint + 0.004 * fbm(size, rng, 20.0, 120.0, 0.6) - 0.02 * veins
+    height = blur(height, 1.2)
     ao = 1.0 - 0.18 * joint
     rough = np.clip(0.26 + 0.06 * fbm(size, rng, 3.0, 30.0, 0.8) + 0.12 * veins + 0.25 * joint, 0.1, 0.9)
-    return Picture(np.clip(colour, 0, 1), height, strength=0.5, ao=ao, roughness=rough)
+    return Picture(np.clip(colour, 0, 1), height, strength=0.3, ao=ao, roughness=rough)
 
 
 def marble_floor(size: int) -> Picture:
@@ -88,8 +88,8 @@ def marble_floor(size: int) -> Picture:
     # feet wear the polish off toward the middle of each square, a little
     wear = blur(fbm(size, rng, 2.0, 9.0, 1.0), 4.0)
     rough = np.clip(0.2 + 0.05 * wear + 0.15 * smoothstep(0.1, 1.0, wear) + 0.3 * joint, 0.1, 0.9)
-    height = blur(-0.5 * joint - 0.1 * inlay + 0.01 * fbm(size, rng, 20.0, 100.0, 0.6), 0.6)
-    return Picture(np.clip(colour, 0, 1), height, strength=0.4, ao=1.0 - 0.15 * joint, roughness=rough)
+    height = blur(-0.5 * joint - 0.1 * inlay + 0.003 * fbm(size, rng, 20.0, 100.0, 0.6), 1.2)
+    return Picture(np.clip(colour, 0, 1), height, strength=0.3, ao=1.0 - 0.15 * joint, roughness=rough)
 
 
 def vault_plaster(size: int) -> Picture:

@@ -246,7 +246,7 @@ CATHEDRAL_SPECS: dict[str, dict[str, Any]] = {
     'marble_white': spec(1024, 3.0, tiled=True, colour=(225, 228, 238), roughness=1.0),
     'marble_floor': spec(1024, 3.0, tiled=True, colour=(215, 220, 232), roughness=1.0),
     'vault_plaster': spec(512, 2.0, tiled=True, colour=(160, 178, 208), roughness=1.0),
-    'glass_leaded': spec(256, 0.5, tiled=True, colour=(14, 22, 32), roughness=1.0, metallic=1.0, double_sided=True),
+    'glass_leaded': spec(256, 0.5, tiled=True, colour=(14, 22, 32), roughness=1.0, metallic=1.0),
     'carpet_runner': spec(256, 2.4, tiled=True, colour=(30, 40, 90), roughness=1.0, double_sided=True),
     'door_silver': spec(512, 2.7, tiled=False, colour=(110, 112, 122), roughness=1.0, metallic=1.0, aspect=DOOR_LEAF_ASPECT, native=True),
     'relief_goddess': spec(1024, 5.4, tiled=False, colour=(228, 230, 238), roughness=1.0, aspect=TYMPANUM_ASPECT, native=True),
