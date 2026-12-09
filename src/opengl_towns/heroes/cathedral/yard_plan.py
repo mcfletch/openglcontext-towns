@@ -305,7 +305,7 @@ class YardPlan:
         axis = next(p for p in self.paths if p.name == 'garden_axis').points[0][0]
         cross = self.garden_cross_z
         half = self.garden_path / 2.0
-        width, length, gap = YARD_SIZES['yard_bed_cabbage'][0], YARD_SIZES['yard_bed_cabbage'][2], 0.45
+        width, length, gap = YARD_SIZES['yard_bed_cabbage'][0], YARD_SIZES['yard_bed_cabbage'][2], 0.36
         west = (garden.x0 + 0.9, axis - half - 0.3)
         east = (axis + half + 0.3, garden.x1 - 0.9)
         north_top, south_top = garden.z0 - 0.9, cross - half - 0.3
@@ -349,8 +349,8 @@ class YardPlan:
             Spot('yard_wheelbarrow', 23.2, -47.4, math.radians(100.0), 'kitchen_garden', 'wheelbarrow'),
             Spot('yard_skep_stand', 23.3, -43.3, math.pi / 2.0, 'kitchen_garden', 'beehives', extras=(('bees', True),)),
             Spot('yard_cane_teepee', 23.3, garden.z1 + 1.0, 0.0, 'kitchen_garden', 'cane_teepee'),
-            Spot('yard_rain_barrel', east + 0.375, -14.0, math.pi / 2.0, 'range_east', 'rain_barrel', extras=(('water', True),)),
-            Spot('yard_rain_barrel', east + 0.375, -33.0, math.pi / 2.0, 'range_east', 'rain_barrel', extras=(('water', True),)),
+            Spot('yard_rain_barrel', east + 0.44, -14.0, math.pi / 2.0, 'range_east', 'rain_barrel', extras=(('water', True),)),
+            Spot('yard_rain_barrel', east + 0.44, -33.0, math.pi / 2.0, 'range_east', 'rain_barrel', extras=(('water', True),)),
             Spot('yard_washing_line', poultry.x0 + 7.5, -13.0, 0.0, 'poultry_yard', 'washing_line'),
             Spot('yard_well', poultry.x0 + 5.1, -25.5, math.pi / 2.0, 'poultry_yard', 'well', extras=(('water', True),)),
             Spot('yard_woodpile', poultry.x1 - 0.6, -19.5, -math.pi / 2.0, 'poultry_yard', 'woodpile'),
