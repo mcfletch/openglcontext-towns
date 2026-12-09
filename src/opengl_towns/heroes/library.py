@@ -4,9 +4,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from opengl_towns.heroes.artwork import artwork_materials, bake_artwork
+from opengl_towns.heroes.library_cathedral import add_cathedral_materials
 from opengl_towns.heroes.library_cellar import add_cellar_materials
+from opengl_towns.heroes.library_nunnery import add_nunnery_materials
 from opengl_towns.heroes.library_vessels import add_vessel_materials
 from opengl_towns.heroes.library_workshop import add_workshop_materials
+from opengl_towns.heroes.library_yard import add_yard_materials
 from opengl_towns.kit import kit_library
 from opengl_towns.materials import Material, MaterialLibrary
 
@@ -50,6 +53,9 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     add_workshop_materials(library)
     add_vessel_materials(library)
     add_cellar_materials(library)
+    add_cathedral_materials(library)
+    add_nunnery_materials(library)
+    add_yard_materials(library)
     return library
 
 

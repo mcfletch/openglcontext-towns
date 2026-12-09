@@ -15,11 +15,13 @@ from pathlib import Path
 
 from PIL import Image
 
+from opengl_towns.heroes.artwork_cathedral import CATHEDRAL_PAINTERS, CATHEDRAL_SPECS
 from opengl_towns.heroes.artwork_cellar import CELLAR_PAINTERS, CELLAR_SPECS
 from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, tapestry_hunt, tapestry_meadow
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_leather import LEATHER_TONES, leather
+from opengl_towns.heroes.artwork_nunnery import NUNNERY_PAINTERS, NUNNERY_SPECS
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
 from opengl_towns.heroes.artwork_rooms import MAP_ASPECT, map_parchment, quilt_patch, rug_braided, rug_rag
 from opengl_towns.heroes.artwork_shop import (
@@ -45,6 +47,7 @@ from opengl_towns.heroes.artwork_surfaces import (
 )
 from opengl_towns.heroes.artwork_vessels import VESSEL_PAINTERS, VESSEL_SPECS
 from opengl_towns.heroes.artwork_workshop import WORKSHOP_PAINTERS, WORKSHOP_SPECS
+from opengl_towns.heroes.artwork_yard import YARD_PAINTERS, YARD_SPECS
 from opengl_towns.materials import Material
 
 __all__ = ['ARTWORK', 'Art', 'bake_artwork', 'artwork_materials']
@@ -111,6 +114,10 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     *(Art(name, **spec) for name, spec in WORKSHOP_SPECS.items()),
     # the cellar: old brick, sewer water, the chalk ring and the sigils on the crates
     *(Art(name, **spec) for name, spec in CELLAR_SPECS.items()),
+    # the cathedral of the Silver Huntress, its nunnery and its close
+    *(Art(name, **spec) for name, spec in CATHEDRAL_SPECS.items()),
+    *(Art(name, **spec) for name, spec in NUNNERY_SPECS.items()),
+    *(Art(name, **spec) for name, spec in YARD_SPECS.items()),
     # the shop's bottles: glowing potions and cloudy liquids
     *(Art(name, **spec) for name, spec in VESSEL_SPECS.items()),
     # leathers
@@ -150,6 +157,8 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
     for name, painter in CELLAR_PAINTERS.items():
         table[name] = plain(painter)
     for name, painter in VESSEL_PAINTERS.items():
+        table[name] = plain(painter)
+    for name, painter in (*CATHEDRAL_PAINTERS.items(), *NUNNERY_PAINTERS.items(), *YARD_PAINTERS.items()):
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))
