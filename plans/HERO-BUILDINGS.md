@@ -104,14 +104,16 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.masonry` | round walls with gaps, reveals, stairs, niches, surfaces of revolution |
 | `heroes.tavern.plan` | the dimensions and the angle of every opening, column, alcove, window and table |
 | `heroes.tavern.tower`, `annex`, `upstairs`, `inside`, `hearth`, `door`, `standin` | the architecture |
+| `heroes.trim`, `tavern.inside_trim`, `hearth_trim`, `framing`, `exterior_trim` | mouldings swept along paths, the finish of every wall, opening and join; timber-framed faces with plaster panels |
+| `heroes.furnishings_iron` | torches, fire baskets, firebacks, firedogs, hooks, door furniture and other forged pieces |
 | `heroes.tavern.layout` | every furnishing and lamp as data |
 | `heroes.tavern.build` | the document: levels, zones, door, lights |
 | `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodpile, garden and yard pieces, each in three levels |
 | `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, stained glass, tapestries, velvet, sign, notices |
 | `heroes.doorcontrol` | opens and shuts the door of a loaded scene |
 
-Triangles (finest to coarsest): exterior 33,600 / 14,700 / 2,900; interior shell 21,800 / 10,300; stand-in room 680; stable 10,400 / 4,900 / 78; garden
-116,800 / 18,700 / 270; trestle table 2,000 / 570 / 32. The GLB is 117 MB, 78 MB of it embedded pictures.
+Triangles (finest to coarsest): exterior 56,400 / 21,600 / 3,500; interior shell 63,300 / 32,200; stand-in room 680; stable 10,400 / 4,900 / 78; garden
+116,800 / 18,700 / 270; trestle table 2,000 / 570 / 32. The GLB is 132 MB, about 78 MB of it embedded pictures.
 
 Known limits and open items:
 

@@ -79,7 +79,10 @@ siege (dragon, wyvern, serpent, wolf, basilisk and griffin).
   zone in front of it shows the interior within 18 m and the room stand-in (one lit room, 700 triangles) from there to 70 m. The zones are children of the
   `door-open` node, which starts hidden: an application opens the door by showing `door-open` and hiding `door-closed`, and the door writes open
   with `--door open`.
-- The hearths, chandeliers, alcove candles and room lamps are `KHR_lights_punctual` lights that light what is inside the building.
+- The hearths, chandeliers, torches, alcove candles and room lamps are `KHR_lights_punctual` lights that light what is inside the building; the fire baskets at the porch light the forecourt.
+- The building is timber and stone throughout: exposed oak frames with plaster only in the panels, wainscot, broad plank floors, and a moulding on every edge
+  (skirting, dado rail, cornice under a carved frieze, casings with carved heads, column capitals and braces, corbels, string course, eaves fascia and soffit). `opengl_towns.heroes.trim`
+  sweeps a profile along a path; the iron (torches, firebacks, firedogs, baskets, door furniture) is in `furnishings_iron`.
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 
