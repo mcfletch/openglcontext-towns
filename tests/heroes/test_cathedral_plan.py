@@ -82,9 +82,10 @@ class TestTheWindows:
         for s, t in window.arch.points(20):
             assert t < rib.height(s) - 0.3, (s, t)
 
-    def test_the_clerestory_window_is_a_tall_lancet(self, plan):
+    def test_the_clerestory_window_is_a_tall_lancet_above_the_aisle_roof(self, plan):
         window = plan.clerestory_window()
-        assert window.height > 9.0 and window.arch.aspect() > 3.0
+        assert window.height > 6.0 and window.arch.aspect() > 2.0
+        assert window.sill >= plan.aisle_ridge + 0.3
 
     def test_the_aisle_windows_stay_clear_of_the_balcony_and_the_eaves(self, plan):
         low, high = plan.aisle_window(), plan.gallery_window()
@@ -111,7 +112,7 @@ class TestTheWindows:
 
     def test_the_cloister_door_is_a_pointed_door_from_the_floor(self, plan):
         door = plan.cloister_door()
-        assert door.sill == 0.0 and 2.0 < door.spring and door.head < plan.lower_arch.crown
+        assert door.sill == 0.0 and door.spring > 2.0 and door.head < plan.lower_arch.crown
 
     def test_every_window_names_a_picture_where_it_has_glass(self, plan):
         for window in (plan.aisle_window(), plan.gallery_window(), plan.clerestory_window(), plan.rose):
@@ -126,7 +127,7 @@ class TestTheApse:
     def test_nine_windows_fill_the_half_circle_in_equal_steps_with_stone_between(self, plan):
         angles = plan.apse_window_angles()
         assert len(angles) == 9
-        for (a, b), (c, d) in zip(angles, angles[1:]):
+        for (_a, b), (c, _d) in zip(angles, angles[1:]):
             gap = (c - b) * plan.apse_radius
             assert gap >= 0.5, gap
         assert angles[0][0] > 0.0 and angles[-1][1] < math.pi

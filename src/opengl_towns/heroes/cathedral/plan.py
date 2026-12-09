@@ -188,6 +188,8 @@ class Tower:
     belfry: float
     cornice: float
     spire: float
+    #: Where the upper stages end along z: they are square on plan, narrower than the base that stands over the aisle's first bay.
+    upper_z1: float = -4.8
 
 
 @dataclass(frozen=True)
@@ -340,7 +342,7 @@ class CathedralPlan:
 
     def clerestory_window(self) -> Opening:
         """The tall window in the clerestory wall of every bay."""
-        return Opening('clerestory', 0.0, 2.4, 11.8, 17.6, 4.4, glass='glass_clerestory')
+        return Opening('clerestory', 0.0, 2.4, 15.8, 19.2, 2.8, glass='glass_clerestory')
 
     def aisle_window(self) -> Opening:
         """The window in the aisle's outer wall at the lower level."""
@@ -411,9 +413,30 @@ class CathedralPlan:
     def towers(self) -> tuple[Tower, Tower]:
         """The towers at the west end, over the first bay of each aisle: the north tower (-x) and the south tower (+x)."""
         z1 = self.pier_z(1)
-        south = Tower(self.nave_half, self.outer_x, 0.0, z1, 27.0, 35.0, 49.0)
-        north = Tower(-self.outer_x, -self.nave_half, 0.0, z1, 27.0, 35.0, 49.0)
+        south = Tower(self.nave_half, self.outer_x, 0.0, z1, 27.0, 35.0, 49.0, -(self.outer_x - self.nave_half))
+        north = Tower(-self.outer_x, -self.nave_half, 0.0, z1, 27.0, 35.0, 49.0, -(self.outer_x - self.nave_half))
         return (north, south)
+
+    @property
+    def tower_window(self) -> Opening:
+        """The lancet in the west face of each tower's lower stage, beside the portal; ``centre`` is the distance from the tower's inner face."""
+        return Opening('tower-west', 2.4, 1.6, 5.0, 9.4, 2.4, glass='glass_boughs')
+
+    @property
+    def belfry_opening(self) -> Opening:
+        """The louvred opening in each face of the belfry, ``centre`` measured along the face from its left end."""
+        return Opening('belfry', 2.4, 2.0, 28.0, 31.0, 2.4)
+
+    def portal_statues(self) -> list[tuple[float, float, float, float]]:
+        """The jamb figures of the portal as ``(x, y, z, yaw)``: three on each side, standing against the ring faces of the orders, on pedestals a metre up."""
+        p = self.portal
+        out = []
+        for side in (-1.0, 1.0):
+            for k in (1, 2, 3):
+                x = side * (p.width / 2.0 + p.order_width * (k + 0.5))
+                z = -0.22 * (4 - k) + 0.12
+                out.append((x, 1.0, z, 0.0))
+        return out
 
     # ------------------------------------------------------------------ the balcony
 

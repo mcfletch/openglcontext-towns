@@ -73,6 +73,12 @@ class Art:
     double_sided: bool = False
     #: Width over height of a picture drawn once.
     aspect: float = 1.0
+    #: Whether the picture is drawn at its own proportions, ``size`` pixels wide and ``size / aspect`` high, in place of a square that the surface stretches.
+    native: bool = False
+
+    def height_for(self, side: int) -> int:
+        """The height in pixels of the picture drawn ``side`` pixels wide."""
+        return round(side / self.aspect) if self.native else side
 
 
 def _art(name: str, colour: tuple[int, int, int], *, size: int = 1024, scale: float = 1.0, tiled: bool = True, **named: object) -> Art:
