@@ -175,7 +175,7 @@ def opening(frame: Frame, material: str, wall: WallFrame, s0: float, t0: float, 
 
 def corbel(frame: Frame, material: str, origin: Sequence[float], toward: Sequence[float], width: float, drop: float, reach: float, *, steps: int = 3,
           carved: str | None = None) -> None:
-    """A stepped bracket on a wall: its top at ``origin``, ``reach`` out along ``toward`` and ``drop`` down, in ``steps`` courses.
+    """A stepped bracket on a wall: its top at ``origin`` and ``reach`` out along ``toward``, narrowing to the foot ``drop`` below in ``steps`` courses.
 
     ``carved`` is a material drawn as a face strip on the front of the lowest course.
     """
@@ -184,13 +184,13 @@ def corbel(frame: Frame, material: str, origin: Sequence[float], toward: Sequenc
     axes = np.stack([side, np.array([0.0, 1.0, 0.0]), n])
     o = np.asarray(origin, dtype='f8')
     for k in range(steps):
-        out = reach * (k + 1) / steps
+        out = reach * (steps - k) / steps
         h = drop / steps
         w = width * (1.0 - 0.1 * (steps - 1 - k))
         base = o - side * w / 2 - np.array([0.0, drop * (k + 1) / steps, 0.0])
         frame.box(material, base, axes, (w, h, out), long_axis=2)
     if carved:
-        base = o - side * width * 0.4 - np.array([0.0, drop, 0.0]) + n * (reach + 0.002)
+        base = o - side * width * 0.4 - np.array([0.0, drop, 0.0]) + n * (reach / steps + 0.002)
         frame.box(carved, base, axes, (width * 0.8, min(drop / steps, 0.12), 0.01), faces='Z')
 
 

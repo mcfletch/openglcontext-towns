@@ -95,6 +95,12 @@ class TestJoiners:
         corners, _ = tris(frame, 'oak_dark')
         assert corners[..., 2].max() == pytest.approx(0.4) and corners[..., 1].min() == pytest.approx(2.55)
 
+    def test_a_corbel_projects_most_at_the_top(self, frame):
+        corbel(frame, 'oak_dark', (0.0, 3.0, 0.0), (0, 0, 1), 0.3, 0.45, 0.4)
+        corners, _ = tris(frame, 'oak_dark')
+        assert corners[corners[..., 1] > 2.99][..., 2].max() == pytest.approx(0.4)
+        assert corners[corners[..., 1] < 2.6][..., 2].max() < 0.2
+
     def test_a_knee_brace_runs_from_the_post_to_the_beam(self, frame):
         knee_brace(frame, 'oak_dark', (0.0, 2.0, 0.0), (0.6, 2.6, 0.0), 0.1, 0.12)
         corners, _ = tris(frame, 'oak_dark')

@@ -64,12 +64,9 @@ def build_hearth(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
 
 
 def _logs(frame: Frame, sign: int, stream: Stream) -> None:
-    """A bed of embers and three logs laid on the hearthstone of one firebox, and the flames over them."""
+    """A bed of embers on the hearthstone of one firebox and the flames over it; the firedogs and their log are a furnishing."""
     z = sign * 0.62
     frame.box('tavern_ember', np.array([-0.6, 0.12, z - 0.3]), EYE, (1.2, 0.08, 0.6))
-    for k, dx in enumerate((-0.35, 0.0, 0.35)):
-        axes = np.array([[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]])
-        frame.box('oak_weathered' if k != 1 else 'tavern_ember', np.array([dx - 0.09, 0.2 + 0.07 * (k % 2), z - 0.38]), axes, (0.76, 0.17, 0.17), long_axis=0)
     # flames: three crossed cards of the glowing material, tall in the middle
     for k in range(3):
         angle = k * math.pi / 3

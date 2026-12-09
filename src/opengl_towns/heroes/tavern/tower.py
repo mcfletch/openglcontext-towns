@@ -4,6 +4,11 @@ Everything here is drawn when the building is seen from outside. What is inside 
 thickness of the wall) is in :mod:`opengl_towns.heroes.tavern.inside`. The ground stage is original fieldstone with a
 batter; the upper stage keeps four arcs of the old wall with broken tops, and between them timber-framed bays in
 thinner walls carry large windows. A streak of soot runs up the front arc from where the wyrm broke the wall.
+
+From the ground up the stone stage has a plinth with a moulded cap, quoined porch piers and dressed slits. A corbelled string
+course closes the stone at 6.2 m and carries a carved oak bressumer, on which the timber bays stand between corner posts with
+brackets under a carved top plate. The eaves have a soffit with rafter ends, a fascia, a gutter and two rain spouts; lead rolls run
+up the cone to a flashed stack with a moulded cap. The mouldings and ironwork are in :mod:`opengl_towns.heroes.tavern.exterior_trim`.
 """
 from __future__ import annotations
 
@@ -13,8 +18,21 @@ from collections.abc import Callable
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, reveal, revolve, ring_band, ring_face, wedge
+from opengl_towns.heroes.masonry import (
+    TAU,
+    Gap,
+    arc_gap,
+    polar,
+    reveal,
+    revolve,
+    ring_band,
+    ring_face,
+    ring_floor,
+    wedge,
+)
+from opengl_towns.heroes.tavern import exterior_trim as xt
 from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
+from opengl_towns.heroes.trim import CORNICE, FASCIA, NOSING, STRING_COURSE, Profile
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame, wall_panel
 from opengl_towns.props import bracket_lantern
 from opengl_towns.rng import Stream
@@ -26,7 +44,16 @@ SCORCH = math.radians(14.0)
 STEP = math.radians(2.0)
 #: The width of a stained-glass window's opening at the outside face; it splays to the window's own width inside.
 SLIT = 0.7
-ROOF = [(12.9, 10.5), (12.3, 10.95), (10.5, 12.3), (8.2, 14.3), (5.3, 16.7), (3.0, 18.4), (1.7, 19.2)]
+#: The roof's profile as (radius, height) from the eaves up to the stack.
+ROOF = [(12.9, 10.75), (12.3, 11.15), (10.5, 12.3), (8.2, 14.3), (5.3, 16.7), (3.0, 18.4), (1.7, 19.2)]
+#: The heights of the timber stage's parts: the carved sill beam on the string course, the plate under the eaves, and the soffit.
+BRESSUMER = (6.5, 6.9)
+PLATE = (10.3, 10.62)
+SOFFIT = PLATE[1]
+#: The timber sill of the band that stands on the plaster patch over a surviving arc.
+BAND_SILL = (9.6, 9.8)
+#: How far the carved plate and sill beams stand proud of the bays' plane.
+BEAM_FRONT = 0.4
 
 
 def broken_top(plan: TavernPlan, angle: float, seed: int = 0) -> float:
@@ -58,6 +85,10 @@ def _wall_material(plan: TavernPlan) -> Callable[[float, float], str]:
     return choose
 
 
+def _scaled(profile: Profile, k: float) -> list[tuple[float, float]]:
+    return [(out * k, along * k) for out, along in profile]
+
+
 def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     """The outside of the lower wall from the plinth to the top of the stone, pierced by the slits and the yard door."""
     r0, r1 = plan.outer_radius(0.0), plan.outer_radius(plan.stone_top)
@@ -71,16 +102,44 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     gaps.append(arc_gap(plan.passage, 1.5, mean, 0.0, 2.3))
     gaps.append(arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height))
     # arrow slits that carry no glass: the keep's original openings, the few that were not widened
+    arrows = []
     for k in range(10):
         angle = wrap(math.radians(10.0) + k * TAU / 10.0 + 0.11)
         if all(abs(wrap(angle - g.a0 - (g.a1 - g.a0) / 2)) > math.radians(9.0) for g in gaps):
             gaps.append(arc_gap(angle, 0.22, mean, 1.5, 2.9))
+            arrows.append(angle)
     step = STEP if frame.detail == 0 else math.radians(4.0)
     ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, gaps, step=step, rows=[0.5, 2.5])
-    # the plinth, a stepped course of dressed stone
-    ring_band(frame, 'stone_blocks', r0, r0 + 0.2, -0.3, 0.45, step=math.radians(3.0))
+    _plinth(frame, plan, r0)
     for w in plan.windows():
         _slit(frame, plan, w.angle, w.sill, w.head, w.glass, mean)
+    for angle in arrows:
+        _arrow_slit(frame, plan, angle, mean)
+
+
+def _plinth(frame: Frame, plan: TavernPlan, r0: float) -> None:
+    """The plinth, a course of dressed stone with a splayed, dripping cap, interrupted where the porch, the annex and the yard door stand."""
+    door = math.radians(3.0)
+    for a0, a1 in ((-math.pi + door, math.pi - door),):
+        ring_band(frame, 'stone_blocks', r0, r0 + 0.2, -0.3, 0.45, a0=a0, a1=a1, step=math.radians(3.0))
+    for angle, facing in ((math.pi - door, 1.0), (-math.pi + door, -1.0)):
+        wedge(frame, 'stone_blocks', r0, r0 + 0.2, angle, -0.3, 0.45, facing=facing)
+    skips = [(-math.radians(13.0), math.radians(13.0)), (math.radians(66.0), math.radians(114.0)),
+             (math.radians(177.0), math.pi), (-math.pi, -math.radians(177.0))]
+    step = math.radians(3.0 if frame.detail == 0 else 6.0)
+    for a0, a1 in xt.spans_outside((-math.pi, math.pi), skips):
+        xt.arc_run(frame, 'stone_warm', plan.outer_radius(0.45), 0.45, xt.PLINTH_CAP, a0=a0, a1=a1, step=step)
+
+
+def _dress(frame: Frame, wall: WallFrame, s0: float, t0: float, s1: float, t1: float, k: float, *, jambs: bool) -> None:
+    """A stone slit's dressings on a flat frame: a moulded sill, a moulded lintel and, where ``jambs``, a chamfered surround; ``k`` scales them."""
+    n = wall.normal
+    reach = 0.14 * k + 0.06
+    xt.run(frame, 'stone_warm', wall.at(s0 - reach, t0, 0.0), wall.at(s1 + reach, t0, 0.0), _scaled(xt.SILL, k), n, wall.up)
+    top = t1 + (0.15 * k if jambs else 0.0)
+    xt.run(frame, 'stone_warm', wall.at(s0 - reach, top, 0.0), wall.at(s1 + reach, top, 0.0), _scaled(xt.LINTEL, k), n, wall.up)
+    if jambs:
+        xt.case(frame, 'stone_warm', wall, s0, t0, s1, t1, _scaled(xt.SURROUND, k), sill=False)
 
 
 def _slit(frame: Frame, plan: TavernPlan, angle: float, sill: float, head: float, glass: str, radius: float) -> None:
@@ -92,15 +151,28 @@ def _slit(frame: Frame, plan: TavernPlan, angle: float, sill: float, head: float
     crop = (SLIT / (head - sill)) / (0.95 / 1.7)
     u0, u1 = 0.5 - crop / 2, 0.5 + crop / 2
     frame.quad(glass, p[0], p[1], p[2], p[3], uv=[(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
+    # the same picture facing the room, 5 mm inward; its u runs the other way so the picture reads the right way round from inside
+    q = [polar(depth - 0.005, angle - half, sill), polar(depth - 0.005, angle + half, sill),
+         polar(depth - 0.005, angle + half, head), polar(depth - 0.005, angle - half, head)]
+    frame.quad(glass, q[1], q[0], q[3], q[2], uv=[(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
     outer = Gap(angle - half, angle + half, sill, head)
     r_in = plan.r_in
     inner_half = math.asin(0.475 / r_in)
     reveal(frame, 'stone_warm', outer, radius, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
-    if frame.detail == 0:
-        for y, h in ((sill - 0.1, 0.1), (head, 0.18)):
-            centre = polar(radius + 0.02, angle, y)
-            axes = np.array([[math.cos(angle), 0.0, -math.sin(angle)], [0, 1, 0], [math.sin(angle), 0.0, math.cos(angle)]])
-            frame.box('stone_blocks', centre - axes[0] * 0.5, axes, (1.0, h, 0.22))
+    wall = xt.slope_stand(angle, plan.outer_radius(sill), sill, plan.batter)
+    _dress(frame, wall, -SLIT / 2, 0.0, SLIT / 2, head - sill, 1.0, jambs=frame.detail == 0)
+
+
+def _arrow_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> None:
+    """An unglazed arrow slit: a dark back set into the wall, the reveal, and small dressings."""
+    y0, y1, width, depth = 1.5, 2.9, 0.22, 0.55
+    half = math.asin(width / 2 / radius)
+    gap = Gap(angle - half, angle + half, y0, y1)
+    reveal(frame, 'stone_warm', gap, radius, gap, radius - depth)
+    inner = radius - depth
+    frame.quad('opening_dark', polar(inner, angle + half, y0), polar(inner, angle - half, y0), polar(inner, angle - half, y1), polar(inner, angle + half, y1))
+    wall = xt.slope_stand(angle, plan.outer_radius(y0), y0, plan.batter)
+    _dress(frame, wall, -width / 2, 0.0, width / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
 
 def _arcs_between(survivors: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -123,7 +195,8 @@ def _bay(frame: Frame, plan: TavernPlan, stream: Stream, radius: float, left: fl
     height = y1 - y0
     items = []
     if openings and height > 2.5:
-        items.append(Opening(0.3, 0.75, width - 0.3, 3.0, 'window'))
+        margin = min(0.5, 0.25 * width)
+        items.append(Opening(margin, 0.65, width - margin, 2.6, 'window'))
     elif openings and height > 1.0:
         items.append(Opening(width / 2 - 0.3, 0.3, width / 2 + 0.3, height - 0.3, 'window'))
     key = stream.child('bay', round(left * 1000))
@@ -134,26 +207,72 @@ def _bay(frame: Frame, plan: TavernPlan, stream: Stream, radius: float, left: fl
 
 
 def _casement(frame: Frame, wall: WallFrame, o: Opening) -> None:
-    """A leaded casement: a clear pane with lead cames in a grid, a timber frame and a sill, set at the face of the plaster."""
-    n = wall.normal
-    d = -0.02
-    frame.quad('glass_clear', wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d), wall.at(o.s0, o.t1, d), cell=9.0)
-    width, height = o.s1 - o.s0, o.t1 - o.t0
-    for k in range(1, 4 if frame.detail == 0 else 1):
-        s = o.s0 + width * k / 4
-        beam(frame, 'lead', wall.at(s, o.t0, d + 0.01), wall.at(s, o.t1, d + 0.01), 0.018, 0.02, n)
-    for k in range(1, 6 if frame.detail == 0 else 1):
-        t = o.t0 + height * k / 6
-        beam(frame, 'lead', wall.at(o.s0, t, d + 0.01), wall.at(o.s1, t, d + 0.01), 0.018, 0.02, n)
-    for t in (o.t0 + 0.04, o.t1 - 0.04):
-        beam(frame, 'oak_dark', wall.at(o.s0 - 0.04, t, 0.02), wall.at(o.s1 + 0.04, t, 0.02), 0.09, 0.1, n)
-    for s in (o.s0 + 0.04, o.s1 - 0.04, (o.s0 + o.s1) / 2):
-        beam(frame, 'oak_dark', wall.at(s, o.t0, 0.02), wall.at(s, o.t1, 0.02), 0.09 if s != (o.s0 + o.s1) / 2 else 0.12, 0.1, n)
-    frame.box('stone_warm', wall.at(o.s0 - 0.12, o.t0 - 0.09, -0.02), np.stack([wall.right, wall.up, wall.normal]), (width + 0.24, 0.09, 0.3))
+    """A leaded casement with a moulded casing, a sill, a carved lintel and iron stays, set at the face of the plaster."""
+    xt.casement(frame, wall, o)
+
+
+def _post(frame: Frame, radius: float, angle: float, y0: float, y1: float, *, sides: tuple[bool, bool]) -> None:
+    """A corner post covering the join of two bays, or of a bay and the stone, with a foot, a cap and a carved bracket to the plate on each side in ``sides``."""
+    tangent, radial = xt.tangent_of(angle), xt.radial_of(angle)
+    axes = np.stack([tangent, xt.UP, radial])
+    centre = polar(radius, angle, 0.0)
+    frame.box('oak_dark', centre - tangent * 0.13 - radial * 0.15 + np.array([0.0, y0, 0.0]), axes, (0.26, y1 - y0, 0.3), long_axis=1, faces='xXzZ')
+    for y, h in ((y0, 0.12), (y1 - 0.12, 0.12)):
+        frame.box('oak_mid', centre - tangent * 0.17 - radial * 0.19 + np.array([0.0, y, 0.0]), axes, (0.34, h, 0.38), faces='xXyYzZ')
+    if frame.detail > 1:
+        return
+    corner = centre + radial * 0.1 + np.array([0.0, y1 - 0.12, 0.0])
+    for sign, wanted in zip((-1.0, 1.0), sides):
+        if wanted:
+            xt.bracket(frame, 'oak_dark', corner + tangent * 0.17 * sign, tangent * sign, radial, 0.5, 0.42, 0.1)
+
+
+def _corbel(frame: Frame, angle: float, radius: float, y: float, *, width: float = 0.34, drop: float = 0.66, reach: float = 0.26, steps: int = 3) -> None:
+    """A stepped stone corbel under the string course at ``angle``, its top at ``y`` and its upper step the longest, with a carved strip on its face."""
+    tangent, radial = xt.tangent_of(angle), xt.radial_of(angle)
+    axes = np.stack([tangent, xt.UP, radial])
+    h = drop / steps
+    for k in range(steps):
+        out = reach * (steps - k) / steps
+        w = width * (1.0 - 0.16 * k)
+        top = y - k * h
+        base = polar(radius - 0.05, angle, top - h) - tangent * w / 2
+        faces = 'xXyYz' if k == 0 and frame.detail == 0 else 'xXyYzZ'
+        frame.box('stone_warm', base, axes, (w, h, out + 0.05), faces=faces)
+        if k == 0 and frame.detail == 0:
+            p0 = polar(radius + out, angle, top - h) - tangent * w / 2
+            xt.carved_quad(frame, p0, p0 + tangent * w, xt.UP, h, normal=radial, lift=0.003)
+
+
+def _bays_ring(frame: Frame, plan: TavernPlan, stream: Stream, ledge: float, gaps: list[tuple[float, float]]) -> None:
+    """The tall bays in each gap between the surviving arcs, with their corner posts, corbels and sill beam."""
+    y0, y1 = BRESSUMER[1], PLATE[0]
+    for b0, b1 in gaps:
+        count = max(1, round((b1 - b0) * ledge / 2.0))
+        edges = [b0 + (b1 - b0) * k / count for k in range(count + 1)]
+        for left, right in zip(edges, edges[1:]):
+            _bay(frame, plan, stream, ledge, left, right, y0, y1, openings=True)
+        for k, angle in enumerate(edges):
+            _post(frame, ledge, angle, y0, y1, sides=(k < count, k > 0))
+            _corbel(frame, angle, plan.outer_radius(plan.stone_top), plan.stone_top)
+        _bressumer(frame, ledge, b0, b1)
+
+
+def _bressumer(frame: Frame, ledge: float, a0: float, a1: float) -> None:
+    """The heavy sill beam the bays stand on: a carved face, a top and a foot, resting on the string course."""
+    y0, y1 = BRESSUMER
+    front = ledge + BEAM_FRONT - 0.05
+    step = math.radians(5.0 if frame.detail == 0 else 10.0)
+    xt.carved_ring(frame, front, y0, y1, a0=a0, a1=a1, step=step)
+    ring_floor(frame, 'oak_dark', ledge - 0.2, front, y1, up=True, a0=a0, a1=a1, step=step)
+    ring_floor(frame, 'oak_dark', ledge - 0.2, front, y0, up=False, a0=a0, a1=a1, step=step)
+    xt.arc_run(frame, 'oak_mid', front, y1 - 0.02, NOSING, a0=a0, a1=a1, step=step)
+    wedge(frame, 'oak_dark', ledge - 0.2, front, a0, y0, y1, facing=-1.0)
+    wedge(frame, 'oak_dark', ledge - 0.2, front, a1, y0, y1, facing=1.0)
 
 
 def upper_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
-    """The stage above the stone: arcs of the old wall with broken tops, timber bays between them, and a timber band under the eaves."""
+    """The stage above the stone: arcs of the old wall with broken tops, timber bays between them, and a carved plate under the eaves."""
     r = plan.outer_radius(plan.stone_top)
     survivors = plan.survivors
     step = STEP if frame.detail == 0 else math.radians(5.0 if frame.detail == 1 else 12.0)
@@ -167,23 +286,46 @@ def upper_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
             _rubble_cap(frame, plan, a0, a1)
         for angle, facing in ((a0, -1.0), (a1, 1.0)):
             wedge(frame, 'fieldstone', plan.r_in, r, angle, plan.stone_top, broken_top(plan, angle), facing=facing)
+    string_step = math.radians((3.0, 6.0, 12.0)[frame.detail])
+    xt.arc_run(frame, 'stone_warm', r, plan.stone_top, STRING_COURSE, step=string_step)
     if frame.detail >= 2:
         for b0, b1 in _arcs_between(survivors):
             ring_face(frame, 'plaster_cream', r - 0.3, r - 0.3, plan.stone_top, plan.eaves, a0=b0, a1=b1, step=math.radians(15.0))
         ring_face(frame, 'plaster_cream', r - 0.3, r - 0.3, 9.7, plan.eaves, step=math.radians(15.0))
         return
     ledge_radius = r - 0.3
-    for b0, b1 in _arcs_between(survivors):
-        count = max(1, round((b1 - b0) * ledge_radius / 2.0))
+    _bays_ring(frame, plan, stream, ledge_radius, _arcs_between(survivors))
+    # the band of timber and plaster above the broken stone, on a carved sill, with a drip course under the patch
+    for a0, a1 in survivors:
+        xt.arc_run(frame, 'stone_warm', r, 8.3, xt.DRIP, a0=a0, a1=a1, step=math.radians(3.0 if frame.detail == 0 else 6.0))
+        _band_sill(frame, ledge_radius, a0, a1)
+        count = max(1, round((a1 - a0) / math.radians(10.0)))
         for k in range(count):
-            _bay(frame, plan, stream, ledge_radius, b0 + (b1 - b0) * k / count, b0 + (b1 - b0) * (k + 1) / count,
-                 plan.stone_top, plan.eaves, openings=True)
-    # the band of timber and plaster above the broken stone, all the way round
-    band = math.radians(10.0)
-    for k in range(int(TAU / band)):
-        _bay(frame, plan, stream, ledge_radius, k * band, (k + 1) * band, 9.7, plan.eaves, openings=True)
-    # the wall plate
-    ring_band(frame, 'oak_dark', ledge_radius - 0.1, ledge_radius + 0.3, plan.eaves - 0.2, plan.eaves + 0.05, step=math.radians(5.0))
+            _bay(frame, plan, stream, ledge_radius, a0 + (a1 - a0) * k / count, a0 + (a1 - a0) * (k + 1) / count, BAND_SILL[1], PLATE[0],
+                 openings=False)
+    _plate(frame, ledge_radius)
+
+
+def _band_sill(frame: Frame, ledge: float, a0: float, a1: float) -> None:
+    """The timber sill that the band over a surviving arc stands on, flush with the plaster patch under it."""
+    y0, y1 = BAND_SILL
+    front = ledge + 0.28
+    step = math.radians(5.0 if frame.detail == 0 else 10.0)
+    xt.carved_ring(frame, front, y0, y1, a0=a0, a1=a1, step=step)
+    ring_floor(frame, 'oak_dark', ledge - 0.2, front, y1, up=True, a0=a0, a1=a1, step=step)
+    ring_floor(frame, 'oak_dark', ledge - 0.2, front, y0, up=False, a0=a0, a1=a1, step=step)
+    wedge(frame, 'oak_dark', ledge - 0.2, front, a0, y0, y1, facing=-1.0)
+    wedge(frame, 'oak_dark', ledge - 0.2, front, a1, y0, y1, facing=1.0)
+
+
+def _plate(frame: Frame, ledge: float) -> None:
+    """The carved top plate all round under the soffit, a cove under it and the posts' tops landing on it."""
+    y0, y1 = PLATE
+    front = ledge + BEAM_FRONT - 0.05
+    step = math.radians(5.0 if frame.detail == 0 else 10.0)
+    xt.carved_ring(frame, front, y0, y1, step=step)
+    ring_floor(frame, 'oak_dark', ledge - 0.2, front, y0, up=False, step=step)
+    xt.arc_run(frame, 'oak_dark', front - 0.2, y0, CORNICE, step=step)
 
 
 def _rubble_cap(frame: Frame, plan: TavernPlan, a0: float, a1: float) -> None:
@@ -197,25 +339,129 @@ def _rubble_cap(frame: Frame, plan: TavernPlan, a0: float, a1: float) -> None:
         frame.quad('stone_rubble', polar(plan.r_in, left, yl), polar(plan.r_in, right, yr), polar(r_out, right, yr), polar(r_out, left, yl))
 
 
+def _roof_height(radius: float) -> float:
+    """The height of the roof's surface at ``radius``, read from :data:`ROOF`."""
+    for (r_a, y_a), (r_b, y_b) in zip(ROOF, ROOF[1:]):
+        if r_b <= radius <= r_a:
+            return y_a + (y_b - y_a) * (r_a - radius) / (r_a - r_b)
+    return ROOF[-1][1]
+
+
 def roof(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
-    """The conical slate roof with its bell-cast eaves, the soffit beneath, and the stone stack that rises through the apex."""
+    """The conical slate roof with its bell-cast eaves, the soffit, fascia and gutter, the lead rolls, the dormers and the flashed stone stack."""
     revolve(frame, 'slate_heavy', ROOF, step=math.radians(7.5 if frame.detail == 0 else 15.0))
-    if frame.detail < 2:
-        # the soffit and the fascia
-        revolve(frame, 'oak_weathered', [(11.5, plan.eaves - 0.2), (12.9, plan.eaves - 0.2)], step=math.radians(10.0), outward=False)
-        revolve(frame, 'roof_edge', [(12.9, plan.eaves - 0.2), (12.9, 10.5)], step=math.radians(10.0))
+    r_edge, y_edge = ROOF[0]
+    if frame.detail >= 2:
+        xt.arc_run(frame, 'oak_dark', r_edge - 0.04, y_edge - 0.25, FASCIA, step=math.radians(15.0))
+    else:
+        _eaves(frame, plan)
+        _lead_rolls(frame)
     if frame.detail == 0:
-        for k in range(7):
-            _dormer(frame, math.radians(18.0) + k * TAU / 7.0)
+        for angle in _dormer_angles():
+            _dormer(frame, angle)
+    _stack(frame)
+
+
+def _eaves(frame: Frame, plan: TavernPlan) -> None:
+    """The soffit with its rafter ends, the fascia and drip, the gutter on iron brackets and the two rain spouts."""
+    r_edge, y_edge = ROOF[0]
+    fine = frame.detail == 0
+    step = math.radians(5.0 if fine else 10.0)
+    ring_floor(frame, 'oak_weathered', 11.5, r_edge - 0.02, SOFFIT, up=False, step=step)
+    xt.arc_run(frame, 'oak_dark', r_edge - 0.04, y_edge - 0.25, FASCIA, step=step)
+    xt.arc_run(frame, 'lead', r_edge + 0.04, y_edge - 0.24, xt.GUTTER, step=step)
+    count = 128 if fine else 64
+    for k in range(count):
+        angle = TAU * k / count
+        tangent, radial = xt.tangent_of(angle), xt.radial_of(angle)
+        axes = np.stack([tangent, xt.UP, radial])
+        frame.box('oak_dark', polar(11.75, angle, SOFFIT - 0.12) - tangent * 0.05, axes, (0.1, 0.12, 1.1), long_axis=2, faces='xXyzZ')
+        if fine:
+            frame.box('oak_dark', polar(12.74, angle, SOFFIT - 0.16) - tangent * 0.07, axes, (0.14, 0.16, 0.1), faces='xXyzZ')
+    if not fine:
+        for angle in _spout_angles():
+            _spout(frame, plan, angle)
+        return
+    for k in range(26):
+        angle = TAU * (k + 0.5) / 26
+        tangent, radial = xt.tangent_of(angle), xt.radial_of(angle)
+        axes = np.stack([tangent, xt.UP, radial])
+        frame.box('iron', polar(r_edge - 0.05, angle, y_edge - 0.27) - tangent * 0.03, axes, (0.06, 0.03, 0.34))
+        frame.box('iron', polar(r_edge + 0.01, angle, y_edge - 0.37) - tangent * 0.03, axes, (0.06, 0.4, 0.025))
+    for angle in _spout_angles():
+        _spout(frame, plan, angle)
+
+
+def _spout_angles() -> list[float]:
+    return [math.radians(24.0), math.radians(-150.0)]
+
+
+def _spout(frame: Frame, plan: TavernPlan, angle: float) -> None:
+    """An iron downpipe from the gutter, under the eaves and down the stone, held off it by brackets and ending in a shoe."""
+    r_edge, y_edge = ROOF[0]
+    radial, tangent = xt.radial_of(angle), xt.tangent_of(angle)
+    wall_r = 12.1
+    size = 0.09
+    fine = frame.detail == 0
+    top = polar(r_edge + 0.1, angle, y_edge - 0.34)
+    head = polar(r_edge + 0.1, angle, y_edge - 0.55)
+    bend = polar(wall_r, angle, 9.75)
+    foot = polar(wall_r, angle, 0.75)
+    xt.pipe(frame, top, head, size * 1.7, tangent)
+    xt.pipe(frame, head, bend, size, tangent)
+    xt.pipe(frame, bend, foot, size, radial)
+    shoe = polar(wall_r + 0.32, angle, 0.5)
+    xt.pipe(frame, foot, shoe, size, tangent)
+    if not fine:
+        return
+    for y in np.arange(9.0, 1.0, -1.45):
+        face = plan.outer_radius(float(y))
+        a = polar(face, angle, float(y))
+        b = polar(wall_r, angle, float(y))
+        xt.iron_bar(frame, a, b, 0.045, 0.025, xt.UP)
+        xt.iron_bar(frame, b - tangent * 0.07, b + tangent * 0.07, 0.03, 0.12, radial)
+        xt.iron_bar(frame, a - tangent * 0.06, a + tangent * 0.06, 0.04, 0.03, radial)
+
+
+def _dormer_angles() -> list[float]:
+    return [math.radians(18.0) + k * TAU / 7.0 for k in range(7)]
+
+
+def _lead_rolls(frame: Frame) -> None:
+    """A roll up each rafter line of the cone, 15 degrees apart, left out where a dormer stands."""
+    dormers = _dormer_angles()
+    for k in range(24):
+        angle = math.radians(15.0 * k)
+        near = frame.detail == 0 and any(abs(wrap(angle - d)) < math.radians(6.5) for d in dormers)
+        for (ra, ya), (rb, yb) in zip(ROOF, ROOF[1:]):
+            if near and rb < 10.6 and ra > 8.0:
+                continue
+            beam(frame, 'iron', polar(ra, angle, ya), polar(rb, angle, yb), 0.07, 0.05, xt.UP)
+
+
+def _stack(frame: Frame) -> None:
+    """The stone stack through the apex: a lead flashing apron where it leaves the roof, a corbelled moulded cap and four pots."""
     prism(frame, 'fieldstone', (0.0, 14.5, 0.0), 1.55, 6.3, sides=8, radius_top=1.4, cap=False)
-    prism(frame, 'stone_blocks', (0.0, 20.7, 0.0), 1.7, 0.35, sides=8, cap=True)
-    for k in range(4):
-        angle = k * math.pi / 2
-        frame.box('iron', np.array([1.1 * math.sin(angle) - 0.12, 21.05, 1.1 * math.cos(angle) - 0.12]), EYE, (0.24, 0.5, 0.24))
+    if frame.detail >= 2:
+        prism(frame, 'stone_blocks', (0.0, 20.7, 0.0), 1.7, 0.35, sides=8, cap=True)
+        return
+    # the apron: a cone of lead from the roof's top edge up the stack
+    revolve(frame, 'lead', [(1.78, 19.12), (1.62, 19.5), (1.42, 19.72)], step=math.radians(15.0))
+    prism(frame, 'lead', (0.0, 19.7, 0.0), 1.45, 0.08, sides=8, radius_top=1.43, cap=False)
+    # the cap: a cove corbelled out, a plain course and a drip slab
+    prism(frame, 'stone_warm', (0.0, 20.25, 0.0), 1.42, 0.3, sides=8, radius_top=1.66, cap=False)
+    prism(frame, 'stone_blocks', (0.0, 20.55, 0.0), 1.72, 0.18, sides=8, cap=False)
+    prism(frame, 'stone_warm', (0.0, 20.73, 0.0), 1.82, 0.1, sides=8, cap=True)
+    if frame.detail == 0:
+        for k in range(4):
+            angle = math.pi / 4 + k * math.pi / 2
+            x, z = 0.95 * math.sin(angle), 0.95 * math.cos(angle)
+            prism(frame, 'clay_pot', (x, 20.83, z), 0.19, 0.55, sides=8, radius_top=0.16, cap=False)
+            prism(frame, 'clay_pot', (x, 21.38, z), 0.22, 0.08, sides=8, radius_top=0.22, cap=True)
 
 
 def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
-    """The stone porch before the door: two piers, a round arch of voussoirs, the carved lintel under it, a slate pent roof, and the passage through the wall."""
+    """The stone porch before the door: two quoined piers with moulded feet and caps, a round arch of voussoirs under a hood moulding and a carved keystone, the carved lintel, a pent roof, and the passage through the wall."""
     mean = plan.outer_radius(1.0)
     r_face = plan.outer_radius(2.0)
     if frame.detail >= 2:
@@ -223,20 +469,21 @@ def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
             frame.box('stone_blocks', np.array([sign * 1.5 - (0.95 if sign < 0 else 0.0), -0.05, r_face - 0.4]), EYE, (0.95, 4.4, 1.9))
         frame.box('stone_blocks', np.array([-2.45, 2.5, r_face - 0.4]), EYE, (4.9, 1.9, 1.9))
         return
+    fine = frame.detail == 0
     reveal(frame, 'stone_warm', arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height), mean,
            arc_gap(0.0, plan.door_width, plan.r_in, 0.0, plan.door_height), plan.r_in)
-    # the oak lintel over the door and the stone threshold
-    frame.box('oak_dark', np.array([-plan.door_width / 2 - 0.15, plan.door_height, r_face - 1.0]), EYE, (plan.door_width + 0.3, 0.35, 1.2), long_axis=0)
-    frame.box('stone_step', np.array([-plan.door_width / 2 - 0.05, -0.02, r_face - 2.4]), EYE, (plan.door_width + 0.1, 0.14, 2.4))
+    _doorway(frame, plan, r_face)
     projection = 1.5
     pier = 0.95
     clear = 1.5
+    z_back, z_front = r_face - 0.4, r_face + projection
     for sign in (-1, 1):
         x0 = sign * clear - (pier if sign < 0 else 0.0)
-        frame.box('stone_blocks', np.array([x0, -0.05, r_face - 0.4]), EYE, (pier, 4.4, projection + 0.4))
-        frame.box('stone_blocks', np.array([x0 - 0.06, 4.35, r_face - 0.4]), EYE, (pier + 0.12, 0.14, projection + 0.5))
+        frame.box('stone_blocks', np.array([x0, -0.05, z_back]), EYE, (pier, 4.4, projection + 0.4))
+        frame.box('stone_blocks', np.array([x0 - 0.06, 4.35, z_back]), EYE, (pier + 0.12, 0.14, projection + 0.5))
+        _pier_mouldings(frame, sign, clear, pier, z_back, z_front)
     # the arch: voussoir blocks round a semicircle, springing from the piers
-    count = 13 if frame.detail == 0 else 7
+    count = 13 if fine else 7
     spring = 2.5
     for k in range(count):
         a0 = math.pi * k / count
@@ -248,23 +495,136 @@ def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         axes = np.array([[s, c, 0.0], [-c, s, 0.0], [0.0, 0.0, 1.0]])
         width = (r_out_ - r_in_)
         length = 2 * math.pi * ((r_in_ + r_out_) / 2) / count * 0.97
-        origin = np.array([centre[0], centre[1], r_face - 0.4]) - axes[0] * length / 2 - axes[1] * width / 2
-        frame.box('stone_blocks' if k % 3 else 'stone_warm', origin, axes, (length, width, projection + 0.4))
-    # the pent roof over the porch, sloping back to the wall
-    frame.quad('slate_heavy', np.array([-clear - pier - 0.3, 4.9, r_face + projection + 0.3]), np.array([clear + pier + 0.3, 4.9, r_face + projection + 0.3]),
-               np.array([clear + pier + 0.3, 5.5, r_face - 0.3]), np.array([-clear - pier - 0.3, 5.5, r_face - 0.3]), cell=1.0)
-    frame.box('oak_dark', np.array([-clear - pier - 0.3, 4.75, r_face + projection + 0.25]), EYE, (2 * (clear + pier) + 0.6, 0.18, 0.12), long_axis=0)
+        origin = np.array([centre[0], centre[1], z_back]) - axes[0] * length / 2 - axes[1] * width / 2
+        frame.box('stone_blocks' if k % 3 else 'stone_warm', origin, axes, (length, width, projection + 0.42))
+    _arch_dressing(frame, clear, spring, z_front + 0.02)
+    _porch_roof(frame, plan, r_face, clear, pier, z_front)
     _sign(frame, plan, r_face + projection - 0.15, clear + pier)
     if frame.detail == 0:
         for sign in (-1, 1):
             bracket_lantern(frame, (sign * (clear + pier * 0.5), 3.0, r_face + projection + 0.02), (0.0, 0.0, 1.0), 0.35)
+            x = sign * (clear + pier * 0.5)
+            xt.iron_bar(frame, (x, 2.6, z_front + 0.01), (x, 3.0, z_front + 0.35), 0.03, 0.03, (1.0, 0.0, 0.0))
+            xt.cresset(frame, (sign * clear, 2.2, r_face + 0.7), (-sign, 0.0, 0.0), 0.38)
+
+
+def _doorway(frame: Frame, plan: TavernPlan, r_face: float) -> None:
+    """The oak lintel with its carved face and corner brackets, the casing of each jamb with iron bands, and the stone step with a nosing."""
+    w, h = plan.door_width, plan.door_height
+    frame.box('oak_dark', np.array([-w / 2 - 0.15, h, r_face - 1.0]), EYE, (w + 0.3, 0.35, 1.2), long_axis=0, faces='xXyYz')
+    xt.carved_quad(frame, np.array([-w / 2 - 0.15, h, r_face + 0.2]), np.array([w / 2 + 0.15, h, r_face + 0.2]), xt.UP, 0.35,
+                   normal=np.array([0.0, 0.0, 1.0]), lift=0.002)
+    frame.box('stone_step', np.array([-w / 2 - 0.05, -0.02, r_face - 2.4]), EYE, (w + 0.1, 0.14, 2.4))
+    z_nose = r_face
+    xt.run(frame, 'oak_mid', (-w / 2 - 0.05, 0.1, z_nose), (w / 2 + 0.05, 0.1, z_nose), NOSING, (0.0, 0.0, 1.0))
+    wall = xt.slope_stand(0.0, plan.outer_radius(0.0), 0.0, plan.batter)
+    for sign in (-1.0, 1.0):
+        xt.run(frame, 'oak_mid', wall.at(sign * w / 2, 0.0, 0.0), wall.at(sign * w / 2, h, 0.0), xt.CASING, wall.normal, sign * wall.right)
+        if frame.detail == 0:
+            for t in (0.45, 1.3, 2.15):
+                xt.iron_bar(frame, wall.at(sign * (w / 2 + 0.02), t, 0.085), wall.at(sign * (w / 2 + 0.17), t, 0.085), 0.07, 0.02, wall.normal)
+                xt.studs(frame, wall.at(sign * (w / 2 + 0.05), t, 0.09), wall.at(sign * (w / 2 + 0.14), t, 0.09), 2, wall.normal, 0.04)
+            xt.studs(frame, np.array([sign * 0.9, h + 0.175, r_face + 0.2]), np.array([sign * 0.6, h + 0.175, r_face + 0.2]), 3, np.array([0.0, 0.0, 1.0]), 0.04)
+            xt.bracket(frame, 'oak_dark', np.array([sign * (w / 2 + 0.15), h, r_face + 0.12]), np.array([-sign, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]), 0.3, 0.28, 0.1)
+
+
+def _pier_mouldings(frame: Frame, sign: int, clear: float, pier: float, z_back: float, z_front: float) -> None:
+    """The moulded foot and capital of one pier, and the quoins up its outer front corner."""
+    x_in, x_out = sign * clear, sign * (clear + pier)
+    if sign > 0:
+        outline = [(x_in, z_back + 0.3), (x_in, z_front), (x_out, z_front), (x_out, z_back + 0.3)]
+    else:
+        outline = [(x_out, z_back + 0.3), (x_out, z_front), (x_in, z_front), (x_in, z_back + 0.3)]
+    xt.path_run(frame, 'stone_warm', outline, -0.05, xt.FOOT)
+    xt.path_run(frame, 'stone_warm', outline, 4.35, xt.CAPITAL)
+    corner = np.array([x_out, 0.0, z_front])
+    xt.quoin_corner(frame, 'stone_warm', corner, np.array([-sign, 0.0, 0.0]), np.array([0.0, 0.0, -1.0]), 0.2 if frame.detail else 0.15, 4.2,
+                    first=0 if sign > 0 else 1, course=0.4 if frame.detail else 0.36)
+
+
+def _arch_dressing(frame: Frame, clear: float, spring: float, z: float) -> None:
+    """The hood moulding over the arch and a carved keystone."""
+    radius = clear + 0.5
+    steps = 18 if frame.detail == 0 else 10
+    angles = [math.pi * k / steps for k in range(steps + 1)]
+    pts = [np.array([radius * math.cos(a), spring + radius * math.sin(a), z]) for a in angles]
+    n = np.array([0.0, 0.0, 1.0])
+    xt.moulding(frame, 'stone_warm', pts, [n] * len(pts), [np.array([math.cos(a), math.sin(a), 0.0]) for a in angles], xt.LABEL)
+    top = spring + clear
+    frame.box('stone_warm', np.array([-0.24, top - 0.12, z - 0.45]), EYE, (0.48, 0.74, 0.45 + 0.06), faces='xXyYZ')
+    if frame.detail == 0:
+        frame.quad('relief_dragon', np.array([-0.2, top - 0.06, z + 0.062]), np.array([0.2, top - 0.06, z + 0.062]), np.array([0.2, top + 0.52, z + 0.062]),
+                   np.array([-0.2, top + 0.52, z + 0.062]), uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
+
+
+def _porch_roof(frame: Frame, plan: TavernPlan, r_face: float, clear: float, pier: float, z_front: float) -> None:
+    """The pent roof: a plate on the piers, a carved beam across the front, planked cheeks, rafters, a soffit, a fascia and verge boards, with a lead flashing at the wall."""
+    half = clear + pier + 0.2
+    edge, back = z_front + 0.38, r_face - 0.9
+    y_edge, slope = 4.97, 0.275
+    y_back = y_edge + (edge - back) * slope
+
+    def height(z: float) -> float:
+        return y_edge + (edge - z) * slope
+
+    frame.box('oak_dark', np.array([-half + 0.05, 4.49, back + 0.05]), EYE, (2 * half - 0.1, 0.26, z_front - back - 0.05), long_axis=0, faces='xXyYz')
+    front = z_front + 0.3
+    frame.box('oak_dark', np.array([-half, 4.49, z_front - 0.1]), EYE, (2 * half, 0.3, front - z_front + 0.1), long_axis=0, faces='xXyY')
+    xt.carved_quad(frame, np.array([-half, 4.49, front]), np.array([half, 4.49, front]), xt.UP, 0.3, normal=np.array([0.0, 0.0, 1.0]), lift=0.002)
+    frame.quad('slate_heavy', np.array([-half - 0.1, y_edge, edge]), np.array([half + 0.1, y_edge, edge]), np.array([half + 0.1, y_back, back]),
+               np.array([-half - 0.1, y_back, back]), cell=1.0)
+    thick = 0.12
+    frame.quad('oak_weathered', np.array([-half, y_edge - thick, edge]), np.array([-half, y_back - thick, back]), np.array([half, y_back - thick, back]),
+               np.array([half, y_edge - thick, edge]))
+    # planked cheeks closing the sides between the plate and the soffit
+    for sign in (-1, 1):
+        x = sign * (half - 0.05)
+        pts = [np.array([x, 4.75, back]), np.array([x, 4.75, front]), np.array([x, height(front) - thick, front]), np.array([x, y_back - thick, back])]
+        if sign > 0:
+            frame.quad('oak_weathered', pts[1], pts[0], pts[3], pts[2])
+        else:
+            frame.quad('oak_weathered', pts[0], pts[1], pts[2], pts[3])
+    # the fascia along the front and a verge board down each side
+    xt.run(frame, 'oak_dark', (-half - 0.1, y_edge - 0.23, edge), (half + 0.1, y_edge - 0.23, edge), FASCIA, (0.0, 0.0, 1.0))
+    for sign in (-1, 1):
+        x = sign * (half + 0.1)
+        xt.run(frame, 'oak_dark', (x, y_edge - 0.23, edge), (x, y_back - 0.23, back), FASCIA, (float(sign), 0.0, 0.0))
+    # rafters under the soffit and carved brackets under the overhang beside each pier
+    for x in (-1.9, 0.0, 1.9):
+        beam(frame, 'oak_dark', np.array([x, y_edge - thick - 0.06, edge - 0.02]), np.array([x, y_back - thick - 0.06, back + 0.02]), 0.1, 0.12, xt.UP)
+    if frame.detail == 0:
+        for sign in (-1, 1):
+            for z in (r_face + 0.5, r_face + 1.2):
+                xt.bracket(frame, 'oak_dark', np.array([sign * (clear + pier + 0.06), 4.35, z]), np.array([float(sign), 0.0, 0.0]), np.array([0.0, 0.0, 1.0]), 0.17,
+                           0.3, 0.1)
+        _flashing(frame, plan, half + 0.1, height)
+
+
+def _flashing(frame: Frame, plan: TavernPlan, half: float, height: Callable[[float], float]) -> None:
+    """Lead along the line where the pent roof meets the curved wall: a strip up the wall and a strip down the slates."""
+    r_wall = plan.outer_radius(5.6)
+    xs = [-half + 2 * half * k / 12 for k in range(13)]
+    zs = [math.sqrt(r_wall ** 2 - x * x) for x in xs]
+    lift = 0.012
+    join = [np.array([x, height(z) + lift, z]) for x, z in zip(xs, zs)]
+    down = [np.array([x, height(z + 0.3) + lift, z + 0.3]) for x, z in zip(xs, zs)]
+    up = [np.array([x, height(z) + 0.15, z + 0.004]) for x, z in zip(xs, zs)]
+    for i in range(12):
+        frame.quad('lead', join[i + 1], join[i], down[i], down[i + 1])
+        frame.quad('lead', join[i], join[i + 1], up[i + 1], up[i])
 
 
 def _sign(frame: Frame, plan: TavernPlan, z: float, x0: float) -> None:
-    """The tavern's hanging sign: an iron bracket from the right pier, two chains and a painted board of the wyrm asleep round a cask."""
+    """The tavern's hanging sign: an iron bracket from the right pier with a scroll and finial, two chains and a framed painted board of the wyrm asleep round a cask."""
     arm_y = 3.85
     frame.box('iron', np.array([x0 - 0.1, arm_y, z - 0.03]), EYE, (1.65, 0.06, 0.06))
     frame.box('iron', np.array([x0 - 0.1, arm_y - 0.9, z - 0.03]), EYE, (0.06, 0.9, 0.06))
+    if frame.detail == 0:
+        frame.box('iron', np.array([x0 - 0.07, arm_y - 0.4, z - 0.09]), EYE, (0.03, 0.8, 0.18), faces='xXyYZ')
+        frame.box('iron', np.array([x0 + 1.55, arm_y - 0.02, z - 0.05]), EYE, (0.12, 0.1, 0.1))
+        xt.finial(frame, 'iron', (x0 + 1.69, arm_y + 0.03, z), 0.16, 0.035)
+        xt.scroll(frame, (x0 + 0.38, arm_y - 0.33, z), 0.3, (0.0, 0.0, 1.0), 0.5 * math.pi, 0.5 * math.pi, thick=0.025, segments=5)
+        xt.scroll(frame, (x0 + 1.2, arm_y - 0.14, z), 0.14, (0.0, 0.0, 1.0), 0.0, 1.5 * math.pi, thick=0.022, segments=7)
     if frame.detail >= 1:
         brace = np.array([[1.0, -0.62, 0.0], [0.62, 1.0, 0.0], [0.0, 0.0, 1.0]])
         frame.box('iron', np.array([x0 - 0.04, arm_y - 0.05, z - 0.02]), brace, (0.85, 0.04, 0.04))
@@ -277,34 +637,49 @@ def _sign(frame: Frame, plan: TavernPlan, z: float, x0: float) -> None:
         left, right = (centre - 0.46, centre + 0.46) if facing > 0 else (centre + 0.46, centre - 0.46)
         frame.quad('sign_wyrm', np.array([left, bottom + 0.05, z + dz]), np.array([right, bottom + 0.05, z + dz]),
                    np.array([right, top - 0.05, z + dz]), np.array([left, top - 0.05, z + dz]), uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
+        face = WallFrame((centre, 0.0, z + dz), (float(facing), 0.0, 0.0))
+        xt.case(frame, 'oak_dark', face, -0.46, bottom + 0.05, 0.46, top - 0.05, xt.SIGN_FRAME)
 
 
 def _yard_door(frame: Frame, plan: TavernPlan) -> None:
-    """The plank door in the rear wall that opens on the yard, with iron straps, set into the thickness of the wall."""
+    """The plank door in the rear wall that opens on the yard, set into the thickness of the wall: a stone reveal, a casing and carved lintel, strap hinges and a stone step with a nosing."""
     angle = plan.stable_door
-    radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
-    across = np.array([math.cos(angle), 0.0, -math.sin(angle)])
+    radial = xt.radial_of(angle)
+    across = xt.tangent_of(angle)
     axes = np.array([across, [0.0, 1.0, 0.0], radial])
+    mean = (plan.outer_radius(0.0) + plan.outer_radius(plan.stone_top)) / 2.0
     rho = plan.outer_radius(1.0) - 0.45
-    base = radial * rho - across * 0.6
-    frame.box('door_oak', base, axes, (1.2, 2.2, 0.1), long_axis=1)
+    gap = arc_gap(angle, 1.3, mean, 0.0, 2.25)
+    reveal(frame, 'stone_warm', gap, mean, gap, rho + 0.1)
+    width = 1.3 * (rho + 0.05) / mean
+    base = radial * rho - across * width / 2
+    frame.box('door_oak', base, axes, (width, 2.25, 0.1), long_axis=1)
+    wall = xt.slope_stand(angle, plan.outer_radius(0.0), 0.0, plan.batter)
+    half = 0.65
+    for sign in (-1.0, 1.0):
+        xt.run(frame, 'oak_mid', wall.at(sign * half, 0.0, 0.0), wall.at(sign * half, 2.25, 0.0), xt.CASING, wall.normal, sign * wall.right)
+    top = 2.25
+    lintel_a, lintel_b = wall.at(-half - 0.2, top, 0.0), wall.at(half + 0.2, top, 0.0)
+    xt.run(frame, 'oak_dark', lintel_a, lintel_b, xt.LINTEL, wall.normal, wall.up)
+    if frame.detail == 0:
+        xt.carved_quad(frame, lintel_a + wall.normal * 0.1, lintel_b + wall.normal * 0.1, wall.up, 0.1, normal=wall.normal, lift=0.002)
     for y in (0.35, 1.1, 1.85):
-        frame.box('iron', base + radial * 0.1 + np.array([0.0, y, 0.0]), axes, (1.2, 0.12, 0.025))
-    frame.box('stone_step', radial * (rho - 0.9) - across * 0.7 + np.array([0.0, -0.02, 0.0]), axes, (1.4, 0.14, 1.5))
-
-
-def _roof_height(radius: float) -> float:
-    """The height of the roof's surface at ``radius``, read from :data:`ROOF`."""
-    for (r_a, y_a), (r_b, y_b) in zip(ROOF, ROOF[1:]):
-        if r_b <= radius <= r_a:
-            return y_a + (y_b - y_a) * (r_a - radius) / (r_a - r_b)
-    return ROOF[-1][1]
+        origin = base + radial * 0.1 + np.array([0.0, y, 0.0])
+        frame.box('iron', origin, axes, (width, 0.12, 0.025))
+        if frame.detail == 0:
+            door_wall = WallFrame(radial * (rho + 0.125) + np.array([0.0, 0.0, 0.0]), across)
+            xt.strap_hinge(frame, door_wall, -width / 2, y + 0.06, 0.4, side=1.0, width=0.09)
+            xt.studs(frame, door_wall.at(-width / 2 + 0.55, y + 0.06, 0.01), door_wall.at(width / 2 - 0.1, y + 0.06, 0.01), 4, door_wall.normal, 0.04)
+    step_origin = radial * (rho - 0.1) - across * 0.75 + np.array([0.0, -0.02, 0.0])
+    frame.box('stone_step', step_origin, axes, (1.5, 0.14, 1.15))
+    nose = radial * (rho + 1.05)
+    xt.run(frame, 'stone_warm', nose - across * 0.75 + np.array([0.0, 0.07, 0.0]), nose + across * 0.75 + np.array([0.0, 0.07, 0.0]), NOSING, radial)
 
 
 def _dormer(frame: Frame, angle: float) -> None:
-    """A small gabled dormer on the roof, facing out, with a leaded casement: a front wall, two cheeks, a slate gable and a ridge."""
-    radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
-    tangent = np.array([math.cos(angle), 0.0, -math.sin(angle)])
+    """A small gabled dormer on the roof, facing out, with a leaded casement: a front wall with corner posts, two cheeks, a slate roof with fascia boards, carved bargeboards and a finial."""
+    radial = xt.radial_of(angle)
+    tangent = xt.tangent_of(angle)
     r_front, r_back, half, wall_top, eave = 9.75, 8.5, 0.65, 14.35, 14.35
     ridge = wall_top + 0.55
     base = _roof_height(r_front) - 0.45
@@ -316,13 +691,17 @@ def _dormer(frame: Frame, angle: float) -> None:
     width, height = 2 * half, wall_top - base
     window = Opening(0.28, height - 1.05, width - 0.28, height - 0.2, 'window')
     wall_panel(frame, 'plaster_cream', wall, width, height, [window], reveal=0.1)
-    _casement(frame, wall, window)
+    xt.casement(frame, wall, window, lintel=False, casing=0.6)
+    axes = np.stack([tangent, xt.UP, radial])
     for sign in (-1, 1):
         x = sign * half
         frame.quad('plaster_cream', at(r_back, x, base - 0.5) if sign > 0 else at(r_front, x, base),
-                   at(r_front, x, base) if sign > 0 else at(r_back, x, base - 0.5),
+                   at(r_front, x, base) if sign > 0 else at(r_back, x, base),
                    at(r_front, x, wall_top) if sign > 0 else at(r_back, x, wall_top),
                    at(r_back, x, wall_top) if sign > 0 else at(r_front, x, wall_top))
+        # a corner post at the front, and a wall plate along the top of the cheek
+        frame.box('oak_dark', at(r_front - 0.03, x - 0.06, base + 0.45), axes, (0.12, wall_top - base - 0.45, 0.12), long_axis=1, faces='xXzZ')
+        frame.box('oak_dark', at(r_back, x - 0.06, wall_top - 0.1), axes, (0.12, 0.12, r_front - r_back), long_axis=2, faces='xXyYZ')
     # the gable end and the two slopes of the little roof
     frame.polygon('plaster_cream', [at(r_front, -half - 0.05, wall_top), at(r_front, half + 0.05, wall_top), at(r_front, 0.0, ridge)])
     over = 0.18
@@ -333,3 +712,11 @@ def _dormer(frame: Frame, angle: float) -> None:
             frame.quad('slate_heavy', a, b, c, d, cell=1.0)
         else:
             frame.quad('slate_heavy', b, a, d, c, cell=1.0)
+        # a fascia under the slope's lower edge and a carved bargeboard up the front gable
+        xt.run(frame, 'oak_dark', at(r_front + over, sign * (half + 0.18), eave - 0.32), at(r_back, sign * (half + 0.18), eave - 0.32), FASCIA, tangent * sign)
+        low, high = at(r_front + over, sign * (half + 0.18), eave - 0.3), at(r_front + over, 0.0, ridge - 0.22)
+        xt.run(frame, 'oak_dark', low, high, FASCIA, radial)
+        frame.box('oak_dark', at(r_front + over - 0.05, sign * (half + 0.18) - 0.05, eave - 0.52), axes, (0.1, 0.24, 0.1), faces='xXyYzZ')
+    xt.finial(frame, 'oak_dark', tuple(at(r_front + over, 0.0, ridge - 0.04)), 0.4, 0.06)
+    # a moulded timber sill where the dormer's wall meets the slates
+    xt.run(frame, 'oak_dark', at(r_front + 0.02, -half - 0.08, base + 0.38), at(r_front + 0.02, half + 0.08, base + 0.38), xt.DRIP, radial)
