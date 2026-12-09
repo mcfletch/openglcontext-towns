@@ -7,8 +7,16 @@ import numpy as np
 import pytest
 
 from opengl_towns.heroes.furnishings_workshop import WORKSHOP, WORKSHOP_PIECES, workshop_model
+from opengl_towns.heroes.furnishings_workshop_books import (
+    FORMS,
+    SHELF_CLEARS,
+    flat_name,
+    form_name,
+    random_spec,
+    shelf_name,
+)
 from opengl_towns.heroes.furnishings_workshop_bounds import BOUNDS
-from opengl_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS, case_name
+from opengl_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS, case_name, shelf_boards
 from opengl_towns.heroes.furnishings_workshop_hangings import (
     DRAPE_POLE,
     LANTERN_CHAIN,
@@ -23,7 +31,7 @@ _BUILT: dict[str, Model] = {}
 #: Models whose origin is not the middle of the footprint: they hang from a wall or are cut off at the pole.
 OFF_CENTRE = {'drape', 'mirror'}
 #: What gives light: the materials that glow.
-GLOWING = ('ws_glow_', 'ws_gem_', 'ws_liquid_', 'ws_flame_', 'ws_eye_', 'ws_jelly', 'ws_circle')
+GLOWING = ('ws_glow_', 'ws_gem_', 'ws_liquid_', 'ws_flame_', 'ws_eye_', 'ws_jelly', 'ws_circle', 'ws_runestone')
 #: Models whose creature has no eye of its own that glows: the eyeball is the eye, the jelly glows all over, and the tank's thing is under water.
 NO_EYE = {'ws_cage_eyeball', 'ws_jar_jelly', 'ws_tank_tentacle'}
 
@@ -48,9 +56,11 @@ class TestRegistry:
 
     def test_the_workshop_has_the_pieces_the_room_is_made_of(self):
         kinds = Counter(record.kind for record in WORKSHOP.values())
-        for kind in ('bookcase', 'table', 'bed', 'bed-corner', 'dresser', 'apparatus', 'book', 'paper', 'dish', 'cage', 'drape', 'lantern', 'circle', 'ritual', 'mirror', 'chair'):
+        for kind in ('bookcase', 'table', 'bed', 'bed-corner', 'dresser', 'apparatus', 'book', 'paper', 'dish', 'cage', 'drape', 'lantern', 'circle', 'ritual', 'mirror', 'chair', 'shelf', 'chart', 'board', 'slate',
+                     'notes', 'hose', 'wire', 'dried', 'skeleton', 'creature'):
             assert kinds[kind] >= 1, kind
-        assert kinds['bookcase'] >= 10 and kinds['dish'] >= 8 and kinds['apparatus'] >= 8 and kinds['cage'] >= 8 and kinds['drape'] == 4 and kinds['lantern'] == 4
+        assert kinds['bookcase'] >= 10 and kinds['dish'] >= 8 and kinds['apparatus'] >= 25 and kinds['cage'] >= 8 and kinds['drape'] == 4 and kinds['lantern'] == 4
+        assert kinds['book'] >= 24 and kinds['shelf'] >= 20 and kinds['chart'] >= 14 and kinds['paper'] >= 15 and kinds['dried'] == 3
 
     def test_there_is_a_bookcase_bay_for_every_width_the_plan_takes(self):
         for width in TALL_WIDTHS:
@@ -85,7 +95,12 @@ class TestEachModel:
     def test_it_stands_within_its_size(self, hero_lib, name):
         low, high = built(hero_lib, name).bounds()
         size = np.asarray(WORKSHOP_PIECES[name].size)
-        assert np.all(np.abs((high - low) - size) <= 0.15 * size + 0.01), ((high - low), size)
+        got = high - low
+        if WORKSHOP[name].kind == 'shelf':
+            # a run of books fills most of its opening's width and height and stays inside the shelf's depth
+            assert got[0] <= size[0] + 0.04 and got[0] >= 0.8 * size[0] and got[1] <= size[1] + 0.02 and got[1] >= 0.65 * size[1] and got[2] <= 0.40, (got, size)
+            return
+        assert np.all(np.abs(got - size) <= 0.15 * size + 0.01), (got, size)
 
     def test_its_measured_bounds_are_those_the_layout_reads(self, hero_lib, name):
         low, high = built(hero_lib, name).bounds()
@@ -170,16 +185,60 @@ class TestShapes:
         assert (high[0] - low[0]) / 2 == pytest.approx(1.5, abs=0.01) and high[1] - low[1] < 0.01
         assert 'ws_circle' in used(built(hero_lib, 'ws_circle'))
 
-    def test_a_book_stands_on_its_tail_and_a_bay_holds_many(self, hero_lib):
-        tall = built(hero_lib, case_name(104, 'a'))
-        assert tall.triangles(0) >= 3000 and 'ws_gilt' in used(tall)
-        assert len({m for m in used(tall) if m.startswith('ws_book_')}) >= 4
+    def test_a_run_of_books_holds_many_books_dressed_from_the_shared_atlases(self, hero_lib):
+        run = built(hero_lib, shelf_name(98, 37, 'a'))
+        assert run.triangles(0) >= 1200 and {'ws_book_spines', 'ws_book_covers', 'ws_page_edge'} <= used(run)
+        spines = [p for p in run.levels[0].primitives if p.extras['material'] == 'ws_book_spines']
+        assert sum(len(np.asarray(p.positions)) for p in spines) // 10 >= 12
 
     def test_the_bookcases_leave_a_gap_between_neighbours_of_the_plans_spacing(self, hero_lib):
         for width in TALL_WIDTHS:
             low, high = built(hero_lib, case_name(width, 'a')).bounds()
             assert high[0] - low[0] <= width / 100.0 + 0.03
 
-    def test_two_variants_of_a_bay_hold_different_books(self, hero_lib):
-        a, b = built(hero_lib, case_name(104, 'a')), built(hero_lib, case_name(104, 'b'))
-        assert a.triangles(0) != b.triangles(0)
+    def test_the_variants_of_a_bay_set_their_shelves_at_different_heights(self):
+        boards = {v: [round(b, 3) for b, _, _ in shelf_boards(v)] for v in 'abc'}
+        assert len({tuple(b) for b in boards.values()}) == 3
+        for variant in 'abc':
+            assert shelf_boards(variant)[-1][1] + shelf_boards(variant)[-1][2] == pytest.approx(2.1, abs=0.005)
+            assert shelf_boards(variant)[0][0] >= 0.11
+        assert shelf_boards('a', True)[-1][1] + shelf_boards('a', True)[-1][2] == pytest.approx(0.81, abs=0.005)
+
+    def test_every_clear_height_a_bay_gives_is_one_a_run_is_built_for(self):
+        clears = {round(c * 100) for v in 'abc' for _, _, c in shelf_boards(v)} | {round(c * 100) for _, _, c in shelf_boards('a', True)}
+        assert clears <= set(SHELF_CLEARS)
+
+
+class TestTheBooks:
+    def test_there_are_twelve_forms_each_standing_and_lying(self):
+        assert len(FORMS) == 12
+        for form in FORMS:
+            assert form_name(form.name) in WORKSHOP and flat_name(form.name) in WORKSHOP
+
+    def test_a_book_is_between_fourteen_and_thirty_eight_centimetres_tall_and_one_and_nine_thick(self):
+        rng = np.random.default_rng(1)
+        for _ in range(300):
+            spec = random_spec(rng, 0.38)
+            assert 0.14 <= spec.height <= 0.38 and 0.008 <= spec.thick <= 0.09 and spec.depth <= 0.27
+
+    def test_the_forms_carry_what_they_are_named_for(self, hero_lib):
+        grimoire = used(built(hero_lib, form_name('grimoire')))
+        assert 'ws_brass_dark' in grimoire and 'ws_iron_black' in used(built(hero_lib, form_name('iron')))
+        assert 'ws_ribbon' in used(built(hero_lib, form_name('calf'))) and 'ws_eye_amber' in used(built(hero_lib, form_name('eye')))
+        assert 'ws_sheet_script' in used(built(hero_lib, form_name('notebook')))
+
+    def test_a_swollen_book_is_wider_across_its_pages_than_its_covers_are_apart_at_the_spine(self, hero_lib):
+        swollen, calf = built(hero_lib, form_name('swollen')), built(hero_lib, form_name('calf'))
+        low, high = swollen.bounds()
+        assert high[0] - low[0] >= 0.06 and 'ws_page_edge' in used(swollen) and calf.triangles(0) < swollen.triangles(0) * 2
+
+    def test_the_fore_edge_of_a_book_shows_its_leaves_not_a_flat_block(self, hero_lib):
+        edge = [p for p in built(hero_lib, form_name('oxblood')).levels[0].primitives if p.extras['material'] == 'ws_page_edge']
+        assert edge
+        uv = np.concatenate([np.asarray(p.texcoords) for p in edge])
+        assert uv.max() > 1.0
+
+    def test_the_two_atlases_are_each_one_material_shared_by_every_form(self, hero_lib):
+        for form in FORMS:
+            materials = used(built(hero_lib, form_name(form.name)))
+            assert {'ws_book_spines', 'ws_book_covers', 'ws_page_edge'} <= materials, form.name

@@ -61,6 +61,11 @@ def workshop_model(library: MaterialLibrary, name: str) -> Model:
     return build_model(library, name, WORKSHOP_PIECES[name].build, levels=(0, 1, 2))
 
 
+def lowered(f: Frame, base: float) -> Frame:
+    """A frame ``base`` metres below ``f``'s origin (above it when negative), for a builder that draws in coordinates whose lowest point is at ``y = base``."""
+    return Frame(f.mesh, f.point((0.0, -base, 0.0)), f.yaw, None, detail=f.detail)
+
+
 def rough(f: Frame, material: str, size: tuple[float, float, float], *, lift: float = 0.0, centre: tuple[float, float] = (0.0, 0.0)) -> None:
     """The coarsest level of a small piece: one box of ``size`` (width, height, depth) standing on ``lift`` above the floor."""
     w, h, d = size
@@ -88,13 +93,14 @@ def _accumulate(grid: Array) -> tuple[Array, Array]:
 
 
 def skin(f: Frame, material: str, grid: Array, *, around: Point | tuple[Point, Point] | None = None, away: bool = True, closed: bool = False,
-         uv: str | tuple[float, float] = 'metric') -> None:
+         uv: str | tuple[float, float] | tuple[float, float, float, float] = 'metric') -> None:
     """A smooth surface through ``grid`` (columns, rows, 3), added to the model.
 
     ``around`` is a point inside a closed body, or an axis as ``(point, direction)``: the surface faces away from it (toward it with
     ``away=False``). Without it the surface faces the way its columns and rows turn. ``closed`` says the first and last columns are one
     seam, shaded across. A row whose points are one point (a pole) gets one normal. ``uv`` is ``'metric'`` (a metre of surface is a
-    metre of texture, divided by the material's scale), ``'unit'`` (the picture once over the whole grid) or ``(repeat_u, repeat_v)``.
+    metre of texture, divided by the material's scale), ``'unit'`` (the picture once over the whole grid), ``(repeat_u, repeat_v)`` or a rectangle
+    ``(u_left, v_top, u_right, v_bottom)`` of a picture shared with other surfaces, the columns running left to right and the rows bottom to top.
     """
     grid = np.asarray(grid, dtype='f8')
     nu, nv = grid.shape[0] - 1, grid.shape[1] - 1
@@ -124,11 +130,18 @@ def skin(f: Frame, material: str, grid: Array, *, around: Point | tuple[Point, P
         repeat = (max(1.0, round(float(np.max(along_u)) / scale)), max(1.0, round(float(np.max(along_v)) / scale)))
     elif uv == 'unit':
         repeat = (1.0, 1.0)
-    else:
+    elif len(uv) == 2:
         repeat = (float(uv[0]), float(uv[1]))
+    else:
+        repeat = (1.0, 1.0)
     s = np.linspace(0.0, 1.0, nu + 1)[:, None] * repeat[0]
     t = np.linspace(0.0, 1.0, nv + 1)[None, :] * repeat[1]
-    uvs = np.stack(np.broadcast_arrays(s, 1.0 - t), axis=2)
+    if not isinstance(uv, str) and len(uv) == 4:
+        s = uv[0] + (uv[2] - uv[0]) * np.linspace(0.0, 1.0, nu + 1)[:, None]
+        t = np.linspace(0.0, 1.0, nv + 1)[None, :]
+        uvs = np.stack(np.broadcast_arrays(s, uv[3] + (uv[1] - uv[3]) * t), axis=2)
+    else:
+        uvs = np.stack(np.broadcast_arrays(s, 1.0 - t), axis=2)
     du = np.gradient(grid, axis=0) if nu else np.zeros_like(grid)
     tangent = du - normals * np.sum(du * normals, axis=2, keepdims=True)
     tlen = np.linalg.norm(tangent, axis=2, keepdims=True)

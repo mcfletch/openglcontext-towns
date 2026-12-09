@@ -28,7 +28,7 @@ BASE = 'ws_oak_stained'
 HANG = 0.45
 
 
-def _box_cage(f: Frame, w: float, h: float, d: float, *, base: float = 0.03, pitch: float = 0.034, lid: bool = True) -> None:
+def box_cage(f: Frame, w: float, h: float, d: float, *, base: float = 0.03, pitch: float = 0.034, lid: bool = True) -> None:
     """A wire cage ``w`` by ``h`` by ``d`` on a wooden tray of ``base`` metres: square iron bars every ``pitch`` metres, a frame, a hinged door in the front and a handle ring."""
     hw, hd = w / 2, d / 2
     top = base + h
@@ -106,7 +106,7 @@ def _perch(f: Frame, radius: float, y: float) -> None:
 @workshop('ws_cage_rats', (0.38, 0.31, 0.31), 'an iron wire cage on an oak tray with two brown rats with red eyes, one up on its hind legs at the bars, and a gnawed crust', kind='cage', budget=4800,
           tags=('cage', 'creature'))
 def cage_rats(f: Frame) -> None:
-    _box_cage(f, 0.36, 0.22, 0.24)
+    box_cage(f, 0.36, 0.22, 0.24)
     if f.detail >= 2:
         return
     rat(f, -0.06, 0.03, 0.03, -1.0, 0.8)
@@ -126,7 +126,7 @@ def cage_raven(f: Frame) -> None:
 
 @workshop('ws_cage_toads', (0.42, 0.25, 0.3), 'a low wire cage with a water dish, a stone and three warty toads with gold eyes', kind='cage', budget=4000, tags=('cage', 'creature'))
 def cage_toads(f: Frame) -> None:
-    _box_cage(f, 0.4, 0.16, 0.26, pitch=0.04)
+    box_cage(f, 0.4, 0.16, 0.26, pitch=0.04)
     if f.detail >= 2:
         return
     lathe(f, 'ws_oak_stained', (0.1, 0.03, -0.03), [(0.0, 0.0), (0.06, 0.0), (0.065, 0.02), (0.055, 0.02), (0.0, 0.005)], count=12 if f.detail == 0 else 7)
@@ -139,7 +139,7 @@ def cage_toads(f: Frame) -> None:
 @workshop('ws_cage_snake', (0.36, 0.35, 0.37), 'a wire cage with a two-headed snake in a green and black diamond pattern coiled on straw, both heads reared and tasting the air', kind='cage', budget=4800,
           tags=('cage', 'creature'))
 def cage_snake(f: Frame) -> None:
-    _box_cage(f, 0.34, 0.26, 0.34, pitch=0.04)
+    box_cage(f, 0.34, 0.26, 0.34, pitch=0.04)
     if f.detail >= 2:
         return
     snake_two_headed(f, 0.0, 0.03, 0.0, -1.0, 1.0)
@@ -147,7 +147,7 @@ def cage_snake(f: Frame) -> None:
 
 @workshop('ws_cage_spider', (0.32, 0.33, 0.33), 'a small wire cage holding a hand-sized black spider with red eyes in a web strung between the bars', kind='cage', budget=3800, tags=('cage', 'creature'))
 def cage_spider(f: Frame) -> None:
-    _box_cage(f, 0.3, 0.24, 0.3, pitch=0.04)
+    box_cage(f, 0.3, 0.24, 0.3, pitch=0.04)
     if f.detail >= 2:
         return
     spider(f, 0.0, 0.03, 0.02, -1.3, 1.0)

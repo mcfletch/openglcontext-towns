@@ -18,11 +18,13 @@ from opengl_towns.heroes.furnishings_workshop_shapes import (
     workshop,
 )
 
+__all__ = ['flask']
+
 BRASS = 'brass'
 DARK_BRASS = 'ws_brass_dark'
 
 
-def _flask(f: Frame, x: float, y: float, z: float, scale: float, liquid: str, *, fill: float = 0.5, bubbles: int = 0, seed: int = 1) -> None:
+def flask(f: Frame, x: float, y: float, z: float, scale: float, liquid: str, *, fill: float = 0.5, bubbles: int = 0, seed: int = 1) -> None:
     """A round-bottomed glass flask standing on ``(x, y, z)``, 0.2 m tall at ``scale`` 1, filled to ``fill`` of its belly with a glowing liquid and ``bubbles`` rising in it."""
     n = 14 if f.detail == 0 else 8
     s = scale
@@ -56,10 +58,10 @@ def alembic(f: Frame) -> None:
     lathe(f, DARK_BRASS, (cx, 0.0, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.05, 0.015), (0.045, 0.04), (0.02, 0.05), (0.018, 0.055)], count=n + 4)
     if f.detail == 0:
         ellipsoid(f, 'ws_flame_violet', (cx, 0.068, 0.0), (0.012, 0.022, 0.012), count=6, rows=4)
-    _flask(f, cx, 0.152, 0.0, 1.0, 'ws_liquid_green', fill=0.8, bubbles=9, seed=7)
+    flask(f, cx, 0.152, 0.0, 1.0, 'ws_liquid_green', fill=0.8, bubbles=9, seed=7)
     neck = [(cx, 0.35, 0.0), (cx + 0.05, 0.4, 0.0), (cx + 0.18, 0.38, 0.0), (cx + 0.27, 0.3, 0.0), (cx + 0.29, 0.22, 0.0)]
     tube(f, 'ws_glass_smoke', neck, 0.009, count=6 if f.detail == 0 else 4)
-    _flask(f, 0.17, 0.0, 0.0, 0.55, 'ws_liquid_teal', fill=0.35)
+    flask(f, 0.17, 0.0, 0.0, 0.55, 'ws_liquid_teal', fill=0.35)
     if f.detail == 0:
         tube(f, 'ws_gem_teal', [(cx + 0.29, 0.2, 0.0), (cx + 0.29, 0.17, 0.0), (cx + 0.29, 0.14, 0.0)], 0.004, count=4)
 
@@ -75,7 +77,7 @@ def flask_rack(f: Frame) -> None:
     box(f, 'ws_oak_stained', (-0.21, 0.04, -0.06), (0.21, 0.07, -0.04), grain=0)
     for k, (colour, scale, fill) in enumerate((('red', 0.8, 0.6), ('violet', 1.0, 0.5), ('teal', 0.9, 0.7), ('amber', 0.75, 0.4))):
         x = -0.15 + k * 0.1
-        _flask(f, x, 0.04, 0.01, scale, 'ws_liquid_' + colour, fill=fill, bubbles=2 if k == 1 else 0, seed=k)
+        flask(f, x, 0.04, 0.01, scale, 'ws_liquid_' + colour, fill=fill, bubbles=2 if k == 1 else 0, seed=k)
         if f.detail == 0:
             lathe(f, 'ws_wax_black', (x, 0.04 + 0.2 * scale, 0.01), [(0.0, 0.0), (0.026 * scale, 0.0), (0.026 * scale, 0.012), (0.0, 0.016)], count=8)
     # a long vial lying across the front

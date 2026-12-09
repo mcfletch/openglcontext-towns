@@ -1,7 +1,8 @@
-"""The workshop's bookcases: tall oak bays with carved cornices, sagging shelves and books of many bindings, and low cases for under the windows.
+"""The workshop's bookcases: tall oak bays with carved cornices and shelves, and low cases for under the windows.
 
 A bay is drawn once per width and variant and every bay of that kind is a node sharing the meshes. The origin is the middle of the footprint on the floor and the
-front faces +z; a case against a wall is turned so its back meets the wall.
+front faces +z; a case against a wall is turned so its back meets the wall. The shelves are bare: :func:`shelf_boards` gives where each stands, and the runs of books,
+stacks and curios of :mod:`~opengl_towns.heroes.furnishings_workshop_books` are placed on them.
 """
 from __future__ import annotations
 
@@ -11,15 +12,20 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import band, box, massing, obox
-from opengl_towns.heroes.furnishings_vessels import bottle, jar
-from opengl_towns.heroes.furnishings_workshop_curios import BINDINGS, skull, standing_book, web, witch_candle
-from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, workshop
+from opengl_towns.heroes.furnishings_workshop_shapes import workshop
 
-__all__ = ['TALL_WIDTHS', 'LOW_WIDTH', 'VARIANTS', 'case_name', 'DEPTH', 'TALL', 'LOW']
+__all__ = ['TALL_WIDTHS', 'LOW_WIDTH', 'VARIANTS', 'case_name', 'DEPTH', 'TALL', 'LOW', 'BOARD', 'OPENINGS', 'LOW_OPENINGS', 'shelf_boards']
 
 DEPTH = 0.4
 TALL = 2.3
 LOW = 0.85
+#: The thickness of a shelf board and the height of the top of the highest opening in a tall bay and in a low one: the first board stands where the openings, boards and this height leave it.
+BOARD = 0.025
+TALL_OPENING_TOP = 2.1
+LOW_OPENING_TOP = 0.81
+#: The clear height of each opening of each variant of a tall bay, and of the low bay, bottom to top, in metres. Each is one of the clear heights the runs of books are built for.
+OPENINGS = {'a': (0.37, 0.43, 0.31, 0.37, 0.31), 'b': (0.43, 0.31, 0.37, 0.43, 0.31), 'c': (0.31, 0.37, 0.31, 0.43, 0.37)}
+LOW_OPENINGS = (0.31, 0.31)
 #: The widths of the tall bays, in centimetres, one for each width the plan's walls take, and the one low width.
 TALL_WIDTHS = (47, 77, 89, 104, 122)
 LOW_WIDTH = 97
@@ -39,7 +45,7 @@ def _shelf(f: Frame, x0: float, x1: float, y: float, rng: np.random.Generator) -
     if f.detail > 0:
         box(f, WOOD, (x0, y, -0.18), (x1, y + 0.025, 0.2), grain=0)
         return
-    sag = rng.uniform(0.004, 0.011)
+    sag = rng.uniform(0.002, 0.005)
     parts = 6
     for k in range(parts):
         a, b = x0 + (x1 - x0) * k / parts, x0 + (x1 - x0) * (k + 1) / parts
@@ -79,93 +85,22 @@ def _carcass(f: Frame, width: float, height: float, shelves: list[float], rng: n
     return inner
 
 
-def _books(f: Frame, rng: np.random.Generator, x0: float, x1: float, y: float, room: float, fill: float, *, z: float = 0.165) -> float:
-    """A run of books from ``x0`` toward ``x1`` standing on ``y``, ``room`` metres high at the most; returns where the run ends."""
-    x = x0 + rng.uniform(0.0, 0.03)
-    limit = x0 + (x1 - x0) * fill
-    while x < limit - 0.03:
-        thick = float(rng.uniform(0.022, 0.058))
-        height = float(rng.uniform(0.19, max(0.2, min(room - 0.03, 0.36))))
-        if x + thick > limit:
-            break
-        material = BINDINGS[int(rng.integers(0, len(BINDINGS)))]
-        depth = float(rng.uniform(0.16, 0.24))
-        if rng.random() < 0.07 and x + thick * 2 < limit:
-            lean = float(rng.uniform(0.12, 0.3))
-            standing_book(f, material, x + thick / 2 + height * math.sin(lean) / 2, y, z, thick, height, depth, lean=-lean)
-            x += thick + height * math.sin(lean) * 0.9
-            continue
-        standing_book(f, material, x + thick / 2, y, z, thick, height, depth, gilt=bool(rng.random() < 0.6))
-        x += thick + 0.001
-    return x
-
-
-def _clock(f: Frame, x: float, y: float) -> None:
-    """A small brass bracket clock stopped at a quarter past: a case, a face and two hands."""
-    box(f, 'ws_brass_dark', (x - 0.07, y, -0.06), (x + 0.07, y + 0.2, 0.08), bevel=0.006, grain=1)
-    if f.detail > 0:
-        return
-    f.quad('clock_face', (x - 0.055, y + 0.07, 0.0805), (x + 0.055, y + 0.07, 0.0805), (x + 0.055, y + 0.18, 0.0805), (x - 0.055, y + 0.18, 0.0805))
-    box(f, 'iron', (x - 0.003, y + 0.125, 0.081), (x + 0.003, y + 0.165, 0.0825))
-    box(f, 'iron', (x - 0.003, y + 0.122, 0.081), (x + 0.03, y + 0.128, 0.0825))
-
-
-def _opening(f: Frame, rng: np.random.Generator, x0: float, x1: float, y: float, room: float, kind: str) -> None:
-    """The contents of one opening between two shelves: ``kind`` is ``'books'`` (full), ``'mixed'`` (books then a curio or two), ``'curios'`` or ``'papers'``."""
-    if kind == 'books':
-        _books(f, rng, x0 + 0.02, x1 - 0.02, y, room, 0.97)
-        return
-    if kind == 'papers':
-        for k in range(3):
-            box(f, 'ws_book_pages', (x0 + 0.05 + k * 0.02, y, -0.12), (x1 - 0.06 - k * 0.04, y + 0.004 + 0.006 * k, 0.12))
-        _books(f, rng, x0 + 0.02, x0 + 0.25, y + 0.03, room - 0.04, 0.9)
-        return
-    cut = x0 + (x1 - x0) * float(rng.uniform(0.35, 0.6))
-    end = _books(f, rng, x0 + 0.02, cut, y, room, 0.95) if kind == 'mixed' else x0
-    px = max(end + 0.07, x0 + 0.08)
-    for choice in rng.permutation(['skull', 'jar', 'bottles', 'candle', 'clock']):
-        if px > x1 - 0.1:
-            break
-        if choice == 'skull':
-            skull(f, px, y, 0.05, float(rng.uniform(-0.5, 0.5)), 0.9)
-            px += 0.14
-        elif choice == 'jar':
-            jar(f, px, y, 0.05, 'ws_glass_green', radius=0.055, height=min(0.17, room - 0.03))
-            if f.detail == 0:
-                ellipsoid(f, 'ws_liquid_green', (px, y + 0.06, 0.05), (0.032, 0.03, 0.032), count=8, rows=5)
-            px += 0.13
-        elif choice == 'bottles':
-            bottle(f, px, y, 0.04, 'ws_glass_smoke', length=0.22, radius=0.035)
-            bottle(f, px + 0.09, y, 0.0, 'ws_glass_green', length=0.18, radius=0.032)
-            px += 0.18
-        elif choice == 'candle':
-            witch_candle(f, px, y, 0.05, colour='green', height=0.1)
-            px += 0.08
-        else:
-            _clock(f, px, y)
-            px += 0.2
-    if f.detail == 0 and rng.random() < 0.7:
-        web(f, (x1 - 0.01, y + room - 0.02, -0.15), (-0.2, 0.0, 0.0), (0.0, -0.18, 0.25))
-
-
-_CONTENTS = {'a': ('books', 'mixed', 'books', 'curios', 'books'), 'b': ('mixed', 'books', 'papers', 'books', 'mixed'),
-             'c': ('books', 'books', 'curios', 'mixed', 'books')}
+def shelf_boards(variant: str, low: bool = False) -> list[tuple[float, float, float]]:
+    """The shelves of a bay as ``(board y, surface y, clear height)``, bottom to top: the underside of each board, the top of it where books stand, and the room above it to the next board."""
+    clears = LOW_OPENINGS if low else OPENINGS[variant]
+    base = (LOW_OPENING_TOP - BOARD * len(clears) - sum(clears)) if low else (TALL_OPENING_TOP - BOARD * len(clears) - sum(clears))
+    out = []
+    y = base
+    for clear in clears:
+        out.append((y, y + BOARD, clear))
+        y += BOARD + clear
+    return out
 
 
 def _bay(f: Frame, width: float, height: float, variant: str, seed: int, *, low: bool) -> None:
-    """One bay: boards at equal steps from the plinth to the cornice, each opening filled as the variant says."""
+    """One bay: the sides, back, plinth, cornice and the shelves at the heights of :func:`shelf_boards`; the books are placed on them as runs."""
     rng = np.random.default_rng(seed)
-    base = 0.14
-    top = height - (0.04 if low else 0.2)
-    openings = 2 if low else 5
-    step = (top - base) / openings
-    boards = [base + step * k for k in range(openings)]
-    x0, x1 = _carcass(f, width, height, boards, rng, low=low)
-    if f.detail >= 2:
-        return
-    kinds = ('books', 'mixed') if low else _CONTENTS[variant]
-    for y, kind in zip(boards, kinds, strict=True):
-        _opening(f, rng, x0, x1, y + 0.025, step - 0.05, kind)
+    _carcass(f, width, height, [board for board, _, _ in shelf_boards(variant, low)], rng, low=low)
 
 
 def _register() -> None:
@@ -177,8 +112,8 @@ def _register() -> None:
                 _bay(f, width, TALL, variant, seed, low=False)
 
             workshop(case_name(width_cm, variant), (width + 0.024, TALL, DEPTH + 0.04),
-                     'an oak bookcase %.2f m wide with a carved cornice, a plinth and five sagging shelves of books, skulls, jars and clocks' % width,
-                     kind='bookcase', budget=9000, tags=('bookcase', 'tall'))(build)
+                     'an oak bookcase %.2f m wide with a carved cornice, a plinth and five shelves, to be stocked with runs of books' % width,
+                     kind='bookcase', budget=3600, tags=('bookcase', 'tall'))(build)
     for variant in ('a', 'b'):
         width = LOW_WIDTH / 100.0
 
@@ -186,7 +121,7 @@ def _register() -> None:
             _bay(f, width, LOW, variant, 9000 + ord(variant), low=True)
 
         workshop(case_name(LOW_WIDTH, variant, True), (width + 0.024, LOW, DEPTH + 0.04),
-                 'a low oak bookcase %.2f m wide with two shelves, to stand under a window' % width, kind='bookcase', budget=4500,
+                 'a low oak bookcase %.2f m wide with two shelves, to stand under a window' % width, kind='bookcase', budget=2800,
                  tags=('bookcase', 'low'))(build_low)
 
 

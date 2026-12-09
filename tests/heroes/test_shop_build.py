@@ -11,6 +11,7 @@ from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
 from opengl_towns.heroes.shop.build import VIEWS, build_shop, coverage, write_shop
 from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.shop.workshop_layout import workshop_lamps
 
 #: The name of a node that places an item, not one of its coarser levels.
 ITEM_NODE = re.compile(r'item-[a-z_]+-\d+')
@@ -227,13 +228,18 @@ class TestTheDoors:
 class TestTheLights:
     def test_every_lantern_and_fire_of_the_plan_is_a_punctual_light(self, written):
         document, _ = written
-        assert len(document['extensions']['KHR_lights_punctual']['lights']) == len(ShopPlan().lanterns()) + len(ShopPlan().cellar.lanterns())
+        plan = ShopPlan()
+        glows = len(workshop_lamps(plan)) - sum(lamp.level == 1 for lamp in plan.lanterns())
+        assert glows == 4
+        assert len(document['extensions']['KHR_lights_punctual']['lights']) == len(plan.lanterns()) + len(plan.cellar.lanterns()) + glows
 
     def test_the_lights_inside_are_in_the_zone_and_the_door_lights_are_outside_it(self, written):
         document, _ = written
-        inside = [lamp for lamp in ShopPlan().lanterns() if not lamp.name.startswith('door-')]
+        plan = ShopPlan()
+        inside = [lamp for lamp in plan.lanterns() if not lamp.name.startswith('door-')]
+        glows = len(workshop_lamps(plan)) - sum(lamp.level == 1 for lamp in plan.lanterns())
         block = by_name(document, 'inside-lights')['extensions']['OGLC_zone']
-        assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len(inside)
+        assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len(inside) + glows
 
     def test_the_rooms_are_pooled_light_in_the_dark(self):
         plan = ShopPlan()

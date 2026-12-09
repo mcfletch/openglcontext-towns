@@ -10,9 +10,11 @@ import pytest
 
 from opengl_towns.heroes.furnishings_workshop import WORKSHOP
 from opengl_towns.heroes.furnishings_workshop_bounds import BOUNDS
-from opengl_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS
+from opengl_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS, shelf_boards
 from opengl_towns.heroes.furnishings_workshop_hangings import LANTERN_CORE
+from opengl_towns.heroes.furnishings_workshop_spans import HOSES, WIRES
 from opengl_towns.heroes.shop.plan import Block, ShopPlan
+from opengl_towns.heroes.shop.timbers import ceiling_timbers
 from opengl_towns.heroes.shop.walk import STEP, Floor
 from opengl_towns.heroes.shop.workshop_layout import (
     SHELF_TOP,
@@ -30,7 +32,9 @@ from opengl_towns.heroes.shop.workshop_layout import (
 FLAT = ('rug', 'circle')
 ON_CIRCLE = ('ws_ritual_bowl', 'ws_candle_ritual', 'ws_ritual_knife', 'ws_jar_sealed')
 #: The usable top of each table as half-extents along its own x and z; the round one is a disc.
-TOPS = {'ws_table_long': (1.2, 0.45), 'ws_table_mid': (0.6, 0.3), 'ws_table_side': (0.65, 0.25), 'ws_table_round': (0.475, 0.475)}
+TOPS = {'ws_table_long': (1.2, 0.45), 'ws_table_mid': (0.6, 0.3), 'ws_table_side': (0.65, 0.25), 'ws_table_round': (0.475, 0.475), 'ws_table_work': (0.85, 0.25)}
+#: What is laid between pieces: its ends are meant to lie inside the pieces it joins.
+CONNECTIONS = ('hose', 'wire')
 
 
 @pytest.fixture(scope='module')
@@ -53,7 +57,7 @@ def on_floor(p: Placement) -> bool:
     kind = WORKSHOP[p.name].kind
     if p.support or kind in FLAT or kind in ('drape', 'lantern'):
         return False
-    return WORKSHOP[p.name].rests != 'hanging' and not (kind == 'mirror' and p.name == 'ws_mirror_wall')
+    return WORKSHOP[p.name].rests == 'floor' and not (kind == 'mirror' and p.name == 'ws_mirror_wall')
 
 
 def overlap(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> bool:
@@ -95,7 +99,7 @@ class TestWhatIsPlaced:
 
     def test_what_is_walked_through_does_not_collide(self, placed):
         for p in placed:
-            if p.support or WORKSHOP[p.name].kind in FLAT or WORKSHOP[p.name].kind in ('drape', 'lantern'):
+            if p.support or WORKSHOP[p.name].kind in FLAT or WORKSHOP[p.name].kind in ('drape', 'lantern') or WORKSHOP[p.name].rests != 'floor':
                 assert p.extras().get('OGLC_collides') is False, p.node
 
     def test_the_furniture_that_blocks_a_walker_collides(self, placed):
@@ -103,14 +107,14 @@ class TestWhatIsPlaced:
             if WORKSHOP[p.name].kind in ('table', 'bed', 'bookcase', 'dresser', 'chair'):
                 assert 'OGLC_collides' not in p.extras(), p.node
 
-    def test_the_workshop_holds_a_hundred_pieces_or_more_in_a_dozen_kinds(self, placed):
+    def test_the_workshop_holds_two_hundred_pieces_or_more_in_twenty_kinds(self, placed):
         kinds = {WORKSHOP[p.name].kind for p in placed}
-        assert len(placed) >= 100 and len(kinds) >= 12, (len(placed), sorted(kinds))
+        assert len(placed) >= 200 and len(kinds) >= 20, (len(placed), sorted(kinds))
 
     def test_items_of_one_kind_share_one_model(self, placed):
         counts = Counter(p.name for p in placed)
         repeated = {name: n for name, n in counts.items() if n >= 2}
-        assert len(repeated) >= 8 and sum(repeated.values()) >= 30, repeated
+        assert len(repeated) >= 30 and sum(repeated.values()) >= 110, (len(repeated), sum(repeated.values()))
 
 
 class TestInTheRoom:
@@ -139,7 +143,7 @@ class TestInTheRoom:
         count = 0
         for p in placed:
             table = by_node.get(p.support)
-            if table is None or table.name not in TOPS:
+            if table is None or table.name not in TOPS or WORKSHOP[p.name].kind in CONNECTIONS:
                 continue
             count += 1
             under = p.y == pytest.approx(table.y + SHELF_TOP, abs=1e-6)
@@ -156,14 +160,14 @@ class TestInTheRoom:
                     assert math.hypot(u, v) <= hu + 0.01, (p.node, u, v)
                 else:
                     assert abs(u) <= hu + 0.01 and abs(v) <= hv + 0.01, (p.node, u, v)
-        assert count >= 24
+        assert count >= 30
 
     def test_the_pieces_on_one_table_do_not_overlap(self, placed):
         groups: dict[tuple[str, float], list[Placement]] = {}
         for p in placed:
-            if p.support:
+            if p.support and WORKSHOP[p.name].kind not in CONNECTIONS and WORKSHOP[p.name].kind != 'shelf':
                 groups.setdefault((p.support, round(p.y, 3)), []).append(p)
-        assert len(groups) >= 7
+        assert len(groups) >= 20
         bad = []
         for support, items in groups.items():
             for a, b in itertools.combinations(items, 2):
@@ -171,18 +175,33 @@ class TestInTheRoom:
                     bad.append((support, a.node, b.node))
         assert bad == []
 
-    def test_a_piece_on_a_low_case_stands_on_its_top(self, placed):
+    def test_a_piece_on_a_case_stands_on_a_shelf_or_on_its_top_and_inside_its_width(self, plan, placed):
         by_node = {p.node: p for p in placed}
-        found = 0
+        bays = {c.name: c for c in plan.bookcases()}
+        found = Counter()
         for p in placed:
             case = by_node.get(p.support)
             if case is None or WORKSHOP[case.name].kind != 'bookcase':
                 continue
-            found += 1
-            assert p.y == pytest.approx(case.y + 0.85, abs=1e-6)
+            low = 'lowcase' in case.name
+            variant = case.name[-1]
+            if WORKSHOP[p.name].kind == 'shelf':
+                surfaces = [case.y + surface for _, surface, _ in shelf_boards(variant, low)]
+                assert any(p.y == pytest.approx(y, abs=1e-6) for y in surfaces), p.node
+                assert (p.x, p.z, p.yaw) == (case.x, case.z, case.yaw), p.node
+                found['shelf'] += 1
+                continue
+            assert p.y == pytest.approx(case.y + (0.85 if low else 2.3), abs=1e-6), p.node
             lo_x, _, _, hi_x, _, _ = BOUNDS[case.name]
-            assert abs(p.x - case.x) + max(abs(BOUNDS[p.name][0]), abs(BOUNDS[p.name][3])) <= (hi_x - lo_x) / 2 + 0.01, p.node
-        assert found >= 4
+            c, s = math.cos(p.yaw - case.yaw), math.sin(p.yaw - case.yaw)
+            lo, hi = BOUNDS[p.name][0], BOUNDS[p.name][3]
+            lz, hz = BOUNDS[p.name][2], BOUNDS[p.name][5]
+            u0 = (p.x - case.x) * math.cos(case.yaw) - (p.z - case.z) * math.sin(case.yaw)
+            for lx, lv in ((lo, lz), (hi, lz), (hi, hz), (lo, hz)):
+                assert abs(u0 + lx * c + lv * s) <= (hi_x - lo_x) / 2 + 0.01, p.node
+            found['low' if low else 'tall'] += 1
+        assert found['shelf'] == 71 and found['low'] >= 4 and found['tall'] >= 10, found
+        assert len(bays) == len([p for p in placed if WORKSHOP[p.name].kind == 'bookcase'])
 
     def test_everything_on_the_circle_lies_within_its_radius_and_apart(self, plan, placed):
         cx, cz, radius = plan.circle
@@ -290,7 +309,7 @@ class TestReach:
 
     def test_every_table_has_a_side_a_walker_can_stand_at(self, plan, placed, floor):
         tables = [p for p in placed if WORKSHOP[p.name].kind == 'table']
-        assert len(tables) == 5
+        assert len(tables) == 6
         for t in tables:
             hu, hv = TOPS[t.name]
             c, s = math.cos(t.yaw), math.sin(t.yaw)
@@ -358,9 +377,11 @@ class TestDrapes:
 class TestLights:
     def test_the_lamps_are_the_plans_workshop_lights(self, plan):
         lamps = workshop_lamps(plan)
-        assert {lamp.name for lamp in lamps} == {l.name for l in plan.lanterns() if l.level == 1}
+        assert {lamp.name for lamp in lamps} - {l.name for l in plan.lanterns() if l.level == 1} == {'still-green', 'coil-violet', 'jar-amber', 'rune-orange'}
         for lamp in lamps:
-            ref = next(l for l in plan.lanterns() if l.name == lamp.name)
+            ref = next((l for l in plan.lanterns() if l.name == lamp.name), None)
+            if ref is None:
+                continue
             assert (lamp.x, lamp.y, lamp.z, lamp.color, lamp.intensity, lamp.range) == (ref.x, ref.y, ref.z, ref.colour, ref.intensity, ref.range)
 
     def test_each_hung_lantern_has_its_glowing_core_at_its_lamp(self, plan, placed):
@@ -375,13 +396,14 @@ class TestLights:
         from opengl_towns.heroes.library_workshop import GLOW_COLOURS
         by_node = {p.node: p for p in placed}
         for lamp in workshop_lamps(plan):
-            if lamp.name.startswith('workshop-') and not lamp.name.endswith('fire'):
+            if lamp.name.startswith('workshop-') and lamp.name != 'workshop-fire':
                 colour = by_node['lantern-' + lamp.name].name.removeprefix('ws_lantern_')
                 assert GLOW_COLOURS[colour] == lamp.color, lamp.name
 
     def test_the_lights_are_few_and_their_ranges_limited_so_the_room_stays_pooled(self, plan):
         lamps = workshop_lamps(plan)
-        assert len(lamps) <= 9 and all(lamp.range <= 6.0 for lamp in lamps)
+        assert len(lamps) <= 13 and all(lamp.range <= 6.0 for lamp in lamps)
+        assert all(lamp.intensity <= 8.0 for lamp in lamps if not lamp.name.endswith('fire'))
 
 
 class TestWhatTheRoomHides:
@@ -393,3 +415,141 @@ class TestWhatTheRoomHides:
 
     def test_hints_are_named_apart(self):
         assert len({h.name for h in WORKSHOP_HINTS}) == len(WORKSHOP_HINTS)
+
+
+def inside(point: tuple[float, float], quad: list[tuple[float, float]]) -> bool:
+    """Whether ``point`` is inside the convex quadrilateral ``quad``."""
+    signs = []
+    for i in range(4):
+        (ax, az), (bx, bz) = quad[i], quad[(i + 1) % 4]
+        signs.append((bx - ax) * (point[1] - az) - (bz - az) * (point[0] - ax))
+    return all(v >= -1e-9 for v in signs) or all(v <= 1e-9 for v in signs)
+
+
+class TestDressing:
+    def test_every_opening_of_every_bay_holds_a_run_of_books_of_its_size(self, plan, placed):
+        runs = [p for p in placed if WORKSHOP[p.name].kind == 'shelf']
+        by_bay: dict[str, list[Placement]] = {}
+        for p in runs:
+            by_bay.setdefault(p.support, []).append(p)
+        bays = {p.node: p for p in placed if WORKSHOP[p.name].kind == 'bookcase'}
+        assert set(by_bay) == set(bays)
+        for node, items in by_bay.items():
+            low = 'lowcase' in bays[node].name
+            boards = shelf_boards(bays[node].name[-1], low)
+            assert len(items) == len(boards), node
+            for run, (_, surface, clear) in zip(items, boards, strict=True):
+                assert run.y == pytest.approx(bays[node].y + surface)
+                assert float(run.name.split('_')[3][:-1]) / 100.0 == pytest.approx(clear, abs=0.06)
+                assert BOUNDS[run.name][4] <= clear + 0.02, run.node
+
+    def test_neighbouring_openings_of_a_bay_take_different_runs(self, placed):
+        by_bay: dict[str, list[str]] = {}
+        for p in placed:
+            if WORKSHOP[p.name].kind == 'shelf':
+                by_bay.setdefault(p.support, []).append(p.name)
+        assert all(a != b for names in by_bay.values() for a, b in zip(names, names[1:], strict=False))
+
+    def test_what_is_taller_than_the_gap_under_the_joists_is_placed_between_them(self, plan, placed):
+        by_node = {p.node: p for p in placed}
+        timbers = [t for t in ceiling_timbers(plan.inner_left, plan.inner_right, plan.inner_rear, plan.front_inner(1), spacing=1.15, hole=plan.hatches['attic'], stack=plan.breast, summer=True)
+                   if t.kind != 'summer']
+        count = 0
+        for p in placed:
+            case = by_node.get(p.support)
+            if case is None or WORKSHOP[case.name].kind != 'bookcase' or WORKSHOP[p.name].kind == 'shelf' or 'lowcase' in case.name:
+                continue
+            count += 1
+            if BOUNDS[p.name][4] <= 0.17:
+                continue
+            lo_z, hi_z = sorted(q[1] for q in footprint(p))[0], sorted(q[1] for q in footprint(p))[-1]
+            for t in timbers:
+                assert hi_z < t.a[1] - t.width / 2 or lo_z > t.a[1] + t.width / 2, (p.node, t.a)
+        assert count >= 10
+
+    def test_each_wall_piece_is_on_the_wall_it_faces_away_from_and_inside_the_room(self, plan, placed, room):
+        walls = {0.0: ('z', plan.inner_rear), math.pi: ('z', plan.front_inner(1)), math.pi / 2: ('x', plan.inner_left), -math.pi / 2: ('x', plan.inner_right)}
+        found = Counter()
+        for p in placed:
+            if WORKSHOP[p.name].rests != 'wall' or WORKSHOP[p.name].kind == 'mirror':
+                continue
+            if WORKSHOP[p.name].kind == 'notes':
+                found['notes'] += 1
+                continue
+            axis, wall = walls[min(walls, key=lambda a: abs(math.remainder(p.yaw - a, 2 * math.pi)))]
+            assert (p.z if axis == 'z' else p.x) == pytest.approx(wall, abs=0.01), p.node
+            lo, hi = BOUNDS[p.name][0], BOUNDS[p.name][3]
+            along = p.x if axis == 'z' else p.z
+            limits = (room.x0, room.x1) if axis == 'z' else (room.z0, room.z1)
+            assert limits[0] <= along + lo and along + hi <= limits[1], p.node
+            assert p.y - plan.workshop_floor >= 1.0 and p.y + BOUNDS[p.name][4] <= plan.workshop_floor + plan.workshop_clear - 0.2, p.node
+            found[WORKSHOP[p.name].kind] += 1
+        assert found['chart'] >= 8 and found['board'] == 1 and found['slate'] == 1 and found['notes'] >= 3, found
+
+    def test_wall_pieces_do_not_overlap_each_other(self, plan, placed):
+        rects: list[tuple[str, str, float, float, float, float]] = []
+        for p in placed:
+            if WORKSHOP[p.name].rests != 'wall' or WORKSHOP[p.name].kind in ('mirror', 'notes'):
+                continue
+            lo, hi = BOUNDS[p.name][0], BOUNDS[p.name][3]
+            horizontal = abs(math.sin(p.yaw)) < 0.5
+            centre = p.x if horizontal else p.z
+            wall = round(p.z if horizontal else p.x, 2)
+            rects.append((p.node, '%s%.2f' % ('z' if horizontal else 'x', wall), centre + lo, centre + hi, p.y + BOUNDS[p.name][1], p.y + BOUNDS[p.name][4]))
+        for a, b in itertools.combinations(rects, 2):
+            if a[1] == b[1]:
+                assert a[3] <= b[2] or b[3] <= a[2] or a[5] <= b[4] or b[5] <= a[4], (a[0], b[0])
+
+    def test_a_hung_piece_hangs_from_the_ceiling_and_clears_a_head(self, plan, placed):
+        ceiling = plan.workshop_floor + plan.workshop_clear
+        hung = [p for p in placed if WORKSHOP[p.name].rests == 'hanging' and WORKSHOP[p.name].kind not in ('lantern',)]
+        assert len(hung) >= 15
+        for p in hung:
+            assert p.y + BOUNDS[p.name][4] == pytest.approx(ceiling, abs=0.02), p.node
+            assert p.y + BOUNDS[p.name][1] - plan.workshop_floor >= 1.75, p.node
+
+    def test_the_hung_things_are_of_six_kinds_and_each_chart_line_is_on_a_joist(self, plan, placed):
+        names = Counter(p.name for p in placed if WORKSHOP[p.name].rests == 'hanging')
+        assert {'ws_skeleton_hung', 'ws_dried_bats', 'ws_dried_herbs', 'ws_dried_fish', 'ws_wire_constellation', 'ws_beam_charts_a', 'ws_beam_charts_b', 'ws_beam_charts_c'} <= set(names)
+        joists = [t.a[1] for t in ceiling_timbers(plan.inner_left, plan.inner_right, plan.inner_rear, plan.front_inner(1), spacing=1.15, hole=plan.hatches['attic'], stack=plan.breast, summer=True)
+                  if t.kind in ('joist', 'tail')]
+        for p in placed:
+            if p.name.startswith('ws_beam_charts_'):
+                assert min(abs(p.z - z) for z in joists) < 0.01, p.node
+
+    def test_a_hose_or_wire_ends_inside_the_two_pieces_it_joins(self, plan, placed):
+        spans = [p for p in placed if WORKSHOP[p.name].kind in CONNECTIONS]
+        assert len(spans) >= 3
+        by_node = {p.node: p for p in placed}
+        for span in spans:
+            table = by_node[span.support]
+            half = (BOUNDS[span.name][3] - BOUNDS[span.name][0]) / 2
+            ends = [(span.x + sx * half * math.cos(span.yaw), span.z - sx * half * math.sin(span.yaw)) for sx in (-1.0, 1.0)]
+            others = [p for p in placed if p.support == span.support and p is not span and WORKSHOP[p.name].kind not in CONNECTIONS and p.y == span.y]
+            joined = [next((q.node for q in others if inside(end, footprint(q))), None) for end in ends]
+            assert None not in joined and joined[0] != joined[1], (span.node, joined)
+            assert table.node == span.support
+
+    def test_every_length_of_hose_and_wire_a_connection_uses_is_a_model(self, placed):
+        used = {int(p.name.rsplit('_', 1)[1]) for p in placed if WORKSHOP[p.name].kind in CONNECTIONS}
+        assert used <= set(HOSES) | set(WIRES)
+
+    def test_the_strong_glows_have_a_light_of_their_own_inside_the_room_and_in_their_colour(self, plan, placed, room):
+        from opengl_towns.heroes.library_workshop import GLOW_COLOURS
+
+        lamps = {lamp.name: lamp for lamp in workshop_lamps(plan)}
+        extra = [lamps[n] for n in ('still-green', 'coil-violet', 'jar-amber', 'rune-orange')]
+        for lamp in extra:
+            assert room.contains(lamp.x, lamp.z) and plan.workshop_floor < lamp.y < plan.workshop_floor + plan.workshop_clear, lamp.name
+            assert 2.0 <= lamp.intensity <= 8.0 and lamp.range <= 5.0, lamp.name
+        for name, colour in (('still-green', 'green'), ('coil-violet', 'violet'), ('jar-amber', 'amber')):
+            assert lamps[name].color == GLOW_COLOURS[colour], name
+        near = {'still-green': 'ws_still_copper', 'coil-violet': 'ws_tesla_coil', 'jar-amber': 'ws_specimen_jar', 'rune-orange': 'ws_runestone'}
+        for name, model in near.items():
+            p = next(p for p in placed if p.name == model)
+            assert math.hypot(lamps[name].x - p.x, lamps[name].z - p.z) < 0.5, name
+
+    def test_the_lights_the_glows_add_are_dimmer_than_the_hung_lanterns(self, plan):
+        lamps = {lamp.name: lamp for lamp in workshop_lamps(plan)}
+        hung = min(lamp.intensity for name, lamp in lamps.items() if name.startswith('workshop-') and name != 'workshop-fire')
+        assert all(lamps[n].intensity < hung for n in ('still-green', 'coil-violet', 'jar-amber', 'rune-orange'))

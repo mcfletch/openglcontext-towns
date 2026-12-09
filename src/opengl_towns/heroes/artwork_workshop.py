@@ -10,6 +10,17 @@ from typing import Any
 
 from opengl_towns.heroes.artwork_core import Picture
 from opengl_towns.heroes.artwork_surfaces import velvet
+from opengl_towns.heroes.artwork_workshop_books import (
+    BOARD_ASPECT,
+    CHALK_ASPECT,
+    ws_board_notes,
+    ws_book_covers,
+    ws_book_spines,
+    ws_chalk,
+    ws_page_edge,
+    ws_parchment,
+)
+from opengl_towns.heroes.artwork_workshop_charts import CHART_ASPECTS, CHARTS
 from opengl_towns.heroes.artwork_workshop_pages import (
     LABEL_ASPECT,
     PAGES,
@@ -28,6 +39,7 @@ from opengl_towns.heroes.artwork_workshop_skins import (
     ws_imp,
     ws_jelly,
     ws_rug,
+    ws_runestone,
     ws_scales,
     ws_tabletop,
     ws_toad,
@@ -71,6 +83,15 @@ WORKSHOP_SPECS: dict[str, dict[str, Any]] = {
     'ws_linen_old': _spec(256, 0.4, tiled=True, colour=(150, 136, 108), double_sided=True),
     'velvet_wine': _spec(256, 0.5, tiled=True, colour=VELVET_WINE, double_sided=True),
     'velvet_midnight': _spec(256, 0.5, tiled=True, colour=VELVET_MIDNIGHT, double_sided=True),
+    # the books' atlases, the edge of their pages, parchment, the slate and the board of notes
+    'ws_runestone': _spec(384, 0.2, tiled=False, colour=(14, 14, 16), glows=True, roughness=0.8, aspect=0.55),
+    'ws_book_spines': _spec(512, 1.0, tiled=False, colour=(60, 36, 24), roughness=1.0, metallic=1.0),
+    'ws_book_covers': _spec(512, 1.0, tiled=False, colour=(60, 36, 24), roughness=1.0, metallic=1.0),
+    'ws_page_edge': _spec(256, 0.04, tiled=True, colour=(160, 140, 96), roughness=1.0),
+    'ws_parchment': _spec(256, 0.3, tiled=True, colour=(182, 158, 106), double_sided=True),
+    'ws_chalk': _spec(512, 1.2, tiled=False, colour=(30, 34, 34), roughness=1.0, aspect=CHALK_ASPECT),
+    'ws_board_notes': _spec(512, 1.2, tiled=False, colour=(90, 64, 40), roughness=1.0, aspect=BOARD_ASPECT),
+    **{name: _spec(288, 0.5, tiled=False, colour=(200, 175, 125), double_sided=True, aspect=aspect) for name, aspect in CHART_ASPECTS.items()},
 }
 
 #: The function that draws each picture, taking its side in pixels.
@@ -78,6 +99,8 @@ WORKSHOP_PAINTERS: dict[str, Callable[[int], Picture]] = {
     'ws_rug': ws_rug, 'ws_tabletop': ws_tabletop, 'ws_fur': ws_fur, 'ws_feather': ws_feather, 'ws_scales': ws_scales, 'ws_toad': ws_toad, 'ws_chitin': ws_chitin,
     'ws_imp': ws_imp, 'ws_eyeball': ws_eyeball, 'ws_jelly': ws_jelly, 'ws_circle': ws_circle, 'ws_mirror_grime': ws_mirror_grime,
     **PAGES,
+    **CHARTS,
+    'ws_runestone': ws_runestone, 'ws_book_spines': ws_book_spines, 'ws_book_covers': ws_book_covers, 'ws_page_edge': ws_page_edge, 'ws_parchment': ws_parchment, 'ws_chalk': ws_chalk, 'ws_board_notes': ws_board_notes,
     'ws_wool_grey': lambda size: wool(size, 'ws_wool_grey', (86, 80, 76), stained=0.7),
     'ws_wool_red': lambda size: wool(size, 'ws_wool_red', (112, 28, 26), stained=0.5),
     'ws_linen_old': lambda size: wool(size, 'ws_linen_old', (150, 136, 108), stained=0.8, weave=40.0),
