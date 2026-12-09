@@ -98,12 +98,8 @@ class TestFlames:
     def test_a_flame_card_is_seen_from_both_sides(self, hero_lib):
         model = built(hero_lib, 'wall_torch')
         primitive = next(p for p in model.levels[0].primitives if p.extras['material'] == 'flame')
-        position = np.asarray(primitive.positions)
-        normal = np.asarray(primitive.attributes['NORMAL'])
-        index = np.asarray(primitive.indices).reshape(-1, 3)
-        pairs = {(tuple(np.round(position[i], 5)), tuple(np.round(normal[i], 3))) for tri in index for i in tri}
-        faced = {tuple(np.round(-np.asarray(n), 3)) for _, n in pairs}
-        assert faced <= {n for _, n in pairs}
+        normals = {tuple(np.round(n, 3)) for n in np.asarray(primitive.attributes['NORMAL'])}
+        assert len(normals) >= 6 and {tuple(-x for x in n) for n in normals} <= normals
 
     def test_the_basket_coals_glow(self, hero_lib):
         assert len(material_points(built(hero_lib, 'fire_basket'), 'tavern_ember')) > 0

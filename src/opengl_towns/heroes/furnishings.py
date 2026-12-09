@@ -10,6 +10,7 @@ from opengl_towns.heroes import (
     furnishings_casks,
     furnishings_common,
     furnishings_fixtures,
+    furnishings_iron,
     furnishings_kitchen,
     furnishings_private,
 )
@@ -19,7 +20,7 @@ from opengl_towns.materials import MaterialLibrary
 
 __all__ = ['FURNISHINGS', 'Furnishing', 'furnishing_model']
 
-_MODULES = (furnishings_casks, furnishings_common, furnishings_fixtures, furnishings_kitchen, furnishings_private)
+_MODULES = (furnishings_casks, furnishings_common, furnishings_fixtures, furnishings_iron, furnishings_kitchen, furnishings_private)
 
 
 def furnishing_model(library: MaterialLibrary, name: str) -> Model:
