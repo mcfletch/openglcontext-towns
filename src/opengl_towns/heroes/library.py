@@ -29,6 +29,9 @@ def hero_library(textures: Path) -> MaterialLibrary:
     library.add(Material('wool_red', tint=(0.5, 0.14, 0.1), plain_roughness=1.0, double_sided=True))
     library.add(Material('linen', tint=(0.78, 0.74, 0.64), plain_roughness=1.0, double_sided=True))
     library.add(Material('leather', tint=(0.28, 0.16, 0.09), plain_roughness=0.6))
+    # heavy dark slates: the roofs of a hero building weather in their colours, which the town's roof rule (moss and patches by name) would double
+    library.add(Material('slate_heavy', texture='roof_slates_02', scale=1.6, tint=(0.66, 0.68, 0.72)))
+    library.add(Material('slate_heavy_ridge', texture='roof_slates_02', diffuse='roof_slate', scale=1.0, tint=(0.55, 0.56, 0.6)))
     library.add(Material('glass_clear', tint=(0.62, 0.74, 0.78), alpha=0.28, double_sided=True, plain_roughness=0.08, plain_metallic=0.0))
     library.add(Material('lead', tint=(0.2, 0.2, 0.22), plain_roughness=0.5, plain_metallic=0.8))
     library.add(Material('candle_wax_old', tint=(0.7, 0.62, 0.45), plain_roughness=0.8))

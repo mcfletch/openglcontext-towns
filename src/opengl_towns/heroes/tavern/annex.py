@@ -83,8 +83,8 @@ def build_annex_exterior(frame: Frame, stream: Stream) -> None:
             frame.box('door_oak', upper_wall.at(width / 2 - 0.45, 0.2, -0.05), np.stack([upper_wall.right, upper_wall.up, upper_wall.normal]),
                       (0.9, 1.7, 0.05), long_axis=1)
             frame.box('oak_dark', upper_wall.at(width / 2 - 0.1, 2.35, 0.0), np.stack([upper_wall.right, upper_wall.up, upper_wall.normal]), (0.2, 0.2, 1.0), long_axis=2)
-    roof = gable_roof(frame, tile='roof_slate', edge='roof_edge', x0=a.x0, x1=a.x1, z_back=a.z0, z_front=a.z1, y_eave=a.top(), ridge_axis='x',
-                      pitch=a.pitch, eave_over=0.5, gable_over=0.35, ridge_cap='roof_slate_ridge', cell=1.0)
+    roof = gable_roof(frame, tile='slate_heavy', edge='roof_edge', x0=a.x0, x1=a.x1, z_back=a.z0, z_front=a.z1, y_eave=a.top(), ridge_axis='x',
+                      pitch=a.pitch, eave_over=0.5, gable_over=0.35, ridge_cap='slate_heavy_ridge', cell=1.0)
     if frame.detail < 2:
         for front in (True, False):
             gable_infill(frame, plaster='plaster_cream', timber='oak_dark', x0=a.x0, x1=a.x1, z_back=a.z0, z_front=a.z1, y_eave=a.top(),

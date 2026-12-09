@@ -124,12 +124,12 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     missing: list[str] = []
     models: dict[str, Model] = {}
 
-    def lay(builder_name: str, builder, levels=(0, 1, 2), **named) -> Model:
-        models[builder_name] = build_model(library, builder_name, builder, levels=levels, cell=1.0, **named)
+    def lay(builder_name: str, builder, levels=(0, 1, 2), cell=1.0, **named) -> Model:
+        models[builder_name] = build_model(library, builder_name, builder, levels=levels, cell=cell, **named)
         return models[builder_name]
 
     exterior = lay('exterior', lambda f: (build_exterior(f, plan, Stream(seed, 'ext')), annex.build_annex_exterior(f, Stream(seed, 'annex'))),
-                   weathering=_weathering(seed))
+                   cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
 
     def shell(frame) -> None:
         inside.build_shell(frame, plan, Stream(seed, 'in'))
@@ -138,7 +138,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
         upstairs.build_upstairs(frame, plan, Stream(seed, 'up'))
         annex.build_annex_interior(frame, Stream(seed, 'annex-in'))
 
-    interior = lay('interior', shell, levels=(0, 1), weathering=_weathering(seed, 0.7))
+    interior = lay('interior', shell, levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.7))
     upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), levels=(1,))
     standin = lay('standin', lambda f: build_standin(f, plan), levels=(0,))
     lay('door-leaf', build_door_leaf, levels=(0, 1))

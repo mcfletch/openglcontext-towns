@@ -44,6 +44,8 @@ class Lamp:
     room: str = 'common'
 
 
+#: The height the chain of a hanging fixture reaches above its model's origin (see ``chandelier_wheel``, ``lantern_hanging``, ``pot_rack``).
+CHAIN_TOP = 3.4
 FIRE = (1.0, 0.58, 0.28)
 CANDLE = (1.0, 0.72, 0.4)
 
@@ -100,12 +102,12 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
             Placement('bowls_stack', 3.2, COUNTER, -4.0, math.pi)]
     # the kitchen ring
     out += [Placement('stew_crane', -0.72, 0.12, 0.62, 0.0, 'kitchen'), Placement('spit_rack', 0.0, 0.12, -0.7, math.pi, 'kitchen'),
-            Placement('prep_table', 2.5, 0.12, 0.0, math.pi / 2, 'kitchen'), Placement('pot_rack', -2.55, 0.12, 0.0, -math.pi / 2, 'kitchen'),
+            Placement('prep_table', 2.5, 0.12, 0.0, math.pi / 2, 'kitchen'), Placement('pot_rack', -2.55, plan.beams - CHAIN_TOP + 0.12, 0.0, -math.pi / 2, 'kitchen'),
             Placement('bellows_and_tools', 1.35, 0.12, 1.65, 0.3, 'kitchen'), Placement('bucket', -2.9, 0.12, 1.6, 0.0, 'kitchen'),
             Placement('kindling_basket', 2.8, 0.12, -1.8, 0.4, 'kitchen'), Placement('tripod_pot', -1.5, 0.12, -1.9, 0.0, 'kitchen'),
             Placement('barrel_big', -4.0, 0.0, -2.9, 0.0, 'kitchen'), Placement('barrel_big', -3.1, 0.0, -3.35, 0.0, 'kitchen'),
-            Placement('chandelier_wheel', 3.6, plan.beams, 0.0), Placement('chandelier_wheel', -3.6, plan.beams, 0.0),
-            Placement('chandelier_wheel', 0.0, plan.beams, 5.6), Placement('chandelier_wheel', 0.0, plan.beams, -5.6)]
+            Placement('chandelier_wheel', 3.6, plan.beams - CHAIN_TOP, 0.0), Placement('chandelier_wheel', -3.6, plan.beams - CHAIN_TOP, 0.0),
+            Placement('chandelier_wheel', 0.0, plan.beams - CHAIN_TOP, 5.6), Placement('chandelier_wheel', 0.0, plan.beams - CHAIN_TOP, -5.6)]
     # the jobs board at the west end of the bar
     out.append(Placement('jobs_board', -5.75, 0.0, 2.2, -math.pi / 2))
     for x, z in ((-5.1, 3.2), (-5.3, -3.0)):
@@ -114,7 +116,7 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
     for k, angle in enumerate(plan.column_angles):
         if k % 2 == 0:
             x, z = _at(plan.column_ring - 0.35, angle)
-            out.append(Placement('lantern_hanging', x, 2.5, z, 0.0))
+            out.append(Placement('lantern_hanging', x, plan.gallery - 0.26 - CHAIN_TOP, z, 0.0))
     for angle, name in ((math.radians(128.0), 'cask_rack'), (math.radians(-172.0), 'barrel_big'), (math.radians(-166.0), 'barrel_big')):
         x, z = _at(plan.r_in - 0.55, angle)
         out.append(Placement(name, x, 0.0, z, facing_centre(angle)))
@@ -211,7 +213,7 @@ def lamps(plan: TavernPlan) -> list[Lamp]:
     """Every light of the building: the two fires, the chandeliers, the candles of the alcoves and the lamps of the rooms above."""
     out = [Lamp('hearth-south', 0.0, 1.1, 1.5, FIRE, 220.0, 12.0), Lamp('hearth-north', 0.0, 1.1, -1.5, FIRE, 220.0, 12.0)]
     for k, (x, z) in enumerate(((3.6, 0.0), (-3.6, 0.0), (0.0, 5.6), (0.0, -5.6))):
-        out.append(Lamp('chandelier-%d' % k, x, plan.beams - 0.9, z, CANDLE, 90.0, 9.0))
+        out.append(Lamp('chandelier-%d' % k, x, plan.beams - CHAIN_TOP + 2.5, z, CANDLE, 90.0, 9.0))
     for k, a in enumerate(plan.alcoves()):
         x, z = _at(plan.r_in + 0.5, a.angle)
         out.append(Lamp('alcove-%d' % k, x, 1.3, z, CANDLE, 12.0, 3.2, 'alcove'))

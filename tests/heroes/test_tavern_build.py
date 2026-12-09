@@ -1,0 +1,166 @@
+"""The Sleeping Wyrm as a document: the levels, the zones that show the interior, the door that opens, the lights."""
+import json
+import struct
+
+import pytest
+from OpenGLContext.loaders.gltf import loader
+from OpenGLContext.loaders.gltf.writer import write_glb
+from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
+
+from opengl_towns.heroes.tavern.build import build_tavern, coverage
+from opengl_towns.heroes.tavern.layout import lamps
+from opengl_towns.heroes.tavern.plan import TavernPlan
+
+
+@pytest.fixture(scope='module')
+def tavern(hero_lib):
+    return build_tavern(hero_lib, ground=False)
+
+
+def document_of(root_tavern):
+    data = write_glb([root_tavern.root])
+    length = struct.unpack('<I', data[12:16])[0]
+    return json.loads(data[20:20 + length]), data
+
+
+@pytest.fixture(scope='module')
+def written(tavern):
+    return document_of(tavern)
+
+
+def by_name(document, name):
+    return next(node for node in document['nodes'] if node.get('name') == name)
+
+
+def index_of(document, name):
+    return next(i for i, node in enumerate(document['nodes']) if node.get('name') == name)
+
+
+class TestWhatIsBuilt:
+    def test_every_furnishing_of_the_layout_has_a_model(self, tavern):
+        assert tavern.missing == []
+
+    def test_the_exterior_has_three_levels_that_get_simpler(self, tavern):
+        counts = [tavern.triangles('exterior', k) for k in range(3)]
+        assert counts[0] > counts[1] > counts[2]
+        assert counts[2] < 0.35 * counts[0]
+
+    def test_the_interior_has_two_levels(self, tavern):
+        assert len(tavern.models['interior'].levels) == 2
+        assert tavern.triangles('interior', 1) < tavern.triangles('interior', 0)
+
+    def test_the_stand_in_room_is_a_few_hundred_triangles(self, tavern):
+        assert 100 < tavern.triangles('standin') < 1500
+
+    def test_a_furnishing_is_built_once_however_often_it_is_placed(self, tavern, written):
+        document, _ = written
+        tables = [n for n in document['nodes'] if n.get('name') == 'trestle_table']
+        assert len(tables) >= 8
+        assert len({n['mesh'] for n in tables}) == 1
+
+    def test_the_yard_is_there(self, tavern):
+        assert {'stable', 'woodpile', 'chopping_block', 'garden'} <= set(tavern.nodes)
+
+
+class TestLevelsOfDetail:
+    def test_the_exterior_switches_by_screen_coverage(self, written):
+        document, _ = written
+        node = by_name(document, 'exterior')
+        assert len(node['extensions']['MSFT_lod']['ids']) == 2
+        figures = node['extras']['MSFT_screencoverage']
+        assert figures[0] > figures[1] > figures[2] == 0.0
+
+    def test_far_from_a_furnishing_the_coarse_level_is_drawn(self, written):
+        document, _ = written
+        figures = by_name(document, 'trestle_table')['extras']['MSFT_screencoverage']
+        assert figures == [0.12, 0.04, 0.0]
+
+    def test_coverage_figures_fall_with_distance_and_grow_with_size(self):
+        small, large = coverage(2.0, 20.0, 50.0), coverage(8.0, 20.0, 50.0)
+        assert small[0] > small[1] and large[0] >= small[0] and large[1] > small[1]
+
+
+class TestTheInteriorIsShownByZones:
+    def zone(self, document, name):
+        return by_name(document, name)['extensions']['OGLC_zone']
+
+    def test_a_camera_inside_the_tower_sees_the_interior(self, written):
+        document, _ = written
+        block = self.zone(document, 'inside-view')
+        assert block['extensions']['KHR_node_visibility'] == {'nodes': [index_of(document, 'interior')], 'visible': True}
+
+    def test_a_camera_inside_the_tower_does_not_see_the_stand_ins(self, written):
+        document, _ = written
+        block = self.zone(document, 'inside-hide')
+        shown = block['extensions']['KHR_node_visibility']
+        assert shown['visible'] is False
+        assert set(shown['nodes']) == {index_of(document, 'standin'), index_of(document, 'upper-standin')}
+
+    def test_the_annex_shows_the_interior_to_a_camera_in_it(self, written):
+        document, _ = written
+        block = self.zone(document, 'annex-view')
+        assert block['extensions']['KHR_node_visibility']['nodes'] == [index_of(document, 'interior')]
+
+    def test_the_door_zones_show_the_interior_near_and_the_stand_in_far(self, written):
+        document, _ = written
+        near = self.zone(document, 'door-near')['extensions']['KHR_node_visibility']
+        far = self.zone(document, 'door-far')['extensions']['KHR_node_visibility']
+        assert near['nodes'] == [index_of(document, 'interior')] and far['nodes'] == [index_of(document, 'standin')]
+
+    def test_the_door_zones_are_under_the_open_door_which_starts_hidden(self, written):
+        document, _ = written
+        opened = by_name(document, 'door-open')
+        assert opened['extensions']['KHR_node_visibility'] == {'visible': False}
+        assert {index_of(document, 'door-near'), index_of(document, 'door-far')} <= set(opened['children'])
+        assert 'extensions' not in by_name(document, 'door-closed')
+
+    def test_the_near_zone_reaches_from_the_doorway_into_the_street(self, written):
+        document, _ = written
+        node = by_name(document, 'door-near')
+        shape = document['extensions']['KHR_implicit_shapes']['shapes'][node['extensions']['OGLC_zone']['shape']]
+        z0 = node['translation'][2] - shape['box']['size'][2] / 2
+        z1 = node['translation'][2] + shape['box']['size'][2] / 2
+        door = by_name(document, 'door-closed-leaf')['translation'][2]
+        assert z0 < door + 0.5 and z1 > door + 18.0
+
+    def test_the_far_zone_begins_where_the_near_zone_ends(self, written):
+        document, _ = written
+        near, far = by_name(document, 'door-near'), by_name(document, 'door-far')
+        size = document['extensions']['KHR_implicit_shapes']['shapes']
+        near_end = near['translation'][2] + size[near['extensions']['OGLC_zone']['shape']]['box']['size'][2] / 2
+        far_start = far['translation'][2] - size[far['extensions']['OGLC_zone']['shape']]['box']['size'][2] / 2
+        assert far_start <= near_end
+
+
+class TestTheDoor:
+    def test_it_starts_shut_or_open_as_asked(self, hero_lib):
+        for opened in (False, True):
+            document, _ = document_of(build_tavern(hero_lib, ground=False, door_open=opened))
+            assert ('extensions' in by_name(document, 'door-closed')) is opened
+            assert ('extensions' in by_name(document, 'door-open')) is not opened
+
+    def test_the_swung_leaf_stands_at_the_hinge_of_the_shut_one(self, written):
+        document, _ = written
+        shut, swung = by_name(document, 'door-closed-leaf'), by_name(document, 'door-open-leaf')
+        assert shut['translation'] == swung['translation'] and shut['rotation'] != swung['rotation']
+
+
+class TestTheLights:
+    def test_every_lamp_is_a_punctual_light(self, written):
+        document, _ = written
+        assert len(document['extensions']['KHR_lights_punctual']['lights']) >= len(set(
+            (l.color, l.intensity, l.range) for l in lamps(TavernPlan())))
+
+    def test_the_lights_light_what_is_inside(self, written):
+        document, _ = written
+        block = self.zone = by_name(document, 'inside-lights')['extensions']['OGLC_zone']
+        assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len(lamps(TavernPlan()))
+
+
+class TestTheEngineReadsIt:
+    def test_the_loader_makes_the_zones_and_their_settings(self, written):
+        _document, data = written
+        scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
+        assert len(scene.zones) == 7
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 5
+        assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
