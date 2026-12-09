@@ -96,12 +96,26 @@ def _portal(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
     f.box(PLINTH, wall.at(left - 0.1, 0.0, -plan.west_wall), axes, (p.width + 0.2, 0.05, plan.west_wall + 0.6), faces='xXyYzZ')
     if f.detail >= 1:
         return
+    _jamb_niches(f, plan)
     # the shafts at the jambs of the innermost orders, with their capitals
     for side in (-1.0, 1.0):
         for k in range(1, 3):
             x = plan.nave_half + side * (p.width / 2.0 + p.order_width * k - 0.02)
             z = -RING_STEP * (p.orders + 1 - k) + 0.07
             revolve(f, CARVED, (x - plan.nave_half, 0.0, z), [(0.0, 0.0), (0.09, 0.0), (0.09, 0.25), (0.06, 0.3), (0.06, p.leaf_height - 0.25), (0.09, p.leaf_height - 0.2), (0.11, p.leaf_height), (0.0, p.leaf_height)], 8)
+
+
+def _jamb_niches(f: Frame, plan: CathedralPlan) -> None:
+    """A pedestal under, and a canopy over, each of the portal's jamb figures."""
+    eye = np.eye(3)
+    for x, _y, z, _yaw in plan.portal_statues():
+        f.box(CARVED, np.array([x - 0.2, 0.0, z - 0.14]), eye, (0.4, 0.7, 0.34), long_axis=1)
+        f.box(CARVED, np.array([x - 0.21, 3.1, z - 0.14]), eye, (0.42, 0.14, 0.34), long_axis=0)
+        apex = np.array([x, 3.55, z + 0.03])
+        base = [np.array([x - 0.21, 3.24, z - 0.14]), np.array([x + 0.21, 3.24, z - 0.14]), np.array([x + 0.21, 3.24, z + 0.2]), np.array([x - 0.21, 3.24, z + 0.2])]
+        for k in range(4):
+            a, b = base[k], base[(k + 1) % 4]
+            face(f, CARVED, [a, b, apex], (a + b) / 2.0 - np.array([x, 3.24, z + 0.03]) + np.array([0.0, 0.4, 0.0]))
 
 
 def _tympanum(f: Frame, plan: CathedralPlan, wall: WallFrame, depth: float, lintel: float) -> None:

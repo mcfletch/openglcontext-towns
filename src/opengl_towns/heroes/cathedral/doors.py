@@ -32,6 +32,8 @@ class Leaf:
     opened: float
     #: How the application reads the leaf.
     extras: dict[str, object] | None = None
+    #: The model the leaf is in the open pose, where it is not the shut one (a leaf with a door in it, carried round with that door shut).
+    open_model: Model | None = None
 
 
 def door_pair(base: str, leaves: Sequence[Leaf], cache: MaterialCache, *, opened: bool = False, coverage: Sequence[float] | None = None,
@@ -46,7 +48,7 @@ def door_pair(base: str, leaves: Sequence[Leaf], cache: MaterialCache, *, opened
         mine = dict(leaf.extras or {})
         quiet = {**mine, **NO_COLLISION}
         shut_nodes.append(placed(leaf.model, cache, leaf.hinge, leaf.shut, name='%s-closed-%s' % (base, leaf.name), extras=quiet if opened else (mine or None), coverage=coverage))
-        open_nodes.append(placed(leaf.model, cache, leaf.hinge, leaf.opened, name='%s-open-%s' % (base, leaf.name), extras=(mine or None) if opened else quiet, coverage=coverage))
+        open_nodes.append(placed(leaf.open_model or leaf.model, cache, leaf.hinge, leaf.opened, name='%s-open-%s' % (base, leaf.name), extras=(mine or None) if opened else quiet, coverage=coverage))
     closed = SceneNode(name=base + '-closed', visible=not opened, children=[*shut_nodes, *closed_children])
     open_node = SceneNode(name=base + '-open', visible=opened, children=[*open_nodes, *open_children])
     return closed, open_node

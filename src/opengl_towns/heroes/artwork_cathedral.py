@@ -102,7 +102,7 @@ def door_silver(size: int) -> Picture:
     tone = (0.45 + 0.35 * grain) * rng.uniform(0.85, 1.1, planks)[plank]
     seam = np.minimum(across, 1 - across) * w / planks
     gap = smoothstep(0.5, 3.0, seam)
-    wood = np.array([0.2, 0.13, 0.09], dtype='f4') * tone[..., None] * (0.6 + 0.4 * gap)[..., None]
+    wood = np.array([0.34, 0.22, 0.14], dtype='f4') * tone[..., None] * (0.6 + 0.4 * gap)[..., None]
     wear = np.exp(-(((u / w - 0.82) / 0.1) ** 2 + ((v / h - 0.5) / 0.2) ** 2)) + smoothstep(0.9, 1.0, v / h) * 0.5
     wood = wood * (1.0 - 0.25 * wear[..., None])
     silver = np.array([0.76, 0.8, 0.9], dtype='f4') * (0.9 + 0.12 * fbm((h, w), rng, 8.0, 80.0, 0.7))[..., None]
