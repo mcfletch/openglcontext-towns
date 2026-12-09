@@ -177,7 +177,7 @@ someone facing the door, y up; the ground floor's front wall stands on `z = 0` a
 | 2 | Attic in the roof, reached by a hatch and a folding ladder; its front gable overhangs a further 0.4 m | floor 6.3, plate 6.5, ridge 10.4 at 48 degrees |
 
 - Ground floor: dressed ashlar. The front door (1.3 by 2.35 m, centre x = 1.2, runed) and the shop window (centre x = -1.55) stand in it.
-- The shop: the chimney breast on the left wall (fire centre z = -3.85), the counter across the room from the breast to 1.9, a 1.1 m gap at the right wall for the keeper with a hinged flap, shelves on the partition from the left wall to the storeroom door (centre x = 1.3).
+- The shop: the chimney breast on the left wall (fire centre z = -3.85, firebox 1.0 m across, hearth apron 0.95 m out from the breast), the counter across the room from the breast to 1.9, a 1.1 m gap at the right wall for the keeper with a hinged flap, the storeroom door at the left end of the partition (centre x = -1.9, beside the breast), three bays of shelves from the right wall to x = -0.675.
 - The storeroom: shelving along the left wall and the rear wall, two double-sided islands, the chest in the rear-left corner, the cellar hatch in the floor, a barred light-slit in the rear wall. The stair along the right party wall: 17 risers of 0.194 m, treads 0.24 m, foot at z = -6.4, rising toward the rear; at the top a landing 0.76 m deep before the rear wall and the opening in the workshop floor, 2.64 m long, over the treads that would leave less than 2 m under the joists.
 - The workshop: windows in the front wall (three) and the rear (one); bookcases on all four outer walls, tall beside and between windows, low under them; the bed corner at the rear left (2.3 by 2.8 m); the summoning circle at (-0.3, -5.6), radius 1.5; the lanes that stay clear (stair exit to the circle, the fire, the bed, the windows and the attic hatch); drapes on a pole over each window; six lanterns hung from the beams.
 
@@ -236,10 +236,32 @@ each has an object of its own. The look is dark: a wall of books, tables of appa
 - Clearances: a 0.6 m walker reaches the bed, the washstand, the dresser, the chair, the mirror, the circle (and its middle), every window, the attic hatch and a side of each table (both long sides of the long bench); nothing stands in the stairwell,
   on the hatch, on the chimney breast, on the plan's lanes or in front of the drapes; the cages hang with their lowest point 1.75 m or more above the floor.
 
+### The shop room, round 2
+
+The review of the first render said: put the door by the fireplace, because fragile components do not belong beside a fire; make the fireplace opening narrower; lay stone round it; treat the places where beams meet the stack; the bottles look like
+phong-shaded plastic; the glowing things on the top shelves look like hooks built into the boards.
+
+- Door and shelves: `storeroom-door` is at centre x = -1.9 on the partition, its left jamb 2.5 cm from the breast's face line and 0.5 m from the breast's rear end in z. It is hinged at the left jamb and swings into the storeroom. The shelves stand on the right
+  (`ShopPlan.shop_shelf_run`: three bays of 1.225 m from the right wall), 0.75 m of wall between the door jamb and the first bay. `tests/heroes/test_shop_plan.py` holds the distances: the nearest shelf item is 1.5 m or more from the firebox, a walker goes from the counter gap to the door without touching
+  the breast or the counter. The breast keeps its 1.9 m width so the workshop's bookcases are unchanged.
+- Fireplace (`heroes.shop.fireplace`, one function for the shop and the workshop): the firebox is 1.0 m across (`plan.firebox`), the stone lintel stands 0.17 m on each jamb; the soot stain over the opening narrows in three courses; the mantel is an oak beam whose ends enter a stone block each,
+  charred on its underside and front edge; the apron (`plan.hearth`) is flagstone (`hearth_flag`) with a kerb of 0.07 m dressed stones, 6 mm apart on a dark bed, 1.5 cm over the flags (`kerb_stones` is data). The breast has a plinth, quoins up both outer corners and an oak scribe batten where it meets each plaster wall; the left wall is
+  panelled in two lengths so no wall crosses the firebox.
+- Where wood meets stone (`heroes.shop.timbers`, data): at the ceiling the stack has a three-course collar and an iron band; the boards are cut round the collar with a charred margin; the joists beside the stack are doubled trimmers touching the collar and a header across its front, the joists between them bear on the header; each party wall carries an
+  oak wall plate under the joist ends on stone corbels, the left plate stopping at the collar; the summer beam's two ends sit on stepped stone corbels. `ceiling(..., stack=plan.breast)` applies it in the shop and in the workshop.
+- Bottles (`furnishings_shop_glass.vessel`): smooth lathe-turned shells (16 sides at the finest level) with a pushed-in base, a thick lip and an inner wall, in four shapes (apothecary round, tall phial, squat jar, pear flask), a liquid with a meniscus,
+  a cork, a wax seal with drips or crossed iron wire, twine and a curved paper label, and a glint strip on the glass. Ordinary liquids are `murk_*` (a tinted cloud picture, no glow); the shimmering potions are `potion_<colour>`, drawn pictures with their own emissive swirls. Each vessel is 8 to 14 cm tall
+  and 1,500 to 2,100 triangles at the finest level, about 500 at the second and one box at the third; `Vessel.inner_radius(y)` places what floats in a jar.
+- Shelf stock: the horn cup is a drinking horn with brass rim and tip in an oak cradle; the bundle of spiders is a glass-topped oak case with spiders pinned on cork; crystals are six-sided points on a dark stone; the feather cup holds tapered quills. The bottled light is a flask with a flame inside and a halo. Every item stands on a board;
+  the shelf bay has a plinth, a battened back panel and a stepped cornice with dentils, so items do not read as hung on the wall.
+- Hearth fittings: `hearth_fender`, `hearth_irons` and `log_basket` (`furnishings_shop_hearth`) stand on the apron clear of the door's approach; the fire is three round logs on dogs with orange flame tongues, and the workshop's firebox holds the same fire (`workshop-fire-logs`).
+
+Open: the apron and kerb are also built in the workshop, where no piece stands on them; the shelf stock keeps the monkey head, the mandrake root and the skull candle as the first round's faceted models.
+
 ### Status
 
 Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`;
-`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`; `heroes.artwork_shop`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
+`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
 tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
 
 Open items:

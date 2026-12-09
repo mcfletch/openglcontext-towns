@@ -102,8 +102,10 @@ iron lanterns either side of the door; two timber-and-plaster storeys that overh
 casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, crows and a hanging sign on an iron bracket.
 
 - Ground floor: the shop room (6.0 by 4.7 m, dark, lit by a stone fireplace and three magic lanterns of teal, violet and amber glass as low-range
-  lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, shelves from floor to ceiling behind it with
-  jars of eyes, shrunken monkey heads, vials of shimmering liquid, balls of bat guano, mandrake roots and the like, and a plank door to the storeroom.
+  lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, and a plank door to the storeroom at the left end of the back wall beside the fireplace.
+  The fireplace is a stone stack with a 1.0 m firebox under a stone lintel and an oak mantel set in stone sockets, a flagstone apron 0.95 m deep with a kerb of dressed stones, a fender, fire irons and a log basket;
+  the ceiling joists are trimmed round the stack (doubled trimmers and a header) and every joist end bears on an oak wall plate carried on stone corbels. Three bays of shelves with a battened back panel and a stepped cornice
+  stand on the right-hand part of the back wall, at least 1.5 m from the fire, holding blown-glass jars of eyes and newts, phials of shimmering liquid, drinking horns, crystals, shrunken monkey heads, mandrake roots and the like.
   The storeroom (6.0 by 5.4 m) holds racks of planks on posts with crates of wands, scrolls, potions, rings, amulets, boots, cloaks, daggers, orbs, tomes and
   masks, barrels, a stack of scroll cases, a chest, a ladder, a barrow, a cellar hatch, and the steep stair (17 risers) to the workshop along the right wall behind a half-height door.
 - Every item is a node of its own, `item-<kind>-<n>`, with `extras.item` = `{name, kind, price, tags}` for a game that sells and buys; items of one kind
