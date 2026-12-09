@@ -168,8 +168,8 @@ class TestTheEngineReadsIt:
     def test_the_loader_makes_the_zones_and_their_settings(self, written):
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
-        assert len(scene.zones) == 7
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 6
+        assert len(scene.zones) == 10
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 9
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
 
 
@@ -185,3 +185,58 @@ class TestCollision:
             shut, swung = by_name(document, 'door-closed-leaf'), by_name(document, 'door-open-leaf')
             assert shut.get('extras', {}).get('OGLC_collides', True) is (not opened)
             assert swung.get('extras', {}).get('OGLC_collides', True) is opened
+
+
+DOORS = ('family-door', 'family-postern', 'dormitory-door', 'dormitory-postern')
+
+
+class TestTheHiddenWays:
+    def test_each_hidden_door_is_a_pair_of_nodes_one_shut_and_one_open(self, written):
+        document, _ = written
+        for door in DOORS:
+            shut, opened = by_name(document, 'secret-%s-closed' % door), by_name(document, 'secret-%s-open' % door)
+            assert 'extensions' not in shut and opened['extensions']['KHR_node_visibility'] == {'visible': False}
+
+    def test_the_family_postern_shows_the_interior_to_a_camera_in_front_of_it_once_open(self, written):
+        document, _ = written
+        near = by_name(document, 'secret-family-postern-near')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
+        assert near['nodes'] == [index_of(document, 'interior')] and near['visible'] is True
+        assert index_of(document, 'secret-family-postern-near') in by_name(document, 'secret-family-postern-open')['children']
+
+    def test_a_camera_in_the_wall_stair_is_shown_the_interior_and_not_the_stand_ins(self, written):
+        document, _ = written
+        show = by_name(document, 'secret-family-view')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
+        hide = by_name(document, 'secret-family-view-hide')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
+        assert show == {'nodes': [index_of(document, 'interior')], 'visible': True}
+        assert hide['visible'] is False and set(hide['nodes']) == {index_of(document, 'standin'), index_of(document, 'upper-standin')}
+
+    def test_every_hidden_door_leaf_is_built_once_per_pose_from_its_own_model(self, written):
+        document, _ = written
+        for door in DOORS:
+            shut = by_name(document, 'secret-%s-closed-leaf' % door)
+            swung = by_name(document, 'secret-%s-open-leaf' % door)
+            assert shut['mesh'] == swung['mesh']
+
+    @pytest.mark.parametrize('door', DOORS)
+    def test_only_the_leaf_of_a_door_that_starts_shown_collides(self, hero_lib, door):
+        for started in (False, True):
+            document, _ = document_of(build_tavern(hero_lib, ground=False, secret_open=(door,) if started else ()))
+            shut, swung = by_name(document, 'secret-%s-closed-leaf' % door), by_name(document, 'secret-%s-open-leaf' % door)
+            assert shut.get('extras', {}).get('OGLC_collides', True) is (not started)
+            assert swung.get('extras', {}).get('OGLC_collides', True) is started
+
+    def test_a_door_written_open_starts_with_its_open_node_shown(self, hero_lib):
+        document, _ = document_of(build_tavern(hero_lib, ground=False, secret_open=('family-door',)))
+        assert 'extensions' not in by_name(document, 'secret-family-door-open')
+        assert by_name(document, 'secret-family-door-closed')['extensions']['KHR_node_visibility'] == {'visible': False}
+
+    def test_the_stable_in_the_yard_stands_where_the_loft_expects_it(self):
+        from opengl_towns.heroes.stable_loft import STABLE_AT
+        from opengl_towns.heroes.tavern.build import YARD
+        assert next((x, z) for name, x, z, _ in YARD if name == 'stable') == STABLE_AT
+
+    def test_the_loft_is_furnished_with_six_sleepers(self, tavern):
+        from opengl_towns.heroes.tavern.layout import layout
+        placed = layout(TavernPlan())
+        loft = [p for p in placed if p.room == 'outside' and p.y > 2.0 and p.z < -9.0 and p.x < -11.0]
+        assert sum(p.name in ('bed_plain', 'pallet_straw') for p in loft) == 6

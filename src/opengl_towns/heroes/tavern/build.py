@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,10 +42,11 @@ from opengl_towns.heroes.court_wall import build_collider
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
-from opengl_towns.heroes.tavern import annex, annex_inside, hearth, hearth_trim, inside, upstairs
+from opengl_towns.heroes.tavern import annex, annex_inside, hearth, hearth_trim, inside, secret, upstairs
 from opengl_towns.heroes.tavern.door import LEAF_WIDTH, build_door_leaf
 from opengl_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
+from opengl_towns.heroes.tavern.secret_nodes import secret_nodes
 from opengl_towns.heroes.tavern.standin import build_standin
 from opengl_towns.heroes.tavern.tower import build_exterior
 from opengl_towns.materials import MaterialLibrary
@@ -167,8 +168,11 @@ def _lamp_light(lamp: Lamp) -> PunctualLight:
 
 
 def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, seed: int = 7, ground: bool = True,
-                 door_open: bool = False) -> Tavern:
-    """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``."""
+                 door_open: bool = False, secret_open: Collection[str] = ()) -> Tavern:
+    """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``.
+
+    ``secret_open`` names the hidden doors that start open: ``'family-door'``, ``'family-postern'``, ``'dormitory-door'``, ``'dormitory-postern'``.
+    """
     plan = plan or TavernPlan()
     cache = MaterialCache(library)
     missing: list[str] = []
@@ -182,6 +186,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     def outside(frame: Frame) -> None:
         build_exterior(frame, plan, Stream(seed, 'ext'))
         annex.build_annex_exterior(frame, Stream(seed, 'annex'))
+        secret.build_postern(frame, plan)
 
     exterior = lay('exterior', outside, cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
 
@@ -192,6 +197,8 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
         hearth_trim.trim_hearth(frame, plan)
         hearth_trim.trim_bar(frame, plan)
         upstairs.build_upstairs(frame, plan, Stream(seed, 'up'))
+        secret.build_stairs(frame, plan, Stream(seed, 'secret'))
+        secret.build_tells(frame, plan)
         annex_inside.build_annex_interior(frame, Stream(seed, 'annex-in'))
 
     interior = lay('interior', shell, levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.7))
@@ -257,10 +264,12 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     light_zone = SceneNode(name='inside-lights', translation=(8.0, 6.0, 0.0),
                            zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 14.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
 
+    hidden_ways = secret_nodes(library, cache, plan, interior=interior_group, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
+    models.update(hidden_ways.models)
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
-                                   'door-closed': door_closed_group, 'door-open': door_open_group}
+                                   'door-closed': door_closed_group, 'door-open': door_open_group, **{n.name: n for n in hidden_ways.nodes if n.zone is None}}
     children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
-                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, light_zone]
+                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, light_zone, *hidden_ways.nodes]
     for name, x, z, yaw in YARD:
         if name not in GROUNDS:
             missing.append(name)
@@ -278,9 +287,9 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
 
 
 def write_tavern(path: str | Path, library: MaterialLibrary, plan: TavernPlan | None = None, *, seed: int = 7, ground: bool = True,
-                 door_open: bool = False, views: tuple[View, ...] = VIEWS) -> Tavern:
+                 door_open: bool = False, secret_open: Collection[str] = (), views: tuple[View, ...] = VIEWS) -> Tavern:
     """Build the tavern and write it as a GLB at ``path``; the cameras of ``views`` are in the file."""
-    tavern = build_tavern(library, plan, seed=seed, ground=ground, door_open=door_open)
+    tavern = build_tavern(library, plan, seed=seed, ground=ground, door_open=door_open, secret_open=secret_open)
     cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
     write_glb([tavern.root, *cameras], path=str(path))
     return tavern

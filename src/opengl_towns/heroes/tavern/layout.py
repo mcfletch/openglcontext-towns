@@ -13,7 +13,6 @@ from opengl_towns.heroes.tavern.annex import Annex
 from opengl_towns.heroes.tavern.hearth import COUNTER
 from opengl_towns.heroes.tavern.inside import wall_gaps
 from opengl_towns.heroes.tavern.plan import TavernPlan, separation, wrap
-from opengl_towns.heroes.tavern.upstairs import room_angles
 from opengl_towns.heroes.trophy_mount import AXE_AT, BASE, BOARD_FRONT, KIT_AT, LAMP_AT, STACK_RADIUS
 
 __all__ = ['Placement', 'Lamp', 'layout', 'lamps', 'tapestry_angles']
@@ -200,27 +199,9 @@ def _gallery(plan: TavernPlan) -> list[Placement]:
 
 
 def _upstairs(plan: TavernPlan) -> list[Placement]:
-    out: list[Placement] = []
-    angles = room_angles(plan)
-    y = plan.upper_floor
-    ordered = sorted(angles)
-    for k, a0 in enumerate(ordered):
-        a1 = ordered[(k + 1) % len(ordered)]
-        if a1 <= a0:
-            a1 += 2 * math.pi
-        mid = wrap((a0 + a1) / 2.0)
-        fine = k in (0, 3)
-        x, z = _at(plan.r_in - 1.35, mid)
-        out.append(Placement('bed_fine' if fine else 'bed_plain', x, y, z, facing_centre(mid), 'upstairs'))
-        x, z = _at(plan.r_in - 3.4, mid)
-        out.append(Placement('chest', x, y, z, mid + math.pi, 'upstairs'))
-        x, z = _at(plan.r_in - 3.0, mid + 0.22)
-        out.append(Placement('rug_woven' if fine else 'rug_hide', x, y, z, mid, 'upstairs'))
-        x, z = _at(plan.r_in - 0.5, mid - 0.2)
-        out.append(Placement('washstand', x, y, z, facing_centre(mid - 0.2), 'upstairs'))
-        x, z = _at(plan.r_in - 0.8, mid + 0.28)
-        out.append(Placement('candle_stand', x, y, z, 0.0, 'upstairs'))
-    return out
+    """The furniture of the upper rooms, by role (see :mod:`opengl_towns.heroes.tavern.rooms`)."""
+    from opengl_towns.heroes.tavern.rooms import room_placements
+    return room_placements(plan)
 
 
 def _annex() -> list[Placement]:
@@ -278,11 +259,8 @@ def lamps(plan: TavernPlan) -> list[Lamp]:
     for k, a in enumerate(plan.alcoves()):
         x, z = _at(plan.r_in + 0.5, a.angle)
         out.append(Lamp('alcove-%d' % k, x, 1.3, z, CANDLE, 3.0, 3.2, 'alcove'))
-    for k, start in enumerate(sorted(room_angles(plan))):
-        end = sorted(room_angles(plan))[(k + 1) % 5]
-        mid = wrap((start + (end if end > start else end + 2 * math.pi)) / 2.0)
-        x, z = _at(plan.r_in - 3.5, mid)
-        out.append(Lamp('room-%d' % k, x, plan.upper_floor + 2.0, z, CANDLE, 10.0, 8.0, 'upstairs'))
+    from opengl_towns.heroes.tavern.rooms import room_lamps
+    out += room_lamps(plan)
     for k, item in enumerate(i for i in _iron(plan) if i.name == 'wall_torch' and i.room == 'torch'):
         if k % 2 == 0:
             out.append(Lamp('torch-%d' % k, item.x + 0.3 * math.sin(item.yaw), item.y + 0.5, item.z + 0.3 * math.cos(item.yaw), FIRE, 14.0, 6.0))

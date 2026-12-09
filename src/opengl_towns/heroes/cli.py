@@ -25,6 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('building', choices=HEROES, help='the building to write')
     parser.add_argument('out', type=Path, help='the .glb file to write')
     parser.add_argument('--door', choices=('closed', 'open'), default='closed', help='the front door at the start; an application shows door-open or door-closed')
+    parser.add_argument('--secret-open', nargs='*', default=[], metavar='DOOR',
+                        help='hidden doors that start open: family-door, family-postern, dormitory-door, dormitory-postern')
     parser.add_argument('--seed', type=int, default=7, help='the building: the same seed gives the same wear, curtains and rooms')
     parser.add_argument('--no-ground', action='store_true', help='leave out the grass, forecourt and yard ground, for a building placed in a town')
     parser.add_argument('--textures', type=Path, default=None, help='the texture directory (default %s)' % texture_directory())
@@ -32,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     from opengl_towns.heroes.library import hero_library
     from opengl_towns.heroes.tavern.build import write_tavern
     library = hero_library(args.textures or texture_directory())
-    tavern = write_tavern(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open')
+    tavern = write_tavern(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open', secret_open=args.secret_open)
     if tavern.missing:
         print('not built (no model): %s' % ', '.join(tavern.missing), file=sys.stderr)
     print('wrote %s' % args.out)

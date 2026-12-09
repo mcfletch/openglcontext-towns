@@ -31,7 +31,14 @@ from opengl_towns.heroes.masonry import (
     wedge,
 )
 from opengl_towns.heroes.tavern import exterior_trim as xt
-from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
+from opengl_towns.heroes.tavern.plan import (
+    UPPER_SLIT,
+    UPPER_SLIT_WIDTH,
+    UPPER_SPLAY,
+    UPPER_SPLAY_WIDTH,
+    TavernPlan,
+    wrap,
+)
 from opengl_towns.heroes.trim import CORNICE, FASCIA, NOSING, STRING_COURSE, Profile
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame, wall_panel
 from opengl_towns.props import bracket_lantern
@@ -104,6 +111,7 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     gaps.append(arc_gap(plan.stable_door, 1.3, mean, 0.0, 2.25))
     gaps.append(arc_gap(plan.passage, 1.5, mean, 0.0, 2.3))
     gaps.append(arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height))
+    gaps.extend(arc_gap(route.postern, route.postern_width, mean, 0.0, route.postern_height) for route in plan.secret_routes)
     # arrow slits that carry no glass: the keep's original openings, the few that were not widened
     arrows = []
     for k in range(10):
@@ -123,12 +131,17 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
 def _plinth(frame: Frame, plan: TavernPlan, r0: float) -> None:
     """The plinth, a course of dressed stone with a splayed, dripping cap, interrupted where the porch, the annex and the yard door stand."""
     door = math.radians(3.0)
-    for a0, a1 in ((-math.pi + door, math.pi - door),):
+    posterns = [(route.postern - (route.postern_width / 2.0 + 0.3) / plan.r_out, route.postern + (route.postern_width / 2.0 + 0.3) / plan.r_out)
+                for route in plan.secret_routes]
+    for a0, a1 in xt.spans_outside((-math.pi + door, math.pi - door), posterns):
         ring_band(frame, 'stone_blocks', r0, r0 + 0.2, -0.3, 0.45, a0=a0, a1=a1, step=math.radians(3.0))
-    for angle, facing in ((math.pi - door, 1.0), (-math.pi + door, -1.0)):
+    ends = [(math.pi - door, 1.0), (-math.pi + door, -1.0)]
+    for a0, a1 in posterns:
+        ends += [(a0, 1.0), (a1, -1.0)]
+    for angle, facing in ends:
         wedge(frame, 'stone_blocks', r0, r0 + 0.2, angle, -0.3, 0.45, facing=facing)
     skips = [(-math.radians(13.0), math.radians(13.0)), (math.radians(66.0), math.radians(114.0)),
-             (math.radians(177.0), math.pi), (-math.pi, -math.radians(177.0))]
+             (math.radians(177.0), math.pi), (-math.pi, -math.radians(177.0)), *posterns]
     step = math.radians(3.0 if frame.detail == 0 else 6.0)
     for a0, a1 in xt.spans_outside((-math.pi, math.pi), skips):
         xt.arc_run(frame, 'stone_warm', plan.outer_radius(0.45), 0.45, xt.PLINTH_CAP, a0=a0, a1=a1, step=step)
@@ -177,6 +190,19 @@ def _arrow_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> 
     _stop(frame, inner, angle, half, y0, y1)
     wall = xt.slope_stand(angle, plan.outer_radius(y0), y0, plan.batter)
     _dress(frame, wall, -width / 2, 0.0, width / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
+
+
+def _upper_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> None:
+    """An arrow slit through the old wall of the upper stage: a throat at the outside face, a dark stop behind it and the splay from there to the room."""
+    y0, y1 = UPPER_SLIT
+    half = math.asin(UPPER_SLIT_WIDTH / 2 / radius)
+    throat = radius - 0.35
+    gap = Gap(angle - half, angle + half, y0, y1)
+    reveal(frame, 'stone_warm', gap, radius, gap, throat)
+    _stop(frame, throat, angle, half, y0, y1)
+    inner_half = math.asin(UPPER_SPLAY_WIDTH / 2 / plan.r_in)
+    reveal(frame, 'stone_warm', gap, throat, Gap(angle - inner_half, angle + inner_half, *UPPER_SPLAY), plan.r_in)
+    _dress(frame, xt.slope_stand(angle, radius, y0, 0.0), -UPPER_SLIT_WIDTH / 2, 0.0, UPPER_SLIT_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
 
 def _arcs_between(survivors: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -289,8 +315,9 @@ def upper_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     survivors = plan.survivors
     step = STEP if frame.detail == 0 else math.radians(5.0 if frame.detail == 1 else 12.0)
     material = _wall_material(plan)
+    slits = [arc_gap(angle, UPPER_SLIT_WIDTH, r, *UPPER_SLIT) for angle in plan.upper_slits()] if frame.detail < 2 else []
     for a0, a1 in survivors:
-        ring_face(frame, material, r, r, plan.stone_top, 9.7, a0=a0, a1=a1, step=step,
+        ring_face(frame, material, r, r, plan.stone_top, 9.7, slits, a0=a0, a1=a1, step=step,
                   top=lambda a: broken_top(plan, a))
         # repair: plaster patched into the gaps between the broken teeth and the timber band
         ring_face(frame, 'plaster_damaged', r - 0.06, r - 0.06, 8.3, 9.7, a0=a0, a1=a1, step=math.radians(6.0 if frame.detail < 2 else 20.0))
@@ -298,6 +325,9 @@ def upper_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
             _rubble_cap(frame, plan, a0, a1)
         for angle, facing in ((a0, -1.0), (a1, 1.0)):
             wedge(frame, 'fieldstone', plan.r_in, r, angle, plan.stone_top, broken_top(plan, angle), facing=facing)
+    if frame.detail < 2:
+        for angle in plan.upper_slits():
+            _upper_slit(frame, plan, angle, r)
     string_step = math.radians((3.0, 6.0, 12.0)[frame.detail])
     xt.arc_run(frame, 'stone_warm', r, plan.stone_top, STRING_COURSE, step=string_step)
     if frame.detail >= 2:

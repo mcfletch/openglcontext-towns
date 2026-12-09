@@ -11,9 +11,10 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import TAU, arc_gap, polar, ring_face, ring_floor
+from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, ring_face, ring_floor
+from opengl_towns.heroes.tavern.exterior_trim import spans_outside
 from opengl_towns.heroes.tavern.framing import timbered_face
-from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
+from opengl_towns.heroes.tavern.plan import UPPER_SPLAY, UPPER_SPLAY_WIDTH, TavernPlan, wrap
 from opengl_towns.heroes.tavern.tower import BRESSUMER, PLATE, _arcs_between, bay_window, broken_top
 from opengl_towns.heroes.trim import CROWN, NOSING, PLINTH, SKIRTING, loop, ring
 from opengl_towns.parts import EYE, Opening, WallFrame, beam
@@ -45,12 +46,14 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     ring_floor(frame, 'oak_weathered', stack, plan.outer_radius(plan.stone_top) - 0.3, top, up=False, step=math.radians(6.0), boards=(1.0, 0.0))
     survivors = plan.survivors
     gap = arc_gap(plan.mural_stair[1], 1.15, r, y0, y0 + 2.1)
+    doorways = [arc_gap(route.door, route.door_width, r, y0, y0 + route.door_height) for route in plan.secret_routes]
+    splays = [arc_gap(angle, UPPER_SPLAY_WIDTH, r, *UPPER_SPLAY) for angle in plan.upper_slits()]
     # the inside of the old wall: stone to its broken top where it survives, a window seat where it does not
     for a0, a1 in survivors:
-        ring_face(frame, 'fieldstone_sooted', r, r, y0, 9.0, [gap], outward=False, a0=a0, a1=a1, step=step,
+        ring_face(frame, 'fieldstone_sooted', r, r, y0, 9.0, [gap, *doorways, *splays], outward=False, a0=a0, a1=a1, step=step,
                   top=lambda a: min(broken_top(plan, a), top))
         ring_face(frame, 'plaster_cream', r, r, 8.3, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
-        _survivor_trim(frame, plan, a0, a1, y0, top)
+        _survivor_trim(frame, plan, a0, a1, y0, top, doorways)
     seat = plan.stone_top
     for b0, b1 in _arcs_between(survivors):
         ring_face(frame, 'oak_mid', r, r, y0, seat, outward=False, a0=b0, a1=b1, step=step)
@@ -140,11 +143,12 @@ def _room_door(frame: Frame, hinge: np.ndarray, radial: np.ndarray) -> None:
         frame.box('iron', hinge + np.array([0.0, y, 0.0]), axes, (DOOR_WIDTH, 0.1, 0.056))
 
 
-def _survivor_trim(frame: Frame, plan: TavernPlan, a0: float, a1: float, y0: float, top: float) -> None:
-    """Where the old stone wall meets the floor, the ceiling and the timber: a skirting, a cornice, and a timber post at each end that covers the join."""
+def _survivor_trim(frame: Frame, plan: TavernPlan, a0: float, a1: float, y0: float, top: float, doorways: list[Gap]) -> None:
+    """Where the old stone wall meets the floor, the ceiling and the timber: a skirting that stops at each doorway, a cornice, and a timber post at each end that covers the join."""
     r = plan.r_in
     step = math.radians(5.0)
-    ring(frame, 'oak_dark', r, y0, SKIRTING, a0=a0, a1=a1, step=step)
+    for b0, b1 in spans_outside((a0, a1), [(g.a0, g.a1) for g in doorways]):
+        ring(frame, 'oak_dark', r, y0, SKIRTING, a0=b0, a1=b1, step=step)
     ring(frame, 'oak_dark', r, top, CROWN, a0=a0, a1=a1, step=step)
     for angle in (a0, a1):
         p = polar(r - 0.15, angle, y0)

@@ -18,8 +18,8 @@ chimney, and rebuilt the upper tower in timber with large windows where the brok
 son Pip was born in the tower. The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
 a wyvern's skull hangs over the door, and the glyphs cut into the door are the wards the wyverns' last survivor
 is said to have been afraid of. Torvald's plate and battle axe hang over the bar, Mirelle's leathers hang
-opposite, and both sleeping areas upstairs have a way out that the guests do not know about: the thick old wall
-still holds the stair the keep's garrison used.
+opposite. The family's room upstairs and the dormitory in the stable's loft each have a way out that the guests do not know about: the thick old wall
+still holds the stair the keep's garrison used, and a shaft in the stable's corner leads from under the eaves of the loft to a low door in its rear wall.
 
 What carries the story:
 
@@ -78,15 +78,29 @@ right of someone facing the door from the street.
 
 ### Above the ceiling
 
-- Upper floor at y = 5.6 round the chimney stack, five rooms in wedges; the best two have four-post beds with
-  velvet curtains. Stone wall to y = 8.9 with a ragged top on the front arc; timber and plaster infill with large
-  windows above it, to the eaves at y = 11.2; a conical roof to y = 15.5 over a ring of rafters.
+- Upper floor at y = 5.35 round the chimney stack, five rooms in wedges between radial partitions at -105, -35, 40, 112 and 176 degrees, each with a door near the
+  stack so that the rooms can be walked through in a ring. Stone wall to a ragged top (8.45 to 9.6 m) in the five surviving arcs; timber and plaster infill with large
+  casements between them, to the eaves at y = 10.8; a conical roof over a ring of rafters. The surviving arcs have arrow slits through the wall 7.0 to 8.2 m up, 0.22 m
+  wide outside and splayed to 0.9 m inside (`TavernPlan.upper_slits()`, one or two to an arc, kept 8 degrees from partitions and doors).
+- The rooms by role, in the order of the partitions: the family's quarters (-105 to -35), two guest rooms (-35 to 40 and 40 to 112), a third guest room (112 to 176) and the landing of the stair in the wall with
+  the staff's room (176 to -105). The furniture is data in `heroes.tavern.rooms`; the tests check that every piece is inside its room, that none overlaps another and that a walker 0.6 m wide reaches the doors, the
+  beds and the hidden door.
+- The family's room holds Torvald's, Mirelle's and Pip's things, crowded and lived in: a carved double bed with a patchwork quilt in the bay with its footlocker, the boy's
+  trundle bed and toys on layered rugs, Mirelle's pegboard of daggers, lockpicks and a hooded cloak with boots below, a dressing table and mirror, a map table with a hand-drawn map, a weapon stand with a worn shield (a wyvern's scale nailed
+  to it) and a spare bow, a bookcase of ledgers with a wyvern's claw and fang, a dresser, a small iron stove against the stack with its pipe, an armchair, a cat's basket, herbs and a line of laundry. The room holds 20 pieces.
+- The hidden way from the family's room (`heroes.tavern.secret`): the door is a carved oak bookcase in the stone arc at -99.5 degrees, a twin of the bookcase in the bay; the carved wyvern's eye in its frieze is the latch, its free edge is
+  rubbed pale and the boards in front of it are scuffed in arcs. Behind it a passage 0.7 m through the wall, a landing and a corridor 0.9 m wide lead to a round shaft 1.9 m across at -110 degrees (axis at radius 10.65) with a newel, 32 steps of 0.167 m
+  winding two and a quarter turns (head room 2.17 m, 0.24 m going on the walking line, 0.77 m of tread) and a low postern 0.8 by 1.85 m in the outer face, faced in fieldstone with a seam round it and one polished stone to push. Each door and each postern is a pair of nodes, `secret-family-door-closed` and `-open`,
+  `secret-family-postern-closed` and `-open`; `DoorControl.named` and `secret_doors` find them in a loaded scene.
 
 ### Annex, stable, yard
 
 - Annex: ground floor of fieldstone, upper floor timber and plaster. Two private rooms, each with a table, a settle, and
   a hatch to the corridor for service; a store above with a hoist door.
-- Stable: fieldstone to 1.2 m, timber above, thatch; two stalls with half doors, a tack nook, a hayloft with a hatch.
+- Stable: fieldstone to 1.3 m, timber above, thatch; two stalls with half doors, a tack nook, and the common sleeping loft: five beds and a straw pallet under the thatch with a 0.8 m aisle (the thatch leaves 0.74 m clear at the edge of a bed and 1.8 m over the aisle), a trestle table and bench
+  in the dormer, a footlocker, two peg boards with cloaks and packs on the west gable and boots under the beds; a washing trough below. Casements of clear leaded glass in the middle of each gable; the way up is the ladder to the hatch in the tack nook.
+  The hidden way down (`heroes.stable_loft`): a trapdoor in the loft's boards at the rear corner, camouflaged with hay, over a plaster-walled shaft 0.8 m square with a ladder of ten rungs; at its foot a low stone-faced door 0.7 by 1.15 m through the rear wall, 3.9 m
+  from the stable's middle, so at world (-12.6, -14.0) facing -z, with 2 m of ground kept clear behind it. The nodes are `secret-dormitory-door-closed` and `-open` (the trapdoor) and `secret-dormitory-postern-closed` and `-open` (the rear door).
 - Woodyard: a stack 4 m long and 1.8 m high under a lean-to against the stable's east end, bundles of kindling, a chopping block with an axe in it, a saw horse, a crosswise drying stack, fifteen unsplit rounds on skids and a barrow of split logs.
 - Court: the curtain wall (`heroes.court`, `court_wall`, `court_gate`), the places to tie and water a horse (`court_tack`), the signs (`court_signs`, `artwork_signs`) and the ground (`court_ground`).
 - Garden: raised beds in rows, cabbages, leeks, onions, carrots, bean teepees, a pumpkin patch, a herb bed, cold
@@ -117,7 +131,7 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | Module | What it holds |
 | --- | --- |
 | `heroes.masonry` | round walls with gaps, reveals, stairs, niches, surfaces of revolution |
-| `heroes.tavern.plan` | the dimensions and the angle of every opening, column, alcove, arrow slit and table |
+| `heroes.tavern.plan` | the dimensions and the angle of every opening, column, alcove, arrow slit, upper slit, hidden route and table |
 | `heroes.tavern.tower`, `annex`, `upstairs`, `inside`, `hearth`, `door`, `standin` | the architecture |
 | `heroes.trim`, `tavern.inside_trim`, `hearth_trim`, `framing`, `exterior_trim` | mouldings swept along paths, the finish of every wall, opening and join; timber-framed faces with plaster panels |
 | `heroes.furnishings_iron` | torches, fire baskets, firebacks, firedogs, hooks, door furniture and other forged pieces |
@@ -126,7 +140,9 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodyard, garden and yard pieces, each in three levels |
 | `heroes.court`, `court_models`, `court_wall`, `court_gate`, `court_tack`, `court_signs`, `court_ground` | the court as data (wall pieces, spots, keep-clear patches), the models of the wall, gates, horse furniture and signs, and the ground |
 | `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |
-| `heroes.doorcontrol` | opens and shuts the door of a loaded scene |
+| `heroes.doorcontrol` | opens and shuts the front door and the hidden doors of a loaded scene |
+| `heroes.tavern.secret`, `secret_nodes`, `heroes.stable_loft` | the hidden stair of the family's room (shaft, steps, corridor, doorway, postern, the bookcase and the stone leaf) and the stable's loft (gable windows, shaft, trapdoor, rear door, beds); the nodes and zones of every hidden door |
+| `heroes.tavern.rooms`, `furnishings_family`, `furnishings_dormitory`, `artwork_rooms` | where the upper rooms' furniture stands; the family's pieces and the loft's; the quilt, rugs and map |
 | `heroes.trophy_mount`, `furnishings_trophy`, `furnishings_rogue`, `armour_parts` | the boards, shelves and stays over the hearth; the keeper's harness and axe, Mirelle's leathers and kit; the skins, lathes, dents, plates and blades they are made of |
 | `heroes.artwork_armour` | dented plate steel, stitched and studded leather, the faded tabard, the engraved brass plaque, the runed axe cheek |
 
@@ -140,5 +156,8 @@ Known limits and open items:
 - Upstairs rooms and the common room share one mesh at two levels; a room's detail does not change from room to room.
 - The garden's wattle fence reads as rails from a distance; the pots and bellows are plain.
 - The pictures are embedded in the file; a version with the pictures beside it, or compressed (`KHR_texture_basisu`), is a smaller file.
+- The hidden doors follow the front door's rule: the leaf shown when the file is written is the one that collides, and a door toggled at run time changes its picture and its zones, not its collider. The postern is stone-faced and set 8 cm behind the
+  outer face; the tower's plinth is cut at each postern and the shut leaf carries the plinth's stone across, so a shut door leaves no notch. The loft's trapdoor stands up about its south hinge and its leaf is 0.8 m, which the thatch over the corner allows (1.0 m clear).
+- Stair steps wind inside a round shaft: the walker's collision against 32 wedges is the engine's step logic (0.167 m rises), and the tread is 0.77 m clear for a walker 0.6 m wide.
 - Interior walls upstairs wear the plaster picture at one scale.
 - Other hero buildings (a smithy, a chapel, a market hall, a guildhall) reuse `masonry`, the artwork module and the furnishing registry.

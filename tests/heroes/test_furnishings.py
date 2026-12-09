@@ -53,7 +53,11 @@ class TestRegistry:
                 'boot_scraper', 'hitching_ring', 'window_grille', 'pot_trammel', 'bell_bracket', 'lantern_pole', 'fire_irons'}
         # the keeper's harness and axe and Mirelle's leathers and kit hang over the hearth and have their own tests (test_furnishings_trophy.py)
         trophies = {'keeper_harness', 'battle_axe', 'rogue_leathers', 'rogue_kit'}
-        assert len(set(FURNISHINGS) - set(REQUIRED) - iron - trophies) <= 10
+        # the family's room and the sleeping loft are furnished with pieces of their own, tested with the rest below and in test_rooms.py
+        from opengl_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
+        from opengl_towns.heroes.furnishings_family import FAMILY_PIECES
+        assert set(FAMILY_PIECES) | set(DORMITORY_PIECES) <= set(FURNISHINGS)
+        assert len(set(FURNISHINGS) - set(REQUIRED) - iron - trophies - set(FAMILY_PIECES) - set(DORMITORY_PIECES)) <= 10
 
     def test_each_carries_its_name_a_size_and_notes(self):
         for name, item in FURNISHINGS.items():

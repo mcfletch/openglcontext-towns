@@ -64,6 +64,7 @@ bakery, tavern, inn, crosswing, porch, bay and recess.
     oglc-view tavern.glb --camera hearth
     oglc-hero tavern tavern-open.glb --door open
     oglc-view tavern-open.glb --camera street
+    oglc-hero tavern tavern-ways.glb --secret-open family-door family-postern dormitory-door dormitory-postern
 
 `opengl_towns.heroes` makes single buildings to be walked into and used as stages (design and history in `plans/HERO-BUILDINGS.md`).
 `oglc-hero tavern` writes the Wyvern's Nest: a fieldstone drum tower 24 m across and 19 m high, broken by a siege and rebuilt above its second storey
@@ -87,6 +88,10 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
   closed its jaw, a bascinet, brass rivets and a faded blue tabard bearing a gold wyvern, with his bearded axe on iron brackets below it (10,700 / 2,300 / 84
   triangles; the axe 1,800). Mirelle's studded leathers have a cuirass laced at the sides and mended twice, a black cowl and half-mask, a belt of pouches
   and keys, bracers and boots, with her two daggers, curved blade, lockpick roll, grapnel and coil of silk rope hung beside them (9,000 / 1,900 / 60; the kit 3,700).
+- Two hidden ways lead out of the sleeping rooms: the family's, a bookcase door in the tower's stone wall (the carved wyvern's eye is the latch) and a winding stair in the thickness of the wall down to a low
+  postern at the foot, and the dormitory's, a trapdoor under hay in the stable's loft and a ladder shaft to a stone-faced door in the stable's rear wall. Each door is a pair of nodes (`secret-family-door-closed` and `-open`, and
+  `secret-<route>-postern-...`, `secret-dormitory-door-...`); `opengl_towns.heroes.doorcontrol.secret_doors(scene)` returns a `DoorControl` for each, and `--secret-open` writes the named doors open. The stair has a zone of its own, so the
+  interior is drawn to a camera in the wall, and the open postern shows it to a camera outside. The upper rooms are furnished by role: the family's room (a carved double bed, the boy's toys, the thief's tools, a map table, a stove, herbs and laundry), three guest rooms and the staff's room; the stable's loft sleeps six.
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 

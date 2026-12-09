@@ -29,6 +29,7 @@ from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, ta
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
+from opengl_towns.heroes.artwork_rooms import MAP_ASPECT, map_parchment, quilt_patch, rug_braided, rug_rag
 from opengl_towns.heroes.artwork_signs import GATE_ASPECT, WYVERN_ASPECT, notice, sign_gate, sign_wyvern
 from opengl_towns.heroes.artwork_surfaces import (
     bar_top,
@@ -99,6 +100,11 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('tabard_faded', (70, 92, 130), size=512, scale=0.4, tiled=False, aspect=TABARD_ASPECT, double_sided=True),
     _art('plaque_brass', (190, 150, 66), size=512, scale=0.3, tiled=False, aspect=PLAQUE_ASPECT, roughness=1.0, metallic=1.0),
     _art('axe_cheek', (130, 134, 142), size=512, scale=0.2, tiled=False, roughness=1.0, metallic=1.0),
+    # the living rooms: a patchwork quilt, two rugs and a map
+    _art('quilt_patch', (150, 100, 80), size=512, scale=1.2, double_sided=True),
+    _art('rug_braided', (150, 100, 80), size=512, scale=1.7, tiled=False),
+    _art('rug_rag', (150, 100, 80), size=512, scale=1.4, tiled=False),
+    _art('map_parchment', (190, 165, 120), size=512, scale=0.9, tiled=False, aspect=MAP_ASPECT, double_sided=True),
     # parchment notices for the jobs board
     *(_art('notice_' + variant, (214, 196, 150), size=512, scale=0.3, tiled=False, aspect=0.72, double_sided=True)
       for variant in 'abc'),
@@ -130,6 +136,8 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
         table['velvet_' + tone] = lambda art, size: velvet(size, art.colour)
     for name in LEATHER_TONES:
         table[name] = lambda art, size: leather(size, art.name)
+    for name, painter in (('quilt_patch', quilt_patch), ('rug_braided', rug_braided), ('rug_rag', rug_rag), ('map_parchment', map_parchment)):
+        table[name] = plain(painter)
     for variant in 'abc':
         table['notice_' + variant] = plain(partial(notice, variant=variant))
     return table

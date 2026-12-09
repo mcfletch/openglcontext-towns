@@ -13,6 +13,7 @@ from collections.abc import Iterator, Sequence
 import numpy as np
 
 from opengl_towns.frame import Frame, Weathering
+from opengl_towns.heroes import stable_loft
 from opengl_towns.heroes.grounds import (
     SEED,
     Stamps,
@@ -211,20 +212,14 @@ def _walls(frame: Frame, stream: Stream) -> None:
     openings = _openings()
     _stone_wall(frame, True, HALF_Z - 0.25, 0.5, -HALF_X, HALF_X, openings, stream.child('front'), 1.0)
     _timber_wall(frame, True, HALF_Z, -HALF_X, HALF_X, openings, stream.child('front-t'), outward=1.0)
-    _stone_wall(frame, True, -HALF_Z + 0.25, 0.5, -HALF_X, HALF_X, [], stream.child('back'), -1.0)
+    _stone_wall(frame, True, -HALF_Z + 0.25, 0.5, -HALF_X, HALF_X, stable_loft.rear_openings(), stream.child('back'), -1.0)
     _timber_wall(frame, True, -HALF_Z, -HALF_X, HALF_X, [], stream.child('back-t'), outward=-1.0)
     for side in (-1, 1):
         x = side * (HALF_X - 0.25)
         _stone_wall(frame, False, x, 0.5, -HALF_Z, HALF_Z, [], stream.child('side', side), float(side))
         _timber_wall(frame, False, side * HALF_X if side > 0 else side * HALF_X, -HALF_Z, HALF_Z, [], stream.child('side-t', side), outward=float(side))
     for end in (False, True):
-        gable_infill(frame, plaster='plaster_smoked', timber='oak_dark', x0=-HALF_X, x1=HALF_X, z_back=-HALF_Z, z_front=HALF_Z, y_eave=EAVE,
-                     ridge_axis='x', pitch=PITCH, front=end, stream=stream.child('gable', int(end)), framed=frame.detail < 2)
-        if frame.detail < 2:
-            x = (HALF_X - 0.03) * (1.0 if end else -1.0)
-            pts = [(x, EAVE, -HALF_Z), (x, EAVE, HALF_Z), (x, EAVE + RIDGE, 0.0)]
-            frame.polygon('plaster_smoked', pts, u_axis=np.array([0.0, 0.0, 1.0]))
-            frame.polygon('plaster_smoked', pts[::-1], u_axis=np.array([0.0, 0.0, 1.0]))
+        stable_loft.build_gable_end(frame, end, HALF_X, HALF_Z, EAVE, PITCH)
 
 
 def _underside_dormer(frame: Frame, x0: float, x1: float, zf: float, z_hit: float, top: float) -> None:
@@ -455,16 +450,17 @@ def _loft(frame: Frame, st: Stamps, stream: Stream) -> None:
     """The loft floor with its open hatch, the hay stacked in bales, loose hay and the underside of the thatch above."""
     detail = frame.detail
     hatch = (3.2, 4.4, -0.9, 0.05)
-    for z0, z1, x0, x1 in ((-HALF_Z, hatch[2], -HALF_X, HALF_X), (hatch[3], HALF_Z, -HALF_X, HALF_X), (hatch[2], hatch[3], -HALF_X, hatch[0]),
-                           (hatch[2], hatch[3], hatch[1], HALF_X)):
-        frame.box('oak_dark', np.array([x0 + 0.1, LOFT - 0.1, z0 + 0.1]), EYE, (x1 - x0 - 0.2, 0.1, z1 - z0 - 0.2), long_axis=2)
+    for z0, z1, x0, x1 in stable_loft.floor_regions(hatch, HALF_X, HALF_Z):
+        # boards stop 10 cm short of the walls; where two rectangles meet, or one meets an opening, they are flush
+        lx0, lx1 = x0 + (0.1 if x0 <= -HALF_X else 0.0), x1 - (0.1 if x1 >= HALF_X else 0.0)
+        lz0, lz1 = z0 + (0.1 if z0 <= -HALF_Z else 0.0), z1 - (0.1 if z1 >= HALF_Z else 0.0)
+        frame.box('oak_dark', np.array([lx0, LOFT - 0.1, lz0]), EYE, (lx1 - lx0, 0.1, lz1 - lz0), long_axis=2)
     if detail == 2:
         return
     for x in np.linspace(-4.0, 4.0, 5 if detail == 0 else 3):
         beam(frame, 'oak_dark', np.array([x, LOFT - 0.28, -HALF_Z + 0.1]), np.array([x, LOFT - 0.28, HALF_Z - 0.1]), 0.2, 0.2, UP)
     # stacked under the ridge, where the thatch leaves room: a stack of three at the middle, two a little to the side
-    bales = [(-3.9, -0.45, 0), (-3.9, -0.45, 1), (-3.9, -0.45, 2), (-3.9, 0.0, 0), (-3.9, 0.0, 1), (-3.9, 0.0, 2), (-3.0, -0.45, 0), (-3.0, -0.45, 1),
-             (-3.0, 0.0, 0), (-3.0, 0.0, 1), (-2.1, -0.45, 0), (-2.1, 0.0, 0), (-1.2, -0.45, 0), (-3.4, 0.62, 0), (-3.4, 0.62, 1), (-2.4, 0.62, 0)]
+    bales = [(0.5, 1.35, 0), (1.45, 1.35, 0), (0.5, 1.35, 1), (1.0, 1.9, 0), (2.5, 1.55, 0), (2.5, 1.55, 1), (-4.3, 0.05, 0), (-4.3, 0.05, 1)]
     for k, (bx, bz, level) in enumerate(bales if detail == 0 else bales[:11]):
         s = stream.child('bale', k)
         frame.box('hay', np.array([bx - 0.45 + s.uniform(-0.03, 0.03), LOFT + level * 0.42, bz - 0.22 + s.uniform(-0.03, 0.03)]), EYE, (0.9, 0.4, 0.44),
@@ -530,3 +526,4 @@ def build_stable(frame: Frame) -> None:
                 for x in PARTITIONS:
                     _partition(drawn, st, x, stream.child('partition', int(x * 10)))
                 _tack_nook(drawn, st, stream.child('tack-nook'))
+                stable_loft.build_shaft(drawn, LOFT)
