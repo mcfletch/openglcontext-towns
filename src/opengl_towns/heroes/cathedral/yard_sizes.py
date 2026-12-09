@@ -11,12 +11,12 @@ WALL_THICK, WALL_HEIGHT = 0.5, 2.8
 
 #: Width, height and depth of each model.
 YARD_SIZES: dict[str, tuple[float, float, float]] = {
-    'yard_wall_bay_a': (3.0, 2.9, 0.62),
-    'yard_wall_bay_b': (3.0, 2.9, 0.62),
-    'yard_wall_bay_c': (3.0, 3.1, 0.7),
-    'yard_wall_pier': (0.9, 3.3, 0.9),
-    'yard_gate': (4.6, 4.0, 1.0),
-    'yard_wall_postern': (2.6, 3.0, 0.7),
+    'yard_wall_bay_a': (3.0, 2.8, 0.62),
+    'yard_wall_bay_b': (3.0, 2.8, 0.62),
+    'yard_wall_bay_c': (3.0, 2.8, 0.62),
+    'yard_wall_pier': (0.94, 3.3, 0.94),
+    'yard_gate': (4.7, 4.42, 1.0),
+    'yard_wall_postern': (2.6, 2.8, 0.62),
     'yard_hen_house': (1.72, 1.72, 2.38),
     'yard_hen': (0.2, 0.4, 0.42),
     'yard_hen_brown': (0.2, 0.4, 0.42),
@@ -46,7 +46,7 @@ YARD_SIZES: dict[str, tuple[float, float, float]] = {
     'yard_watering_can': (0.21, 0.35, 0.55),
     'yard_wheelbarrow': (0.62, 0.56, 1.3),
     'yard_skep_stand': (0.96, 0.9, 0.54),
-    'yard_tree_apple': (5.0, 5.0, 5.0),
+    'yard_tree_apple': (5.3, 5.3, 6.0),
 }
 
 #: How far a gate reaches to either side of its centre line: half its width.

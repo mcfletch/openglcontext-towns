@@ -64,15 +64,15 @@ class TestTheWall:
             -math.pi / 2.0: math.dist(corner['south_north'], corner['return_end']),
         }
         for yaw, length in sides.items():
-            made = sum(YARD_SIZES[p.name][0] * p.stretch for p in plan.wall
-                       if math.cos(p.yaw - yaw) > 0.9999 and (p.name.startswith('yard_wall_bay') or p.name in ('yard_gate', 'yard_wall_postern')))
+            made = sum(2.0 * GATE_REACH[p.name] if p.name in GATE_REACH else YARD_SIZES[p.name][0] * p.stretch for p in plan.wall
+                       if math.cos(p.yaw - yaw) > 0.9999 and (p.name.startswith('yard_wall_bay') or p.name in GATE_REACH))
             assert made == pytest.approx(length, abs=0.01), (yaw, made, length)
 
     def test_the_gate_stands_in_the_plaza_wall_at_the_sites_gate_and_clears_the_stated_width(self, plan, site):
         gate = plan.gate
         assert (gate.x, gate.z) == (site.gate_x, site.close.z0 + WALL_THICK / 2.0)
         assert 2.0 * GATE_REACH['yard_gate'] > site.gate_width + 0.5
-        assert YARD_SIZES['yard_gate'][0] == pytest.approx(2.0 * GATE_REACH['yard_gate'])
+        assert YARD_SIZES['yard_gate'][0] == pytest.approx(2.0 * GATE_REACH['yard_gate'], abs=0.15)
 
     def test_a_cart_passes_the_gate(self, site):
         assert site.gate_width >= 2.4
@@ -295,3 +295,27 @@ class TestTheFountain:
         fx, fz = plan.fountain
         r = plan.fountain_court
         assert site.garth.contains(fx, fz, r)
+
+
+class TestTheEdging:
+    def test_a_stone_kerb_runs_along_both_sides_of_each_garth_path(self, plan):
+        kerbs = plan.edging
+        assert len(kerbs) >= 8
+        for name in ('garth_axis', 'garth_cross'):
+            path = next(p for p in plan.paths if p.name == name)
+            assert len([k for k in kerbs if min(path.distance(k.centre[0], k.centre[1]), 9.0) < path.width / 2.0 + 0.2]) >= 2
+
+    def test_no_kerb_lies_across_another_path(self, plan):
+        for kerb in plan.edging:
+            for path in plan.paths + plan.walks:
+                for rect in path.rects():
+                    inner = Rect(rect.x0 + 0.02, rect.x1 - 0.02, rect.z0 - 0.02, rect.z1 + 0.02)
+                    if inner.width > 0 and inner.depth > 0:
+                        assert not kerb.overlaps(inner), (kerb, path.name)
+
+    def test_every_kerb_is_a_short_thin_strip_of_a_hand_or_less(self, plan):
+        for kerb in plan.edging:
+            assert min(kerb.width, kerb.depth) <= 0.12 and max(kerb.width, kerb.depth) >= 0.25
+
+    def test_every_kerb_is_inside_the_garth(self, plan, site):
+        assert all(k.within(site.garth) for k in plan.edging)

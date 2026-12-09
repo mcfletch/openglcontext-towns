@@ -103,7 +103,7 @@ def card(f: Frame, material: str, name: str, centre: Triple, width: float, heigh
     corners = [np.asarray(centre, dtype='f8') + right * x + up * y for x, y in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh))]
     uv = card_uv(name)
     for sign, order in ((1.0, (0, 1, 2, 3)), (-1.0, (1, 0, 3, 2))):
-        f.quad(material, *[tuple(corners[k] + out * 0.002 * sign) for k in order], uv=[uv[k] for k in order], shade=(0.0, 1.0, 0.0))
+        f.quad(material, *[tuple(corners[k] + out * 0.002 * sign) for k in order], uv=[uv[k] for k in order], shade=(0.0, 1.0, 0.0), cell=10.0)
 
 
 def cross_cards(f: Frame, material: str, name: str, centre: Triple, width: float, height: float, *, count: int = 3, yaw: float = 0.0) -> None:

@@ -49,11 +49,11 @@ def limewash(size: int) -> Picture:
     fine = fbm(size, rng, 10, 120, 0.8)
     rain = streaks(size, rng, 46.0, 2.4, 'y')
     # the wash stays in the hollows (low ao) and rubs off the crowns, more where the broad noise runs high
-    cover = smoothstep(-0.2, 0.9, 0.95 + 0.45 * worn + 0.25 * fine + 1.1 * (1.0 - ao) - 0.25 * np.clip(rain, 0.0, 2.0))
+    cover = smoothstep(-0.2, 0.9, 1.35 + 0.45 * worn + 0.25 * fine + 1.1 * (1.0 - ao) - 0.25 * np.clip(rain, 0.0, 2.0))
     wash = np.array([0.86, 0.84, 0.77], dtype='f4') * (0.92 + 0.07 * fine[..., None]) * (1.0 - 0.07 * np.clip(rain, 0.0, 2.0))[..., None]
     streak_green = smoothstep(0.9, 1.9, rain)[..., None] * np.array([-0.05, -0.01, -0.07], dtype='f4')
     out = mix(colour * 0.85, wash + streak_green, (0.95 * cover)[..., None])
-    soft = blur(height, size / 300.0)
+    soft = blur(height, size / 110.0)
     lumpy = mix(height, soft, cover) + 0.03 * fine * cover
     rough = np.clip(0.9 - 0.12 * cover + 0.05 * (1.0 - cover), 0.5, 1.0)
     return Picture(np.clip(out, 0, 1), lumpy, strength=0.8, ao=np.clip(0.5 + 0.5 * ao, 0, 1), roughness=rough)

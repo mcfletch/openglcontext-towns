@@ -33,7 +33,7 @@ WALL_BAY = 3.0
 FENCE_BAY = 2.0
 
 #: The wall's bay models, taken in a fixed shuffle.
-WALL_BAYS = ('yard_wall_bay_a', 'yard_wall_bay_b', 'yard_wall_bay_a', 'yard_wall_bay_c', 'yard_wall_bay_b')
+WALL_BAYS = ('yard_wall_bay_a', 'yard_wall_bay_a', 'yard_wall_bay_b', 'yard_wall_bay_a', 'yard_wall_bay_c', 'yard_wall_bay_a', 'yard_wall_bay_a')
 #: The crops of the kitchen garden, one model of bed for each.
 BED_KINDS = ('cabbage', 'leek', 'beans', 'herbs', 'roots', 'soil')
 
@@ -293,6 +293,41 @@ class YardPlan:
             'run': self.run_rect,
         }
 
+    # ------------------------------------------------------------------ the edging
+
+    @cached_property
+    def edging(self) -> list[Rect]:
+        """The stone kerbs along both sides of the garth's paths, each a strip a hand thick, broken where another path crosses and cut at the garth's edge."""
+        garth = self.site.garth
+        blockers = [(p.name, r) for p in (*self.paths, *self.walks) for r in p.rects()]
+        out: list[Rect] = []
+        thick = 0.1
+        for path in self.paths:
+            if not path.name.startswith('garth_'):
+                continue
+            for (x0, z0), (x1, z1) in zip(path.points, path.points[1:], strict=False):
+                half = path.width / 2.0
+                along_x = abs(x1 - x0) > abs(z1 - z0)
+                lo, hi = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
+                for side in (-1.0, 1.0):
+                    line = (z0 if along_x else x0) + side * half
+                    spans = [(lo, hi)]
+                    for name, rect in blockers:
+                        if name == path.name:
+                            continue
+                        across = (rect.z1, rect.z0) if along_x else (rect.x0, rect.x1)
+                        if not across[0] + 0.01 < line < across[1] - 0.01:
+                            continue
+                        cut = (rect.x0, rect.x1) if along_x else (rect.z1, rect.z0)
+                        spans = [piece for a, b in spans for piece in ((a, min(b, cut[0])), (max(a, cut[1]), b)) if piece[1] - piece[0] > 0.0]
+                    for a, b in spans:
+                        a, b = (max(a, garth.x0), min(b, garth.x1)) if along_x else (max(a, garth.z1), min(b, garth.z0))
+                        if b - a < 0.25:
+                            continue
+                        near, far = (line, line + side * thick) if side > 0 else (line - thick, line)
+                        out.append(Rect(a, b, far, near) if along_x else Rect(near, far, b, a))
+        return out
+
     # ------------------------------------------------------------------ the beds
 
     @cached_property
@@ -326,8 +361,7 @@ class YardPlan:
     def tree(self) -> Spot:
         """The apple tree: in the quarter of the garth beside the church, its crown clear of the buttresses and of the paths."""
         garth = self.site.garth
-        radius = YARD_SIZES['yard_tree_apple'][0] / 2.0
-        return Spot('yard_tree_apple', self.site.church.buttress_x + 0.7 + radius, garth.z1 + 6.7, 0.0, 'garth', 'apple_tree', extras=(('fruit', 'apple'),))
+        return Spot('yard_tree_apple', self.site.church.buttress_x + 3.2, garth.z1 + 6.7, 0.0, 'garth', 'apple_tree', extras=(('fruit', 'apple'),))
 
     @cached_property
     def spots(self) -> list[Spot]:
