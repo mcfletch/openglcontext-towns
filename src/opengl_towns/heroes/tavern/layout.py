@@ -14,6 +14,7 @@ from opengl_towns.heroes.tavern.hearth import COUNTER
 from opengl_towns.heroes.tavern.inside import wall_gaps
 from opengl_towns.heroes.tavern.plan import TavernPlan, separation, wrap
 from opengl_towns.heroes.tavern.upstairs import room_angles
+from opengl_towns.heroes.trophy_mount import AXE_AT, BASE, BOARD_FRONT, KIT_AT, LAMP_AT, STACK_RADIUS
 
 __all__ = ['Placement', 'Lamp', 'layout', 'lamps', 'tapestry_angles']
 
@@ -77,6 +78,7 @@ def layout(plan: TavernPlan) -> list[Placement]:
     """Every furnishing, room by room."""
     out: list[Placement] = []
     out += _common_room(plan)
+    out += _trophies(plan)
     out += _alcoves(plan)
     out += _gallery(plan)
     out += _upstairs(plan)
@@ -144,6 +146,15 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
         x, z = _at(plan.r_in - 0.03, angle)
         out.append(Placement(names[k % 4], x, 0.0, z, facing_centre(angle)))
     return out
+
+
+def _trophies(plan: TavernPlan) -> list[Placement]:
+    """The keeper's harness and axe on the hearth stack's ridge toward the door, Mirelle's leathers and kit on the ridge toward the kitchen, each facing its side of the room."""
+    front = STACK_RADIUS + BOARD_FRONT
+    return [Placement('keeper_harness', 0.0, BASE, STACK_RADIUS, 0.0, 'trophy'),
+            Placement('battle_axe', AXE_AT[0], BASE + AXE_AT[1], front, 0.0, 'trophy'),
+            Placement('rogue_leathers', 0.0, BASE, -STACK_RADIUS, math.pi, 'trophy'),
+            Placement('rogue_kit', -KIT_AT[0], BASE + KIT_AT[1], -front, math.pi, 'trophy')]
 
 
 def _alcoves(plan: TavernPlan) -> list[Placement]:
@@ -277,6 +288,8 @@ def lamps(plan: TavernPlan) -> list[Lamp]:
             out.append(Lamp('torch-%d' % k, item.x + 0.3 * math.sin(item.yaw), item.y + 0.5, item.z + 0.3 * math.cos(item.yaw), FIRE, 14.0, 6.0))
     door_z = plan.outer_radius(2.0)
     out += [Lamp('basket-%d' % k, k * 4.3, 1.4, door_z + 1.6, FIRE, 40.0, 9.0, 'outside') for k in (-1, 1)]
+    for sign, name in ((1, 'trophy-keeper'), (-1, 'trophy-rogue')):
+        out.append(Lamp(name, 0.0, BASE + LAMP_AT[0], sign * (STACK_RADIUS + LAMP_AT[1]), CANDLE, 4.0, 3.2, 'trophy'))
     for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):
         out.append(Lamp('annex-%d' % k, (x0 + x1) / 2.0, 1.9, (z0 + z1) / 2.0, CANDLE, 8.0, 6.0, 'annex'))
     return out

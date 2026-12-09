@@ -82,6 +82,11 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 - The building is timber and stone throughout: exposed oak frames with plaster only in the panels, wainscot, broad plank floors, and a moulding on every edge
   (skirting, dado rail, cornice under a carved frieze, casings with carved heads, column capitals and braces, corbels, string course, eaves fascia and soffit). `opengl_towns.heroes.trim`
   sweeps a profile along a path; the iron (torches, firebacks, firedogs, baskets, door furniture) is in `furnishings_iron`.
+- Two trophies hang on the hearth's stack, one on its ridge toward the door and one toward the kitchen, each on an oak board with a shelf, two candles, a
+  brass plaque and a light of its own. The keeper's harness is dented, oiled and polished steel with a crease in the left pauldron where a wyvern
+  closed its jaw, a bascinet, brass rivets and a faded blue tabard bearing a gold wyvern, with his bearded axe on iron brackets below it (10,700 / 2,300 / 84
+  triangles; the axe 1,800). Mirelle's studded leathers have a cuirass laced at the sides and mended twice, a black cowl and half-mask, a belt of pouches
+  and keys, bracers and boots, with her two daggers, curved blade, lockpick roll, grapnel and coil of silk rope hung beside them (9,000 / 1,900 / 60; the kit 3,700).
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 

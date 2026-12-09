@@ -15,6 +15,16 @@ from pathlib import Path
 
 from PIL import Image
 
+from opengl_towns.heroes.artwork_armour import (
+    LEATHER_TONES,
+    PLAQUE_ASPECT,
+    TABARD_ASPECT,
+    axe_cheek,
+    leather,
+    plaque_brass,
+    plate_steel,
+    tabard_faded,
+)
 from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, tapestry_hunt, tapestry_meadow
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
@@ -83,6 +93,12 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('velvet_blue', (24, 36, 90), size=256, scale=0.5, double_sided=True),
     _art('sign_wyvern', (120, 90, 60), size=512, scale=0.9, tiled=False, aspect=WYVERN_ASPECT),
     _art('sign_gate', (130, 50, 40), size=512, scale=0.8, tiled=False, aspect=GATE_ASPECT),
+    # the keeper's harness and the thief's leathers: steel and hides repeat, the tabard, plaque and axe cheek are drawn once
+    _art('plate_steel', (150, 154, 162), scale=0.7, roughness=1.0, metallic=1.0),
+    *(_art(name, tone, scale=0.3, roughness=1.0, metallic=1.0) for name, tone in LEATHER_TONES.items()),
+    _art('tabard_faded', (70, 92, 130), size=512, scale=0.4, tiled=False, aspect=TABARD_ASPECT, double_sided=True),
+    _art('plaque_brass', (190, 150, 66), size=512, scale=0.3, tiled=False, aspect=PLAQUE_ASPECT, roughness=1.0, metallic=1.0),
+    _art('axe_cheek', (130, 134, 142), size=512, scale=0.2, tiled=False, roughness=1.0, metallic=1.0),
     # parchment notices for the jobs board
     *(_art('notice_' + variant, (214, 196, 150), size=512, scale=0.3, tiled=False, aspect=0.72, double_sided=True)
       for variant in 'abc'),
@@ -104,13 +120,16 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
                           ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
                           ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),
                           ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),
-                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate)):
+                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate), ('plate_steel', plate_steel),
+                          ('tabard_faded', tabard_faded), ('plaque_brass', plaque_brass), ('axe_cheek', axe_cheek)):
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))
         table['glass_' + beast] = plain(partial(glass_beast, name=beast))
     for tone in ('red', 'green', 'blue'):
         table['velvet_' + tone] = lambda art, size: velvet(size, art.colour)
+    for name in LEATHER_TONES:
+        table[name] = lambda art, size: leather(size, art.name)
     for variant in 'abc':
         table['notice_' + variant] = plain(partial(notice, variant=variant))
     return table

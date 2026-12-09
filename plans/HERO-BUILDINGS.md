@@ -70,6 +70,12 @@ right of someone facing the door from the street.
 - A gallery 3 m wide at y = 2.9 on the column ring and corbels, rail 1.0 m, reached by a wide stair along the
   wall just inside the door; a stair in the thickness of the wall leads from it to the upper floor.
 
+- Two trophies hang on the stack, 2.4 to 4.3 m up: the keeper's harness and axe on the ridge toward the door (+z), Mirelle's leathers and kit on the
+  ridge toward the kitchen (-z). Each is an oak board 1.5 m wide standing 5 cm in front of its ridge, a shelf 0.8 m deep on the ledge of the hearth block's
+  cornice with two struts bedded in the cornice, four iron stays (two into the stack's faces, two into the breast), two candles and a brass plaque. The
+  stack's octagon (radius 1.5) overhangs the breast by 0.5 m above 3.5 m, so the lower stays are 0.6 m long. The ring beam's collar at 4.45 m limits their height; the
+  gallery, the kegs, the chandeliers and the torches are all more than a metre away. A candle-coloured point light (4 cd, 3.2 m) stands in front of each.
+
 ### Above the ceiling
 
 - Upper floor at y = 5.6 round the chimney stack, five rooms in wedges; the best two have four-post beds with
@@ -121,6 +127,8 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.court`, `court_models`, `court_wall`, `court_gate`, `court_tack`, `court_signs`, `court_ground` | the court as data (wall pieces, spots, keep-clear patches), the models of the wall, gates, horse furniture and signs, and the ground |
 | `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |
 | `heroes.doorcontrol` | opens and shuts the door of a loaded scene |
+| `heroes.trophy_mount`, `furnishings_trophy`, `furnishings_rogue`, `armour_parts` | the boards, shelves and stays over the hearth; the keeper's harness and axe, Mirelle's leathers and kit; the skins, lathes, dents, plates and blades they are made of |
+| `heroes.artwork_armour` | dented plate steel, stitched and studded leather, the faded tabard, the engraved brass plaque, the runed axe cheek |
 
 Triangles (finest to coarsest): exterior 56,400 / 21,600 / 3,500; interior shell 63,300 / 32,200; stand-in room 680; stable 10,400 / 4,900 / 78; garden
 116,800 / 18,700 / 270; trestle table 2,000 / 570 / 32. The GLB is 132 MB, about 78 MB of it embedded pictures.
