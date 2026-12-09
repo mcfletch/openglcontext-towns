@@ -58,6 +58,34 @@ written out as a script, for reading and changing. `--radius`, `--density`, `--t
 the town, and `--camera` starts at one of the plan's views, among them a building of each kind the town has: civic, arcade, smithy,
 bakery, tavern, inn, crosswing, porch, bay and recess.
 
+## Hero buildings
+
+    oglc-hero tavern tavern.glb
+    oglc-view tavern.glb --camera hearth
+    oglc-hero tavern tavern-open.glb --door open
+    oglc-view tavern-open.glb --camera street
+
+`opengl_towns.heroes` makes single buildings to be walked into and used as stages (design and history in `plans/HERO-BUILDINGS.md`).
+`oglc-hero tavern` writes the Sleeping Wyrm: a fieldstone drum tower 24 m across and 19 m high, broken by a siege and rebuilt above its second storey
+in timber and plaster, with a roofed porch and an iron-bound oak door cut with ward glyphs; a common room 19 m across and 5.2 m high round a double-sided
+stone hearth, with a 1.5 m ring of cooking pots, a lane for the staff, and a bar with kegs; trestle tables and benches between the bar and a
+ring of sixteen oak columns; curtained alcoves in the thickness of the wall; a gallery 3 m wide at 2.9 m, reached by a stair along the wall; five rooms
+above; an annex of two private rooms and a store; a stable; a woodpile; and a vegetable garden. The six stained-glass windows show the beasts of the
+siege (dragon, wyvern, serpent, wolf, basilisk and griffin).
+
+- The exterior is three levels of detail (`MSFT_lod`, switched by the share of the window the building covers). The interior shell has two,
+  and every furnishing has three; a furnishing is one mesh, shared by every node that places it.
+- The interior is drawn to a camera inside the tower or the annex and to no other (`OGLC_zone` with `KHR_node_visibility`). With the door open, a
+  zone in front of it shows the interior within 18 m and the room stand-in (one lit room, 700 triangles) from there to 70 m. The zones are children of the
+  `door-open` node, which starts hidden: an application opens the door by showing `door-open` and hiding `door-closed`, and the door writes open
+  with `--door open`.
+- The hearths, chandeliers, alcove candles and room lamps are `KHR_lights_punctual` lights that light what is inside the building.
+- `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
+  `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
+
+The pictures (carved panels, stained glass, tapestries, fieldstone and floor) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+the first time a building is written.
+
 ## Reviewing buildings
 
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500
