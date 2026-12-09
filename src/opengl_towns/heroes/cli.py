@@ -1,0 +1,43 @@
+"""oglc-hero: write a hero building as a glTF file the engine's viewer opens.
+
+    oglc-hero tavern tavern.glb
+    oglc-view tavern.glb --camera hearth
+
+The building's interior is drawn only to a camera inside it or in front of the open door; ``--door open`` writes the
+front door standing open, and the cameras of the file stand inside, on the gallery and in the yard.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from opengl_towns.textures import texture_directory
+
+__all__ = ['main', 'HEROES']
+
+#: The hero buildings by name.
+HEROES = ('tavern',)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog='oglc-hero', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('building', choices=HEROES, help='the building to write')
+    parser.add_argument('out', type=Path, help='the .glb file to write')
+    parser.add_argument('--door', choices=('closed', 'open'), default='closed', help='the front door at the start; an application shows door-open or door-closed')
+    parser.add_argument('--seed', type=int, default=7, help='the building: the same seed gives the same wear, curtains and rooms')
+    parser.add_argument('--no-ground', action='store_true', help='leave out the grass, forecourt and yard ground, for a building placed in a town')
+    parser.add_argument('--textures', type=Path, default=None, help='the texture directory (default %s)' % texture_directory())
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    from opengl_towns.heroes.library import hero_library
+    from opengl_towns.heroes.tavern.build import write_tavern
+    library = hero_library(args.textures or texture_directory())
+    tavern = write_tavern(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open')
+    if tavern.missing:
+        print('not built (no model): %s' % ', '.join(tavern.missing), file=sys.stderr)
+    print('wrote %s' % args.out)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

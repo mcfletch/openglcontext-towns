@@ -79,12 +79,10 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
             if any(g.a0 < centre_angle < g.a1 and g.y0 < middle < g.y1 for g in gaps):
                 continue
             if top is not None:
-                ceiling = min(top(left), top(right))
-                if low >= ceiling - 1e-6:
+                top_left, top_right = top(left), top(right)
+                if low >= max(top_left, top_right) - 1e-6:
                     continue
-                high = min(high, ceiling)
-                # a column's upper edge follows the broken top where this row reaches it
-                high_left, high_right = min(high, top(left)), min(high, top(right))
+                high_left, high_right = max(min(high, top_left), low), max(min(high, top_right), low)
             else:
                 high_left = high_right = high
             p00, p10 = polar(radius(low), left, low), polar(radius(low), right, low)

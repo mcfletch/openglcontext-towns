@@ -48,6 +48,7 @@ dev = [
 
 [project.scripts]
 oglc-town = "opengl_towns.bin.town:main"
+oglc-hero = "opengl_towns.heroes.cli:main"
 opengl-towns-textures = "opengl_towns.textures:main"
 
 [project.urls]
