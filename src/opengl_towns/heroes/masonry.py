@@ -63,8 +63,9 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
     breaks in height. ``top`` gives the height of the face's upper edge at an angle, for a wall with a broken top,
     in place of ``y1``; the face is cut at ``y1`` where ``top`` is None. ``material`` may be a function of a
     column's angle and a row's height that names the material of that piece, for a streak of soot or a patch of repair.
+    A gap may reach across the angle 0 (its ``a0`` below 0 or its ``a1`` above a full turn).
     """
-    angle_breaks = _breaks(a0, a1, step, [v for g in gaps for v in (g.a0, g.a1)])
+    angle_breaks = _breaks(a0, a1, step, [v + turn for g in gaps for v in (g.a0, g.a1) for turn in (-TAU, 0.0, TAU)])
     height_breaks = _breaks(y0, y1, max(y1 - y0, 1e-3), [v for g in gaps for v in (g.y0, g.y1)] + list(rows))
     mean = (r0 + r1) / 2.0
 
@@ -76,7 +77,7 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
         arc0 = left * mean
         for low, high in zip(height_breaks, height_breaks[1:]):
             middle = (low + high) / 2.0
-            if any(g.a0 < centre_angle < g.a1 and g.y0 < middle < g.y1 for g in gaps):
+            if any(g.y0 < middle < g.y1 and any(g.a0 < centre_angle + turn < g.a1 for turn in (-TAU, 0.0, TAU)) for g in gaps):
                 continue
             if top is not None:
                 top_left, top_right = top(left), top(right)

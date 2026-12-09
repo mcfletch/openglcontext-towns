@@ -72,7 +72,7 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     *(_art('relief_' + beast, (74, 50, 30), size=1024, scale=0.6, tiled=False, aspect=2 / 3)
       for beast in ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')),
     _art('relief_band', (70, 48, 30), size=512, scale=1.0),
-    _art('door_glyphs', (60, 42, 28), size=1024, scale=1.3, tiled=False, aspect=1.3 / 2.3),
+    _art('door_glyphs', (60, 42, 28), size=1024, scale=1.3, tiled=False, aspect=1.09 / 2.66),
     # stained glass lancets, 9 wide by 16 high, lit from inside
     *(_art('glass_' + beast, (60, 90, 120), size=1024, scale=0.9, tiled=False, glows=True, roughness=0.15,
            aspect=9 / 16) for beast in ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')),

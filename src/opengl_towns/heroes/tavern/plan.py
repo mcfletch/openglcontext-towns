@@ -291,8 +291,8 @@ class TavernPlan:
     gallery_in: float = 6.5
     rail: float = 1.0
     #: The front door.
-    door_width: float = 1.7
-    door_height: float = 2.6
+    door_width: float = 2.2
+    door_height: float = 2.7
     seed: int = 7
 
     @property

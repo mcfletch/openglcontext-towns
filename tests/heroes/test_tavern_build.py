@@ -8,6 +8,7 @@ from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
 from opengl_towns.heroes.tavern.build import build_tavern, coverage
+from opengl_towns.heroes.tavern.door import LEAF_WIDTH
 from opengl_towns.heroes.tavern.layout import lamps
 from opengl_towns.heroes.tavern.plan import TavernPlan
 
@@ -145,6 +146,19 @@ class TestTheDoor:
             document, _ = document_of(build_tavern(hero_lib, ground=False, door_open=opened))
             assert ('extensions' in by_name(document, 'door-closed')) is opened
             assert ('extensions' in by_name(document, 'door-open')) is not opened
+
+    def test_two_leaves_hang_at_the_jambs_and_together_fill_the_doorway(self, written):
+        document, _ = written
+        plan = TavernPlan()
+        left, right = by_name(document, 'door-closed-leaf'), by_name(document, 'door-closed-leaf-right')
+        assert left['translation'][0] == pytest.approx(-plan.door_width / 2) and right['translation'][0] == pytest.approx(plan.door_width / 2)
+        assert LEAF_WIDTH * 2 == pytest.approx(plan.door_width, abs=0.05)
+
+    def test_each_swung_leaf_turns_into_the_passage_about_its_own_hinge(self, written):
+        document, _ = written
+        left, right = by_name(document, 'door-open-leaf'), by_name(document, 'door-open-leaf-right')
+        assert left['rotation'][1] > 0.0 > right['rotation'][1]
+        assert left['translation'][0] == pytest.approx(-right['translation'][0])
 
     def test_the_swung_leaf_stands_at_the_hinge_of_the_shut_one(self, written):
         document, _ = written

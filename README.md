@@ -68,7 +68,7 @@ bakery, tavern, inn, crosswing, porch, bay and recess.
 
 `opengl_towns.heroes` makes single buildings to be walked into and used as stages (design and history in `plans/HERO-BUILDINGS.md`).
 `oglc-hero tavern` writes the Wyvern's Nest: a fieldstone drum tower 24 m across and 19 m high, broken by a siege and rebuilt above its second storey
-in timber and plaster, with a roofed porch and an iron-bound oak door cut with ward glyphs; a common room 19 m across and 5.2 m high round a double-sided
+in timber and plaster, with a roofed porch and a pair of iron-bound oak doors cut with ward glyphs under a carved oak tympanum; a common room 19 m across and 5.2 m high round a double-sided
 stone hearth, with a 1.5 m ring of cooking pots, a lane for the staff, and a bar with kegs; trestle tables and benches between the bar and a
 ring of sixteen oak columns; curtained alcoves in the thickness of the wall; a gallery 3 m wide at 2.9 m, reached by a stair along the wall; five rooms
 above; an annex of two private rooms and a store; a stable; a woodyard; and a vegetable garden, all inside a fieldstone curtain wall 2.8 m high with piers, an arched street gate with its leaves open, a rear gate and a postern, hitching rails, troughs and a mounting block in the forecourt and before the stable, and painted signs (the wyvern on its nest on a wrought-iron bracket at the porch, a board on a post at the gate, a wyvern skull over the door). The lower wall has arrow slits and no other windows; the upper floor has large leaded casements.

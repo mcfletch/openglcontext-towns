@@ -244,7 +244,7 @@ def _ward_glyph(sketch: Sketch, mask: Image.Image, centre: tuple[float, float], 
 def door_glyphs(size: int) -> Picture:
     """An oak door leaf of vertical planks with three iron straps, a carved ward at head height and runes down the stiles."""
     rng = seeded('door_glyphs')
-    aspect = 1.3 / 2.3
+    aspect = 1.09 / 2.66
     sketch = Sketch(size, aspect)
     cuts = sketch.mask()
     iron = sketch.mask()

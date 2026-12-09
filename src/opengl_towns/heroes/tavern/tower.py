@@ -570,6 +570,7 @@ def _doorway(frame: Frame, plan: TavernPlan, r_face: float) -> None:
     xt.carved_quad(frame, np.array([-w / 2 - 0.15, h, r_face + 0.2]), np.array([w / 2 + 0.15, h, r_face + 0.2]), xt.UP, 0.35,
                    normal=np.array([0.0, 0.0, 1.0]), lift=0.002)
     frame.box('stone_step', np.array([-w / 2 - 0.05, -0.02, r_face - 2.4]), EYE, (w + 0.1, 0.14, 2.4))
+    _tympanum(frame, r_face + 0.02, h + 0.35)
     z_nose = r_face
     xt.run(frame, 'oak_mid', (-w / 2 - 0.05, 0.1, z_nose), (w / 2 + 0.05, 0.1, z_nose), NOSING, (0.0, 0.0, 1.0))
     wall = xt.slope_stand(0.0, plan.outer_radius(0.0), 0.0, plan.batter)
@@ -581,6 +582,20 @@ def _doorway(frame: Frame, plan: TavernPlan, r_face: float) -> None:
                 xt.studs(frame, wall.at(sign * (w / 2 + 0.05), t, 0.09), wall.at(sign * (w / 2 + 0.14), t, 0.09), 2, wall.normal, 0.04)
             xt.studs(frame, np.array([sign * 0.9, h + 0.175, r_face + 0.2]), np.array([sign * 0.6, h + 0.175, r_face + 0.2]), 3, np.array([0.0, 0.0, 1.0]), 0.04)
             xt.bracket(frame, 'oak_dark', np.array([sign * (w / 2 + 0.15), h, r_face + 0.12]), np.array([-sign, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]), 0.3, 0.28, 0.1)
+
+
+def _tympanum(frame: Frame, z: float, sill: float) -> None:
+    """The oak lunette between the lintel at ``sill`` and the porch arch, with a carved wyvern panel in the middle of it."""
+    clear, spring = 1.5, 2.5
+    start = math.asin((sill - spring) / clear)
+    steps = 14 if frame.detail == 0 else 8
+    arc = [start + (math.pi - 2.0 * start) * k / steps for k in range(steps + 1)]
+    outline = [np.array([clear * math.cos(a), spring + clear * math.sin(a), z]) for a in arc]
+    frame.polygon('oak_dark', outline)
+    if frame.detail == 0:
+        low, high, half = sill + 0.06, sill + 0.88, 0.275
+        frame.quad('relief_wyvern', np.array([-half, low, z + 0.012]), np.array([half, low, z + 0.012]), np.array([half, high, z + 0.012]),
+                   np.array([-half, high, z + 0.012]), uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
 
 
 def _pier_mouldings(frame: Frame, sign: int, clear: float, pier: float, z_back: float, z_front: float) -> None:

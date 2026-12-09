@@ -21,6 +21,7 @@ import logging
 import math
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +44,7 @@ from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
 from opengl_towns.heroes.tavern import annex, annex_inside, hearth, hearth_trim, inside, secret, upstairs
-from opengl_towns.heroes.tavern.door import LEAF_WIDTH, build_door_leaf
+from opengl_towns.heroes.tavern.door import build_door_leaf
 from opengl_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.secret_nodes import secret_nodes
@@ -205,6 +206,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), levels=(1,))
     standin = lay('standin', lambda f: build_standin(f, plan), levels=(0,))
     lay('door-leaf', build_door_leaf, levels=(0,))
+    lay('door-leaf-right', partial(build_door_leaf, hand=-1), levels=(0,))
 
     ext_coverage = coverage(17.0, 70.0, 170.0)
     exterior_node = placed(exterior, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=ext_coverage)
@@ -234,12 +236,16 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
                        for name, x, y, z in court_lamps()]
     interior_group = SceneNode(name='interior', children=[interior_node, *furnishings])
 
-    # the door: shut at the left jamb, or swung inward on the same hinge
-    hinge_x = -LEAF_WIDTH / 2.0
+    # the door: two leaves, shut at their jambs, or swung inward on the same hinges
+    hinge_x = plan.door_width / 2.0
     door_z = plan.outer_radius(1.0) - 0.75
-    door_closed = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', extras=None if not door_open else no_collision)
-    door_closed_group = SceneNode(name='door-closed', visible=not door_open, children=[door_closed])
-    door_swung = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', extras=no_collision if not door_open else None)
+    shut_extras = None if not door_open else no_collision
+    swung_extras = no_collision if not door_open else None
+    door_closed = [placed(models['door-leaf'], cache, (-hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', extras=shut_extras),
+                   placed(models['door-leaf-right'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf-right', extras=shut_extras)]
+    door_closed_group = SceneNode(name='door-closed', visible=not door_open, children=door_closed)
+    door_swung = [placed(models['door-leaf'], cache, (-hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', extras=swung_extras),
+                  placed(models['door-leaf-right'], cache, (hinge_x, 0.0, door_z), math.radians(-88.0), name='door-open-leaf-right', extras=swung_extras)]
     # the zones overlap by two metres so that no camera is in neither: where both hold, the near zone hides the stand-in the far one shows
     near_z0, near_z1 = door_z - 2.2, door_z + NEAR
     far_z0, far_z1 = door_z + NEAR - 2.0, door_z + FAR
@@ -250,7 +256,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
                           zone=ZoneNode('door-near-hide', near_box, priority=4, hides=(standin_node,)))
     far = SceneNode(name='door-far', translation=(0.0, 6.0, (far_z0 + far_z1) / 2.0),
                     zone=ZoneNode('door-far', zone_box((34.0, 12.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
-    door_open_group = SceneNode(name='door-open', visible=door_open, children=[door_swung, near, near_hide, far])
+    door_open_group = SceneNode(name='door-open', visible=door_open, children=[*door_swung, near, near_hide, far])
 
     cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': plan.r_in + 0.3, 'radiusBottom': plan.r_in + 0.3, 'height': 13.0}}
     inside_view = SceneNode(name='inside-view', translation=(0.0, 6.5, 0.0),

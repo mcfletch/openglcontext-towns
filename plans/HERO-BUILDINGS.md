@@ -27,7 +27,7 @@ What carries the story:
   basilisk, griffin: `glass_*`); the break is visible
   at the second storey, where stone gives way to timber and plaster, and a scorched streak runs up the outside from the
   break;
-- the door is oak, iron-banded, with ward glyphs cut into the planks (`door_glyphs`);
+- the doors are a pair of oak leaves, iron-banded, with a ward glyph cut into each, under a carved tympanum in the porch arch (`door_glyphs`);
 - the ceiling timbers are the fallen beams of the keep, relief carved and runed (`relief_*`, `relief_band`);
 - the hearth is the keep's great hearth; its lintel is a single stone with the lord's arms worn nearly smooth;
 - the floor is worn to a trough along the route from the bar to the door and round the hearth;
@@ -43,7 +43,7 @@ right of someone facing the door from the street.
 | --- | --- |
 | Street | along z = +27; cobbled forecourt from z = 13 |
 | Tower | centre (0, 0); inner radius 9.5, outer radius 12.0 at the foot (the face leans in 0.25 m over the first storey) |
-| Front door | at +z, through the wall; arch 1.7 m wide, 2.6 m high, door set 0.6 m back from the face |
+| Front door | at +z, through the wall; doorway 2.2 m wide and 2.7 m high with two leaves of 1.09 m, set 0.75 m back from the face under a 3 m porch arch |
 | Annex (two private rooms, a corridor, store above) | x 10 to 22, z -5 to 5, against the east flank; passage through the tower wall at +x |
 | Stable (two stalls, tack nook, hayloft) | centre (-16.5, -11.5), 10 by 5.5 m, rear west; stall doors face +z |
 | Curtain wall | fieldstone, 2.8 m to the coping, 0.8 m thick, centre lines x -21.8 and 22.4, z 23 (street front) and -51.5; piers 1.3 m square every 8 m and at every corner; the east side starts and ends on the annex's corners (z 5.4 and -5.4), the west side on the stable's (z -7.85 and -14.6), so the annex and the stable are part of it where they stand |

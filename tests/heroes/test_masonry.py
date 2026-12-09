@@ -53,6 +53,18 @@ class TestRingFace:
         expected = 2 * math.pi * 5.0 * 4.0 - math.radians(20) * 5.0 * 2.0
         assert area(frame, 'fieldstone') == pytest.approx(expected, rel=0.01)
 
+    def test_a_gap_across_the_angle_zero_takes_out_both_halves(self, frame):
+        gap = Gap(-math.radians(10), math.radians(10), 1.0, 3.0)
+        ring_face(frame, 'fieldstone', 5.0, 5.0, 0.0, 4.0, [gap], step=math.radians(1.0))
+        expected = 2 * math.pi * 5.0 * 4.0 - math.radians(20) * 5.0 * 2.0
+        assert area(frame, 'fieldstone') == pytest.approx(expected, rel=0.01)
+
+    def test_a_gap_reaching_past_a_full_turn_takes_out_the_start_of_the_ring(self, frame):
+        gap = Gap(math.tau - math.radians(5), math.tau + math.radians(15), 1.0, 3.0)
+        ring_face(frame, 'fieldstone', 5.0, 5.0, 0.0, 4.0, [gap], step=math.radians(1.0))
+        expected = 2 * math.pi * 5.0 * 4.0 - math.radians(20) * 5.0 * 2.0
+        assert area(frame, 'fieldstone') == pytest.approx(expected, rel=0.01)
+
     def test_an_outside_face_looks_away_from_the_axis(self, frame):
         ring_face(frame, 'fieldstone', 5.0, 5.0, 0.0, 4.0, step=math.radians(10))
         corners, normals = triangles(frame, 'fieldstone')
