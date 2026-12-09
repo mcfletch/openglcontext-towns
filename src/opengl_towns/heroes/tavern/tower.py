@@ -511,7 +511,6 @@ def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         frame.box('stone_blocks' if k % 3 else 'stone_warm', origin, axes, (length, width, projection + 0.42))
     _arch_dressing(frame, clear, spring, z_front + 0.02)
     _porch_roof(frame, plan, r_face, clear, pier, z_front)
-    _sign(frame, plan, r_face + projection - 0.15, clear + pier)
     if frame.detail == 0:
         for sign in (-1, 1):
             bracket_lantern(frame, (sign * (clear + pier * 0.5), 3.0, r_face + projection + 0.02), (0.0, 0.0, 1.0), 0.35)
@@ -624,33 +623,6 @@ def _flashing(frame: Frame, plan: TavernPlan, half: float, height: Callable[[flo
     for i in range(12):
         frame.quad('lead', join[i + 1], join[i], down[i], down[i + 1])
         frame.quad('lead', join[i], join[i + 1], up[i + 1], up[i])
-
-
-def _sign(frame: Frame, plan: TavernPlan, z: float, x0: float) -> None:
-    """The tavern's hanging sign: an iron bracket from the right pier with a scroll and finial, two chains and a framed painted board of the wyrm asleep round a cask."""
-    arm_y = 3.85
-    frame.box('iron', np.array([x0 - 0.1, arm_y, z - 0.03]), EYE, (1.65, 0.06, 0.06))
-    frame.box('iron', np.array([x0 - 0.1, arm_y - 0.9, z - 0.03]), EYE, (0.06, 0.9, 0.06))
-    if frame.detail == 0:
-        frame.box('iron', np.array([x0 - 0.07, arm_y - 0.4, z - 0.09]), EYE, (0.03, 0.8, 0.18), faces='xXyYZ')
-        frame.box('iron', np.array([x0 + 1.55, arm_y - 0.02, z - 0.05]), EYE, (0.12, 0.1, 0.1))
-        xt.finial(frame, 'iron', (x0 + 1.69, arm_y + 0.03, z), 0.16, 0.035)
-        xt.scroll(frame, (x0 + 0.38, arm_y - 0.33, z), 0.3, (0.0, 0.0, 1.0), 0.5 * math.pi, 0.5 * math.pi, thick=0.025, segments=5)
-        xt.scroll(frame, (x0 + 1.2, arm_y - 0.14, z), 0.14, (0.0, 0.0, 1.0), 0.0, 1.5 * math.pi, thick=0.022, segments=7)
-    if frame.detail >= 1:
-        brace = np.array([[1.0, -0.62, 0.0], [0.62, 1.0, 0.0], [0.0, 0.0, 1.0]])
-        frame.box('iron', np.array([x0 - 0.04, arm_y - 0.05, z - 0.02]), brace, (0.85, 0.04, 0.04))
-    centre = x0 + 0.95
-    top, bottom = arm_y - 0.4, arm_y - 1.3
-    for dx in (-0.4, 0.4):
-        frame.box('iron', np.array([centre + dx - 0.01, top, z - 0.01]), EYE, (0.02, 0.4, 0.02))
-    frame.box('oak_dark', np.array([centre - 0.52, bottom, z - 0.03]), EYE, (1.04, top - bottom, 0.06), long_axis=0)
-    for facing, dz in ((1, 0.032), (-1, -0.032)):
-        left, right = (centre - 0.46, centre + 0.46) if facing > 0 else (centre + 0.46, centre - 0.46)
-        frame.quad('sign_wyrm', np.array([left, bottom + 0.05, z + dz]), np.array([right, bottom + 0.05, z + dz]),
-                   np.array([right, top - 0.05, z + dz]), np.array([left, top - 0.05, z + dz]), uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
-        face = WallFrame((centre, 0.0, z + dz), (float(facing), 0.0, 0.0))
-        xt.case(frame, 'oak_dark', face, -0.46, bottom + 0.05, 0.46, top - 0.05, xt.SIGN_FRAME)
 
 
 def _yard_door(frame: Frame, plan: TavernPlan) -> None:

@@ -45,9 +45,14 @@ right of someone facing the door from the street.
 | Front door | at +z, through the wall; arch 1.7 m wide, 2.6 m high, door set 0.6 m back from the face |
 | Annex (two private rooms, a corridor, store above) | x 10 to 22, z -5 to 5, against the east flank; passage through the tower wall at +x |
 | Stable (two stalls, tack nook, hayloft) | centre (-16.5, -11.5), 10 by 5.5 m, rear west; stall doors face +z |
-| Woodpile, chopping place, hen coop | woodpile (-8.5, -17.5), chopping block (-3.5, -16), hen coop (-12, -19) |
-| Rear court | z -12 to -22, between the stable, the woodpile and the garden gate; a kennel at (4.5, -14.5) and a washing line at (9, -16.5) |
-| Vegetable garden | x -17 to 17, z -22 to -48, fenced, gate at (0, -22) |
+| Curtain wall | fieldstone, 2.8 m to the coping, 0.8 m thick, centre lines x -21.8 and 22.4, z 23 (street front) and -51.5; piers 1.3 m square every 8 m and at every corner; the east side starts and ends on the annex's corners (z 5.4 and -5.4), the west side on the stable's (z -7.85 and -14.6), so the annex and the stable are part of it where they stand |
+| Gates | street gate at (0, 23): ashlar piers and a round arch, 4.4 m clear, iron-bound leaves standing open, a lantern on each pier; rear gate at (0, -51.5) where the garden's board path ends, 2.8 m clear; a postern at (22.4, -20) |
+| Forecourt | cobbles x -11.5 to 11.5 from the tower to the gate, carts' ruts and puddles from the gate; hitching rails at (+-9, 16.2) and (+-10.5, 21.7), mounting blocks at (-6.2, 16.9) and (6.4, 20.6), a stone trough and pump at (-15, 17.5), hay at (-14.8, 21.2); the signpost stands in the street at (-5.3, 24.4) |
+| Before the stable | a rail at (-18.8, -4.8), a plank trough, feed sacks and a hay rack on the west wall; the strips 2 m deep along the stable's front (z -8.3 to -6.2) and behind its rear wall (z -16.4 to -14.2) are kept clear |
+| Woodyard | woodpile against the stable's east gable (-10.1, -11.3), chopping block (-6.6, -12.8), drying stack (-8.6, -17), round logs (-4.2, -17.8), barrow (-5.2, -15.3); hen coop (-15, -18.8) |
+| Rear court | z -9 to -23 between the stable, the woodyard and the garden gate; a kennel at (8.4, -14.8) and a washing line at (12.5, -19.5); the 3 m square at the tower's foot at -110 degrees stays clear |
+| Vegetable garden | x -17 to 17, z -22 to -48, fenced, gate at (0, -22); its board path runs on to the rear gate |
+| Signs | the hanging sign on the porch's right pier (arm at 3.9 m), the wyvern skull on a corbel in the arch above the door, the signpost outside the gate |
 
 ### The common room
 
@@ -76,7 +81,8 @@ right of someone facing the door from the street.
 - Annex: ground floor of fieldstone, upper floor timber and plaster. Two private rooms, each with a table, a settle, and
   a hatch to the corridor for service; a store above with a hoist door.
 - Stable: fieldstone to 1.2 m, timber above, thatch; two stalls with half doors, a tack nook, a hayloft with a hatch.
-- Woodpile: a stack 4 m long and 1.8 m high under a lean-to, a chopping block with an axe in it, a saw horse.
+- Woodyard: a stack 4 m long and 1.8 m high under a lean-to against the stable's east end, bundles of kindling, a chopping block with an axe in it, a saw horse, a crosswise drying stack, fifteen unsplit rounds on skids and a barrow of split logs.
+- Court: the curtain wall (`heroes.court`, `court_wall`, `court_gate`), the places to tie and water a horse (`court_tack`), the signs (`court_signs`, `artwork_signs`) and the ground (`court_ground`).
 - Garden: raised beds in rows, cabbages, leeks, onions, carrots, bean teepees, a pumpkin patch, a herb bed, cold
   frames, a scarecrow, a compost heap, a rain barrel, bee skeps, a wattle fence and a gate.
 
@@ -111,8 +117,9 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.furnishings_iron` | torches, fire baskets, firebacks, firedogs, hooks, door furniture and other forged pieces |
 | `heroes.tavern.layout` | every furnishing and lamp as data |
 | `heroes.tavern.build` | the document: levels, zones, door, lights |
-| `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodpile, garden and yard pieces, each in three levels |
-| `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, sign, notices |
+| `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodyard, garden and yard pieces, each in three levels |
+| `heroes.court`, `court_models`, `court_wall`, `court_gate`, `court_tack`, `court_signs`, `court_ground` | the court as data (wall pieces, spots, keep-clear patches), the models of the wall, gates, horse furniture and signs, and the ground |
+| `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |
 | `heroes.doorcontrol` | opens and shuts the door of a loaded scene |
 
 Triangles (finest to coarsest): exterior 56,400 / 21,600 / 3,500; interior shell 63,300 / 32,200; stand-in room 680; stable 10,400 / 4,900 / 78; garden

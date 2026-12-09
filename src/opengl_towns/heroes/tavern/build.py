@@ -35,12 +35,16 @@ from OpenGLContext.loaders.gltf.writer import (
 
 from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
+from opengl_towns.heroes.court import court_lamps, court_spots, wall_pieces
+from opengl_towns.heroes.court_ground import build_ground
+from opengl_towns.heroes.court_models import COURT, any_model, court_model
+from opengl_towns.heroes.court_wall import build_collider
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
 from opengl_towns.heroes.tavern import annex, annex_inside, hearth, hearth_trim, inside, upstairs
 from opengl_towns.heroes.tavern.door import LEAF_WIDTH, build_door_leaf
-from opengl_towns.heroes.tavern.layout import Lamp, lamps, layout
+from opengl_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.standin import build_standin
 from opengl_towns.heroes.tavern.tower import build_exterior
@@ -52,9 +56,12 @@ __all__ = ['Tavern', 'build_tavern', 'write_tavern', 'coverage', 'VIEWS']
 
 log = logging.getLogger(__name__)
 
-#: Where the stable, the woodpile, the chopping block and the garden stand in the tavern's frame, as (name, x, z, yaw).
-YARD = (('stable', -16.5, -11.5, 0.0), ('woodpile', -8.5, -17.5, 0.0), ('chopping_block', -3.5, -16.0, 0.4), ('garden', 0.0, -22.0, 0.0),
-        ('hen_coop', -12.0, -19.0, 0.3), ('kennel', 4.5, -14.5, -0.4), ('washing_line', 9.0, -16.5, 0.0))
+#: Where the stable and the garden stand in the tavern's frame, as (name, x, z, yaw). The rest of the court, the wall and the woodyard are
+#: placed by :mod:`opengl_towns.heroes.court`.
+YARD = (('stable', -16.5, -11.5, 0.0), ('garden', 0.0, -22.0, 0.0))
+
+#: The distances at which a model of the court changes level: the wall and the gates from a long way, the small furnishings of the court nearer.
+COURT_REACH = {'wall': (45.0, 120.0), 'furnishing': (30.0, 85.0)}
 
 #: How much of the sky's light reaches the rooms: the walls are thick and the windows small, so lamps and fires light them.
 INDOOR_SKY = 0.5
@@ -107,15 +114,52 @@ def _weathering(seed: int, age: float = 0.85) -> Callable[[], Weathering]:
 
 
 def _ground_model(library: MaterialLibrary) -> Model:
-    """The ground: grass, a cobbled forecourt before the door, packed earth in the yard and a gravel path to the garden."""
-    def build(frame: Frame) -> None:
-        half = 90.0
-        frame.quad('grass', (-half, -0.06, half), (half, -0.06, half), (half, -0.06, -half), (-half, -0.06, -half), cell=30.0)
-        frame.quad('cobble_warm', (-10.0, -0.03, 24.0), (10.0, -0.03, 24.0), (10.0, -0.03, 11.0), (-10.0, -0.03, 11.0), cell=5.0)
-        frame.quad('cobble_grey', (-45.0, -0.04, 30.0), (45.0, -0.04, 30.0), (45.0, -0.04, 24.0), (-45.0, -0.04, 24.0), cell=6.0)
-        frame.quad('yard_mud', (-23.0, -0.04, -6.0), (-3.0, -0.04, -6.0), (-3.0, -0.04, -20.0), (-23.0, -0.04, -20.0), cell=5.0)
-        frame.quad('gravel', (-2.0, -0.04, -12.0), (2.0, -0.04, -12.0), (2.0, -0.04, -22.0), (-2.0, -0.04, -22.0), cell=4.0)
-    return build_model(library, 'ground', build, levels=(0,), cell=30.0)
+    """The ground: grass, the street, the cobbled forecourt, packed earth, the paths and the wear of carts and horses."""
+    return build_model(library, 'ground', build_ground, levels=(0,), cell=30.0)
+
+
+def _model_coverage(model: Model, near: float, far: float) -> list[float]:
+    """The screen-coverage figures of ``model``: its bounding sphere's share of the window at ``near`` and ``far`` metres."""
+    low, high = model.bounds()
+    return coverage(float(np.linalg.norm(high - low)) / 2.0, near, far)
+
+
+def _court_nodes(library: MaterialLibrary, cache: MaterialCache, models: dict[str, Model], nodes: dict[str, SceneNode], missing: list[str]) -> list[SceneNode]:
+    """The nodes of the court: the wall's bays and piers and the gates, each model built once and placed where :mod:`~opengl_towns.heroes.court` says.
+
+    A bay's visible model does not collide; a box inside its core does, so the walker meets twelve triangles of wall where the eye sees two thousand.
+    """
+    out: list[SceneNode] = []
+    models['wall_collider'] = build_model(library, 'wall_collider', build_collider, levels=(0,))
+    for piece in wall_pieces():
+        if piece.name not in COURT:
+            missing.append(piece.name)
+            continue
+        if piece.name not in models:
+            models[piece.name] = court_model(library, piece.name)
+        bay = piece.name.startswith('wall_bay')
+        node = placed(models[piece.name], cache, (piece.x, 0.0, piece.z), piece.yaw, name=piece.name, coverage=_model_coverage(models[piece.name], *COURT_REACH['wall']),
+                      extras={'OGLC_collides': False} if bay else None)
+        if piece.stretch != 1.0:
+            node.scale = (piece.stretch, 1.0, 1.0)
+        nodes.setdefault(piece.name, node)
+        out.append(node)
+        if bay:
+            proxy = placed(models['wall_collider'], cache, (piece.x, 0.0, piece.z), piece.yaw, name='wall-collider', extras={'OGLC_castsShadow': False})
+            if piece.stretch != 1.0:
+                proxy.scale = (piece.stretch, 1.0, 1.0)
+            out.append(proxy)
+    for spot in court_spots():
+        if spot.name not in models:
+            try:
+                models[spot.name] = any_model(library, spot.name)
+            except KeyError:
+                missing.append(spot.name)
+                continue
+        node = placed(models[spot.name], cache, (spot.x, spot.y, spot.z), spot.yaw, name=spot.name, coverage=_model_coverage(models[spot.name], *COURT_REACH['furnishing']))
+        nodes.setdefault(spot.name, node)
+        out.append(node)
+    return out
 
 
 def _lamp_light(lamp: Lamp) -> PunctualLight:
@@ -179,6 +223,8 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     # the lights out of doors are named by no zone, so they light whatever is in their range, the porch and the forecourt
     outside_lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)
                       if lamp.room == 'outside']
+    outside_lights += [SceneNode(name='light-%s' % name, translation=(x, y, z), light=_lamp_light(Lamp(name, x, y, z, FIRE, 36.0, 10.0, 'outside')))
+                       for name, x, y, z in court_lamps()]
     interior_group = SceneNode(name='interior', children=[interior_node, *furnishings])
 
     # the door: shut at the left jamb, or swung inward on the same hinge
@@ -219,13 +265,11 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
         if name not in GROUNDS:
             missing.append(name)
             continue
-        model = grounds_model(library, name)
-        models[name] = model
-        low, high = model.bounds()
-        radius = float(np.linalg.norm(high - low)) / 2.0
-        node = placed(model, cache, (x, 0.0, z), yaw, name=name, coverage=coverage(radius, 45.0, 110.0))
+        model = models[name] = grounds_model(library, name)
+        node = placed(model, cache, (x, 0.0, z), yaw, name=name, coverage=_model_coverage(model, *COURT_REACH['wall']))
         nodes[name] = node
         children.append(node)
+    children += _court_nodes(library, cache, models, nodes, missing)
     if ground:
         models['ground'] = _ground_model(library)
         children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))

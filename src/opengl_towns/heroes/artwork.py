@@ -19,7 +19,7 @@ from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, ta
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
-from opengl_towns.heroes.artwork_signs import notice, sign_wyrm
+from opengl_towns.heroes.artwork_signs import GATE_ASPECT, WYVERN_ASPECT, notice, sign_gate, sign_wyvern
 from opengl_towns.heroes.artwork_surfaces import (
     bar_top,
     fieldstone,
@@ -81,7 +81,8 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('velvet_red', (110, 20, 30), size=256, scale=0.5, double_sided=True),
     _art('velvet_green', (24, 70, 44), size=256, scale=0.5, double_sided=True),
     _art('velvet_blue', (24, 36, 90), size=256, scale=0.5, double_sided=True),
-    _art('sign_wyrm', (150, 110, 60), size=512, scale=0.9, tiled=False, aspect=0.9 / 0.7),
+    _art('sign_wyvern', (120, 90, 60), size=512, scale=0.9, tiled=False, aspect=WYVERN_ASPECT),
+    _art('sign_gate', (130, 50, 40), size=512, scale=0.8, tiled=False, aspect=GATE_ASPECT),
     # parchment notices for the jobs board
     *(_art('notice_' + variant, (214, 196, 150), size=512, scale=0.3, tiled=False, aspect=0.72, double_sided=True)
       for variant in 'abc'),
@@ -103,7 +104,7 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
                           ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
                           ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),
                           ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),
-                          ('tapestry_meadow', tapestry_meadow), ('sign_wyrm', sign_wyrm)):
+                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate)):
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))

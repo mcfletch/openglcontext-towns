@@ -38,4 +38,5 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     library.add(Material('glass_clear', tint=(0.62, 0.74, 0.78), alpha=0.28, double_sided=True, plain_roughness=0.08, plain_metallic=0.0))
     library.add(Material('lead', tint=(0.2, 0.2, 0.22), plain_roughness=0.5, plain_metallic=0.8))
     library.add(Material('candle_wax_old', tint=(0.7, 0.62, 0.45), plain_roughness=0.8))
+    library.add(Material('bone', tint=(0.82, 0.76, 0.62), plain_roughness=0.7))
     return library

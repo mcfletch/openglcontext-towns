@@ -237,12 +237,14 @@ class Stamps:
 
     def add(self, material: str, solid: Solid, position: Vec, *, scale: float | Vec = 1.0, axis: Vec = UP, roll: float = 0.0,
             colour: Vec | None = None, shade: tuple[float, float] = (1.0, 1.0), rotation: np.ndarray | None = None,
-            wobble: np.random.Generator | None = None, wobble_amount: float = 0.0) -> None:
+            wobble: np.random.Generator | None = None, wobble_amount: float = 0.0, box_uv: bool = False) -> None:
         """One instance of ``solid`` with its origin at ``position``, ``scale`` along its own x, y, z (a number for all three),
         its y along ``axis`` and turned ``roll`` about it; ``rotation`` gives the whole 3x3 turn instead.
 
         ``colour`` multiplies the material, ``shade`` darkens the base against the top, and ``wobble_amount`` moves each vertex
-        radially by that share of the instance's size, drawn from ``wobble``.
+        radially by that share of the instance's size, drawn from ``wobble``. ``box_uv`` maps the texture by projecting each
+        face along its dominant axis in metres, which keeps a stretched block's picture undistorted; without it the template's
+        own coordinates are scaled.
         """
         s = np.broadcast_to(np.asarray(scale, dtype='f8'), (3,))
         turn = basis(axis, roll) if rotation is None else rotation
@@ -253,7 +255,12 @@ class Stamps:
         normals = (solid.normals / s) @ turn.T
         normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
         tangents = solid.tangents @ turn.T
-        uvs = solid.uvs * np.array([(s[0] + s[2]) / 2.0, s[1]])
+        if box_uv:
+            scaled = solid.positions * s
+            dominant = np.abs(solid.normals).argmax(axis=1)
+            uvs = np.where((dominant == 0)[:, None], scaled[:, [2, 1]], np.where((dominant == 1)[:, None], scaled[:, [0, 2]], scaled[:, [0, 1]]))
+        else:
+            uvs = solid.uvs * np.array([(s[0] + s[2]) / 2.0, s[1]])
         factor = shade[0] + (shade[1] - shade[0]) * solid.height
         tint = np.ones(3) if colour is None else np.asarray(colour, dtype='f8')
         colours = factor[:, None] * tint[None, :]
@@ -444,6 +451,27 @@ def _bark_chips(stamps: Stamps, stream: Stream, centre: Vec, spread: tuple[float
                    axis=(s.uniform(-0.3, 0.3), 1.0, s.uniform(-0.3, 0.3)), roll=s.uniform(0.0, 6.28), colour=(tint, tint, tint))
 
 
+def _faggots(stamps: Stamps, stream: Stream, detail: int) -> None:
+    """Five bundles of kindling, each a sheaf of twigs 0.8 m long tied with two bands, leaning on the lean-to's front post."""
+    for k in range(5):
+        base = np.array([-1.72 + 0.17 * k, 0.0, 1.02 + 0.05 * (k % 2)])
+        lean = np.array([0.0, 1.0, -0.22 - 0.03 * (k % 3)])
+        lean = lean / np.linalg.norm(lean)
+        side = np.array([1.0, 0.0, 0.0])
+        sticks = 14 if detail == 0 else 3
+        for j in range(sticks):
+            t = stream.child('twig', k, j)
+            a = t.uniform(0.0, 6.28)
+            r = 0.045 * math.sqrt(t.uniform(0.0, 1.0))
+            offset = side * math.cos(a) * r + np.cross(side, lean) * math.sin(a) * r
+            stamps.rod(CUT, base + offset, base + offset + lean * t.uniform(0.7, 0.85), 0.012, 0.008, sides=4 if detail == 0 else 3, caps='none', smooth=False,
+                       colour=tone(t, 0.75, 1.0, warm=0.1))
+        if detail == 0:
+            for h in (0.22, 0.52):
+                stamps.rod('sack', base + lean * h - side * 0.058, base + lean * h + side * 0.058, 0.01, sides=4, caps='none', smooth=False)
+                stamps.rod('sack', base + lean * h - np.cross(side, lean) * 0.058, base + lean * h + np.cross(side, lean) * 0.058, 0.01, sides=4, caps='none', smooth=False)
+
+
 def build_woodpile(frame: Frame) -> None:
     """Firewood stacked two logs deep under a lean-to of shakes, with logs fallen from the corner and chips on the ground."""
     stream = Stream(SEED, 'woodpile')
@@ -455,6 +483,7 @@ def build_woodpile(frame: Frame) -> None:
                 _woodpile_fallen(frame, stamps, stream)
                 _bark_chips(stamps, stream, (-1.2, 0.0, 0.5), (1.3, 0.8), 60, 'chips')
                 _bark_chips(stamps, stream, (0.4, 0.0, 0.7), (1.6, 0.5), 25, 'more-chips')
+            _faggots(stamps, stream, detail)
             for x in (-2.0, 2.0):
                 for z in (-0.08, -1.0):
                     stamps.rod('oak_dark', (x, 0.0, z), (x + stream.child('stake', x, z).uniform(-0.02, 0.02), 1.95, z), 0.05, 0.04,
@@ -599,6 +628,100 @@ def build_chopping_block(frame: Frame) -> None:
                 stamps.rod('oak_mid', (cut, log_y - 0.05, z), (cut, log_y + 0.28, z + 0.0), 0.016, 0.013, sides=6)
             stamps.rod('oak_mid', (cut, log_y + 0.28, base_z - 0.25), (cut, log_y + 0.28, base_z + 0.25), 0.014, sides=6)
             stamps.rod('leather', (cut, log_y + 0.28, base_z - 0.06), (cut, log_y + 0.28, base_z + 0.06), 0.012, sides=5)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The rest of the woodyard: a drying stack, unsplit rounds and a barrow of logs
+# ---------------------------------------------------------------------------------------------------------------------
+
+def build_drying_stack(frame: Frame) -> None:
+    """Split logs laid crosswise in a square stack 1.3 m on a side and 1.3 m high on two sleepers, open to the wind, under a cap of bark slabs."""
+    stream = Stream(SEED, 'drying_stack')
+    detail = frame.detail
+    rng = noise(stream.child('shape'))
+    if detail == 2:
+        frame.box(BARK, np.array([-0.65, 0.0, -0.65]), EYE, (1.3, 1.3, 1.3), faces='xXyYzZ')
+        return
+    layers = 15 if detail == 0 else 8
+    pitch = 1.22 / layers
+    with Stamps(frame) as stamps:
+        for x in (-0.5, 0.5):
+            stamps.rod('oak_dark', (x, 0.05, -0.75), (x, 0.05, 0.75), 0.06, sides=6, colour=(0.8, 0.78, 0.75))
+        for layer in range(layers):
+            y = 0.14 + layer * pitch
+            along_x = layer % 2 == 0
+            for k in range(4):
+                s = stream.child('log', layer, k)
+                radius = s.uniform(0.04, 0.062)
+                offset = -0.55 + k * 0.37 + s.uniform(-0.03, 0.03)
+                length = s.uniform(1.18, 1.3)
+                tilt = s.uniform(-0.02, 0.02)
+                if along_x:
+                    start, axis = (-length / 2, y + s.uniform(0.0, 0.02), offset), (1.0, tilt, 0.0)
+                else:
+                    start, axis = (offset, y + s.uniform(0.0, 0.02), -length / 2), (0.0, tilt, 1.0)
+                _log(stamps, rng, s, start, axis, radius, length, sides=8 if detail == 0 else 5)
+        for k in range(5):
+            s = stream.child('cap', k)
+            x = -0.5 + k * 0.25
+            stamps.add(BARK, cylinder_solid(6, 0.9, 'both', False), (x, 1.39, -0.7), scale=(0.13, 1.4, 0.03), axis=(0.0, 0.0, 1.0), roll=s.uniform(0.0, 3.0), colour=(0.7, 0.68, 0.64))
+        if detail == 0:
+            _bark_chips(stamps, stream, (0.0, 0.0, 0.0), (0.8, 0.8), 30, 'chips')
+
+
+def build_round_logs(frame: Frame) -> None:
+    """Fifteen unsplit rounds 2.4 m long, stacked in three courses of six, five and four on two skids, bark on and ends sawn, with a peavey leaning on them."""
+    stream = Stream(SEED, 'round_logs')
+    detail = frame.detail
+    rng = noise(stream.child('shape'))
+    if detail == 2:
+        frame.box(BARK, np.array([-1.2, 0.0, -0.8]), EYE, (2.4, 0.85, 1.6), faces='xXyYzZ')
+        return
+    sides = 12 if detail == 0 else 6
+    with Stamps(frame) as stamps:
+        for x in (-1.0, 1.0):
+            stamps.rod('oak_dark', (x, 0.05, -1.05), (x, 0.05, 1.05), 0.07, sides=6)
+        rows = ((6, 0.0, 0.17), (5, 0.18 + 0.14, 0.17), (4, 0.18 + 0.14 + 0.28, 0.16))
+        for course, (count, y, radius) in enumerate(rows):
+            span = count * 2 * radius * 1.03
+            for k in range(count):
+                s = stream.child('round', course, k)
+                r = radius * s.uniform(0.88, 1.08)
+                z = -span / 2 + radius * 1.03 + k * 2 * radius * 1.03
+                length = s.uniform(2.3, 2.5)
+                _log(stamps, rng, s, (-length / 2 + s.uniform(-0.05, 0.05), y + r * 0.9, z), (1.0, 0.0, s.uniform(-0.01, 0.01)), r, length, sides=sides)
+        if detail == 0:
+            _bark_chips(stamps, stream, (0.0, 0.0, 0.0), (1.3, 1.0), 26, 'chips', scale=1.4)
+            # the peavey: an ash handle with an iron spike and a hinged hook
+            stamps.rod('oak_mid', (0.6, 0.6, 0.85), (1.1, 0.08, 1.1), 0.025, 0.022, sides=6)
+            stamps.rod('iron', (1.1, 0.08, 1.1), (1.15, 0.0, 1.14), 0.014, 0.004, sides=5)
+            stamps.rod('iron', (0.95, 0.25, 1.0), (0.92, 0.18, 0.88), 0.008, sides=4, caps='none')
+    if detail == 1:
+        for z in (-0.45, 0.45):
+            frame.box(BARK, np.array([-1.2, 0.0, z - 0.45]), EYE, (2.4, 0.4, 0.9), faces='xXyYzZ')
+
+
+def build_woodyard_barrow(frame: Frame) -> None:
+    """A barrow loaded with split logs, handles up, standing where it was left."""
+    stream = Stream(SEED, 'woodyard_barrow')
+    detail = frame.detail
+    rng = noise(stream.child('shape'))
+    if detail == 2:
+        frame.box('oak_weathered', np.array([-0.5, 0.3, -0.32]), EYE, (1.1, 0.5, 0.64), faces='xXyYzZ')
+        return
+    with Stamps(frame) as stamps:
+        _wheelbarrow(frame, stamps, 0.0, 0.0, 0.0, stream.child('barrow'), load='logs')
+        for layer in range(3):
+            for k in range(5 - layer):
+                s = stream.child('load', layer, k)
+                radius = s.uniform(0.04, 0.06)
+                z = -0.2 + layer * 0.06 + k * 0.1
+                length = s.uniform(0.45, 0.52)
+                if layer == 2 and detail > 0:
+                    continue
+                _log(stamps, rng, s, (-length / 2 + 0.02 + s.uniform(-0.02, 0.02), 0.44 + layer * 0.085, z), (1.0, 0.0, 0.0), radius, length, sides=8 if detail == 0 else 5)
+        if detail == 0:
+            _bark_chips(stamps, stream, (0.0, 0.0, 0.0), (0.7, 0.4), 16, 'chips')
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1381,8 +1504,8 @@ def _well(frame: Frame, st: Stamps, x: float, z: float, stream: Stream) -> None:
         frame.polygon('oak_dark', [(x + sx, 1.9, z - 0.55), (x + sx, 1.9, z + 0.55), (x + sx, 2.12, z)][::int(sx)], u_axis=np.array([0.0, 0.0, 1.0]))
 
 
-def _wheelbarrow(frame: Frame, st: Stamps, x: float, z: float, yaw: float, stream: Stream) -> None:
-    """A wooden barrow on an iron-shod wheel, loaded with weeds."""
+def _wheelbarrow(frame: Frame, st: Stamps, x: float, z: float, yaw: float, stream: Stream, load: str = 'weeds') -> None:
+    """A wooden barrow on an iron-shod wheel, loaded with weeds (``load='weeds'``) or empty for the caller to load (``'logs'``)."""
     detail = frame.detail
     if detail == 2:
         return
@@ -1403,7 +1526,7 @@ def _wheelbarrow(frame: Frame, st: Stamps, x: float, z: float, yaw: float, strea
         st.rod('oak_mid', at(0.5, 0.4, b), at(-0.7, 0.88, b * 1.1), 0.022, 0.026, sides=6)
         st.rod('oak_dark', at(-0.4, 0.38, b), at(-0.46, 0.0, b * 1.1), 0.025, sides=5)
     st.rod('iron', at(0.58, 0.22, -0.2), at(0.58, 0.22, 0.2), 0.012, sides=4, caps='none')
-    if detail == 0:
+    if detail == 0 and load == 'weeds':
         for k in range(10):
             s = stream.child('weed', k)
             p = at(s.uniform(-0.3, 0.3), 0.42 + s.uniform(0.0, 0.1), s.uniform(-0.18, 0.18))
@@ -1752,6 +1875,9 @@ GROUNDS: dict[str, Furnishing] = {f.name: f for f in (
     Furnishing('stable', _build_stable, (10.0, 5.2, 5.5), 'two stalls, a tack nook and a hayloft under thatch, with the interior drawn'),
     Furnishing('woodpile', build_woodpile, (4.4, 2.2, 2.4), 'firewood 4 m long and 1.8 m high under a lean-to of shakes'),
     Furnishing('chopping_block', build_chopping_block, (1.4, 1.0, 1.2), 'a stump with an axe, kindling, a saw horse and chips'),
+    Furnishing('drying_stack', build_drying_stack, (1.4, 1.5, 1.5), 'split logs laid crosswise on sleepers, open to the wind, under a cap of bark'),
+    Furnishing('round_logs', build_round_logs, (2.5, 0.9, 2.4), 'fifteen unsplit rounds stacked on skids with a peavey'),
+    Furnishing('woodyard_barrow', build_woodyard_barrow, (1.7, 1.0, 0.7), 'a wheelbarrow of split logs'),
     Furnishing('garden', build_garden, (34.0, 2.0, 26.0), 'the vegetable garden: fourteen raised beds in a wattle fence, the gate at the origin'),
 )}
 

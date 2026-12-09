@@ -70,7 +70,7 @@ bakery, tavern, inn, crosswing, porch, bay and recess.
 in timber and plaster, with a roofed porch and an iron-bound oak door cut with ward glyphs; a common room 19 m across and 5.2 m high round a double-sided
 stone hearth, with a 1.5 m ring of cooking pots, a lane for the staff, and a bar with kegs; trestle tables and benches between the bar and a
 ring of sixteen oak columns; curtained alcoves in the thickness of the wall; a gallery 3 m wide at 2.9 m, reached by a stair along the wall; five rooms
-above; an annex of two private rooms and a store; a stable; a woodpile; and a vegetable garden. The lower wall has arrow slits and no other windows; the upper floor has large leaded casements.
+above; an annex of two private rooms and a store; a stable; a woodyard; and a vegetable garden, all inside a fieldstone curtain wall 2.8 m high with piers, an arched street gate with its leaves open, a rear gate and a postern, hitching rails, troughs and a mounting block in the forecourt and before the stable, and painted signs (the wyvern on its nest on a wrought-iron bracket at the porch, a board on a post at the gate, a wyvern skull over the door). The lower wall has arrow slits and no other windows; the upper floor has large leaded casements.
 
 - The exterior is three levels of detail (`MSFT_lod`, switched by the share of the window the building covers). The interior shell has two,
   and every furnishing has three; a furnishing is one mesh, shared by every node that places it.

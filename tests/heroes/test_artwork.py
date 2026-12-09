@@ -17,7 +17,7 @@ SIDE = 256
 #: Standard deviation of the colour map, 0 to 1, that a picture must exceed. The flat stand-ins have none.
 FLOOR = {'velvet_red': 0.02, 'velvet_green': 0.02, 'velvet_blue': 0.02, 'plaster_smoked': 0.03, 'bar_top': 0.03,
          'floor_worn': 0.04, 'relief_band': 0.03, 'door_glyphs': 0.03, 'tapestry_hunt': 0.08, 'tapestry_dragon': 0.08,
-         'tapestry_arms': 0.1, 'tapestry_meadow': 0.08, 'sign_wyrm': 0.1, 'glass_dragon': 0.15, 'glass_wyvern': 0.15,
+         'tapestry_arms': 0.1, 'tapestry_meadow': 0.08, 'sign_wyvern': 0.1, 'sign_gate': 0.1, 'glass_dragon': 0.15, 'glass_wyvern': 0.15,
          'glass_serpent': 0.15, 'glass_wolf': 0.15, 'glass_basilisk': 0.15, 'glass_griffin': 0.15, 'glass_rose': 0.15}
 DEFAULT_FLOOR = 0.05
 
