@@ -68,15 +68,14 @@ def _crate(f: Frame, w: float, h: float, d: float, label: float) -> None:
         for sz in (-1.0, 1.0):
             box(f, 'oak_dark', (sx * (w / 2 - 0.02) - 0.02, 0.0, sz * (d / 2 - 0.02) - 0.02), (sx * (w / 2 - 0.02) + 0.02, h, sz * (d / 2 - 0.02) + 0.02), grain=1)
     if f.detail == 0 and label > 0:
-        f.quad('parchment', (-label / 2, h * 0.3, d / 2 + 0.014), (label / 2, h * 0.3, d / 2 + 0.014), (label / 2, h * 0.7, d / 2 + 0.014), (-label / 2, h * 0.7, d / 2 + 0.014))
-        for k in range(3):
-            f.quad('plain_dark', (-label * 0.4, h * (0.38 + 0.1 * k), d / 2 + 0.0145), (label * 0.3 - 0.02 * k, h * (0.38 + 0.1 * k), d / 2 + 0.0145),
-                   (label * 0.3 - 0.02 * k, h * (0.4 + 0.1 * k), d / 2 + 0.0145), (-label * 0.4, h * (0.4 + 0.1 * k), d / 2 + 0.0145))
+        # the label is a painted card tacked to the front; each crate is lettered in the shopkeeper's hand
+        f.quad('label_neat', (-label / 2, h * 0.12, d / 2 + 0.014), (label / 2, h * 0.12, d / 2 + 0.014), (label / 2, h * 0.88, d / 2 + 0.014), (-label / 2, h * 0.88, d / 2 + 0.014),
+               uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])
 
 
-@piece('store_crate', (0.5, 0.26, 0.34), 'a slatted crate with a painted label')
+@piece('store_crate', (0.5, 0.16, 0.34), 'a low slatted crate with a painted label, its stock standing above the slats')
 def store_crate(f: Frame) -> None:
-    _crate(f, 0.5, 0.26, 0.34, 0.2)
+    _crate(f, 0.5, 0.16, 0.34, 0.2)
 
 
 @piece('store_crate_tall', (0.34, 0.5, 0.34), 'a tall slatted crate for staffs and rolled things')

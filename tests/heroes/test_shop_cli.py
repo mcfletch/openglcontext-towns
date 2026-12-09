@@ -20,7 +20,7 @@ class TestTheCommand:
         done = subprocess.run([sys.executable, str(DEMO), '--help'], capture_output=True, text=True, check=True)  # noqa: S603 the project's own script
         for view in VIEWS:
             assert view.name in done.stdout
-        assert '--door' in done.stdout and 'o' in done.stdout
+        assert '--door' in done.stdout and '--drapes' in done.stdout and 'draws or gathers' in done.stdout
 
 
 @pytest.fixture(scope='module')

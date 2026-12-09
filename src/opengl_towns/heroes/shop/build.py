@@ -5,8 +5,8 @@ The document's nodes:
 - ``exterior`` - the building from outside, three levels (``MSFT_lod``), and ``sign`` its hanging sign;
 - ``interior`` - the shop, the storeroom and the stair, two levels, with their furnishings and every item for sale as a node of its own
   (``item-<kind>-<n>``, its ``extras.item`` the name, kind, price and tags), shown only to a camera inside, at the open door or at the window;
-- ``workshop`` - the workshop's shell and the attic, two levels, shown to a camera on the upper floors and in the half of the storeroom that holds the stair; the
-  workshop's furnishings are placed beside the shell as children of ``workshop``;
+- ``workshop`` - the workshop's shell and the attic, two levels, and its furnishings (``workshop_layout``: each piece its own node), shown to a camera on the upper floors and
+  in the half of the storeroom that holds the stair. Each window's velvet is two wrapper nodes, ``drape-<window>-drawn`` and ``drape-<window>-open``, one shown;
 - ``standin`` - the shop as masses, shown to a camera far in front of the open door or the window;
 - ``door-closed`` and ``door-open`` - the front door shut and standing open, ``store-door-closed`` and ``store-door-open`` the door to the
   storeroom. The application shows one of each pair and hides the other; the zones that look through the front door are children of
@@ -36,12 +36,15 @@ from OpenGLContext.loaders.gltf.writer import (
 
 from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store
+from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store, furnishings_workshop
 from opengl_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
+from opengl_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
 from opengl_towns.heroes.model import Model, build_model, placed
 from opengl_towns.heroes.shop import door, exterior, inside, sign, standin, workshop
 from opengl_towns.heroes.shop.layout import Placement, layout
 from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.shop.workshop_layout import Placement as WorkshopPlacement
+from opengl_towns.heroes.shop.workshop_layout import workshop_lamps, workshop_layout
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.rng import Stream
 from opengl_towns.views import View
@@ -51,7 +54,7 @@ __all__ = ['Shop', 'build_shop', 'write_shop', 'VIEWS', 'INDOOR_SKY']
 log = logging.getLogger(__name__)
 
 #: The modules whose import registers the shop's pieces.
-PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_store)
+PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_store, furnishings_workshop)
 
 #: How much of the sky's light reaches the rooms.
 INDOOR_SKY = 0.12
@@ -78,6 +81,7 @@ class Shop:
     root: SceneNode
     nodes: dict[str, SceneNode]
     placements: list[Placement]
+    workshop_placements: list[WorkshopPlacement] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     models: dict[str, Model] = field(default_factory=dict)
 
@@ -116,8 +120,11 @@ def _light(name: str, position: tuple[float, float, float], colour: tuple[float,
 
 
 def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
-               store_door_open: bool = False) -> Shop:
-    """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``."""
+               store_door_open: bool = False, drapes: str = 'open') -> Shop:
+    """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``.
+
+    ``drapes`` is ``'open'`` (the workshop's velvet gathered at the sides of its windows) or ``'drawn'`` (across them).
+    """
     plan = plan or ShopPlan()
     cache = MaterialCache(library)
     missing: list[str] = []
@@ -164,13 +171,35 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
         furnishings.append(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)))
     interior_group = SceneNode(name='interior', children=[shell_node, *furnishings])
-    workshop_group = SceneNode(name='workshop', children=[workshop_shell])
+    workshop_placements = workshop_layout(plan)
+    workshop_nodes: list[SceneNode] = []
+    for p in workshop_placements:
+        if p.name not in WORKSHOP_PIECES:
+            if p.name not in missing:
+                missing.append(p.name)
+            continue
+        if p.name not in models:
+            models[p.name] = workshop_model(library, p.name)
+        model = models[p.name]
+        size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
+        near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
+        node = placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node if not p.window else p.node + '-cloth', extras=p.extras(), coverage=_model_coverage(model, near, far))
+        if p.window:
+            # a drape is a wrapper that the application shows or hides, named for its window and state
+            shown = (p.state == 'drawn') == (drapes == 'drawn')
+            node = SceneNode(name=p.node, visible=shown, children=[node])
+        workshop_nodes.append(node)
+    workshop_group = SceneNode(name='workshop', children=[workshop_shell, *workshop_nodes])
 
     lights: list[SceneNode] = []
     outside_lights: list[SceneNode] = []
     for lamp in plan.lanterns():
+        if lamp.level == 1:
+            continue
         node = _light(lamp.name, (lamp.x, lamp.y, lamp.z), lamp.colour, lamp.intensity, lamp.range)
         (outside_lights if lamp.name.startswith('door-') else lights).append(node)
+    # the workshop's lamps are the workshop's own data; they light a camera anywhere in the building, as the ground floor's do
+    lights += [_light(lamp.name, (lamp.x, lamp.y, lamp.z), lamp.color, lamp.intensity, lamp.range) for lamp in workshop_lamps(plan)]
     for lamp in plan.lanterns():
         if lamp.name.startswith('door-'):
             colour = 'violet' if lamp.name.endswith('left') else 'green'
@@ -246,13 +275,13 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
         models['ground'] = build_model(library, 'ground', lambda f: exterior.build_ground(f), levels=(0,), cell=2.0)
         children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
     root = SceneNode(name='hand-and-eye', children=children, extras={'title': 'The Hand and Eye', 'kind': 'shop'})
-    return Shop(root, nodes, placements, missing, models)
+    return Shop(root, nodes, placements, workshop_placements, missing, models)
 
 
 def write_shop(path: str | Path, library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
-               store_door_open: bool = False, views: tuple[View, ...] = VIEWS) -> Shop:
+               store_door_open: bool = False, drapes: str = 'open', views: tuple[View, ...] = VIEWS) -> Shop:
     """Build the shop and write it as a GLB at ``path``; the cameras of ``views`` are in the file."""
-    shop = build_shop(library, plan, seed=seed, ground=ground, door_open=door_open, store_door_open=store_door_open)
+    shop = build_shop(library, plan, seed=seed, ground=ground, door_open=door_open, store_door_open=store_door_open, drapes=drapes)
     cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
     write_glb([shop.root, *cameras], path=str(path))
     return shop

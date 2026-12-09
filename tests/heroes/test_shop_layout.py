@@ -41,9 +41,10 @@ class TestTheNodes:
         for kind, count in by_kind.items():
             assert {p.node for p in items if p.name == kind} == {'item-%s-%d' % (kind, k) for k in range(1, count + 1)}
 
-    def test_the_shop_and_storeroom_hold_between_a_hundred_and_fifty_and_three_hundred_items(self, shop, store):
-        count = sum(p.is_item for p in (*shop, *store))
-        assert 150 <= count <= 300, count
+    def test_the_shop_and_storeroom_hold_a_stocked_shop_and_at_least_a_hundred_and_fifty_items_in_the_storeroom(self, shop, store):
+        assert sum(p.is_item for p in store) >= 150
+        assert sum(p.is_item for p in shop) >= 100
+        assert sum(p.is_item for p in (*shop, *store)) <= 700
 
     def test_there_are_a_few_dozen_kinds_and_every_registered_item_kind_is_stocked_somewhere(self, shop, store):
         kinds = {p.name for p in (*shop, *store) if p.is_item}
@@ -176,13 +177,13 @@ class TestTheStoreroom:
         crates = [p for p in store if p.name == 'store_crate']
         items = [p for p in store if p.is_item and p.name != 'staff_gnarled']
         for item in items:
-            near = [c for c in crates if math.hypot(c.x - item.x, c.z - item.z) < 0.27 and 0.0 <= item.y - c.y < 0.2]
+            near = [c for c in crates if math.hypot(c.x - item.x, c.z - item.z) < 0.27 and 0.0 <= item.y - c.y < 0.3]
             assert near, item.node
 
     def test_the_staffs_stand_in_the_barrels(self, store):
         staffs = [p for p in store if p.name == 'staff_gnarled']
         barrels = [p for p in store if p.name == 'store_barrel']
-        assert len(staffs) == len(barrels) == 2
+        assert len(staffs) == 2 and len(barrels) >= 10
         for s in staffs:
             assert any(math.hypot(b.x - s.x, b.z - s.z) < 0.1 for b in barrels)
 

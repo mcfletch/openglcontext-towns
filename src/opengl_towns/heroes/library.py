@@ -54,7 +54,7 @@ def _add_shop_materials(library: MaterialLibrary) -> None:
     library.add(Material('ashlar_pale', texture='ashlar', scale=1.4, tint=(1.25, 1.18, 1.05)))
     library.add(Material('shop_glass', texture='roundel_glass', scale=0.6, alpha=0.55, double_sided=True))
     library.add(Material('jar_glass', tint=(0.4, 0.55, 0.5), alpha=0.1, double_sided=True, plain_roughness=0.35, plain_metallic=0.0))
-    library.add(Material('glass_black', tint=(0.015, 0.012, 0.02), plain_roughness=0.15, plain_metallic=0.0, double_sided=True))
+    library.add(Material('glass_black', tint=(0.015, 0.012, 0.02), plain_roughness=0.9, plain_metallic=0.0, double_sided=True))
     library.add(Material('violet_seep', tint=(0.5, 0.15, 1.0), emissive=(0.55, 0.12, 1.0), plain_roughness=0.6, double_sided=True))
     library.add(Material('glow_green', tint=(0.3, 1.0, 0.5), emissive=(0.25, 1.0, 0.45), plain_roughness=0.5, double_sided=True))
     for name, colour in (('teal', (0.2, 0.9, 0.8)), ('violet', (0.6, 0.3, 1.0)), ('amber', (1.0, 0.7, 0.3)), ('green', (0.4, 1.0, 0.5))):

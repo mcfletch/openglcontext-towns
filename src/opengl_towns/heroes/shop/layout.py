@@ -176,10 +176,10 @@ def _lantern_colour(name: str) -> str:
 
 #: What each theme of crate holds: the items and how many of each, standing or lying.
 CRATES = (
-    ('store_crate', ('wand_oak', 'wand_bone', 'wand_oak', 'wand_bone')),
-    ('store_crate', ('scroll_single', 'scroll_single', 'scroll_case')),
-    ('store_crate', ('potion_red', 'potion_blue', 'potion_red', 'potion_blue')),
-    ('store_crate', ('ring_gold', 'ring_jade', 'amulet_eye', 'amulet_moon')),
+    ('store_crate', ('wand_oak', 'wand_bone', 'wand_oak', 'wand_bone', 'wand_oak')),
+    ('store_crate', ('scroll_single', 'scroll_single', 'scroll_case', 'scroll_single')),
+    ('store_crate', ('potion_red', 'potion_blue', 'potion_red', 'potion_blue', 'potion_red')),
+    ('store_crate', ('ring_gold', 'ring_jade', 'amulet_eye', 'amulet_moon', 'ring_jade')),
     ('store_crate', ('boots_soft',)),
     ('store_crate', ('cloak_folded', 'cloak_folded')),
     ('store_crate', ('dagger_curved', 'dagger_curved')),
@@ -188,7 +188,9 @@ CRATES = (
     ('store_crate', ('mask_pale',)),
     ('store_crate', ('lamp_brass',)),
     ('store_crate', ('scroll_case', 'scroll_case')),
-    ('store_crate', ('potion_blue', 'potion_red', 'potion_blue')),
+    ('store_crate', ('potion_blue', 'potion_red', 'potion_blue', 'potion_red')),
+    ('store_crate', ('dagger_curved', 'wand_bone', 'dagger_curved')),
+    ('store_crate', ('tome_blue', 'scroll_case', 'orb_glass')),
 )
 
 #: How far an item of each lying kind sits above the crate's floor, its resting height; the standing ones rest on the crate's floor board.
@@ -223,6 +225,20 @@ def _fill_crate(out: list[Placement], namer: _Namer, stream: Stream, x: float, y
         _put(out, namer, name, px, y + CRATE_FLOOR + lift, pz, turn, 'store')
 
 
+#: The share of the racks' boards that carry stock, and of those the share that carry a pair of barrels in place of crates.
+FILL, BARRELS = 0.85, 0.14
+
+
+def _scroll_stack(out: list[Placement], namer: _Namer, x: float, y: float, z: float, yaw: float) -> None:
+    """A crate holding a pyramid of six scroll cases lying along it, three below, two above them and one on top."""
+    _put(out, namer, 'store_crate', x, y, z, yaw, 'store')
+    fx, fz = math.sin(yaw), math.cos(yaw)
+    for row, count in enumerate((3, 2, 1)):
+        for k in range(count):
+            off = (k - (count - 1) / 2.0) * 0.105
+            _put(out, namer, 'scroll_case', x + fx * off, y + 0.07 + row * 0.092, z + fz * off, yaw + math.pi / 2, 'store')
+
+
 def store_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> list[Placement]:
     """The storeroom: racking along the left and rear walls and two islands, crates of stock on the boards, barrels, the ladder, the chest, the barrow, the hatch and the stair's half door."""
     out: list[Placement] = []
@@ -246,7 +262,7 @@ def store_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> 
         for side in sides:
             for tier, h in enumerate(heights):
                 tag = (index, tier, side)
-                if not stream.child('fill', *tag).chance(0.3):
+                if not stream.child('fill', *tag).chance(FILL):
                     continue
                 crate_yaw = yaw if side > 0 else yaw + math.pi
                 forward = (math.sin(crate_yaw), math.cos(crate_yaw))
@@ -255,6 +271,14 @@ def store_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> 
                 themes = [stream.child('theme', *tag, k).choice(CRATES) for k in range(2)]
                 # two crates side by side along the bay
                 sx, sz = math.cos(crate_yaw), -math.sin(crate_yaw)
+                if (index, tier, side) == (2, 1, 1.0):
+                    _scroll_stack(out, namer, pos[0], h, pos[1], crate_yaw)
+                    continue
+                if tier < 3 and stream.child('barrels', *tag).chance(BARRELS):
+                    for k in range(2):
+                        off = (k - 0.5) * 0.5
+                        _put(out, namer, 'store_barrel', pos[0] + sx * off, h, pos[1] + sz * off, 0.0, 'store')
+                    continue
                 for k, (crate, items) in enumerate(themes):
                     off = (k - 0.5) * 0.5
                     _fill_crate(out, namer, stream.child('items', *tag, k), pos[0] + sx * off, h + 0.0, pos[1] + sz * off, crate_yaw, crate, items)

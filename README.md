@@ -105,9 +105,9 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, shelves from floor to ceiling behind it with
   jars of eyes, shrunken monkey heads, vials of shimmering liquid, balls of bat guano, mandrake roots and the like, and a plank door to the storeroom.
   The storeroom (6.0 by 5.4 m) holds racks of planks on posts with crates of wands, scrolls, potions, rings, amulets, boots, cloaks, daggers, orbs, tomes and
-  masks, a chest, a ladder, a barrow, a cellar hatch, and the steep stair (17 risers) to the workshop along the right wall behind a half-height door.
+  masks, barrels, a stack of scroll cases, a chest, a ladder, a barrow, a cellar hatch, and the steep stair (17 risers) to the workshop along the right wall behind a half-height door.
 - Every item is a node of its own, `item-<kind>-<n>`, with `extras.item` = `{name, kind, price, tags}` for a game that sells and buys; items of one kind
-  are one mesh in three levels, shared by every node that places it. The shop and storeroom hold about 270 items of 40 kinds.
+  are one mesh in three levels, shared by every node that places it. The shop room holds about 170 items and the storeroom about 340, of 45 kinds; the workshop's furnishing (about 100 pieces) is placed from `workshop_layout`.
 - The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by a hatch.
   The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, and the ceiling with the attic hatch. The plan in `opengl_towns.heroes.shop.plan`
   holds the places of the bed corner, the summoning circle, the bookcases, the drapes, the hanging lanterns and the lanes that stay clear.
@@ -117,6 +117,7 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   a crystal, a mortar and a coil, and dishes with the food left on them; cages and jars of rats, a raven, toads, a two-headed snake, a spider, an imp, bats, an eyeball on legs, a jellyfish and a thing of tentacles; and a
   summoning circle drawn on the floor with a faint glow. Six magic lanterns hang from the beams with real, short-range lights, so the room stays dark and pooled at night. The velvet drapes of each window are two nodes,
   `drape-<window>-drawn` and `drape-<window>-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a control for each window that draws and gathers them.
+- The workshop's velvet drapes are a pair of nodes for each window, `drape-<window>-drawn` and `-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a `DrapeControl` for each, `--drapes drawn|open` writes them drawn or gathered, and `k` in the demo toggles them.
 - Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
   `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
   its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.

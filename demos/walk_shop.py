@@ -4,7 +4,7 @@
     python demos/walk_shop.py --camera shop    # start behind the counter; PageUp and PageDown step through the cameras
     python demos/walk_shop.py --door open      # the front door starts open
 
-``o`` opens and shuts the front door and ``p`` the door to the storeroom. The rooms are drawn to a camera inside them, to one in front of the open
+``o`` opens and shuts the front door, ``p`` the door to the storeroom and ``k`` draws or gathers the velvet drapes of the workshop's windows. The rooms are drawn to a camera inside them, to one in front of the open
 door or at the window within 6 m, and from there to 60 m a stand-in of the shop room. The stair from the storeroom leads up to the workshop.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--out', type=Path, default=Path('samples/hand-and-eye.glb'), help='where the building is written; made if it is missing')
     parser.add_argument('--rebuild', action='store_true', help='write the building again')
     parser.add_argument('--door', choices=('closed', 'open'), default='closed')
+    parser.add_argument('--drapes', choices=('drawn', 'open'), default='open', help='the workshop drapes at the start')
     parser.add_argument('--camera', default='street', help='the camera to start at: street, door, shop, shelves, storeroom, stairs, workshop, aerial')
     parser.add_argument('--fly', action='store_true', help='fly instead of walking with gravity')
     args = parser.parse_args(argv)
@@ -28,21 +29,32 @@ def main(argv: list[str] | None = None) -> int:
     from opengl_towns.heroes.doorcontrol import DoorControl
     from opengl_towns.heroes.library import hero_library
     from opengl_towns.heroes.shop.build import write_shop
+    from opengl_towns.heroes.shop.drapecontrol import drape_controls
     from opengl_towns.textures import texture_directory
     if args.rebuild or not args.out.exists():
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        write_shop(args.out, hero_library(texture_directory()), door_open=args.door == 'open')
+        write_shop(args.out, hero_library(texture_directory()), door_open=args.door == 'open', drapes=args.drapes)
 
     class ShopViewer(ViewerContext):  # type: ignore[misc] # the viewer's context class is built per window system
         options = ViewerOptions(source=str(args.out), camera=args.camera, physics=not args.fly)
         viewerKeys = (*ViewerContext.viewerKeys, KeyBinding('o', 'toggleDoor', 'Open or shut the front door'),
-                      KeyBinding('p', 'toggleStoreDoor', 'Open or shut the door to the storeroom'))
+                      KeyBinding('p', 'toggleStoreDoor', 'Open or shut the door to the storeroom'),
+                      KeyBinding('k', 'toggleDrapes', "Draw or gather the workshop's drapes"))
 
         def toggleDoor(self, event: object = None) -> None:
             DoorControl(self.scene).toggle()
 
         def toggleStoreDoor(self, event: object = None) -> None:
             DoorControl.named(self.scene, 'store-door').toggle()
+
+        def toggleDrapes(self, event: object = None) -> None:
+            controls = list(drape_controls(self.scene).values())
+            draw = any(not control.is_drawn for control in controls)
+            for control in controls:
+                if draw:
+                    control.draw()
+                else:
+                    control.gather()
 
     ShopViewer.ContextMainLoop()
     return 0

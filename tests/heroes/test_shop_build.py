@@ -278,3 +278,51 @@ class TestTheCamerasAndTheFile:
         assert 'ground' not in without.models
         with_ground = build_shop(hero_lib, ground=True)
         assert with_ground.models['ground'].triangles(0) > 0
+
+
+class TestTheWorkshopsFurnishing:
+    def test_every_workshop_piece_has_a_model_and_a_node_under_the_workshop(self, shop, written):
+        document, _ = written
+        assert shop.missing == []
+        workshop = by_name(document, 'workshop')
+        under = set(workshop['children'])
+        for p in shop.workshop_placements:
+            if p.window:
+                continue
+            assert index_of(document, p.node) in under, p.node
+
+    def test_each_window_has_a_drawn_and_an_open_wrapper_one_of_them_shown(self, shop, written):
+        document, _ = written
+        windows = {p.window for p in shop.workshop_placements if p.window}
+        assert windows == {o.name for o in ShopPlan().windows(1)}
+        for window in windows:
+            drawn, opened = by_name(document, 'drape-%s-drawn' % window), by_name(document, 'drape-%s-open' % window)
+            assert ('extensions' in drawn) is not ('extensions' in opened)
+            assert 'extensions' in drawn and drawn['extensions']['KHR_node_visibility'] == {'visible': False}
+            assert len(drawn['children']) == 1 and len(opened['children']) == 1
+
+    def test_the_drapes_can_start_drawn(self, hero_lib):
+        document, _ = document_of(build_shop(hero_lib, ground=False, drapes='drawn'))
+        assert 'extensions' not in by_name(document, 'drape-workshop-window-1-drawn')
+        assert by_name(document, 'drape-workshop-window-1-open')['extensions']['KHR_node_visibility'] == {'visible': False}
+
+    def test_the_workshops_lamps_are_lights_in_the_building(self, written):
+        document, _ = written
+        names = {n.get('name') for n in document['nodes']}
+        assert {'light-workshop-%d' % k for k in range(1, 7)} <= names and 'light-workshop-fire' in names
+
+    def test_the_engine_finds_a_control_for_every_window(self, written):
+        from opengl_towns.heroes.shop.drapecontrol import drape_controls
+        _document, data = written
+        scene = loader.load_gltf(data, base_url='http://example/shop.glb')
+        controls = drape_controls(scene)
+        assert set(controls) == {o.name for o in ShopPlan().windows(1)}
+        control = controls['workshop-window-2']
+        before = control.is_drawn
+        control.toggle()
+        assert control.is_drawn is not before
+
+    def test_the_storeroom_is_stocked(self, shop):
+        store = [p for p in shop.placements if p.is_item and p.room == 'store']
+        crates = [p for p in shop.placements if p.name == 'store_crate']
+        assert len(store) >= 150 and len(crates) >= 50

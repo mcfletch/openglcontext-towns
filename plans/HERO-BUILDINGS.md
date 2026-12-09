@@ -244,6 +244,7 @@ tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_
 
 Open items:
 
+- `engine.appearance_for` passed `alphaMode=BLEND` without the material's alpha, so the kit's translucent materials (glass, stain, light pools) drew opaque; it now sets the engine material's `transparency` to `1 - alpha` (`tests/test_engine_alpha.py`). The shop's jars show their contents since.
 - Cat on the counter and an animated jar are not modelled.
 - Level 2 of an item is one box; a camera more than 9 m from a 0.1 m item sees the box.
 - The door of the storeroom and the front door toggle their picture and zones at run time, not their collider.

@@ -62,6 +62,8 @@ def _window_lining(frame: Frame, wall: WallFrame, o: Opening, plan: ShopPlan) ->
     depth = plan.timber - 0.14 - 0.02
     w, h = o.s1 - o.s0, o.t1 - o.t0
     inner = -0.14
+    # blackened glass at the foot of the lining: the window reads dark from inside whatever the sky does outside
+    frame.quad('glass_black', wall.at(o.s0, o.t0, inner - 0.01), wall.at(o.s1, o.t0, inner - 0.01), wall.at(o.s1, o.t1, inner - 0.01), wall.at(o.s0, o.t1, inner - 0.01))
     for s in (o.s0, o.s1 - 0.04):
         frame.box('oak_dark', wall.at(s, o.t0, inner - depth), axes, (0.04, h, depth))
     frame.box('oak_dark', wall.at(o.s0, o.t0, inner - depth), axes, (w, 0.04, depth))
