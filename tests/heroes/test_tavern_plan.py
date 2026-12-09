@@ -87,7 +87,7 @@ class TestTheTables:
 
 class TestTheLayout:
     def test_every_piece_stands_inside_the_building_or_its_annex(self, plan):
-        for item in layout(plan):
+        for item in (i for i in layout(plan) if i.room != 'outside'):
             reach = plan.r_in + (max(a.depth for a in plan.alcoves()) if item.room == 'alcove' else 0.1)
             assert math.hypot(item.x, item.z) < reach or item.room == 'annex', item
 
@@ -124,3 +124,19 @@ class TestTheLayout:
 
     def test_wrap_keeps_angles_in_a_half_turn(self):
         assert wrap(3 * math.pi / 2) == pytest.approx(-math.pi / 2)
+
+
+class TestIron:
+    def test_torches_burn_on_the_columns_and_beside_every_door(self, plan):
+        torches = [p for p in layout(plan) if p.name == 'wall_torch' and p.room == 'torch']
+        assert len(torches) >= 10
+
+    def test_each_firebox_has_a_fireback_and_firedogs(self, plan):
+        placed = layout(plan)
+        for name in ('fireback', 'firedogs'):
+            assert sorted(p.z > 0 for p in placed if p.name == name) == [False, True]
+
+    def test_fire_baskets_flank_the_porch_and_light_it(self, plan):
+        baskets = [p for p in layout(plan) if p.name == 'fire_basket']
+        assert len(baskets) == 2 and baskets[0].x == -baskets[1].x and all(p.z > plan.r_out for p in baskets)
+        assert sum(lamp.name.startswith('basket-') for lamp in lamps(plan)) == 2

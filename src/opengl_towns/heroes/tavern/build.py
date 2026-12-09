@@ -164,6 +164,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     standin_node = placed(standin, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras=no_collision)
 
     furnishings: list[SceneNode] = []
+    outdoors: list[SceneNode] = []
     for item in layout(plan):
         if item.name not in FURNISHINGS:
             if item.name not in missing:
@@ -171,9 +172,13 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
             continue
         if item.name not in models:
             models[item.name] = furnishing_model(library, item.name)
-        furnishings.append(placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name))
+        (outdoors if item.room == 'outside' else furnishings).append(placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name))
 
-    lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)]
+    lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)
+              if lamp.room != 'outside']
+    # the lights out of doors are named by no zone, so they light whatever is in their range, the porch and the forecourt
+    outside_lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)
+                      if lamp.room == 'outside']
     interior_group = SceneNode(name='interior', children=[interior_node, *furnishings])
 
     # the door: shut at the left jamb, or swung inward on the same hinge
@@ -209,7 +214,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
                                    'door-closed': door_closed_group, 'door-open': door_open_group}
     children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
-                                 *lights, inside_view, inside_hide, annex_view, light_zone]
+                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, light_zone]
     for name, x, z, yaw in YARD:
         if name not in GROUNDS:
             missing.append(name)

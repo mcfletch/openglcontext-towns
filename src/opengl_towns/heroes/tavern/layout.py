@@ -81,6 +81,8 @@ def layout(plan: TavernPlan) -> list[Placement]:
     out += _gallery(plan)
     out += _upstairs(plan)
     out += _annex()
+    out += _iron(plan)
+    out += _outside(plan)
     return out
 
 
@@ -225,6 +227,38 @@ def _annex() -> list[Placement]:
     return out
 
 
+def _iron(plan: TavernPlan) -> list[Placement]:
+    """Torches on every other column and beside the doors, the fireback and firedogs in each firebox, hooks and candle arms."""
+    out: list[Placement] = []
+    for k, angle in enumerate(plan.column_angles):
+        if k % 2:
+            x, z = _at(plan.column_ring - 0.27, angle)
+            out.append(Placement('wall_torch', x, 1.85, z, facing_centre(angle), 'torch'))
+    for angle in (math.radians(-9.0), plan.passage - math.radians(8.0), plan.stable_door + math.radians(8.0), plan.mural_stair[0] + math.radians(7.0)):
+        x, z = _at(plan.r_in - 0.03, angle)
+        out.append(Placement('wall_torch', x, 1.9 if angle != plan.mural_stair[0] + math.radians(7.0) else plan.gallery + 1.5, z, facing_centre(angle), 'torch'))
+    for sign, yaw in ((1, 0.0), (-1, math.pi)):
+        out.append(Placement('fireback', 0.0, 0.12, sign * 0.27, yaw, 'kitchen'))
+        out.append(Placement('firedogs', 0.0, 0.12, sign * 0.74, yaw, 'kitchen'))
+    for angle in (math.radians(14.0), math.radians(-17.0)):
+        x, z = _at(plan.r_in - 0.05, angle)
+        out.append(Placement('iron_hooks', x, 1.75, z, facing_centre(angle)))
+    for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):
+        out.append(Placement('candle_arm', (x0 + x1) / 2.0, 1.75, z1 - 0.46 if k == 0 else z0 + 0.46, math.pi if k == 0 else 0.0, 'annex'))
+    return out
+
+
+def _outside(plan: TavernPlan) -> list[Placement]:
+    """Fire baskets and torches before the porch and along the way to it, a boot scraper at the door, a cresset in the stable."""
+    door_z = plan.outer_radius(2.0)
+    out = [Placement('fire_basket', side * 4.3, 0.0, door_z + 1.6, 0.0, 'outside') for side in (-1, 1)]
+    out += [Placement('standing_torch', side * 6.5, 0.0, door_z + 8.0, 0.0, 'outside') for side in (-1, 1)]
+    out += [Placement('boot_scraper', 2.15, 0.0, door_z + 1.9, 0.0, 'outside'),
+            Placement('cresset_hanging', -16.5, 0.0, -11.0, 0.0, 'outside'),
+            Placement('wall_torch', -16.5, 2.4, -8.7, 0.0, 'outside')]
+    return out
+
+
 def lamps(plan: TavernPlan) -> list[Lamp]:
     """Every light of the building: the two fires, the chandeliers, the candles of the alcoves and the lamps of the rooms above."""
     out = [Lamp('hearth-south', 0.0, 1.1, 1.5, FIRE, 60.0, 12.0), Lamp('hearth-north', 0.0, 1.1, -1.5, FIRE, 60.0, 12.0)]
@@ -238,6 +272,11 @@ def lamps(plan: TavernPlan) -> list[Lamp]:
         mid = wrap((start + (end if end > start else end + 2 * math.pi)) / 2.0)
         x, z = _at(plan.r_in - 3.5, mid)
         out.append(Lamp('room-%d' % k, x, plan.upper_floor + 2.0, z, CANDLE, 10.0, 8.0, 'upstairs'))
+    for k, item in enumerate(i for i in _iron(plan) if i.name == 'wall_torch' and i.room == 'torch'):
+        if k % 2 == 0:
+            out.append(Lamp('torch-%d' % k, item.x + 0.3 * math.sin(item.yaw), item.y + 0.5, item.z + 0.3 * math.cos(item.yaw), FIRE, 14.0, 6.0))
+    door_z = plan.outer_radius(2.0)
+    out += [Lamp('basket-%d' % k, k * 4.3, 1.4, door_z + 1.6, FIRE, 40.0, 9.0, 'outside') for k in (-1, 1)]
     for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):
         out.append(Lamp('annex-%d' % k, (x0 + x1) / 2.0, 1.9, (z0 + z1) / 2.0, CANDLE, 8.0, 6.0, 'annex'))
     return out

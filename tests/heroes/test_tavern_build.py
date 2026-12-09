@@ -161,7 +161,7 @@ class TestTheLights:
     def test_the_lights_light_what_is_inside(self, written):
         document, _ = written
         block = by_name(document, 'inside-lights')['extensions']['OGLC_zone']
-        assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len(lamps(TavernPlan()))
+        assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len([l for l in lamps(TavernPlan()) if l.room != 'outside'])
 
 
 class TestTheEngineReadsIt:
