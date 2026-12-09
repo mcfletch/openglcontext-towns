@@ -159,3 +159,30 @@ Known limits and open items:
 - The pictures are embedded in the file; a version with the pictures beside it, or compressed (`KHR_texture_basisu`), is a smaller file.
 - Interior walls upstairs wear the plaster picture at one scale.
 - Other hero buildings (a smithy, a chapel, a market hall, a guildhall) reuse `masonry`, the artwork module and the furnishing registry.
+
+## The magic shop
+
+A narrow street building opening straight on the pavement: no grounds, a strip of paving 2 m deep in front, party walls left and right. Branch
+`hero-magic-shop`. The building's frame has its origin on the frontage's centre line at ground level, +z toward the street, +x to the right of
+someone facing the door, y up; the ground floor's front wall stands on `z = 0` and the building runs back to `z = -11.5`.
+
+### Site plan
+
+`heroes.shop.plan.ShopPlan` is the data: footprint 7.0 by 11.5 m, party walls 0.5 m, front stone 0.6 m, rear wall 0.5 m.
+
+| Level | What | Heights (from the ground) |
+| --- | --- | --- |
+| 0 | Shop 6.0 by 4.7 m at the front, partition 0.3 m, storeroom 6.0 by 5.4 m behind it | beams at 2.9 |
+| 1 | The workshop and living quarters, one room 6.0 by 11.2 m; the front overhangs 0.45 m | floor 3.3, beams at 6.1 |
+| 2 | Attic in the roof, reached by a hatch and a folding ladder; its front gable overhangs a further 0.4 m | floor 6.3, plate 6.5, ridge 10.4 at 48 degrees |
+
+- Ground floor: dressed ashlar. The front door (1.3 by 2.35 m, centre x = 1.2, runed) and the shop window (centre x = -1.55) stand in it.
+- The shop: the chimney breast on the left wall (fire centre z = -3.85), the counter across the room from the breast to 1.9, a 1.1 m gap at the right wall for the keeper with a hinged flap, shelves on the partition from the left wall to the storeroom door (centre x = 1.3).
+- The storeroom: shelving along the left wall and the rear wall, two double-sided islands, the chest in the rear-left corner, the cellar hatch in the floor, a barred light-slit in the rear wall. The stair along the right party wall: 17 risers of 0.194 m, treads 0.24 m, foot at z = -6.4, rising toward the rear; at the top a landing 0.76 m deep before the rear wall and the opening in the workshop floor, 2.64 m long, over the treads that would leave less than 2 m under the joists.
+- The workshop: windows in the front wall (three) and the rear (one); bookcases on all four outer walls, tall beside and between windows, low under them; the bed corner at the rear left (2.3 by 2.8 m); the summoning circle at (-0.3, -5.6), radius 1.5; the lanes that stay clear (stair exit to the circle, the fire, the bed, the windows and the attic hatch); drapes on a pole over each window; six lanterns hung from the beams.
+
+The plan holds the hints of the shopkeeper's other work, each with what and where (`heroes.shop.plan.HINTS`).
+
+### Status
+
+Plan committed with its tests (`tests/heroes/test_shop_plan.py`), the walking grid (`heroes.shop.walk`). Exterior, shop room, storeroom and workshop shell follow.
