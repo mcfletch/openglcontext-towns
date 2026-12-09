@@ -17,7 +17,7 @@ from opengl_towns.heroes.trim import ARCHITRAVE, CORNICE, DADO_RAIL, SKIRTING, c
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, wall_panel
 from opengl_towns.rng import Stream
 
-__all__ = ['build_ground_shell', 'shop_faces', 'store_faces', 'fireplace', 'ceiling', 'floor', 'WAINSCOT']
+__all__ = ['build_ground_shell', 'shop_faces', 'store_faces', 'fireplace', 'ceiling', 'floor', 'floor_around', 'WAINSCOT']
 
 #: The height of the shop's wainscot.
 WAINSCOT = 1.1
@@ -138,6 +138,13 @@ def floor(frame: Frame, x0: float, x1: float, z0: float, z1: float, y: float = 0
     frame.quad('floor_worn', (x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), cell=3.0, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
 
 
+def floor_around(frame: Frame, x0: float, x1: float, z0: float, z1: float, y: float, hole: tuple[float, float, float, float]) -> None:
+    """The floor of the rectangle ``x0``..``x1``, ``z0``..``z1`` at height ``y`` with a rectangular ``hole`` ``(x0, x1, z0, z1)`` left open: four strips of boards about it."""
+    hx0, hx1, hz0, hz1 = hole
+    for a, b, c, d in ((x0, hx0, z0, z1), (hx1, x1, z0, z1), (hx0, hx1, hz1, z1), (hx0, hx1, z0, hz0)):
+        floor(frame, a, b, c, d, y)
+
+
 def _opening_on(plan: ShopPlan, name: str, wall: WallFrame, *, base: float = 0.0, kind: str | None = None) -> Opening:
     """The plan's opening ``name`` as ``wall`` sees it, measured from the wall's origin along its right vector."""
     o = plan.opening(name)
@@ -159,6 +166,7 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     window = _opening_on(plan, 'shop-window', wall)
     # the door's lining sits within the wall's thickness: the outer skin's reveal ends 0.15 short of the inner face
     _panelled(frame, wall, width, height, [door, window], upper='plaster_smoked', reveal=0.15)
+    # the left wall is panelled in two lengths, one each side of the stack, so no panelling crosses the firebox
     wall_l, width_l = faces['left']
     _, _, bz0, bz1 = plan.breast
     _panelled(frame, wall_l, z_front - bz1, height, [], upper='plaster_smoked')
@@ -168,7 +176,6 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     wall_b, width_b = faces['back']
     store = _opening_on(plan, 'storeroom-door', wall_b)
     _panelled(frame, wall_b, width_b, height, [store], upper='plaster_smoked', reveal=plan.partition / 2.0)
-    # the left wall is panelled in two lengths, one each side of the stack, so no panelling crosses the firebox
     if frame.detail == 0:
         # the same sigil as over the street door, cut small over the storeroom door
         mid = (store.s0 + store.s1) / 2.0
@@ -187,7 +194,7 @@ def _storeroom(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     xl, xr = plan.inner_left, plan.inner_right
     z_front, z_back = plan.partition_z[1], plan.inner_rear
     height = plan.ground_clear
-    floor(frame, xl, xr, z_back, z_front, 0.02)
+    floor_around(frame, xl, xr, z_back, z_front, 0.02, plan.hatches['cellar'])
     hole = plan.stairwell
     ceiling(frame, plan, xl, xr, z_back, z_front, height, stream.child('ceiling'), hole=hole, spacing=1.3)
     faces = store_faces(plan)

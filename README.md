@@ -106,10 +106,12 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   The fireplace is a stone stack with a 1.0 m firebox under a stone lintel and an oak mantel set in stone sockets, a flagstone apron 0.95 m deep with a kerb of dressed stones, a fender, fire irons and a log basket;
   the ceiling joists are trimmed round the stack (doubled trimmers and a header) and every joist end bears on an oak wall plate carried on stone corbels. Three bays of shelves with a battened back panel and a stepped cornice
   stand on the right-hand part of the back wall, at least 1.5 m from the fire, holding blown-glass jars of eyes and newts, phials of shimmering liquid, drinking horns, crystals, shrunken monkey heads, mandrake roots and the like.
-  The storeroom (6.0 by 5.4 m) holds racks of planks on posts with crates of wands, scrolls, potions, rings, amulets, boots, cloaks, daggers, orbs, tomes and
-  masks, barrels, a stack of scroll cases, a chest, a ladder, a barrow, a cellar hatch, and the steep stair (17 risers) to the workshop along the right wall behind a half-height door.
+  The storeroom (6.0 by 5.4 m) holds racks of planks on posts with a group of stock on every board: locked treasure chests in five makes (iron-banded, flat-topped with brass corners, studded leather, inlaid, a small coffer),
+  lidded crates with one of four sigils painted or burnt on the front, open crates of wands, scrolls, potions, rings, boots, cloaks, daggers, orbs, tomes and masks, glass-fronted cases of wood and brass with one wand, ring, pendant or dagger each,
+  racks of 24 to 40 component bottles and a drilled block of 24 small ones, scroll cases, tomes and wrapped parcels. Three barrels stand on the floor (one of salt), with a freestanding vitrine, an iron chest, a ladder, a barrow and a hoist on a ceiling beam
+  over the stairwell. The steep stair (17 risers) to the workshop runs along the right wall behind a half-height door, and a trapdoor in the floor, 0.9 by 2.4 m, covers the stair to the cellar.
 - Every item is a node of its own, `item-<kind>-<n>`, with `extras.item` = `{name, kind, price, tags}` for a game that sells and buys; items of one kind
-  are one mesh in three levels, shared by every node that places it. The shop room holds about 170 items and the storeroom about 340, of 45 kinds; the workshop's furnishing (about 100 pieces) is placed from `workshop_layout`.
+  are one mesh in three levels, shared by every node that places it. The shop room holds about 170 items and the storeroom about 430, of 55 kinds; the workshop's furnishing (about 100 pieces) is placed from `workshop_layout`.
 - The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by a hatch.
   The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, and the ceiling with the attic hatch. The plan in `opengl_towns.heroes.shop.plan`
   holds the places of the bed corner, the summoning circle, the bookcases, the drapes, the hanging lanterns and the lanes that stay clear.
@@ -120,14 +122,22 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   summoning circle drawn on the floor with a faint glow. Six magic lanterns hang from the beams with real, short-range lights, so the room stays dark and pooled at night. The velvet drapes of each window are two nodes,
   `drape-<window>-drawn` and `drape-<window>-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a control for each window that draws and gathers them.
 - The workshop's velvet drapes are a pair of nodes for each window, `drape-<window>-drawn` and `-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a `DrapeControl` for each, `--drapes drawn|open` writes them drawn or gathered, and `k` in the demo toggles them.
+- The cellar is a vaulted hall 6 by 10 m under the whole building, its floor 2.5 m below the storeroom's: three bays across and five along under groin vaults of brick on stone piers and pilasters, ribs of dressed stone over every arch, flagged
+  floor, drain channel, iron lanterns on brackets, an altar slab with candle stubs before a chalk ring, a wine rack, barrels of salt, crates with sigils, sacks, a chain post and shackles, a travelling trunk and a loose stone in the right wall over a stash
+  (`extras.stash` lists what is behind it). The stair from the trapdoor is solid oak, 12 risers, steep but within the walker's 50 degrees, with a handrail. The front wall opens through a heavy plank-and-iron door to a sewer: a brick barrel vault under the
+  street, 9 m long and barred at both ends, with a dry ledge on the cellar's side and a channel of dark water 0.3 m below it. The street's hatch is the sewer's manhole, with an iron ladder to the ledge. The sewer door has a lock box with a keyhole, two barrel
+  bolts and a peephole slot on the cellar side, two bar brackets with an oak bar standing beside them, and a hasp, staple and heavy padlock on the sewer side; its sill is scraped in an arc by the swing.
+  The trapdoor is two leaves (`cellar-trap-closed`, `cellar-trap-open`, with a new padlock on an old hasp on the storeroom side and bolts on the cellar side); neither collides, so a walker goes down the stairwell whichever is shown.
+  The sewer door is a pair of nodes, `sewer-door-closed` and `sewer-door-open`, and the shown leaf is the one that collides. `DoorControl.named(scene, 'cellar-trap')` and `DoorControl.named(scene, 'sewer-door')` toggle them, `--cellar open` and
+  `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it or standing at the open trapdoor (within 1.5 m of the stairwell and from the stair under it).
 - Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
   `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
   its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.
 - A game that places the shop in a town supplies the sun: the file carries only its own lights, so a viewer that adds a default rig only when a file has none
   needs `oglc-view --lights on` to light the outside.
-- The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop` and `aerial`. `--no-ground` leaves out the strip of paving.
+- The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop`, `trapdoor`, `cellar`, `sewer` and `aerial`. `--no-ground` leaves out the strip of paving.
 
-The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
 
 ## Reviewing buildings

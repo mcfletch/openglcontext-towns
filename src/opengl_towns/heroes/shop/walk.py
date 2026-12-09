@@ -68,8 +68,21 @@ def _grown(x: NDArray[np.float64], z: NDArray[np.float64], block: Block, radius:
     return np.hypot(dx, dz) < radius - 1e-9
 
 
+def _below(plan: ShopPlan, x: NDArray[np.float64], z: NDArray[np.float64], r: float, eps: float) -> NDArray[np.bool_]:
+    """The cells a walker's centre can stand on below the ground: the cellar's hall, the passage through its front wall and the sewer's ledge."""
+    cellar = plan.cellar
+    rooms = cellar.rooms()
+    hall, sewer = rooms['cellar'], rooms['sewer']
+    free = _rect(x, z, hall.x0 + r, hall.x1 - r, hall.z0 + r, hall.z1 - r)
+    door = cellar.sewer_door
+    free |= _rect(x, z, door.x0 + r, door.x1 - r, hall.z1 - r - eps, sewer.z0 + r + eps)
+    ledge = cellar.ledge
+    free |= _rect(x, z, sewer.x0 + r, sewer.x1 - r, ledge[0] + r, ledge[1] - r)
+    return free
+
+
 def floor(plan: ShopPlan, level: int) -> Floor:
-    """The floor of ``level``: rooms and the doors between them, shrunk by the walker's radius, less every fixed block grown by it."""
+    """The floor of ``level`` (-1 for the cellar and the sewer's ledge): rooms and the doors between them, shrunk by the walker's radius, less every fixed block grown by it."""
     r = plan.walker / 2.0
     rooms = plan.rooms()
     xs = np.arange(plan.x_left - 1.5, plan.x_right + 1.5 + STEP / 2.0, STEP)
@@ -77,7 +90,9 @@ def floor(plan: ShopPlan, level: int) -> Floor:
     x, z = np.meshgrid(xs, zs)
     free = np.zeros(x.shape, dtype=bool)
     eps = STEP
-    if level == 0:
+    if level == -1:
+        free |= _below(plan, x, z, r, eps)
+    elif level == 0:
         for name in ('shop', 'storeroom'):
             room = rooms[name]
             free |= _rect(x, z, room.x0 + r, room.x1 - r, room.z0 + r, room.z1 - r)
@@ -90,6 +105,6 @@ def floor(plan: ShopPlan, level: int) -> Floor:
     else:
         room = rooms['workshop' if level == 1 else 'attic']
         free |= _rect(x, z, room.x0 + r, room.x1 - r, room.z0 + r, room.z1 - r)
-    for block in plan.blocks(level):
+    for block in plan.cellar.walk_blocks() if level == -1 else plan.blocks(level):
         free &= ~_grown(x, z, block, r)
     return Floor(float(xs[0]), float(zs[0]), free)

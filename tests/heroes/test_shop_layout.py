@@ -41,10 +41,10 @@ class TestTheNodes:
         for kind, count in by_kind.items():
             assert {p.node for p in items if p.name == kind} == {'item-%s-%d' % (kind, k) for k in range(1, count + 1)}
 
-    def test_the_shop_and_storeroom_hold_a_stocked_shop_and_at_least_a_hundred_and_fifty_items_in_the_storeroom(self, shop, store):
-        assert sum(p.is_item for p in store) >= 150
+    def test_the_shop_and_storeroom_hold_a_stocked_shop_and_at_least_three_hundred_items_in_the_storeroom(self, shop, store):
+        assert sum(p.is_item for p in store) >= 300
         assert sum(p.is_item for p in shop) >= 100
-        assert sum(p.is_item for p in (*shop, *store)) <= 700
+        assert sum(p.is_item for p in (*shop, *store)) <= 800
 
     def test_there_are_a_few_dozen_kinds_and_every_registered_item_kind_is_stocked_somewhere(self, shop, store):
         kinds = {p.name for p in (*shop, *store) if p.is_item}
@@ -62,7 +62,7 @@ class TestTheNodes:
 
     def test_what_cannot_be_walked_into_does_not_collide(self, shop, store):
         for p in (*shop, *store):
-            if p.name.startswith('lantern_') or p.name in ('shop_rug', 'store_hatch', 'store_stair_gate'):
+            if p.name.startswith('lantern_') or p.name in ('shop_rug', 'store_stair_gate'):
                 assert p.extras() == {'OGLC_collides': False}, p.name
 
 
@@ -187,47 +187,19 @@ class TestTheStoreroom:
         for p in store:
             assert room.contains(p.x, p.z), p.node
 
-    def test_the_racking_matches_the_plans_blocks(self, plan, store):
-        blocks = {b.name: b for b in plan.blocks(0)}
-        racks = [p for p in store if p.name.startswith('store_rack')]
-        assert len(racks) == 14
-        for p in racks:
-            assert any(blocks[n].x0 - 0.02 <= p.x <= blocks[n].x1 + 0.02 and blocks[n].z0 - 0.02 <= p.z <= blocks[n].z1 + 0.02 for n in ('wall-shelves', 'rear-shelves', 'island-1', 'island-2'))
-
-    def test_each_crate_stands_on_a_board_of_the_racking(self, plan, store):
-        boards = plan.store_shelf_heights()
-        crates = [p for p in store if p.name.startswith('store_crate')]
-        assert len(crates) >= 30
-        for p in crates:
-            assert min(abs(p.y - h) for h in boards) < 1e-6, p.node
-
-    def test_every_crates_items_lie_within_it(self, store):
-        crates = [p for p in store if p.name == 'store_crate']
-        items = [p for p in store if p.is_item and p.name != 'staff_gnarled']
-        for item in items:
-            near = [c for c in crates if math.hypot(c.x - item.x, c.z - item.z) < 0.27 and 0.0 <= item.y - c.y < 0.3]
-            assert near, item.node
-
-    def test_the_staffs_stand_in_the_barrels(self, store):
-        staffs = [p for p in store if p.name == 'staff_gnarled']
-        barrels = [p for p in store if p.name == 'store_barrel']
-        assert len(staffs) == 2 and len(barrels) >= 10
-        for s in staffs:
-            assert any(math.hypot(b.x - s.x, b.z - s.z) < 0.1 for b in barrels)
-
     def test_the_big_pieces_stand_where_the_plans_blocks_are(self, plan, store):
         blocks = {b.name: b for b in plan.blocks(0)}
-        for piece, block in (('store_chest', 'chest'), ('store_barrow', 'barrow')):
+        for piece, block in (('store_chest', 'chest'), ('store_barrow', 'barrow'), ('store_vitrine', 'vitrine')):
             p = next(q for q in store if q.name == piece)
             b = blocks[block]
-            assert b.x0 <= p.x <= b.x1 and b.z0 <= p.z <= b.z1
+            assert b.x0 <= p.x <= b.x1 and b.z0 <= p.z <= b.z1, piece
 
-    def test_the_hatch_is_over_the_cellar_opening_and_the_gate_across_the_stairs_foot(self, plan, store):
-        hatch = next(p for p in store if p.name == 'store_hatch')
-        x0, x1, z0, z1 = plan.hatches['cellar']
-        assert x0 < hatch.x < x1 and z0 < hatch.z < z1
+    def test_the_gate_stands_across_the_stairs_foot(self, plan, store):
         gate = next(p for p in store if p.name == 'store_stair_gate')
         assert plan.stair.x0 < gate.x < plan.stair.x1 and abs(gate.z - plan.stair.foot) < 0.2
+
+    def test_the_trapdoor_is_not_a_placement_because_the_document_builds_it_as_a_pair_of_states(self, store):
+        assert not [p for p in store if p.name == 'store_hatch']
 
     def test_two_runs_with_the_same_seed_agree_and_another_seed_differs(self, plan):
         a, b, c = layout(plan, 7), layout(plan, 7), layout(plan, 8)

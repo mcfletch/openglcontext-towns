@@ -8,6 +8,9 @@ The document's nodes:
 - ``workshop`` - the workshop's shell and the attic, two levels, and its furnishings (``workshop_layout``: each piece its own node), shown to a camera on the upper floors and
   in the half of the storeroom that holds the stair. Each window's velvet is two wrapper nodes, ``drape-<window>-drawn`` and ``drape-<window>-open``, one shown;
 - ``standin`` - the shop as masses, shown to a camera far in front of the open door or the window;
+- ``cellar`` - the vaulted hall under the building, the stair and the sewer under the street with their furnishings, shown to a camera in them or at the open trapdoor;
+- ``cellar-trap-closed`` and ``cellar-trap-open`` - the two leaves of the trapdoor in the storeroom's floor, ``sewer-door-closed`` and ``sewer-door-open`` the heavy door from the cellar to the sewer.
+  Neither trap leaf collides, so the stairwell is open to a walker whichever state is shown; the sewer door collides in the state it is written in;
 - ``door-closed`` and ``door-open`` - the front door shut and standing open, ``store-door-closed`` and ``store-door-open`` the door to the
   storeroom. The application shows one of each pair and hides the other; the zones that look through the front door are children of
   ``door-open``. The engine builds its collision mesh once from every node, so the leaf hidden when the file is written does not collide and the door's
@@ -36,15 +39,28 @@ from OpenGLContext.loaders.gltf.writer import (
 
 from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces, furnishings_shop_store, furnishings_workshop
+from opengl_towns.heroes import (
+    furnishings_cellar,
+    furnishings_shop_hearth,
+    furnishings_shop_pieces,
+    furnishings_shop_store,
+    furnishings_store_boxes,
+    furnishings_store_cases,
+    furnishings_store_crates,
+    furnishings_store_racks,
+    furnishings_workshop,
+)
 from opengl_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
 from opengl_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
 from opengl_towns.heroes.model import Model, build_model, placed
-from opengl_towns.heroes.shop import door, exterior, inside, sign, standin, workshop
+from opengl_towns.heroes.shop import cellar, cellar_door, door, exterior, inside, sign, standin, workshop
+from opengl_towns.heroes.shop.cellar_layout import cellar_layout
 from opengl_towns.heroes.shop.layout import Placement, layout
 from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.shop.store_layout import StorePlacement
 from opengl_towns.heroes.shop.workshop_layout import Placement as WorkshopPlacement
 from opengl_towns.heroes.shop.workshop_layout import workshop_lamps, workshop_layout
+from opengl_towns.heroes.tavern.secret_nodes import turn
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.rng import Stream
 from opengl_towns.views import View
@@ -54,7 +70,8 @@ __all__ = ['Shop', 'build_shop', 'write_shop', 'VIEWS', 'INDOOR_SKY']
 log = logging.getLogger(__name__)
 
 #: The modules whose import registers the shop's pieces.
-PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_hearth, furnishings_shop_store, furnishings_workshop)
+PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_hearth, furnishings_shop_store, furnishings_workshop, furnishings_cellar, furnishings_store_boxes, furnishings_store_cases,
+                 furnishings_store_crates, furnishings_store_racks)
 
 #: How much of the sky's light reaches the rooms.
 INDOOR_SKY = 0.12
@@ -70,6 +87,9 @@ VIEWS = (
     View('storeroom', (0.1, 1.65, -5.95), (-0.4, 1.3, -9.5), 68.0),
     View('stairs', (1.4, 1.6, -6.2), (2.6, 2.4, -9.0), 66.0),
     View('workshop', (1.2, 4.95, -9.6), (-0.6, 4.2, -2.0), 68.0),
+    View('trapdoor', (-2.05, 1.6, -6.7), (-2.05, 0.0, -9.0), 70.0),
+    View('cellar', (-2.05, -0.9, -9.9), (0.0, -1.6, -4.5), 74.0),
+    View('sewer', (-1.0, -0.9, 0.2), (3.5, -1.8, 0.8), 74.0),
     View('aerial', (15.0, 15.0, 17.0), (0.0, 5.0, -4.0), 52.0),
 )
 
@@ -84,6 +104,7 @@ class Shop:
     workshop_placements: list[WorkshopPlacement] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     models: dict[str, Model] = field(default_factory=dict)
+    cellar_placements: list[StorePlacement] = field(default_factory=list)
 
     def items(self) -> list[Placement]:
         """The placements that are for sale."""
@@ -119,9 +140,91 @@ def _light(name: str, position: tuple[float, float, float], colour: tuple[float,
     return SceneNode(name='light-%s' % name, translation=position, light=PunctualLight('point', colour, intensity, range=light_range, name=name))
 
 
+def _cellar_nodes(library: MaterialLibrary, cache: MaterialCache, plan: ShopPlan, seed: int, models: dict[str, Model], missing: list[str], *, interior: SceneNode,
+                  cellar_open: bool, sewer_open: bool) -> tuple[list[SceneNode], dict[str, SceneNode], list[StorePlacement]]:
+    """The cellar's nodes: the group of the hall, stair, sewer and furnishings, the trapdoor's and the sewer door's pairs of states, the zones and the lights.
+
+    The root gets the returned nodes; the dictionary names the ones a test or an application looks for.
+    """
+    no_collision = {'OGLC_collides': False}
+    cellar_plan = plan.cellar
+
+    def lay(name: str, builder: Callable[[Frame], None], levels: tuple[int, ...] = (0, 1, 2), cell: float | tuple[float, ...] = 1.0,
+            weathering: Callable[[], Weathering | None] | None = None) -> Model:
+        models[name] = build_model(library, name, builder, levels=levels, cell=cell, weathering=weathering)
+        return models[name]
+
+    shell = lay('cellar-shell', lambda f: cellar.build_cellar_shell(f, plan, Stream(seed, 'cellar')), levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.7))
+    lay('cellar-trap-west', lambda f: cellar_door.build_trap_leaf(f, east=False, length=cellar_door.trap_length(plan), depth=cellar_door.trap_depth(plan)))
+    lay('cellar-trap-east', lambda f: cellar_door.build_trap_leaf(f, east=True, length=cellar_door.trap_length(plan), depth=cellar_door.trap_depth(plan)))
+    coaming = lay('cellar-trap-coaming', lambda f: cellar_door.build_trap_coaming(f, plan))
+    sewer_leaf = lay('cellar-sewer-leaf', cellar_door.build_sewer_leaf)
+    placements = cellar_layout(plan, seed)
+    furnishings: list[SceneNode] = []
+    for p in placements:
+        if p.name not in SHOP_PIECES:
+            if p.name not in missing:
+                missing.append(p.name)
+            continue
+        if p.name not in models:
+            models[p.name] = shop_model(library, p.name)
+        model = models[p.name]
+        size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
+        near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
+        furnishings.append(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)))
+    group = SceneNode(name='cellar', children=[placed(shell, cache, (0.0, 0.0, 0.0), 0.0, name='cellar-shell', coverage=[0.5, 0.0]), *furnishings])
+
+    # the trapdoor: two leaves, each shut or stood up on its hinge; neither collides, so the stairwell is open to a walker whichever state is shown
+    cellar_lights = [_light(lamp.name, (lamp.x, lamp.y, lamp.z), lamp.colour, lamp.intensity, lamp.range) for lamp in cellar_plan.lanterns()]
+    hole = plan.hatches['cellar']
+    zc = (hole[2] + hole[3]) / 2.0
+    shut: list[SceneNode] = []
+    swung: list[SceneNode] = []
+    for which in ('west', 'east'):
+        pose = cellar_door.trap_pose(plan, which)
+        model = models['cellar-trap-' + which]
+        coverage_figures = _model_coverage(model, 8.0, 22.0)
+        shut.append(placed(model, cache, pose.position, pose.shut, name='cellar-trap-%s-closed-leaf' % which, extras=no_collision, coverage=coverage_figures))
+        stood = placed(model, cache, pose.position, pose.open, name='cellar-trap-%s-open-leaf' % which, extras=no_collision, coverage=coverage_figures)
+        stood.rotation = turn(pose.open, pose.open_pitch)
+        swung.append(stood)
+    near_box = zone_box((hole[1] - hole[0] + 3.0, 3.4, hole[3] - hole[2] + 3.4))
+    below_box = zone_box((hole[1] - hole[0] + 2.4, cellar_plan.crown - cellar_plan.floor, hole[3] - hole[2] + 2.0))
+    trap_near = SceneNode(name='cellar-trap-near', translation=((hole[0] + hole[1]) / 2.0, 1.0, zc),
+                          zone=ZoneNode('cellar-trap-near', near_box, priority=4, shows=(group,), lights=tuple(cellar_lights)))
+    trap_below = SceneNode(name='cellar-trap-below', translation=((hole[0] + hole[1]) / 2.0, (cellar_plan.crown + cellar_plan.floor) / 2.0, zc),
+                           zone=ZoneNode('cellar-trap-below', below_box, priority=4, environment={'intensity': INDOOR_SKY}, shows=(group, interior), lights=tuple(cellar_lights)))
+    trap_closed = SceneNode(name='cellar-trap-closed', visible=not cellar_open, children=shut)
+    trap_open = SceneNode(name='cellar-trap-open', visible=cellar_open, children=[*swung, trap_near, trap_below])
+    frame_node = placed(coaming, cache, (0.0, 0.0, 0.0), 0.0, name='cellar-trap-frame', extras=no_collision, coverage=_model_coverage(coaming, 8.0, 22.0))
+
+    # the sewer door: one leaf at the cellar's face, shut or swung into the hall; the shown leaf is the one that collides
+    pose = cellar_door.sewer_pose(plan)
+    sewer_shut = None if not sewer_open else no_collision
+    sewer_swung = no_collision if not sewer_open else None
+    figures = _model_coverage(sewer_leaf, 8.0, 22.0)
+    door_closed = SceneNode(name='sewer-door-closed', visible=not sewer_open,
+                            children=[placed(sewer_leaf, cache, pose.position, pose.shut, name='sewer-door-closed-leaf', extras=sewer_shut, coverage=figures)])
+    door_open = SceneNode(name='sewer-door-open', visible=sewer_open,
+                          children=[placed(sewer_leaf, cache, pose.position, pose.open, name='sewer-door-open-leaf', extras=sewer_swung, coverage=figures)])
+
+    rooms = cellar_plan.rooms()
+    hall, sewer = rooms['cellar'], rooms['sewer']
+    z0, z1 = hall.z0 - 0.2, sewer.z1 + 0.1
+    y0, y1 = cellar_plan.channel_floor - 0.3, cellar_plan.crown + 0.2
+    view_box = zone_box((sewer.x1 - sewer.x0 + 0.4, y1 - y0, z1 - z0))
+    centre = (0.0, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+    view = SceneNode(name='cellar-view', translation=centre, zone=ZoneNode('cellar-view', view_box, priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, shows=(group,),
+                                                                         lights=tuple(cellar_lights)))
+    nodes = {'cellar': group, 'cellar-trap-closed': trap_closed, 'cellar-trap-open': trap_open, 'sewer-door-closed': door_closed, 'sewer-door-open': door_open}
+    return [group, frame_node, trap_closed, trap_open, door_closed, door_open, *cellar_lights, view], nodes, placements
+
+
 def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
-               store_door_open: bool = False, drapes: str = 'open') -> Shop:
+               store_door_open: bool = False, drapes: str = 'open', cellar_open: bool = False, sewer_door_open: bool = False) -> Shop:
     """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``.
+
+    ``cellar_open`` starts the trapdoor to the cellar standing open and ``sewer_door_open`` the cellar's door to the sewer.
 
     ``drapes`` is ``'open'`` (the workshop's velvet gathered at the sides of its windows) or ``'drawn'`` (across them).
     """
@@ -279,14 +382,18 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     if ground:
         models['ground'] = build_model(library, 'ground', lambda f: exterior.build_ground(f), levels=(0,), cell=2.0)
         children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
+    cellar_children, cellar_named, cellar_placements = _cellar_nodes(library, cache, plan, seed, models, missing, interior=interior_group, cellar_open=cellar_open, sewer_open=sewer_door_open)
+    children += cellar_children
+    nodes.update(cellar_named)
     root = SceneNode(name='hand-and-eye', children=children, extras={'title': 'The Hand and Eye', 'kind': 'shop'})
-    return Shop(root, nodes, placements, workshop_placements, missing, models)
+    return Shop(root, nodes, placements, workshop_placements, missing, models, cellar_placements)
 
 
 def write_shop(path: str | Path, library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: int = 7, ground: bool = True, door_open: bool = False,
-               store_door_open: bool = False, drapes: str = 'open', views: tuple[View, ...] = VIEWS) -> Shop:
+               store_door_open: bool = False, drapes: str = 'open', cellar_open: bool = False, sewer_door_open: bool = False, views: tuple[View, ...] = VIEWS) -> Shop:
     """Build the shop and write it as a GLB at ``path``; the cameras of ``views`` are in the file."""
-    shop = build_shop(library, plan, seed=seed, ground=ground, door_open=door_open, store_door_open=store_door_open, drapes=drapes)
+    shop = build_shop(library, plan, seed=seed, ground=ground, door_open=door_open, store_door_open=store_door_open, drapes=drapes, cellar_open=cellar_open,
+                      sewer_door_open=sewer_door_open)
     cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
     write_glb([shop.root, *cameras], path=str(path))
     return shop

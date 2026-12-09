@@ -1,4 +1,4 @@
-"""The storeroom's furnishings and the magic items in them: planked racks, crates, barrels, a chest, a ladder, a barrow, the cellar hatch, the stair's half door, and the stock.
+"""The storeroom's furnishings and the magic items in them: planked racks, crates, barrels, a chest, a ladder, a barrow, the stair's half door, and the stock.
 
 Every item here is for sale (see :func:`~opengl_towns.heroes.furnishings_shop.item`): wands, a staff, scrolls, potions, rings, amulets, boots, a folded cloak,
 a dagger, an orb, tomes, a crystal ball, a lamp and a mask.
@@ -133,25 +133,6 @@ def store_barrow(f: Frame) -> None:
         bar(f, 'oak_mid', (sx * 0.22, 0.4, 0.45), (sx * 0.22, 0.45, 0.65), 0.04, 0.04)
         bar(f, 'oak_dark', (sx * 0.22, 0.34, -0.3), (sx * 0.24, 0.0, -0.4), 0.04, 0.04)
     sphere(f, 'sack', (0.0, 0.5, 0.0), 0.2, 8, squash=0.7)
-
-
-@piece('store_hatch', (0.9, 0.1, 0.9), 'the cellar trapdoor: planks on iron straps, a ring pull, a new padlock on an old hasp')
-def store_hatch(f: Frame) -> None:
-    w = 0.8
-    if f.detail >= 2:
-        massing(f, ('oak_dark', (-w / 2, 0.0, -w / 2), (w / 2, 0.05, w / 2)))
-        return
-    box(f, 'oak_dark', (-0.45, 0.0, -0.45), (0.45, 0.02, 0.45), grain=0)
-    box(f, 'oak_weathered', (-w / 2, 0.015, -w / 2), (w / 2, 0.05, w / 2), bevel=0.004, grain=0)
-    for z in (-0.25, 0.25):
-        box(f, 'iron', (-w / 2, 0.05, z - 0.04), (w / 2, 0.06, z + 0.04), grain=0)
-    if f.detail == 0:
-        revolve(f, 'iron', (0.0, 0.05, -0.1), [(0.05, 0.0), (0.05, 0.01), (0.04, 0.01), (0.04, 0.0)], 10)
-        box(f, 'iron', (0.28, 0.05, -0.04), (0.38, 0.065, 0.04))
-        box(f, 'brass', (0.3, 0.05, 0.0), (0.36, 0.1, 0.05), bevel=0.004)
-        box(f, 'steel_bright', (0.3, 0.1, 0.0), (0.36, 0.105, 0.05))
-        # drag marks across the boards toward the stair
-        f.quad('stain', (-0.1, 0.052, -0.35), (0.0, 0.052, -0.35), (0.12, 0.052, 0.35), (0.02, 0.052, 0.35))
 
 
 @piece('store_stair_gate', (0.9, 1.1, 0.08), 'a half-height plank door across the foot of the stair, a latch on the storeroom side, the planks stained dark low down')

@@ -196,7 +196,7 @@ The plan holds the hints of the shopkeeper's other work, each with what and wher
   a corner of the shop room and leave another outside every range. The workshop has six hung lanterns (4 cd, 3.2 m), a fire and a glow at the circle.
 - Items: `furnishings_shop` (registry `SHOP_PIECES`, apart from the tavern's `FURNISHINGS` so the tavern's counts do not change) holds the components (eye jars, a shrunken monkey head, four shimmering vials, bat guano, mandrake root, dried frogs, newts, spiders, teeth, feathers,
   bottled light, crystals, seeds, a jar with something that moves, skull candles, violet candles, a stuffed raven, hanging herbs); `furnishings_shop_store` the stock
-  (wands, a staff, scrolls, potions, rings, amulets, boots, a cloak, a dagger, orbs, a crystal ball, tomes, a lamp, a mask) and the racks, crates, barrels, chest, ladder, barrow, hatch and stair gate;
+  (wands, a staff, scrolls, potions, rings, amulets, boots, a cloak, a dagger, orbs, a crystal ball, tomes, a lamp, a mask) and the racks, crates, barrels, chest, ladder, barrow and stair gate;
   `furnishings_shop_pieces` the counter, shelves, cabinet, till, scales, bell, ledger, case, fire, lanterns, rug and stool.
 - Hints, each in `heroes.shop.plan.HINTS` with what and where: the sigil among the leaves of the door's lintel and again over the storeroom door; the stained drain; the blackened workshop windows with a violet seep (bars inside);
   the scorched pot with a green glow; the scraped cellar hatch in the paving; crows and bones; the odd ashlar; the worn step; the eye knocker; violet and green candles; the jar labelled in another hand
@@ -258,16 +258,47 @@ phong-shaded plastic; the glowing things on the top shelves look like hooks buil
 
 Open: the apron and kerb are also built in the workshop, where no piece stands on them; the shelf stock keeps the monkey head, the mandrake root and the skull candle as the first round's faceted models.
 
+### The cellar, the sewer and the stock: round 2
+
+The review of the second render said: build out the cellar the trapdoor leads to; a sewer connection where clandestine visitors come in, with a heavy lock; more treasure-box containers than barrels in the storeroom, small cases with a wand, crates with sigils,
+and vial racks with dozens of component bottles.
+
+- Plan (`heroes.shop.cellar_plan.CellarPlan`, pure data, `ShopPlan.cellar`): a hall under the whole building, x -3 to 3 and z -11 to -1, floor at y = -2.5, crown of the vault at -0.45 (2.05 m clear at the crown, 1.25 m at the springing). Three by five bays of 2 m, each a groin vault: the
+  ceiling is the higher of two arches of equal rise (0.8 m) crossing over the bay (`vault_height`), carried on 8 free piers, pilasters along the walls and posts in the corners. Ribs of dressed stone follow every arch.
+  The crown is 0.45 m under the storeroom's boards. `tests/heroes/test_shop_cellar_plan.py` holds the arithmetic: the bays tile the hall, a walker has 1.75 m under the vault wherever no pier is,
+  every cell of the route from the stair foot to the sewer door has 1.8 m, and the walker grids (`walk.floor(plan, -1)`) reach every bay.
+- Stair: 12 risers of 0.208 m and 11 treads of 0.2 m, 46 degrees, under a stairwell in the storeroom's floor (`ShopPlan.hatches['cellar']`, 0.9 by 2.4 m, in the aisle left of the first island). A shorter hole leaves less than 1.8 m over the lower treads because the
+  vault's crown is only 0.45 m under the boards; `stair_headroom()` is the check and the mesh agrees (`TestTheMeshIsWalkable` casts vertical lines through the built triangles). The ribs stop at the stairwell.
+- The storeroom re-laid for the door at the left end of the partition: the wall shelving is three bays (z -6.9 to -9.9) so the aisle from the door runs straight to the stairwell, the ladder leans on the left wall at the front, the salt barrel is in the front-left corner, the vitrine in the rear-right.
+  Routes door to stair foot, door to the stairwell's near edge and stair foot to stairwell are walker-grid tests in `test_shop_store.py`.
+- Sewer: a brick barrel vault along x under the street (x -4.5 to 4.5, z -0.1 to 1.9) with a 0.8 m dry ledge on the cellar's side, a channel 0.3 m lower with water 0.15 m deep (a flat plane, `sewer_water`: black-green, glossy, a faint green glow in the scum), stepping stones, an outfall in the far wall and iron gratings at both ends.
+  The street hatch (`ShopPlan.cellar_door`, unchanged and drawn by `exterior.build_ground`) is the manhole: a 0.9 by 0.8 m shaft through the vault with an iron ladder to the ledge, a cool light at its foot (`sewer-manhole`). The wall between the hall and the sewer is 0.9 m thick; the door passage is lined in ashlar.
+- Doors (`heroes.shop.cellar_door`): the trapdoor is two leaves hinged on the long edges of the stairwell and stood up on their hinges when open (the `turn(yaw, pitch)` quaternion of the tavern's secret doors); the east leaf has a rusted hasp and a new bright padlock, both have two barrel bolts under them,
+  the coaming and a rebate round the hole hide the seams. The sewer door is one oak leaf 0.93 by 1.78 by 0.1 m hung at the right jamb as seen from the cellar and swinging into the hall; the cellar face has the lock box (iron case, brass escutcheon, keyhole), two barrel bolts, a peephole slot with a shutter and three straps;
+  the sewer face a Z of battens, a lock plate, a hasp over a staple and a blued padlock; the bar brackets are on the jambs and the oak bar (`cellar_door_bar`) stands beside them.
+- Collision: the engine builds its collision mesh once from every node. Both trap leaves are written `OGLC_collides: false`, so the stairwell is open to a walker whatever picture is shown and the cellar is always reachable (a game that wants a solid lid adds its own blocker); the sewer door follows the front door's rule, the shown leaf collides.
+  The cellar group and the stairwell's lining collide always, shown or not.
+- Visibility: `cellar` is a node group shown by `cellar-view` (a camera in the hall or the sewer) and, as children of `cellar-trap-open`, by `cellar-trap-near` (a camera within 1.5 m of the stairwell) and `cellar-trap-below` (a camera on the stair, which also shows the interior so the storeroom is seen from below). The cellar's lights are in the same zones.
+- Cellar pieces (`furnishings_cellar`, `shop.cellar_layout`, 38 nodes): the altar slab with three candle clusters, a chalk ring before it (`cellar_chalk`), a diamond-lattice wine rack with bottles, two salt barrels, three stacks of sigil crates, sacks, a post with a chain and a coil, wall shackles, a trunk with two locks,
+  the loose stone (`extras.stash`: `hidden`, `contents` as item kinds and a `note`) and seven lanterns on brackets (`CellarPlan.brackets`). Every piece carries `extras.prop`; crates and the trunk carry `extras.container`. Nothing in the cellar is for sale.
+- The stock (`shop.store_layout`): each board of the racks holds one group, the number of boards of each group at each height fixed in `TIERS` and the assignment drawn from the seed. Groups: chests (`furnishings_store_boxes`: five makes, `extras.container` with `locked`, `lock`, `holds`), sigil crates (`furnishings_store_crates`: four sigils, `extras.container.sigil`),
+  open crates with their stock showing, glass cases (`furnishings_store_cases`: wand, ring, pendant, dagger, one item each standing on the velvet at `CASE_BED`), bottle racks (`furnishings_store_racks`: two stepped racks of 24 and 40 and a drilled block of 24, eight kinds of `comp_*` bottle drawn by `furnishings_shop_glass.vessel`, each its own node sharing one mesh),
+  and mixed boards of scrolls, tomes, parcels and potions. 435 items stand in the storeroom (264 of them bottles), 604 in the building; three barrels remain, and 34 chests, 57 sigil crates, 21 open crates and 31 cases stand on the boards. A hoist hangs over the stairwell.
+- Pictures (`artwork_cellar`): `cellar_brick` (old brick with rising damp and salt), `sewer_water`, `cellar_chalk` and `crate_sigil_a` to `_d` (planks with a painted or burnt sigil and a line of stencilled runes). Materials in `library_cellar` (damp flags and ashlar, rust, salt, wet stain).
+- Sizes: the document is 77.7 MB (66 MB before the cellar and the stock); the cellar shell is 7,300 triangles at the finest level and 2,600 at the second; a bottle is about 1,900, 500 and one box.
+
+Open: the sewer's ends are barred dark arches, not a network; the water is a plane without flow; the street hatch's cover is drawn by the exterior without a view down through its grate; pieces cannot lean (a pitch is not part of a placement), so crates stand at slight turns; a game that wants the closed lid solid must add a blocker.
+
 ### Status
 
-Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`;
-`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
-tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
+Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`, `cellar_plan`, `cellar`, `cellar_sewer`, `cellar_door`, `cellar_layout`, `store_layout`;
+`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`, `furnishings_cellar`, `furnishings_store_boxes`, `furnishings_store_cases`, `furnishings_store_crates`, `furnishings_store_racks`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`, `heroes.artwork_cellar`, `heroes.library_cellar`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
+tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_shop_cellar_plan`, `test_shop_cellar`, `test_shop_store`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
 
 Open items:
 
 - `engine.appearance_for` passed `alphaMode=BLEND` without the material's alpha, so the kit's translucent materials (glass, stain, light pools) drew opaque; it now sets the engine material's `transparency` to `1 - alpha` (`tests/test_engine_alpha.py`). The shop's jars show their contents since.
 - Cat on the counter and an animated jar are not modelled.
 - Level 2 of an item is one box; a camera more than 9 m from a 0.1 m item sees the box.
-- The door of the storeroom and the front door toggle their picture and zones at run time, not their collider.
+- The door of the storeroom, the front door and the sewer door toggle their picture and zones at run time, not their collider; the trapdoor's leaves never collide.
 - The exterior's party walls are plain plaster and ashlar for as far as the street sees them.

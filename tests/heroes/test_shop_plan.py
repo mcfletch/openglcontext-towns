@@ -369,8 +369,8 @@ class TestWalking:
         stair = plan.stair
         assert ground.can_reach((1.2, 1.0), ((stair.x0 + stair.x1) / 2.0 - 0.2, stair.foot + 0.45))
         assert ground.can_reach((1.2, 1.0), (-0.2, -10.0))
-        assert ground.can_reach((1.2, 1.0), (-2.0, -7.5))
-        assert ground.can_reach((1.2, 1.0), (plan.hatches['cellar'][0] + 0.4, plan.hatches['cellar'][2] + 0.4))
+        assert ground.can_reach((1.2, 1.0), (-0.2, -8.0))
+        assert ground.can_reach((1.2, 1.0), ((plan.hatches['cellar'][0] + plan.hatches['cellar'][1]) / 2.0, plan.hatches['cellar'][3] + 0.4))
 
     def test_a_walker_reaches_the_shop_window(self, plan, ground):
         assert ground.can_reach((1.2, 1.0), plan.reach_point(plan.opening('shop-window'), 0.7))

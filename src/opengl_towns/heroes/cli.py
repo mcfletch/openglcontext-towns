@@ -29,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('out', type=Path, help='the .glb file to write')
     parser.add_argument('--door', choices=('closed', 'open'), default='closed', help='the front door at the start; an application shows door-open or door-closed')
     parser.add_argument('--store-door', choices=('closed', 'open'), default='closed', help='the shop: the door between the shop and the storeroom at the start')
+    parser.add_argument('--cellar', choices=('closed', 'open'), default='closed', help='the shop: the trapdoor to the cellar at the start; an application shows cellar-trap-open or cellar-trap-closed')
+    parser.add_argument('--sewer-door', choices=('closed', 'open'), default='closed', help="the shop: the cellar's heavy door to the sewer at the start")
     parser.add_argument('--drapes', choices=('drawn', 'open'), default='open', help="the shop: the workshop's velvet drapes at the start, drawn across the windows or gathered at their sides")
     parser.add_argument('--secret-open', nargs='*', default=[], metavar='DOOR',
                         help='hidden doors that start open: family-door, family-postern, dormitory-door, dormitory-postern')
@@ -40,7 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     library = hero_library(args.textures or texture_directory())
     if args.building == 'shop':
         from opengl_towns.heroes.shop.build import write_shop
-        shop = write_shop(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open', store_door_open=args.store_door == 'open', drapes=args.drapes)
+        shop = write_shop(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open', store_door_open=args.store_door == 'open', drapes=args.drapes,
+                          cellar_open=args.cellar == 'open', sewer_door_open=args.sewer_door == 'open')
         if shop.missing:
             print('not built (no model): %s' % ', '.join(shop.missing), file=sys.stderr)
         print('wrote %s' % args.out)

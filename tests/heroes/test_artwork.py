@@ -19,7 +19,7 @@ FLOOR = {'velvet_red': 0.02, 'velvet_green': 0.02, 'velvet_blue': 0.02, 'plaster
          'floor_worn': 0.04, 'relief_band': 0.03, 'door_glyphs': 0.03, 'door_runes': 0.03, 'tapestry_hunt': 0.08, 'tapestry_dragon': 0.08,
          'tapestry_arms': 0.1, 'tapestry_meadow': 0.08, 'sign_wyvern': 0.1, 'sign_gate': 0.1, 'glass_dragon': 0.15, 'glass_wyvern': 0.15,
          'glass_serpent': 0.15, 'glass_wolf': 0.15, 'glass_basilisk': 0.15, 'glass_griffin': 0.15, 'glass_rose': 0.15,
-         'velvet_wine': 0.02, 'velvet_midnight': 0.02, 'ws_feather': 0.02, 'ws_tabletop': 0.03, 'ws_wool_grey': 0.03, 'ws_wool_red': 0.02}
+         'velvet_wine': 0.02, 'velvet_midnight': 0.02, 'ws_feather': 0.02, 'ws_tabletop': 0.03, 'ws_wool_grey': 0.03, 'ws_wool_red': 0.02, 'sewer_water': 0.015}
 DEFAULT_FLOOR = 0.05
 
 

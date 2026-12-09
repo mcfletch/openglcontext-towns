@@ -227,7 +227,7 @@ class TestTheDoors:
 class TestTheLights:
     def test_every_lantern_and_fire_of_the_plan_is_a_punctual_light(self, written):
         document, _ = written
-        assert len(document['extensions']['KHR_lights_punctual']['lights']) == len(ShopPlan().lanterns())
+        assert len(document['extensions']['KHR_lights_punctual']['lights']) == len(ShopPlan().lanterns()) + len(ShopPlan().cellar.lanterns())
 
     def test_the_lights_inside_are_in_the_zone_and_the_door_lights_are_outside_it(self, written):
         document, _ = written
@@ -246,7 +246,7 @@ class TestTheLights:
 
 class TestTheCamerasAndTheFile:
     def test_the_views_are_the_ones_the_brief_names(self):
-        assert {v.name for v in VIEWS} == {'street', 'door', 'shop', 'shelves', 'storeroom', 'stairs', 'workshop', 'aerial'}
+        assert {v.name for v in VIEWS} == {'street', 'door', 'shop', 'shelves', 'storeroom', 'stairs', 'workshop', 'trapdoor', 'cellar', 'sewer', 'aerial'}
 
     def test_each_view_stands_in_the_room_it_is_named_for(self):
         plan = ShopPlan()
@@ -256,13 +256,16 @@ class TestTheCamerasAndTheFile:
         assert rooms['storeroom'].contains(eyes['storeroom'][0], eyes['storeroom'][2]) and rooms['storeroom'].contains(eyes['stairs'][0], eyes['stairs'][2])
         assert rooms['workshop'].contains(eyes['workshop'][0], eyes['workshop'][2]) and eyes['workshop'][1] > plan.workshop_floor + 1.4
         assert eyes['street'][2] > 3.0 and eyes['aerial'][1] > plan.ridge
+        cellar = plan.cellar.rooms()
+        assert cellar['cellar'].contains(eyes['cellar'][0], eyes['cellar'][2]) and cellar['cellar'].floor + 1.5 < eyes['cellar'][1] < plan.cellar.crown
+        assert cellar['sewer'].contains(eyes['sewer'][0], eyes['sewer'][2]) and rooms['storeroom'].contains(eyes['trapdoor'][0], eyes['trapdoor'][2])
 
     def test_the_loader_makes_the_zones_and_their_settings(self, written):
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/shop.glb')
-        assert len(scene.zones) == 12
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 11
-        assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
+        assert len(scene.zones) == 15
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 14
+        assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 4
 
     def test_the_file_is_written_with_its_cameras_and_a_title(self, hero_lib, tmp_path):
         path = tmp_path / 'shop.glb'
@@ -324,5 +327,5 @@ class TestTheWorkshopsFurnishing:
 
     def test_the_storeroom_is_stocked(self, shop):
         store = [p for p in shop.placements if p.is_item and p.room == 'store']
-        crates = [p for p in shop.placements if p.name == 'store_crate']
-        assert len(store) >= 150 and len(crates) >= 50
+        crates = [p for p in shop.placements if p.name == 'store_crate' or p.name.startswith('store_crate_sigil_')]
+        assert len(store) >= 300 and len(crates) >= 50

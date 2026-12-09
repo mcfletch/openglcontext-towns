@@ -2,7 +2,16 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
+from opengl_towns.heroes import (  # noqa: F401 - importing registers the pieces
+    furnishings_cellar,
+    furnishings_shop_hearth,
+    furnishings_shop_pieces,
+    furnishings_shop_store,
+    furnishings_store_boxes,
+    furnishings_store_cases,
+    furnishings_store_crates,
+    furnishings_store_racks,
+)
 from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES, shop_model
 from opengl_towns.heroes.model import Model
 
@@ -46,7 +55,7 @@ class TestEachPiece:
 
     def test_the_levels_meet_their_budgets(self, hero_lib, name):
         counts = [built(hero_lib, name).triangles(level) for level in range(3)]
-        budget = BUDGET_TURNED if name in TURNED_ITEMS else BUDGET_ITEM if name in SHOP_ITEMS else BUDGET_PIECE
+        budget = BUDGET_TURNED if name in TURNED_ITEMS or name.startswith('comp_') else BUDGET_ITEM if name in SHOP_ITEMS else BUDGET_PIECE
         assert counts[0] <= budget and counts[1] <= 0.85 * counts[0] and counts[2] < 100, counts
 
     def test_it_stands_within_its_size(self, hero_lib, name):

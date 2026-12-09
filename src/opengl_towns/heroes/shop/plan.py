@@ -12,6 +12,10 @@ from __future__ import annotations
 import math
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from opengl_towns.heroes.shop.cellar_plan import CellarPlan
 
 __all__ = ['ShopPlan', 'Room', 'Opening', 'Block', 'Lantern', 'Lane', 'Bookcase', 'Drape', 'Hint', 'StairPlan', 'HINTS', 'LEVEL_NAMES']
 
@@ -414,8 +418,11 @@ class ShopPlan:
 
     @property
     def hatches(self) -> dict[str, tuple[float, float, float, float]]:
-        """The openings in floors: the attic's, in the workshop's ceiling, and the cellar's, in the storeroom's floor, as ``(x0, x1, z0, z1)``."""
-        return {'attic': (1.95, 2.85, -2.4, -1.5), 'cellar': (-0.6, 0.2, -8.7, -7.9)}
+        """The openings in floors: the attic's, in the workshop's ceiling, and the cellar's, the stairwell in the storeroom's floor, as ``(x0, x1, z0, z1)``.
+
+        The cellar's is 0.9 m wide and 2.4 m long in the aisle between the left wall's shelving and the first island; the stair goes down it toward the rear wall.
+        """
+        return {'attic': (1.95, 2.85, -2.4, -1.5), 'cellar': (-2.5, -1.6, -9.5, -7.1)}
 
     @property
     def circle(self) -> tuple[float, float, float]:
@@ -458,7 +465,7 @@ class ShopPlan:
             Opening('shop-window', 'front', 'window', 0, -1.55, 1.7, 0.95, 2.15),
             Opening('storeroom-door', 'partition', 'door', 0, -1.9, 0.95, 0.0, 2.1),
             Opening('storeroom-slit', 'rear', 'slit', 0, 0.4, 0.3, 2.1, 2.7),
-            Opening('cellar-hatch', 'floor', 'hatch', 0, (self.hatches['cellar'][0] + self.hatches['cellar'][1]) / 2.0, 0.8, 0.0, 0.0,
+            Opening('cellar-hatch', 'floor', 'hatch', 0, (self.hatches['cellar'][0] + self.hatches['cellar'][1]) / 2.0, self.hatches['cellar'][1] - self.hatches['cellar'][0], 0.0, 0.0,
                     z=(self.hatches['cellar'][2] + self.hatches['cellar'][3]) / 2.0),
             Opening('attic-hatch', 'floor', 'hatch', 1, (self.hatches['attic'][0] + self.hatches['attic'][1]) / 2.0, 0.9, self.attic_floor, self.attic_floor,
                     z=(self.hatches['attic'][2] + self.hatches['attic'][3]) / 2.0),
@@ -557,13 +564,17 @@ class ShopPlan:
                 Block('curiosity-cabinet', 0, xr - 0.45, xr, -2.3, -0.9, 0.0, 2.0),
                 Block('stair', 0, stair.x0, stair.x1, stair.top, stair.foot, 0.0, self.workshop_floor),
                 Block('stair-screen', 0, stair.x0 - 0.1, stair.x0, stair.top, stair.foot - 0.5, 0.0, 1.1),
-                Block('wall-shelves', 0, xl, xl + 0.45, -9.9, -5.9, 0.0, 2.5),
+                Block('wall-shelves', 0, xl, xl + 0.45, -9.9, -6.9, 0.0, 2.5),
                 Block('rear-shelves', 0, -2.0, 2.0, self.inner_rear, self.inner_rear + 0.45, 0.0, 2.5),
                 Block('island-1', 0, -1.5, -0.7, -9.5, -6.5, 0.0, 2.4),
                 Block('island-2', 0, 0.25, 1.05, -9.5, -6.5, 0.0, 2.4),
                 Block('chest', 0, xl, xl + 0.9, self.inner_rear, self.inner_rear + 0.55, 0.0, 0.7),
                 Block('barrow', 0, 0.6, 1.9, -10.3, -9.7, 0.0, 0.6),
-                Block('ladder', 0, xl + 0.45, xl + 0.7, -6.5, -6.2, 0.0, 2.5),
+                Block('ladder', 0, xl, xl + 0.25, -6.85, -6.35, 0.0, 2.5),
+                Block('cellar-stairwell', 0, *self.hatches['cellar'], -2.5, 0.0),
+                Block('salt-barrel', 0, xl, xl + 0.62, -6.31, -5.69, 0.0, 0.9),
+                Block('staff-barrel', 0, -2.11, -1.69, -10.36, -9.94, 0.0, 0.55),
+                Block('vitrine', 0, xr - 0.6, xr - 0.1, -10.95, -10.45, 0.0, 1.3),
             ]
             return out
         if level == 1:
@@ -676,6 +687,7 @@ class ShopPlan:
             Lantern('shop-violet', 0, 0.3, lamp_y, -2.7, violet, 4.5, 2.6, 0.31),
             Lantern('shop-amber', 0, -0.8, lamp_y, -4.5, amber, 4.5, 2.4, 0.31),
             Lantern('storeroom-amber', 0, -0.2, lamp_y, -8.2, amber, 4.5, 3.0, 0.31),
+            Lantern('storeroom-rear', 0, 0.4, lamp_y, -9.95, amber, 4.5, 3.0, 0.31),
             Lantern('storeroom-door', 0, self.opening('storeroom-door').centre + 0.25, lamp_y, -6.6, amber, 3.5, 2.4, 0.31),
             Lantern('door-left', 0, 0.15, 2.45, 0.28, violet, 4.0, 3.5),
             Lantern('door-right', 0, 2.25, 2.45, 0.28, green, 4.0, 3.5),
@@ -696,8 +708,15 @@ class ShopPlan:
         return (door.x0 - 0.3, door.x1 + 0.3, 0.0, 0.5, 0.15)
 
     @property
+    def cellar(self) -> CellarPlan:
+        """The cellar under the building and the sewer under the street."""
+        from opengl_towns.heroes.shop.cellar_plan import CellarPlan
+
+        return CellarPlan(self)
+
+    @property
     def cellar_door(self) -> tuple[float, float, float, float]:
-        """The hatch in the paving, ``(x0, x1, z0, z1)``: where the cellar below the storeroom opens to the street."""
+        """The hatch in the paving, ``(x0, x1, z0, z1)``: the manhole over the sewer, which the cellar's front door opens on."""
         return (2.45, 3.35, 0.25, 1.05)
 
     @property
