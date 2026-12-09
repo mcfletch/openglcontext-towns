@@ -8,6 +8,7 @@ thinner walls carry large windows. A streak of soot runs up the front arc from w
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -15,6 +16,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, reveal, revolve, ring_band, ring_face, wedge
 from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame
+from opengl_towns.props import bracket_lantern
 from opengl_towns.rng import Stream
 
 __all__ = ['build_exterior', 'SCORCH', 'broken_top']
@@ -22,6 +24,8 @@ __all__ = ['build_exterior', 'SCORCH', 'broken_top']
 #: The angle of the streak of soot on the front arc.
 SCORCH = math.radians(14.0)
 STEP = math.radians(2.0)
+#: The width of a stained-glass window's opening at the outside face; it splays to the window's own width inside.
+SLIT = 0.7
 ROOF = [(12.9, 10.5), (12.3, 10.95), (10.5, 12.3), (8.2, 14.3), (5.3, 16.7), (3.0, 18.4), (1.7, 19.2)]
 
 
@@ -43,7 +47,7 @@ def build_exterior(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         _yard_door(frame, plan)
 
 
-def _wall_material(plan: TavernPlan):
+def _wall_material(plan: TavernPlan) -> Callable[[float, float], str]:
     def choose(angle: float, y: float) -> str:
         near = abs(wrap(angle - SCORCH))
         if near < math.radians(7.5 + 2.0 * math.sin(y * 1.7)) and y > 3.0 + 2.5 * near / math.radians(7.5):
@@ -60,7 +64,7 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, [arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height)],
                   step=math.radians(12.0))
         return
-    gaps = [arc_gap(w.angle, 0.5, mean, w.sill, w.head) for w in plan.windows()]
+    gaps = [arc_gap(w.angle, SLIT, mean, w.sill, w.head) for w in plan.windows()]
     gaps.append(arc_gap(plan.stable_door, 1.3, mean, 0.0, 2.25))
     gaps.append(arc_gap(plan.passage, 1.5, mean, 0.0, 2.3))
     gaps.append(arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height))
@@ -78,12 +82,14 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
 
 
 def _slit(frame: Frame, plan: TavernPlan, angle: float, sill: float, head: float, glass: str, radius: float) -> None:
-    """The glazed slit of one stained-glass window: the pane just inside the face, the lead frame, and a dressed stone surround."""
-    half = math.asin(0.25 / radius)
-    p = [polar(radius - 0.35, angle - half, sill), polar(radius - 0.35, angle + half, sill),
-         polar(radius - 0.35, angle + half, head), polar(radius - 0.35, angle - half, head)]
-    frame.quad(glass, p[0], p[1], p[2], p[3], uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
-    # reveals: the cheeks and sill in plain stone, the lintel a single dressed block
+    """The glazed slit of one stained-glass window: the pane set back in the opening, a dressed stone surround, and the splay of the reveal to the room."""
+    half = math.asin(SLIT / 2 / radius)
+    depth = radius - 0.35
+    p = [polar(depth, angle - half, sill), polar(depth, angle + half, sill), polar(depth, angle + half, head), polar(depth, angle - half, head)]
+    # the picture is as wide as the window is inside; the opening shows its middle
+    crop = (SLIT / (head - sill)) / (0.95 / 1.7)
+    u0, u1 = 0.5 - crop / 2, 0.5 + crop / 2
+    frame.quad(glass, p[0], p[1], p[2], p[3], uv=[(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
     outer = Gap(angle - half, angle + half, sill, head)
     r_in = plan.r_in
     inner_half = math.asin(0.475 / r_in)
@@ -92,7 +98,7 @@ def _slit(frame: Frame, plan: TavernPlan, angle: float, sill: float, head: float
         for y, h in ((sill - 0.1, 0.1), (head, 0.18)):
             centre = polar(radius + 0.02, angle, y)
             axes = np.array([[math.cos(angle), 0.0, -math.sin(angle)], [0, 1, 0], [math.sin(angle), 0.0, math.cos(angle)]])
-            frame.box('stone_blocks', centre - axes[0] * 0.4, axes, (0.8, h, 0.22))
+            frame.box('stone_blocks', centre - axes[0] * 0.5, axes, (1.0, h, 0.22))
 
 
 def _arcs_between(survivors: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -244,6 +250,9 @@ def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
                np.array([clear + pier + 0.3, 5.5, r_face - 0.3]), np.array([-clear - pier - 0.3, 5.5, r_face - 0.3]), cell=1.0)
     frame.box('oak_dark', np.array([-clear - pier - 0.3, 4.75, r_face + projection + 0.25]), EYE, (2 * (clear + pier) + 0.6, 0.18, 0.12), long_axis=0)
     _sign(frame, plan, r_face + projection - 0.15, clear + pier)
+    if frame.detail == 0:
+        for sign in (-1, 1):
+            bracket_lantern(frame, (sign * (clear + pier * 0.5), 3.0, r_face + projection + 0.02), (0.0, 0.0, 1.0), 0.35)
 
 
 def _sign(frame: Frame, plan: TavernPlan, z: float, x0: float) -> None:

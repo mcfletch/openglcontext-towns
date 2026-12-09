@@ -5,6 +5,8 @@ hatch to the corridor for service. The store above has a hoist door in the gable
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from opengl_towns.frame import Frame
@@ -131,8 +133,16 @@ def build_annex_interior(frame: Frame, stream: Stream) -> None:
             if w is side:
                 ops = [Opening(length - o.s1, o.t0, length - o.s0, o.t1, o.kind) for o in ops]
             wall_panel(frame, 'plaster_smoked', w, length, top, ops, reveal=0.2)
-    # the end wall of the corridor is the back door's wall; its inner face is drawn above
     # panelling: oak to waist height on the walls of both rooms
     for (rx0, rx1, rz0, rz1) in a.rooms():
         for (ox, oz, sx, sz) in ((rx0, rz0, rx1 - rx0, 0.04), (rx0, rz1 - 0.04, rx1 - rx0, 0.04), (rx1 - 0.04, rz0, 0.04, rz1 - rz0)):
             frame.box('oak_mid', np.array([ox, 0.0, oz]), EYE, (sx, 1.15, sz))
+    # each private room's door, standing a little open: oak planks on iron straps, hinged at the door's near edge
+    for sign in (-1, 1):
+        hinge = np.array([x0 + 2.0, 0.0, sign * (a.corridor + 0.03)])
+        angle = math.radians(68.0)
+        along = np.array([math.cos(angle), 0.0, sign * math.sin(angle)])
+        axes = np.stack([along, np.array([0.0, 1.0, 0.0]), np.cross(along, np.array([0.0, 1.0, 0.0])) * -sign])
+        frame.box('door_oak', hinge, axes, (0.95, 2.02, 0.05), long_axis=1)
+        for y in (0.3, 1.7):
+            frame.box('iron', hinge + np.array([0.0, y, 0.0]), axes, (0.95, 0.1, 0.055))

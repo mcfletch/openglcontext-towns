@@ -217,9 +217,9 @@ def lamps(plan: TavernPlan) -> list[Lamp]:
     for k, a in enumerate(plan.alcoves()):
         x, z = _at(plan.r_in + 0.5, a.angle)
         out.append(Lamp('alcove-%d' % k, x, 1.3, z, CANDLE, 12.0, 3.2, 'alcove'))
-    for k, a in enumerate(sorted(room_angles(plan))):
-        b = sorted(room_angles(plan))[(k + 1) % 5]
-        mid = wrap((a + (b if b > a else b + 2 * math.pi)) / 2.0)
+    for k, start in enumerate(sorted(room_angles(plan))):
+        end = sorted(room_angles(plan))[(k + 1) % 5]
+        mid = wrap((start + (end if end > start else end + 2 * math.pi)) / 2.0)
         x, z = _at(plan.r_in - 3.5, mid)
         out.append(Lamp('room-%d' % k, x, plan.upper_floor + 2.0, z, CANDLE, 45.0, 8.0, 'upstairs'))
     for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):

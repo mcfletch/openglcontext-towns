@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,13 +33,13 @@ from OpenGLContext.loaders.gltf.writer import (
 )
 
 from opengl_towns.engine import MaterialCache
-from opengl_towns.frame import Weathering
+from opengl_towns.frame import Frame, Weathering
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
 from opengl_towns.heroes.tavern import annex, hearth, inside, upstairs
 from opengl_towns.heroes.tavern.door import LEAF_WIDTH, build_door_leaf
-from opengl_towns.heroes.tavern.layout import lamps, layout
+from opengl_towns.heroes.tavern.layout import Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.standin import build_standin
 from opengl_towns.heroes.tavern.tower import build_exterior
@@ -94,7 +95,7 @@ class Tavern:
         return self.models[name].triangles(level)
 
 
-def _weathering(seed: int, age: float = 0.85):
+def _weathering(seed: int, age: float = 0.85) -> Callable[[], Weathering]:
     def make() -> Weathering:
         return Weathering(Stream(seed, 'age'), age=age, height=20.0, size=(24.0, 24.0), irregularity=0.5)
     return make
@@ -102,7 +103,7 @@ def _weathering(seed: int, age: float = 0.85):
 
 def _ground_model(library: MaterialLibrary) -> Model:
     """The ground: grass, a cobbled forecourt before the door, packed earth in the yard and a gravel path to the garden."""
-    def build(frame) -> None:
+    def build(frame: Frame) -> None:
         half = 90.0
         frame.quad('grass', (-half, -0.06, half), (half, -0.06, half), (half, -0.06, -half), (-half, -0.06, -half), cell=30.0)
         frame.quad('cobble_warm', (-10.0, -0.03, 24.0), (10.0, -0.03, 24.0), (10.0, -0.03, 11.0), (-10.0, -0.03, 11.0), cell=5.0)
@@ -112,7 +113,7 @@ def _ground_model(library: MaterialLibrary) -> Model:
     return build_model(library, 'ground', build, levels=(0,), cell=30.0)
 
 
-def _lamp_light(lamp) -> PunctualLight:
+def _lamp_light(lamp: Lamp) -> PunctualLight:
     return PunctualLight('point', lamp.color, lamp.intensity, range=lamp.range, name=lamp.name)
 
 
@@ -124,14 +125,18 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     missing: list[str] = []
     models: dict[str, Model] = {}
 
-    def lay(builder_name: str, builder, levels=(0, 1, 2), cell=1.0, **named) -> Model:
-        models[builder_name] = build_model(library, builder_name, builder, levels=levels, cell=cell, **named)
+    def lay(builder_name: str, builder: Callable[[Frame], None], levels: tuple[int, ...] = (0, 1, 2),
+            cell: float | tuple[float, ...] = 1.0, weathering: Callable[[], Weathering | None] | None = None) -> Model:
+        models[builder_name] = build_model(library, builder_name, builder, levels=levels, cell=cell, weathering=weathering)
         return models[builder_name]
 
-    exterior = lay('exterior', lambda f: (build_exterior(f, plan, Stream(seed, 'ext')), annex.build_annex_exterior(f, Stream(seed, 'annex'))),
-                   cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
+    def outside(frame: Frame) -> None:
+        build_exterior(frame, plan, Stream(seed, 'ext'))
+        annex.build_annex_exterior(frame, Stream(seed, 'annex'))
 
-    def shell(frame) -> None:
+    exterior = lay('exterior', outside, cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
+
+    def shell(frame: Frame) -> None:
         inside.build_shell(frame, plan, Stream(seed, 'in'))
         hearth.build_hearth(frame, plan, Stream(seed, 'hearth'))
         hearth.build_bar(frame, plan, Stream(seed, 'bar'))

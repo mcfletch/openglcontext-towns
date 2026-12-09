@@ -38,7 +38,7 @@ class Model:
 
     def triangles(self, level: int = 0) -> int:
         """How many triangles the level ``level`` holds."""
-        return sum(len(p.indices) for p in self.levels[min(level, len(self.levels) - 1)].primitives) // 3
+        return sum(int(np.asarray(p.indices).size) for p in self.levels[min(level, len(self.levels) - 1)].primitives) // 3
 
     def primitives(self, cache: MaterialCache, level: int = 0) -> list[PBRMesh]:
         """The engine meshes of one level, one for each material, shared by every node that places the model."""
