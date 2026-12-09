@@ -56,6 +56,9 @@ log = logging.getLogger(__name__)
 YARD = (('stable', -16.5, -11.5, 0.0), ('woodpile', -8.5, -17.5, 0.0), ('chopping_block', -3.5, -16.0, 0.4), ('garden', 0.0, -22.0, 0.0),
         ('hen_coop', -12.0, -19.0, 0.3), ('kennel', 4.5, -14.5, -0.4), ('washing_line', 9.0, -16.5, 0.0))
 
+#: How much of the sky's light reaches the rooms: the walls are thick and the windows small, so lamps and fires light them.
+INDOOR_SKY = 0.5
+
 #: The distance within which the open door shows the full interior, and the distance to which it shows the stand-in.
 NEAR, FAR = 18.0, 70.0
 
@@ -177,20 +180,27 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     door_closed = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', extras=None if not door_open else no_collision)
     door_closed_group = SceneNode(name='door-closed', visible=not door_open, children=[door_closed])
     door_swung = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', extras=no_collision if not door_open else None)
-    near = SceneNode(name='door-near', translation=(0.0, 2.75, door_z + 1.0 + NEAR / 2.0 - 3.0),
-                     zone=ZoneNode('door-near', zone_box((9.0, 5.5, NEAR + 6.0)), priority=3, shows=(interior_group,)))
-    far = SceneNode(name='door-far', translation=(0.0, 6.0, door_z + NEAR + (FAR - NEAR) / 2.0 + 3.0),
-                    zone=ZoneNode('door-far', zone_box((34.0, 12.0, FAR - NEAR)), priority=2, shows=(standin_node,)))
-    door_open_group = SceneNode(name='door-open', visible=door_open, children=[door_swung, near, far])
+    # the zones overlap by two metres so that no camera is in neither: where both hold, the near zone hides the stand-in the far one shows
+    near_z0, near_z1 = door_z - 2.2, door_z + NEAR
+    far_z0, far_z1 = door_z + NEAR - 2.0, door_z + FAR
+    near_box = zone_box((9.0, 5.5, near_z1 - near_z0))
+    near = SceneNode(name='door-near', translation=(0.0, 2.75, (near_z0 + near_z1) / 2.0),
+                     zone=ZoneNode('door-near', near_box, priority=3, shows=(interior_group,)))
+    near_hide = SceneNode(name='door-near-hide', translation=(0.0, 2.75, (near_z0 + near_z1) / 2.0),
+                          zone=ZoneNode('door-near-hide', near_box, priority=4, hides=(standin_node,)))
+    far = SceneNode(name='door-far', translation=(0.0, 6.0, (far_z0 + far_z1) / 2.0),
+                    zone=ZoneNode('door-far', zone_box((34.0, 12.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
+    door_open_group = SceneNode(name='door-open', visible=door_open, children=[door_swung, near, near_hide, far])
 
     cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': plan.r_in + 0.3, 'radiusBottom': plan.r_in + 0.3, 'height': 13.0}}
     inside_view = SceneNode(name='inside-view', translation=(0.0, 6.5, 0.0),
-                            zone=ZoneNode('inside-view', cylinder, priority=5, shows=(interior_group,)))
+                            zone=ZoneNode('inside-view', cylinder, priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, shows=(interior_group,)))
     inside_hide = SceneNode(name='inside-hide', translation=(0.0, 6.5, 0.0),
                             zone=ZoneNode('inside-hide', cylinder, priority=5, hides=(standin_node, upper_node)))
     a = annex.Annex
-    annex_view = SceneNode(name='annex-view', translation=((a.x0 + a.x1) / 2.0 + 1.0, 3.0, 0.0),
-                           zone=ZoneNode('annex-view', zone_box((a.x1 - a.x0 + 2.0, 6.0, a.z1 - a.z0 + 0.6)), priority=5, shows=(interior_group,)))
+    annex_view = SceneNode(name='annex-view', translation=((a.x0 + a.x1) / 2.0, 2.9, 0.0),
+                           zone=ZoneNode('annex-view', zone_box((a.x1 - a.x0 - 0.8, 5.8, a.z1 - a.z0 - 1.0)), priority=5, environment={'intensity': INDOOR_SKY},
+                                         shows=(interior_group,)))
     light_zone = SceneNode(name='inside-lights', translation=(8.0, 6.0, 0.0),
                            zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 14.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
 

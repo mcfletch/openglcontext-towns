@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from opengl_towns.heroes.model import Model
 
 REQUIRED = [
     'trestle_table', 'bench', 'stool', 'keg_on_cradle', 'cask_rack', 'barrel_big', 'tankards', 'bowls_stack', 'bread_board', 'bread_basket',
@@ -25,7 +26,7 @@ SMALL = [
 HANGING = {'pot_rack': 2.0, 'lantern_hanging': 2.3, 'chandelier_wheel': 2.26, 'tapestry_hunt': 0.7, 'tapestry_dragon': 0.7,
            'tapestry_arms': 0.7, 'tapestry_meadow': 0.7}
 
-_BUILT = {}
+_BUILT: dict[str, Model] = {}
 
 
 def built(library, name):
@@ -152,3 +153,16 @@ class TestShapes:
         brass = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives if p.extras['material'] == 'brass'])
         iron = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives if p.extras['material'] == 'iron'])
         assert brass[:, 2].max() >= iron[:, 2].max() and abs(brass[:, 0].mean()) < 0.01
+
+
+class TestPictureOrientation:
+    """A picture's v runs down the image, so the lowest vertices of a picture carry the largest v."""
+
+    @pytest.mark.parametrize(('name', 'material'), [('tapestry_hunt', 'tapestry_hunt'), ('tapestry_dragon', 'tapestry_dragon'), ('settle', 'relief_dragon'),
+                                                    ('armchair', 'relief_wolf'), ('bed_fine', 'relief_griffin')])
+    def test_the_bottom_of_a_picture_has_the_largest_v(self, hero_lib, name, material):
+        for level in range(3 if name.startswith('tapestry') else 2):
+            primitive = next(p for p in built(hero_lib, name).levels[level].primitives if p.extras['material'] == material)
+            position, uv = np.asarray(primitive.positions), np.asarray(primitive.attributes['TEXCOORD_0'])
+            assert uv[np.argmin(position[:, 1]), 1] > uv[np.argmax(position[:, 1]), 1]
+            assert uv.min() >= -1e-6 and uv.max() <= 1 + 1e-6

@@ -91,6 +91,18 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
         for side, offset in ((1, 0.72), (-1, -0.72)):
             bx, bz = t.x + offset * math.sin(t.yaw), t.z + offset * math.cos(t.yaw)
             out.append(Placement('bench', bx, 0.0, bz, t.yaw + (math.pi if side > 0 else 0.0)))
+    # what is on the tables: trenchers at each end and, on every second table, the tankards, and dice on every third
+    for k, t in enumerate(plan.tables()):
+        along = (math.cos(t.yaw), -math.sin(t.yaw))
+        for sign in (-1, 1):
+            out.append(Placement('trenchers', t.x + sign * 0.7 * along[0], 0.78, t.z + sign * 0.7 * along[1], t.yaw + (0.1 if sign > 0 else math.pi)))
+        if k % 2 == 0:
+            out.append(Placement('tankards', t.x, 0.78, t.z, t.yaw))
+        if k % 3 == 0:
+            out.append(Placement('dice_and_cups', t.x + 0.2 * along[0], 0.78, t.z + 0.2 * along[1], 0.6))
+    # stools along the customers' face of the bar
+    for k, x in enumerate((-3.3, -2.0, -0.7, 0.6, 1.9, 3.2)):
+        out.append(Placement('bar_stool', x, 0.0, 5.2, 0.4 * k))
     # kegs along the customers' face of the bar, taps toward them, and a few on the staff's face
     for x in (-3.0, -1.5, 0.0, 1.5, 3.0):
         out.append(Placement('keg_on_cradle', x, COUNTER, 4.1, 0.0))
@@ -108,6 +120,10 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
             Placement('barrel_big', -4.0, 0.0, -2.9, 0.0, 'kitchen'), Placement('barrel_big', -3.1, 0.0, -3.35, 0.0, 'kitchen'),
             Placement('chandelier_wheel', 3.6, plan.beams - CHAIN_TOP, 0.0), Placement('chandelier_wheel', -3.6, plan.beams - CHAIN_TOP, 0.0),
             Placement('chandelier_wheel', 0.0, plan.beams - CHAIN_TOP, 5.6), Placement('chandelier_wheel', 0.0, plan.beams - CHAIN_TOP, -5.6)]
+    out += [Placement('log_stack', -2.85, 0.12, -1.25, 0.2, 'kitchen'), Placement('log_stack', 2.9, 0.12, 1.3, -0.3, 'kitchen')]
+    for angle in (math.radians(14.0), math.radians(-17.0)):
+        x, z = _at(plan.r_in - 0.05, angle)
+        out.append(Placement('wall_pegs', x, 0.0, z, facing_centre(angle)))
     # the jobs board at the west end of the bar
     out.append(Placement('jobs_board', -5.75, 0.0, 2.2, -math.pi / 2))
     for x, z in ((-5.1, 3.2), (-5.3, -3.0)):
@@ -211,17 +227,17 @@ def _annex() -> list[Placement]:
 
 def lamps(plan: TavernPlan) -> list[Lamp]:
     """Every light of the building: the two fires, the chandeliers, the candles of the alcoves and the lamps of the rooms above."""
-    out = [Lamp('hearth-south', 0.0, 1.1, 1.5, FIRE, 220.0, 12.0), Lamp('hearth-north', 0.0, 1.1, -1.5, FIRE, 220.0, 12.0)]
+    out = [Lamp('hearth-south', 0.0, 1.1, 1.5, FIRE, 60.0, 12.0), Lamp('hearth-north', 0.0, 1.1, -1.5, FIRE, 60.0, 12.0)]
     for k, (x, z) in enumerate(((3.6, 0.0), (-3.6, 0.0), (0.0, 5.6), (0.0, -5.6))):
-        out.append(Lamp('chandelier-%d' % k, x, plan.beams - CHAIN_TOP + 2.5, z, CANDLE, 90.0, 9.0))
+        out.append(Lamp('chandelier-%d' % k, x, plan.beams - CHAIN_TOP + 2.5, z, CANDLE, 28.0, 9.0))
     for k, a in enumerate(plan.alcoves()):
         x, z = _at(plan.r_in + 0.5, a.angle)
-        out.append(Lamp('alcove-%d' % k, x, 1.3, z, CANDLE, 12.0, 3.2, 'alcove'))
+        out.append(Lamp('alcove-%d' % k, x, 1.3, z, CANDLE, 3.0, 3.2, 'alcove'))
     for k, start in enumerate(sorted(room_angles(plan))):
         end = sorted(room_angles(plan))[(k + 1) % 5]
         mid = wrap((start + (end if end > start else end + 2 * math.pi)) / 2.0)
         x, z = _at(plan.r_in - 3.5, mid)
-        out.append(Lamp('room-%d' % k, x, plan.upper_floor + 2.0, z, CANDLE, 45.0, 8.0, 'upstairs'))
+        out.append(Lamp('room-%d' % k, x, plan.upper_floor + 2.0, z, CANDLE, 10.0, 8.0, 'upstairs'))
     for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):
-        out.append(Lamp('annex-%d' % k, (x0 + x1) / 2.0, 1.9, (z0 + z1) / 2.0, CANDLE, 40.0, 6.0, 'annex'))
+        out.append(Lamp('annex-%d' % k, (x0 + x1) / 2.0, 1.9, (z0 + z1) / 2.0, CANDLE, 8.0, 6.0, 'annex'))
     return out

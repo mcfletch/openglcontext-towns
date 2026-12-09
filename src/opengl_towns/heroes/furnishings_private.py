@@ -43,7 +43,6 @@ def cushion(f: Frame, material: str, x0: float, x1: float, y0: float, z0: float,
     zc = (z0 + z1) / 2
     r = rise
     if f.detail > 0:
-        section = [(zc, y0), (z1, y0), (z1 - 0.02, y0 + r), (z0 + 0.02, y0 + r), (z0, y0)]
         section = [(zc, y0), (z1, y0), (z1 - 0.02, y0 + r), (zc, y0 + r), (z0 + 0.02, y0 + r), (z0, y0)]
     else:
         section = [(zc, y0), (z1 - 0.015, y0), (z1, y0 + r * 0.15), (z1 + 0.004, y0 + r * 0.45), (z1 - 0.025, y0 + r * 0.82),
@@ -413,25 +412,29 @@ def rug_woven(f: Frame) -> None:
                 box(f, 'linen', (s * 0.9 if s > 0 else -1.0, 0.0, z - 0.012), (1.0 if s > 0 else -0.9, 0.006, z + 0.012), faces='Y')
 
 
+def hide_piece(f: Frame, outline: list[tuple[float, float]], thickness: float) -> None:
+    """A convex piece of a hide rug lying on the floor: a slab at detail 0, its top face alone at detail 1."""
+    if f.detail == 0:
+        extrude(f, 'leather', outline, (0.0, 0.0, 0.0), (1, 0, 0), (0, 0, 1), (0.0, thickness, 0.0), caps=(False, True))
+    else:
+        face(f, 'leather', [np.array([x, thickness, z]) for x, z in outline], np.array([0.0, 1.0, 0.0]))
+
+
 @furnishing('rug_hide', (2.0, 0.03, 1.3), 'a hide rug: a body with four legs, a neck and a flat head, edged with a pale rim')
 def rug_hide(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('leather', (-1.0, 0.0, -0.65), (1.0, 0.02, 0.65)))
         return
-    run = (0.0, 0.016, 0.0)
     n = 18 if f.detail == 0 else 10
-    body = [(0.5 * math.cos(2 * math.pi * k / n), 0.4 * math.sin(2 * math.pi * k / n)) for k in range(n)]
-    extrude(f, 'leather', body, (0.0, 0.0, 0.0), (1, 0, 0), (0, 0, 1), run)
+    body = [(0.55 * math.cos(2 * math.pi * k / n), 0.4 * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    hide_piece(f, body, 0.016)
     parts = [
-        [(0.35, -0.3), (0.72, -0.62), (0.9, -0.5), (0.62, -0.2), (0.4, -0.05)],
-        [(0.35, 0.3), (0.72, 0.62), (0.9, 0.5), (0.62, 0.2), (0.4, 0.05)],
-        [(-0.35, -0.3), (-0.72, -0.64), (-0.86, -0.5), (-0.6, -0.2), (-0.4, -0.05)],
-        [(-0.35, 0.3), (-0.72, 0.64), (-0.86, 0.5), (-0.6, 0.2), (-0.4, 0.05)],
-        [(0.4, -0.2), (0.8, -0.14), (1.0, -0.06), (1.0, 0.06), (0.8, 0.14), (0.4, 0.2)],
-        [(-0.4, -0.08), (-0.9, -0.04), (-0.98, 0.0), (-0.9, 0.04), (-0.4, 0.08)],
+        [(0.3, -0.3), (0.55, -0.62), (0.88, -0.6), (0.92, -0.45), (0.7, -0.3), (0.5, -0.1)],
+        [(0.3, 0.3), (0.55, 0.62), (0.88, 0.6), (0.92, 0.45), (0.7, 0.3), (0.5, 0.1)],
+        [(-0.3, -0.3), (-0.55, -0.64), (-0.85, -0.6), (-0.9, -0.46), (-0.7, -0.3), (-0.5, -0.1)],
+        [(-0.3, 0.3), (-0.55, 0.64), (-0.85, 0.6), (-0.9, 0.46), (-0.7, 0.3), (-0.5, 0.1)],
+        [(0.4, -0.26), (0.7, -0.22), (0.88, -0.16), (1.0, -0.06), (1.0, 0.06), (0.88, 0.16), (0.7, 0.22), (0.4, 0.26)],
+        [(-0.45, -0.1), (-0.9, -0.05), (-0.98, 0.0), (-0.9, 0.05), (-0.45, 0.1)],
     ]
     for k, outline in enumerate(parts):
-        extrude(f, 'leather', outline, (0.0, 0.0, 0.0), (1, 0, 0), (0, 0, 1), (0.0, 0.014 + 0.001 * k, 0.0))
-    if f.detail == 0:
-        extrude(f, 'wool_grey', [(0.28 * math.cos(2 * math.pi * k / 12), 0.2 * math.sin(2 * math.pi * k / 12)) for k in range(12)], (0.0, 0.016, 0.0), (1, 0, 0), (0, 0, 1),
-                (0.0, 0.002, 0.0))
+        hide_piece(f, outline, 0.014 + 0.001 * k)

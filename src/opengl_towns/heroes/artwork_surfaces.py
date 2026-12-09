@@ -89,7 +89,7 @@ def fieldstone(size: int) -> Picture:
     """Rounded field stones of 5 to 40 cm laid in mortar, with lichen and damp, 2.4 m to the tile."""
     colour, height, mortar, moisture, lichen = _stone_fields(size)
     ao = cavity(height, size / 40.0, 1.6)
-    colour = colour * (0.55 + 0.45 * ao)[..., None]
+    colour = np.clip(colour * (0.55 + 0.45 * ao)[..., None] * 1.55, 0.0, 1.0)
     rough = np.clip(0.88 + 0.1 * mortar - 0.12 * moisture - 0.05 * lichen, 0.5, 1.0)
     return Picture(np.clip(colour, 0, 1), height, strength=1.0, ao=ao, roughness=rough)
 

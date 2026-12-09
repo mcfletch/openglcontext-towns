@@ -125,7 +125,7 @@ def bar_stool(f: Frame) -> None:
     three_legged_stool(f, 0.72, 0.18, ring=True)
 
 
-@furnishing('trenchers', (0.5, 0.06, 0.34), 'four square wooden trenchers with a spoon and a knife')
+@furnishing('trenchers', (0.5, 0.025, 0.39), 'four square wooden trenchers with a spoon and a knife')
 def trenchers(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('oak_mid', (-0.25, 0.0, -0.17), (0.25, 0.04, 0.17)))
@@ -149,7 +149,7 @@ def dice_and_cups(f: Frame) -> None:
             revolve(f, 'leather', (x, 0.0, z), [(0.04, 0.0), (0.047, 0.08), (0.04, 0.08)], 10 if f.detail == 0 else 6)
     for x, z in ((0.06, 0.06), (0.1, 0.1), (-0.04, 0.09)):
         box(f, 'linen', (x - 0.009, 0.0, z - 0.009), (x + 0.009, 0.018, z + 0.009), bevel=0.003)
-    for k in range(7):
+    for k in range(7 if f.detail == 0 else 0):
         x, z = 0.08 * math.cos(k * 2.1) + 0.04, 0.06 * math.sin(k * 3.3) + 0.03
         revolve(f, 'brass', (x, 0.002 * (k % 3), z), [(0.0, 0.0), (0.012, 0.0), (0.012, 0.002), (0.0, 0.002)], 6)
 @furnishing('tankards', (0.5, 0.2, 0.3), 'five pewter mugs and two clay jugs for the bar top')

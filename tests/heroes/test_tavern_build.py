@@ -111,7 +111,7 @@ class TestTheInteriorIsShownByZones:
         document, _ = written
         opened = by_name(document, 'door-open')
         assert opened['extensions']['KHR_node_visibility'] == {'visible': False}
-        assert {index_of(document, 'door-near'), index_of(document, 'door-far')} <= set(opened['children'])
+        assert {index_of(document, n) for n in ('door-near', 'door-near-hide', 'door-far')} <= set(opened['children'])
         assert 'extensions' not in by_name(document, 'door-closed')
 
     def test_the_near_zone_reaches_from_the_doorway_into_the_street(self, written):
@@ -121,7 +121,7 @@ class TestTheInteriorIsShownByZones:
         z0 = node['translation'][2] - shape['box']['size'][2] / 2
         z1 = node['translation'][2] + shape['box']['size'][2] / 2
         door = by_name(document, 'door-closed-leaf')['translation'][2]
-        assert z0 < door + 0.5 and z1 > door + 18.0
+        assert z0 < door + 0.5 and z1 >= door + 17.99
 
     def test_the_far_zone_begins_where_the_near_zone_ends(self, written):
         document, _ = written
@@ -129,7 +129,14 @@ class TestTheInteriorIsShownByZones:
         size = document['extensions']['KHR_implicit_shapes']['shapes']
         near_end = near['translation'][2] + size[near['extensions']['OGLC_zone']['shape']]['box']['size'][2] / 2
         far_start = far['translation'][2] - size[far['extensions']['OGLC_zone']['shape']]['box']['size'][2] / 2
-        assert far_start <= near_end
+        assert far_start < near_end
+
+    def test_where_they_overlap_the_near_zone_hides_the_stand_in(self, written):
+        document, _ = written
+        hide = self.zone(document, 'door-near-hide')['extensions']['KHR_node_visibility']
+        assert hide == {'nodes': [index_of(document, 'standin')], 'visible': False}
+        assert self.zone(document, 'door-near-hide')['priority'] > self.zone(document, 'door-far')['priority']
+
 
 
 class TestTheDoor:
@@ -148,12 +155,12 @@ class TestTheDoor:
 class TestTheLights:
     def test_every_lamp_is_a_punctual_light(self, written):
         document, _ = written
-        assert len(document['extensions']['KHR_lights_punctual']['lights']) >= len(set(
-            (l.color, l.intensity, l.range) for l in lamps(TavernPlan())))
+        kinds = {(lamp.color, lamp.intensity, lamp.range) for lamp in lamps(TavernPlan())}
+        assert len(document['extensions']['KHR_lights_punctual']['lights']) >= len(kinds)
 
     def test_the_lights_light_what_is_inside(self, written):
         document, _ = written
-        block = self.zone = by_name(document, 'inside-lights')['extensions']['OGLC_zone']
+        block = by_name(document, 'inside-lights')['extensions']['OGLC_zone']
         assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len(lamps(TavernPlan()))
 
 
@@ -162,7 +169,7 @@ class TestTheEngineReadsIt:
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
         assert len(scene.zones) == 7
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 5
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 6
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
 
 

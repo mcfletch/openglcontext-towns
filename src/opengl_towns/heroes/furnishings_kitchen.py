@@ -106,7 +106,7 @@ def tripod_pot(f: Frame) -> None:
         foot = (0.22 * math.cos(t), 0.008, 0.22 * math.sin(t))
         bar(f, 'iron', foot, top, 0.028, 0.028)
     revolve(f, 'iron', (0.0, 0.325, 0.0), [(0.12, 0.0), (0.16, 0.0), (0.16, 0.025), (0.12, 0.025)], 10 if f.detail == 0 else 6)
-    copper_pot(f, 0.0, 0.35, 0.0, 0.18, 0.28, lid=True)
+    copper_pot(f, 0.0, 0.35, 0.0, 0.2, 0.24, lid=True)
 
 
 @furnishing('prep_table', (1.8, 0.9, 0.8), 'a scrubbed butcher table with a chopping block, a cleaver, onions and bowls')
@@ -201,9 +201,9 @@ def spit_rack(f: Frame) -> None:
         bar(f, 'iron', (x, 0.04, 0.23), (x, 0.7, 0.01), 0.02, 0.02)
     revolve(f, 'iron', (-0.7, 1.15, 0.0), [(0.012, 0.0), (0.012, 1.46), (0.0, 1.46)], 6 if f.detail == 0 else 4, axis=(1.0, 0.0, 0.0))
     n = 14 if f.detail == 0 else 8
-    revolve(f, 'meat', (-0.34, 1.15, 0.0), [(0.0, 0.0), (0.06, 0.02), (0.11, 0.12), (0.13, 0.3), (0.11, 0.5), (0.06, 0.64), (0.0, 0.68)], n, axis=(1.0, 0.0, 0.0))
+    revolve(f, 'loaf', (-0.34, 1.15, 0.0), [(0.0, 0.0), (0.06, 0.02), (0.11, 0.12), (0.13, 0.3), (0.11, 0.5), (0.06, 0.64), (0.0, 0.68)], n, axis=(1.0, 0.0, 0.0),
+            materials=['meat', 'loaf', 'loaf', 'loaf', 'loaf', 'meat'])
     if f.detail == 0:
-        revolve(f, 'loaf', (-0.3, 1.15, 0.0), [(0.0, 0.1), (0.1, 0.12), (0.125, 0.3), (0.105, 0.48), (0.0, 0.52)], n, axis=(1.0, 0.0, 0.0))
         for x in (-0.38, 0.34):
             bar(f, 'iron', (x, 1.15, -0.1), (x, 1.15, 0.1), 0.014, 0.014)
         bar(f, 'iron', (0.76, 1.15, 0.0), (0.76, 0.98, 0.0), 0.02, 0.02, bevel=0.003)

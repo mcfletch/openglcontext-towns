@@ -249,7 +249,7 @@ def _curtain_drawn(f: Frame, material: str) -> None:
     xs = [-0.78 + 1.56 * k / 9 for k in range(10)]
     _rings(f, xs, rod_y)
     drape(f, material, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 2.52, 0.01, lambda y: (-0.84, 0.84), folds=9.0, amplitude=lambda t: 0.028 + 0.035 * (1 - t),
-          depth=0.075, columns=36, rows=7, phase=0.3)
+          depth=0.075, columns=54, rows=7, phase=0.3)
 
 
 def _curtain_open(f: Frame, material: str) -> None:
@@ -269,7 +269,7 @@ def _curtain_open(f: Frame, material: str) -> None:
             return (inner, outer) if s > 0 else (-outer, -inner)
 
         drape(f, material, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 2.52, 0.01, edges, folds=5.0, amplitude=lambda t: 0.045 + 0.02 * (1 - t), depth=0.085,
-              columns=22, rows=10, phase=0.8 * s)
+              columns=30, rows=10, phase=0.8 * s)
         if f.detail == 0:
             x0, x1 = s * 0.8, s * 1.26
             lo, hi = min(x0, x1), max(x0, x1)
@@ -289,7 +289,7 @@ for _colour, _material in (('', 'velvet_red'), ('_green', 'velvet_green'), ('_bl
         (lambda m: lambda f: _curtain_open(f, m))(_material))
 
 
-@furnishing('wall_pegs', (1.2, 0.9, 0.22), 'a rail of five pegs with a red cloak and a leather hat; the origin is at the wall, at the foot of the cloak')
+@furnishing('wall_pegs', (1.2, 0.9, 0.14), 'a rail of five pegs with a red cloak and a leather hat; the origin is at the wall, at the foot of the cloak')
 def wall_pegs(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('oak_dark', (-0.6, 0.8, 0.0), (0.6, 0.9, 0.04)), ('wool_red', (-0.4, 0.0, 0.03), (-0.1, 0.8, 0.1)))
