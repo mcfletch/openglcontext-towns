@@ -256,10 +256,11 @@ def loop_wall(frame: Frame, material: str, loop: Sequence[tuple[float, float]], 
 
 
 def niche(frame: Frame, theta: float, rho0: float, width: float, depth: float, y0: float, y1: float, *, side: str, back: str,
-          floor: str, ceiling: str) -> None:
+          floor: str, ceiling: str, slit: tuple[float, float, float] | None = None) -> None:
     """A rectangular recess cut into the wall: its mouth at radial distance ``rho0`` on the ray at ``theta``, ``width`` across, ``depth`` deep.
 
-    The four faces look into the recess: two sides, the back, the floor and the ceiling.
+    The four faces look into the recess: two sides, the back, the floor and the ceiling. ``slit`` is the (width, sill, head) of an
+    opening cut through the middle of the back.
     """
     radial = np.array([math.sin(theta), 0.0, math.cos(theta)])
     across = np.array([math.cos(theta), 0.0, -math.sin(theta)])
@@ -272,6 +273,13 @@ def niche(frame: Frame, theta: float, rho0: float, width: float, depth: float, y
     # sides face each other across the recess, the back faces the room
     frame.quad(side, at(-half, far, y0), at(-half, near, y0), at(-half, near, y1), at(-half, far, y1))
     frame.quad(side, at(half, near, y0), at(half, far, y0), at(half, far, y1), at(half, near, y1))
-    frame.quad(back, at(half, far, y0), at(-half, far, y0), at(-half, far, y1), at(half, far, y1))
+    if slit is None:
+        frame.quad(back, at(half, far, y0), at(-half, far, y0), at(-half, far, y1), at(half, far, y1))
+    else:
+        w, sill, head = slit[0] / 2.0, slit[1], slit[2]
+        frame.quad(back, at(half, far, y0), at(w, far, y0), at(w, far, y1), at(half, far, y1))
+        frame.quad(back, at(-w, far, y0), at(-half, far, y0), at(-half, far, y1), at(-w, far, y1))
+        frame.quad(back, at(w, far, y0), at(-w, far, y0), at(-w, far, sill), at(w, far, sill))
+        frame.quad(back, at(w, far, head), at(-w, far, head), at(-w, far, y1), at(w, far, y1))
     frame.quad(floor, at(-half, near, y0), at(-half, far, y0), at(half, far, y0), at(half, near, y0))
     frame.quad(ceiling, at(-half, near, y1), at(half, near, y1), at(half, far, y1), at(-half, far, y1))

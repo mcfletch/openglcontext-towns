@@ -36,7 +36,9 @@ from opengl_towns.heroes.tavern.plan import (
     UPPER_SLIT_WIDTH,
     UPPER_SPLAY,
     UPPER_SPLAY_WIDTH,
+    Alcove,
     TavernPlan,
+    Window,
     wrap,
 )
 from opengl_towns.heroes.trim import CORNICE, FASCIA, NOSING, STRING_COURSE, Profile
@@ -49,11 +51,13 @@ __all__ = ['build_exterior', 'SCORCH', 'broken_top']
 #: The angle of the streak of soot on the front arc.
 SCORCH = math.radians(14.0)
 STEP = math.radians(2.0)
-#: The height of an arrow slit's sill and head, outside and in the room, and the width of the slit and of its splay inside.
-ARROW = (1.5, 2.9)
-ARROW_INSIDE = (1.4, 2.8)
+#: The width of a stained-glass window's opening at the outside face; it splays to the window's own width inside.
+SLIT = 0.9
+#: An arrow slit: its width at the outside face, its sill and head there, and the sill, head and width of its splay in the back of the alcove.
 ARROW_WIDTH = 0.22
-ARROW_SPLAY = 0.9
+ARROW = (1.45, 2.1)
+ARROW_BACK = (1.35, 2.2)
+ARROW_SPLAY = 0.55
 #: The roof's profile as (radius, height) from the eaves up to the stack.
 ROOF = [(12.9, 10.75), (12.3, 11.15), (10.5, 12.3), (8.2, 14.3), (5.3, 16.7), (3.0, 18.4), (1.7, 19.2)]
 #: The heights of the timber stage's parts: the carved sill beam on the string course, the plate under the eaves, and the soffit.
@@ -107,25 +111,19 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, [arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height)],
                   step=math.radians(12.0))
         return
-    gaps = [arc_gap(angle, ARROW_WIDTH, mean, *ARROW) for angle in plan.arrow_slits()]
+    gaps = [arc_gap(w.angle, SLIT, mean, w.sill, w.head) for w in plan.windows()]
+    gaps.extend(arc_gap(angle, ARROW_WIDTH, mean, *ARROW) for angle in plan.arrow_slits())
     gaps.append(arc_gap(plan.stable_door, 1.3, mean, 0.0, 2.25))
     gaps.append(arc_gap(plan.passage, 1.5, mean, 0.0, 2.3))
     gaps.append(arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height))
     gaps.extend(arc_gap(route.postern, route.postern_width, mean, 0.0, route.postern_height) for route in plan.secret_routes)
-    # arrow slits that carry no glass: the keep's original openings, the few that were not widened
-    arrows = []
-    for k in range(10):
-        angle = wrap(math.radians(10.0) + k * TAU / 10.0 + 0.11)
-        if all(abs(wrap(angle - g.a0 - (g.a1 - g.a0) / 2)) > math.radians(9.0) for g in gaps):
-            gaps.append(arc_gap(angle, 0.22, mean, 1.5, 2.9))
-            arrows.append(angle)
     step = STEP if frame.detail == 0 else math.radians(4.0)
     ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, gaps, step=step, rows=[0.5, 2.5])
     _plinth(frame, plan, r0)
-    for angle in plan.arrow_slits():
-        _through_slit(frame, plan, angle, mean)
-    for angle in arrows:
-        _arrow_slit(frame, plan, angle, mean)
+    for w in plan.windows():
+        _slit(frame, plan, w, mean)
+    for alcove in plan.alcoves():
+        _alcove_slit(frame, plan, alcove, mean)
 
 
 def _plinth(frame: Frame, plan: TavernPlan, r0: float) -> None:
@@ -158,6 +156,28 @@ def _dress(frame: Frame, wall: WallFrame, s0: float, t0: float, s1: float, t1: f
         xt.case(frame, 'stone_warm', wall, s0, t0, s1, t1, _scaled(xt.SURROUND, k), sill=False)
 
 
+def _slit(frame: Frame, plan: TavernPlan, window: Window, radius: float) -> None:
+    """One stained-glass window of the mezzanine: the pane set back in the opening, a dressed stone surround, and the splay of the reveal to the room."""
+    angle, sill, head, glass = window.angle, window.sill, window.head, window.glass
+    half = math.asin(SLIT / 2 / radius)
+    depth = radius - 0.35
+    p = [polar(depth, angle - half, sill), polar(depth, angle + half, sill), polar(depth, angle + half, head), polar(depth, angle - half, head)]
+    # the picture is as wide as the window is inside; the opening shows its middle
+    crop = (SLIT / (head - sill)) / (0.95 / 1.7)
+    u0, u1 = 0.5 - crop / 2, 0.5 + crop / 2
+    frame.quad(glass, p[0], p[1], p[2], p[3], uv=[(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
+    # the same picture facing the room, 5 mm inward; its u runs the other way so the picture reads the right way round from inside
+    q = [polar(depth - 0.005, angle - half, sill), polar(depth - 0.005, angle + half, sill),
+         polar(depth - 0.005, angle + half, head), polar(depth - 0.005, angle - half, head)]
+    frame.quad(glass, q[1], q[0], q[3], q[2], uv=[(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
+    outer = Gap(angle - half, angle + half, sill, head)
+    r_in = plan.r_in
+    inner_half = math.asin(window.width / 2 / r_in)
+    reveal(frame, 'stone_warm', outer, radius, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
+    wall = xt.slope_stand(angle, plan.outer_radius(sill), sill, plan.batter)
+    _dress(frame, wall, -SLIT / 2, 0.0, SLIT / 2, head - sill, 1.0, jambs=frame.detail == 0)
+
+
 def _stop(frame: Frame, radius: float, angle: float, half: float, y0: float, y1: float) -> None:
     """The dark plug that closes an arrow slit at ``radius``, drawn from both sides so the room cannot be seen through it from outside."""
     corners = [polar(radius, angle + half, y0), polar(radius, angle - half, y0), polar(radius, angle - half, y1), polar(radius, angle + half, y1)]
@@ -165,31 +185,20 @@ def _stop(frame: Frame, radius: float, angle: float, half: float, y0: float, y1:
     frame.quad('opening_dark', *corners[::-1])
 
 
-def _through_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> None:
-    """An arrow slit through the whole wall: a throat at the outside face, a dark stop behind it and the splayed embrasure from there to the room."""
+def _alcove_slit(frame: Frame, plan: TavernPlan, alcove: Alcove, radius: float) -> None:
+    """The arrow slit through the back of an alcove: a throat at the outside face, a dark stop behind it and the splay from there to the alcove's back wall."""
+    angle = alcove.angle
     y0, y1 = ARROW
     half = math.asin(ARROW_WIDTH / 2 / radius)
     throat = radius - 0.35
     gap = Gap(angle - half, angle + half, y0, y1)
     reveal(frame, 'stone_warm', gap, radius, gap, throat)
     _stop(frame, throat, angle, half, y0, y1)
-    r_in = plan.r_in
-    inner_half = math.asin(ARROW_SPLAY / 2 / r_in)
-    reveal(frame, 'stone_warm', Gap(angle - half, angle + half, y0, y1), throat, Gap(angle - inner_half, angle + inner_half, *ARROW_INSIDE), r_in)
+    far = alcove_back(plan, alcove)
+    back_half = math.asin(ARROW_SPLAY / 2 / far)
+    reveal(frame, 'stone_warm', gap, throat, Gap(angle - back_half, angle + back_half, *ARROW_BACK), far)
     wall = xt.slope_stand(angle, plan.outer_radius(y0), y0, plan.batter)
     _dress(frame, wall, -ARROW_WIDTH / 2, 0.0, ARROW_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
-
-
-def _arrow_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> None:
-    """An unglazed arrow slit: a dark back set into the wall, the reveal, and small dressings."""
-    y0, y1, width, depth = 1.5, 2.9, 0.22, 0.55
-    half = math.asin(width / 2 / radius)
-    gap = Gap(angle - half, angle + half, y0, y1)
-    reveal(frame, 'stone_warm', gap, radius, gap, radius - depth)
-    inner = radius - depth
-    _stop(frame, inner, angle, half, y0, y1)
-    wall = xt.slope_stand(angle, plan.outer_radius(y0), y0, plan.batter)
-    _dress(frame, wall, -width / 2, 0.0, width / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
 
 def _upper_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> None:
@@ -203,6 +212,11 @@ def _upper_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> 
     inner_half = math.asin(UPPER_SPLAY_WIDTH / 2 / plan.r_in)
     reveal(frame, 'stone_warm', gap, throat, Gap(angle - inner_half, angle + inner_half, *UPPER_SPLAY), plan.r_in)
     _dress(frame, xt.slope_stand(angle, radius, y0, 0.0), -UPPER_SLIT_WIDTH / 2, 0.0, UPPER_SLIT_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
+
+
+def alcove_back(plan: TavernPlan, alcove: Alcove) -> float:
+    """The radial distance of the back wall of ``alcove`` from the tower's axis."""
+    return math.sqrt(plan.r_in ** 2 - (alcove.width / 2) ** 2) + alcove.depth
 
 
 def _arcs_between(survivors: list[tuple[float, float]]) -> list[tuple[float, float]]:

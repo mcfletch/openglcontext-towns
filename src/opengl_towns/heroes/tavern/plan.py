@@ -13,7 +13,7 @@ import numpy as np
 
 from opengl_towns.rng import Stream
 
-__all__ = ['TavernPlan', 'Table', 'Alcove', 'RISE', 'SecretRoute', 'Tread', 'ROOM_ROLES', 'STEP_COUNT', 'SHAFT_RADIUS', 'NEWEL_RADIUS', 'HEADROOM']
+__all__ = ['TavernPlan', 'Table', 'Alcove', 'Window', 'RISE', 'SecretRoute', 'Tread', 'ROOM_ROLES', 'STEP_COUNT', 'SHAFT_RADIUS', 'NEWEL_RADIUS', 'HEADROOM']
 
 TAU = 2.0 * math.pi
 
@@ -59,6 +59,17 @@ class Alcove:
     depth: float
     curtain: str
     drawn: bool
+
+
+@dataclass(frozen=True)
+class Window:
+    """A stained-glass window cut through the wall: its centre angle, the heights of sill and head, the width inside the room, and the glass in it."""
+
+    angle: float
+    sill: float
+    head: float
+    width: float
+    glass: str
 
 
 @dataclass(frozen=True)
@@ -374,14 +385,21 @@ class TavernPlan:
         return sorted(wrap(a) for a in out)
 
     def arrow_slits(self) -> list[float]:
-        """The angles of the arrow slits that pierce the lower wall, clear of the doors, the stairs and the alcoves."""
-        taken = sorted(wrap(t) for t in [a.angle for a in self.alcoves()] + [0.0, self.passage, self.stable_door, self.mural_stair[0], *self.stair])
-        out = []
-        for here, there in zip(taken, [*taken[1:], taken[0] + TAU]):
-            span = there - here
-            for k in range(int(span / math.radians(38.0))):
-                out.append(wrap(here + span * (k + 1) / (int(span / math.radians(38.0)) + 1)))
-        return out
+        """The angles of the arrow slits of the lowest level: one through the back of each alcove, behind its booth."""
+        return [alcove.angle for alcove in self.alcoves()]
+
+    def windows(self) -> list[Window]:
+        """The stained-glass windows of the mezzanine: one for each of the beasts, set into the wall above the gallery's floor and clear of the doors, the stairs and the hidden stairs' shafts."""
+        beasts = ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')
+        taken = [0.0, self.passage, self.stable_door, self.mural_stair[0], *self.stair, *[r.shaft for r in self.secret_routes]]
+        candidates = [wrap(math.radians(5.0) + k * TAU / 36.0) for k in range(36)]
+        chosen: list[float] = []
+        for beast_index in range(len(beasts)):
+            target = wrap(math.radians(20.0) + beast_index * TAU / len(beasts))
+            best = min((c for c in candidates if all(separation(c, t) > math.radians(14.0) for t in taken + chosen)),
+                       key=lambda c: separation(c, target))
+            chosen.append(best)
+        return [Window(angle, self.gallery + 0.15, self.gallery + 1.85, 1.5, 'glass_' + beast) for angle, beast in zip(chosen, beasts)]
 
     def bar_reach(self, angle: float) -> float:
         """How far the bar's customers' face, with its overhang, reaches from the axis along the ray at ``angle``."""

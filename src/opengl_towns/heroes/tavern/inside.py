@@ -24,14 +24,14 @@ from opengl_towns.heroes.masonry import (
 )
 from opengl_towns.heroes.tavern.inside_trim import trim_shell
 from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, wrap
-from opengl_towns.heroes.tavern.tower import ARROW_INSIDE, ARROW_SPLAY
+from opengl_towns.heroes.tavern.tower import ARROW_BACK, ARROW_SPLAY
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
 __all__ = ['build_shell', 'build_mural_stair', 'wall_gaps', 'RISE']
 
-def wall_gaps(plan: TavernPlan, *, loops: bool = True) -> list[Gap]:
-    """Every opening in the inside face of the lower wall: the door, the passage, the yard door, the alcoves, the door of the stair in the wall and, where ``loops``, the splays of the arrow slits."""
+def wall_gaps(plan: TavernPlan) -> list[Gap]:
+    """Every opening in the inside face of the lower wall: the door, the passage, the yard door, the alcoves, the windows and the door of the stair in the wall."""
     r = plan.r_in
     gaps = [arc_gap(0.0, plan.door_width, r, 0.0, plan.door_height),
             arc_gap(plan.passage, 1.5, r, 0.0, 2.3),
@@ -39,8 +39,8 @@ def wall_gaps(plan: TavernPlan, *, loops: bool = True) -> list[Gap]:
             arc_gap(plan.mural_stair[0], 1.15, r, plan.gallery, plan.gallery + 2.1)]
     for alcove in plan.alcoves():
         gaps.append(arc_gap(alcove.angle, alcove.width, r, 0.0, 2.25))
-    if loops:
-        gaps.extend(arc_gap(angle, ARROW_SPLAY, r, *ARROW_INSIDE) for angle in plan.arrow_slits())
+    for window in plan.windows():
+        gaps.append(arc_gap(window.angle, window.width, r, window.sill - 0.25, window.head + 0.1))
     return gaps
 
 
@@ -56,7 +56,7 @@ def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     ring_face(frame, _wall_material, r, r, 0.0, plan.upper_floor, wall_gaps(plan), outward=False, step=step, rows=[3.4])
     _alcoves(frame, plan)
     _door_passage(frame, plan)
-    trim_shell(frame, plan, wall_gaps(plan, loops=False))
+    trim_shell(frame, plan, wall_gaps(plan))
     _ceiling(frame, plan, stream)
     _columns(frame, plan, stream)
     _gallery(frame, plan, stream)
@@ -68,7 +68,7 @@ def _alcoves(frame: Frame, plan: TavernPlan) -> None:
     for alcove in plan.alcoves():
         rho0 = math.sqrt(plan.r_in ** 2 - (alcove.width / 2) ** 2)
         niche(frame, alcove.angle, rho0, alcove.width, alcove.depth, 0.0, 2.25, side='fieldstone_sooted', back='fieldstone_sooted',
-              floor='floor_worn', ceiling='oak_dark')
+              floor='floor_worn', ceiling='oak_dark', slit=(ARROW_SPLAY, *ARROW_BACK))
         # a timber lintel across the mouth and a sill of worn stone
         radial = np.array([math.sin(alcove.angle), 0.0, math.cos(alcove.angle)])
         across = np.array([math.cos(alcove.angle), 0.0, -math.sin(alcove.angle)])

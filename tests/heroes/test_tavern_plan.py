@@ -50,17 +50,21 @@ class TestTheWall:
     def test_each_alcove_is_curtained_in_velvet(self, plan):
         assert {a.curtain for a in plan.alcoves()} <= {'velvet_red', 'velvet_green', 'velvet_blue'}
 
-    def test_the_lower_wall_has_arrow_slits_and_no_windows(self, plan):
-        assert not hasattr(plan, 'windows')
-        assert len(plan.arrow_slits()) >= 4
+    def test_each_beast_has_a_window_and_no_two_share_one(self, plan):
+        glass = [w.glass for w in plan.windows()]
+        assert sorted(glass) == sorted('glass_' + b for b in ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin'))
+        angles = [w.angle for w in plan.windows()]
+        assert min(separation(a, b) for i, a in enumerate(angles) for b in angles[i + 1:]) > math.radians(11.0)
 
-    def test_arrow_slits_keep_clear_of_the_doors_stairs_and_alcoves(self, plan):
-        keep = [0.0, plan.passage, plan.stable_door, plan.mural_stair[0], *plan.stair, *[a.angle for a in plan.alcoves()]]
-        assert all(separation(slit, k) > math.radians(10.0) for slit in plan.arrow_slits() for k in keep)
+    def test_the_windows_are_on_the_mezzanine_above_the_gallery_floor(self, plan):
+        assert all(w.sill >= plan.gallery and w.head < plan.beams for w in plan.windows())
 
-    def test_arrow_slits_stand_apart(self, plan):
-        angles = plan.arrow_slits()
-        assert min(separation(a, b) for i, a in enumerate(angles) for b in angles[i + 1:]) > math.radians(20.0)
+    def test_the_windows_keep_clear_of_the_doors_stairs_and_hidden_shafts(self, plan):
+        keep = [0.0, plan.passage, plan.stable_door, plan.mural_stair[0], *plan.stair, *[r.shaft for r in plan.secret_routes]]
+        assert all(separation(w.angle, k) > math.radians(10.0) for w in plan.windows() for k in keep)
+
+    def test_the_lowest_level_has_no_windows_only_an_arrow_slit_behind_each_alcove(self, plan):
+        assert plan.arrow_slits() == [a.angle for a in plan.alcoves()]
 
     def test_the_stair_climbs_to_the_gallery_in_whole_steps(self, plan):
         assert abs(plan.gallery / round(plan.gallery / RISE) - RISE) < 0.01
