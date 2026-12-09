@@ -111,6 +111,12 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
 - The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by a hatch.
   The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, and the ceiling with the attic hatch. The plan in `opengl_towns.heroes.shop.plan`
   holds the places of the bed corner, the summoning circle, the bookcases, the drapes, the hanging lanterns and the lanes that stay clear.
+- The workshop is the shopkeeper's: a dark mage's room that reads as a wizard's clutter. `opengl_towns.heroes.shop.workshop_layout.workshop_layout(plan)` lists about 100 pieces, each a node of its own
+  with `extras.prop` = `{name, kind, tags}` and items of one kind sharing one mesh in three levels: sixteen oak bookcases of books, skulls, jars and clocks round the walls; an unmade bed, a dresser with its
+  drawers hanging out, a washstand with pink water and a clouded mirror in the corner; five stained tables with open books, ledgers, papers, an inkwell and quills, a still, flasks, an orrery, an armillary sphere,
+  a crystal, a mortar and a coil, and dishes with the food left on them; cages and jars of rats, a raven, toads, a two-headed snake, a spider, an imp, bats, an eyeball on legs, a jellyfish and a thing of tentacles; and a
+  summoning circle drawn on the floor with a faint glow. Six magic lanterns hang from the beams with real, short-range lights, so the room stays dark and pooled at night. The velvet drapes of each window are two nodes,
+  `drape-<window>-drawn` and `drape-<window>-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a control for each window that draws and gathers them.
 - Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
   `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
   its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.

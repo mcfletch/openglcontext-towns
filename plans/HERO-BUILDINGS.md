@@ -188,7 +188,7 @@ The plan holds the hints of the shopkeeper's other work, each with what and wher
 - Plan first: `ShopPlan` as data with tests for clearances, the stair (17 risers of 0.194 m, 0.24 m treads, 2 m headroom over every tread, the opening in the workshop floor
   where the joists would cut it), walking routes (a 0.6 m walker reaches the counter, both doors, the stair, every window), and no opening in a party wall.
 - Then the exterior, the ground floor, the workshop shell, 40 kinds of items and their layout, the document with its zones and doors, the CLI and the demo.
-- The workshop's furnishing is a second agent's: it starts from the plan's bed corner, circle, bookcases, drapes, lanes and hanging lanterns.
+- The workshop's furnishing starts from the plan's bed corner, circle, bookcases, drapes, lanes and hanging lanterns; it is described under "The workshop's furnishing".
 
 ### The shop room, the storeroom and the stock
 
@@ -202,10 +202,45 @@ The plan holds the hints of the shopkeeper's other work, each with what and wher
   the scorched pot with a green glow; the scraped cellar hatch in the paving; crows and bones; the odd ashlar; the worn step; the eye knocker; violet and green candles; the jar labelled in another hand
   (`jar_odd`); the tome bound in pale hide (`tome_skin`); the rug over a scorched ring; the stained stair; the iron chest with a second lock; the cellar hatch's new padlock; the ledger with two columns.
 
+### The workshop's furnishing
+
+The shopkeeper is a dark mage and the workshop is where he works at it. The room reads from the stair as a wizard's cluttered workshop; the signs of the other work are small and
+each has an object of its own. The look is dark: a wall of books, tables of apparatus and dishes, cages, a circle on the floor, and light only from lanterns.
+
+- Layout: `heroes.shop.workshop_layout.workshop_layout(plan)` returns the pieces as `Placement` records (`name`, `x`, `y`, `z`, `yaw`, `node`, `solid`, `support`, `shown`, `window`, `state`; `extras()` gives
+  `{'prop': {name, kind, tags}}` and `OGLC_collides: false` for what is walked through) and `workshop_lamps(plan)` the lights of the plan's workshop lanterns, the fire and the circle's glow. Footprints are read from
+  `furnishings_workshop_bounds.BOUNDS`, the measured extent of every model, so the layout needs no mesh; `tests/heroes/test_workshop_models.py` checks the table against the built models.
+- Counts: 102 nodes (98 shown; each window has its drawn and its open drape and one is hidden) of 80 models. Sixteen bookcase bays (13 models), five tables, a bed, a dresser, a washstand, two mirrors, a rug, a chair, ten apparatus
+  (a still, a rack of flasks, an armillary sphere, an orrery, a crystal, a mortar with smoke, an hourglass, a balance, a bound skull with candles and a coil), six open books and ledgers, two kinds of paper, an inkwell, eight dishes, twelve candles,
+  nine cages, jars and tanks of creatures (two of the cages hang), the circle with its bowl, knife, jar and eleven candles, four drapes and six lanterns, and about sixty small props on the tables, the shelves and the floor.
+- Triangles: 162,000 at the finest level for everything shown (the bookcases are 85,000 of them, 5,000 a bay), 47,000 at the second and 1,300 at the third; the 80 meshes are 138,000, 40,000 and 1,100 triangles in all. A
+  model's budget is in `WORKSHOP` (`furnishings_workshop_shapes`); the second level is at most 0.72 of the first and the third at most 120 triangles. The pictures the workshop adds are 25 texture sets of 7.7 MB.
+- Models: `furnishings_workshop_cases` (bookcases: a bay and its books are drawn once per width and variant), `_bed`, `_tables` (tables, books, paper, inkwell, candles, the drawing, the named jar), `_apparatus`, `_dishes`,
+  `_cages` and `_creatures` (cages, jars, tanks and the ten creatures), `_hangings` (drapes, lanterns), `_circle` (the decal, bowl, knife, sealed jar, strapped chair), `_curios` (skulls, candles, webs, books), `_shapes` (smooth surfaces and the registry
+  `WORKSHOP_PIECES`, apart from the tavern's `FURNISHINGS`). A creature is built from smooth ellipsoids and swept tubes (`skin`: normals averaged across a whole body) under a drawn skin (`ws_fur`, `ws_feather`,
+  `ws_scales`, `ws_toad`, `ws_chitin`, `ws_imp`, `ws_eyeball`, the glowing `ws_jelly`), with glowing eyes; a creature is 0.1 to 0.3 m, stands behind bars and is judged in shadow.
+- Pictures: `artwork_workshop` (specs and painters), `_skins` (wood, cloth, creature hides), `_pages` (open-book spreads of runes, anatomy, stars and a ledger; loose sheets; the street drawing; a jar label; a clouded mirror; the
+  summoning circle with its glow map). Materials that are a colour and a finish are in `library_workshop`: glowing cores and flames in the plan's four light colours (`GLOW_COLOURS`), liquids, glass (a material with `alpha` below 1 is drawn
+  translucent by the vertex alpha of `skin` and of a quad's `fade`), food, wax, book bindings.
+- The circle: a disc of the plan's radius at the plan's centre, drawn on a picture with an emissive map (the glow is violet along the chalk and the dark lines), with five candles at the points of the star, six round the bowl at the
+  centre, a knife and a sealed jar. The plan's `circle-glow` light is above the bowl.
+- Drapes: floor-length velvet on a pole at the plan's height 0.46 m from the wall (the bookcases are 0.4 m deep, so the cloth hangs in front of them), wine at the three front windows and midnight blue at the rear one. Each window has
+  `drape-<window>-drawn` (a pair drawn together in pleats) and `drape-<window>-open` (gathered at the sides with gilt tie-backs). `heroes.shop.drapecontrol.DrapeControl` swaps them in a loaded scene as `DoorControl` swaps a door.
+- Lanterns: a hexagonal iron cage with runes round its foot round a glass globe and a glowing core, on a chain to the ceiling (the plan puts the light 0.51 m under it); violet, teal, green and amber, the plan's colours. Each has a
+  real light of limited range (4 cd, 3.2 m), so the pools of light are separate and the room between them stays dark.
+- Hints in the workshop (`WORKSHOP_HINTS`, each shown by a placed piece): two ledgers, one with a second column in dull red; a drawing of the shop's own street front with the windows and the door crossed in red and a line to a ringed rune;
+  an armchair with leather straps on its arms and tooth marks on their ends at the circle's edge; a book chained to the bench; a jar of amber liquid with a lock of hair and a label bearing a townsman's name; pink water with a darker thread in the
+  washstand's basin; candles of black wax that burn green and violet; a door-sized mirror turned to the wall with a black cloth over a corner; in the mess of the bed corner a tray of instruments laid out clean and parallel; and the cages.
+- The bed corner is dark and a little too tidy in one respect: the instruments. The dresser's drawers are out with clothes hanging from them; a pillow, a pair of boots, a chamber pot, a bowl of stew, cups and a loaf lie on the floor round
+  the bed.
+- Clearances: a 0.6 m walker reaches the bed, the washstand, the dresser, the chair, the mirror, the circle (and its middle), every window, the attic hatch and a side of each table (both long sides of the long bench); nothing stands in the stairwell,
+  on the hatch, on the chimney breast, on the plan's lanes or in front of the drapes; the cages hang with their lowest point 1.75 m or more above the floor.
+
 ### Status
 
 Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`;
-`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`; `heroes.artwork_shop`; tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`.
+`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`; `heroes.artwork_shop`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
+tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
 
 Open items:
 
