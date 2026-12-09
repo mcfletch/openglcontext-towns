@@ -140,6 +140,30 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
 The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
 
+
+### The Cathedral of the Silver Huntress
+
+    oglc-hero cathedral cathedral.glb --door open --wicket open
+    oglc-view cathedral.glb --camera church-nave
+    python demos/walk_cathedral.py --camera church-balcony
+
+`oglc-hero cathedral` writes a marble church, the nunnery beside it and the walled close they stand in, to one glTF file. The church is 52 m long and 22 m across its buttresses, white marble with
+fine blue veins fitted in slabs 1.5 m by 0.75 m, under a pale blue slate roof, with two towers whose spires are verdigris and a bell in the south one. The west front has a portal of four stepped orders, a
+tympanum carved with the goddess, jamb figures, a rose window and great doors 8.6 m high, two leaves of dark oak bound with silvery straps and studs, with a wicket in the left leaf. The nave is 10 m wide and
+23 m to the crown of its ribbed vault; its parabolic, loosely Gothic arcades open on aisles below and on a balcony above each aisle, with a pierced marble balustrade and benches for 96 of the rich,
+reached by a stair along each aisle's outer wall. The main floor has no seat: a runner leads down the processional to a communion rail, three steps to the choir and two more to the altar, which stands
+in a half-circle apse of nine tall lancets of stained glass (the goddess in the middle and four windows of her legend on either side), before a statue 3.5 m high. Statues of the Silver Huntress and her
+attendants stand on the piers and in the portal; wheel chandeliers, candelabra, votive stands, banners and a font furnish the rest.
+
+- The nunnery is a plain range of limewash and grey slate with a covered walk down its front and a second walk from the church's south door: a study hall, a larger library, a refectory, a small kitchen
+  and larder on the ground floor; two rows of bare cells, the abbess's room, a washroom and an oratory above. The close holds a cloister garth with a fountain and an apple tree, a kitchen garden,
+  a poultry yard with a hen house, a well, a woodpile and a washing line, inside a wall with a gate and a postern.
+- The exterior of each part is three levels of detail (`MSFT_lod`), the interior shells two; a bay, a pier or a bench is one mesh shared by every node that places it. The interiors are drawn to a camera inside,
+  before an open door within 14 m, and (for the church) at the cloister door; a stand-in of the nave shows through the open great doors from there to 140 m.
+- The doors are pairs of nodes, `great-door`, `wicket`, `cloister-door`, `nunnery-door`, `yard-gate` and `yard-postern`, each `<door>-closed` and `<door>-open`; the demo's keys `o`, `w`, `c`, `n`, `g` and `p`
+  drive them with `DoorControl`. `--door`, `--wicket`, `--cloister-door`, `--nunnery-door` and `--gate` write them open.
+- Every node a game reads carries `extras`: seats have `seat` and `reserved`, statues `statue` and `deity`, the `window-*` markers say what each apse window and the rose show.
+
 ## Reviewing buildings
 
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500

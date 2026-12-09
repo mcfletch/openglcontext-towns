@@ -4,6 +4,8 @@
     oglc-view tavern.glb --camera hearth
     oglc-hero shop shop.glb --no-ground
     oglc-view shop.glb --camera shop
+    oglc-hero cathedral cathedral.glb --door open --wicket open
+    oglc-view cathedral.glb --camera church-nave
 
 The building's interior is drawn only to a camera inside it or in front of the open door; ``--door open`` writes the
 front door standing open, and the cameras of the file stand inside, on the gallery and in the yard. The shop's interior is drawn to a camera inside it,
@@ -20,7 +22,7 @@ from opengl_towns.textures import texture_directory
 __all__ = ['main', 'HEROES']
 
 #: The hero buildings by name.
-HEROES = ('tavern', 'shop')
+HEROES = ('tavern', 'shop', 'cathedral')
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--cellar', choices=('closed', 'open'), default='closed', help='the shop: the trapdoor to the cellar at the start; an application shows cellar-trap-open or cellar-trap-closed')
     parser.add_argument('--sewer-door', choices=('closed', 'open'), default='closed', help="the shop: the cellar's heavy door to the sewer at the start")
     parser.add_argument('--drapes', choices=('drawn', 'open'), default='open', help="the shop: the workshop's velvet drapes at the start, drawn across the windows or gathered at their sides")
+    parser.add_argument('--wicket', choices=('closed', 'open'), default='closed', help='the cathedral: the small door in the left leaf of the great doors at the start')
+    parser.add_argument('--cloister-door', choices=('closed', 'open'), default='closed', help="the cathedral: the pointed door from the church's south aisle to the cloister walk at the start")
+    parser.add_argument('--nunnery-door', choices=('closed', 'open'), default='closed', help="the cathedral: the nunnery's north door at the start")
+    parser.add_argument('--gate', choices=('closed', 'open'), default='closed', help="the cathedral: the close's gate onto the plaza at the start")
     parser.add_argument('--secret-open', nargs='*', default=[], metavar='DOOR',
                         help='hidden doors that start open: family-door, family-postern, dormitory-door, dormitory-postern')
     parser.add_argument('--seed', type=int, default=7, help='the building: the same seed gives the same wear, curtains and rooms')
@@ -40,6 +46,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     from opengl_towns.heroes.library import hero_library
     library = hero_library(args.textures or texture_directory())
+    if args.building == 'cathedral':
+        from opengl_towns.heroes.cathedral.build import write_cathedral
+        built = write_cathedral(args.out, library, seed=args.seed, door_open=args.door == 'open', wicket_open=args.wicket == 'open', cloister_open=args.cloister_door == 'open',
+                                nunnery_door_open=args.nunnery_door == 'open', gate_open=args.gate == 'open')
+        if built.missing:
+            print('not built (no model): %s' % ', '.join(built.missing), file=sys.stderr)
+        print('wrote %s' % args.out)
+        return 0
     if args.building == 'shop':
         from opengl_towns.heroes.shop.build import write_shop
         shop = write_shop(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open', store_door_open=args.store_door == 'open', drapes=args.drapes,

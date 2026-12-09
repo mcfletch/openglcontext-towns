@@ -302,3 +302,80 @@ Open items:
 - Level 2 of an item is one box; a camera more than 9 m from a 0.1 m item sees the box.
 - The door of the storeroom, the front door and the sewer door toggle their picture and zones at run time, not their collider; the trapdoor's leaves never collide.
 - The exterior's party walls are plain plaster and ashlar for as far as the street sees them.
+
+## The cathedral
+
+A marble cathedral of an elvish goddess, with a nunnery and a walled close beside it. Branch `hero-cathedral`, built on `hero-magic-shop`. The package is `opengl_towns.heroes.cathedral`; `oglc-hero cathedral`
+writes it and `demos/walk_cathedral.py` walks it.
+
+### The goddess
+
+The Silver Huntress, Mother of Boughs, Lady of the White Deer. The elves say she was born when the first moon touched the first spring, that she planted the first bough from a seed a falling star
+left in the earth, and that the white deer led her people from the dark wood to the water where the town stands. She is tall and slender with long pointed ears, her hair loose to the knee, a crescent in her crown.
+Her attributes are the crescent moon and star, the flowering bough, the white deer and the bow. She is drawn three ways: in glass (the apse window of the goddess and four windows of her legend, the rose over the doors,
+boughs and stars in the aisles), carved in marble (the tympanum, the statues) and in cloth (the banners). The legend windows tell it in five roundels each: the moon (a night sky, the crescent, a figure rising, a falling
+star, a crowned figure, moonlight on water), the bough (a seed, a sapling, planting, the flowering tree, her people under it), the deer (the deer, deer and goddess, the deer at the spring, antlers and stars, the deer led home) and the
+bow (bow and arrow, the arrow to a star, the star become a flower, the bow raised at the moon, the bow beside a tree). Her ornament is leaf and bough, a curving carved band in place of heavy crockets; `relief_leaves` is that band.
+
+### Site plan
+
+Frame: origin on the centre line of the west front at ground level, +z toward the plaza, +x to the south. `heroes.cathedral.plan.CathedralPlan` is the church as data and `site.SitePlan` places it in the close.
+
+| Part | Numbers |
+| --- | --- |
+| Overall | 51.7 m long, 22 m across the buttresses, vault crown 23 m, ridge 30.9 m, spires 49 m |
+| Across | nave 10 m clear between piers 1 m thick, aisles 3 m, outer wall 0.8 m |
+| Along | west wall 1.6 m, eight bays of 5.4 m between pier lines, piers 1.2 m deep, apse of radius 5.5 m through the centres of the last piers |
+| Heights | lower arcade springs at 3.0 and crowns at 5.7, balcony floor 6.2, balustrade 1.1, upper arcade springs at 7.3 and crowns at 9.8, vault springs at 17 and crowns at 23, cornice 24 |
+| Arch | `y = rise * sqrt(1 - abs(u) ** 1.5)`: vertical jambs and a blunt point; the rise is 0.64 of the span in the arcades and 1.2 of the half span in the clerestory |
+| Windows | aisle windows 1.4 m wide (lower) and 2.0 m (balcony level), clerestory 2.4 m wide above the aisle roof, nine apse lancets of 14 degrees each, 13 m tall, the rose 6 m across |
+| Great doors | opening 5.4 m wide, leaves 8.6 m high, four orders of archivolt stepping 0.42 m, the tympanum 3 m high |
+| Balconies | bays 2 to 7 on both sides, two rows of benches in each bay, 96 seats; the stair of each aisle is 31 risers of 0.2 m with 0.28 m treads along the outer wall of the first two bays |
+| Sanctuary | three risers of 0.18 m at 34.6 m from the doors, two more before the altar, the altar floor 0.9 m |
+
+The nunnery range stands 27.5 to 36.5 m south of the church's centre line and the close's wall from 9.8 to 52 m (`site.SitePlan`: the range, its covered walk, the walk from the church's door across the garth, the
+garth, the kitchen garden, the poultry yard, the gate at x = 18 and the path to the range's door). The church's door to the cloister walk is in the middle of bay 5 of the south aisle wall, where that bay has no lower window.
+
+### Decisions
+
+- Every opening is an outline in the plan (`Opening.outline`) cut from each skin of its wall, so a window is the same size and place inside and out. The skins are drawn by `walls.skin_region`, which cuts a wall of any outline
+  into trapezoids by strips between the corner heights of its openings; a lining joins the two skins and the glass stands between them, with the leaded outside and the picture inside. The apse's windows are angles, not
+  distances, so the same opening on its inner and outer skins is joined by radial linings; where a window spans two facets of the half circle its pieces are cut to each facet and the picture runs on across them
+  (`apse_geometry`).
+- The church is bays, not one mesh: a bay of the arcade, a pier, a vault bay, a transverse rib, a buttress and a bay of the roof are each a model placed at each place that uses them. The north side is the south
+  side turned half a circle about the vertical; the north tower, the north end of the aisle and the north stair are mirror images made by `modelops.mirror_model`.
+- The balcony is over the aisle, open to the nave through the upper arcade behind a pierced marble balustrade. The first two bays hold the stair that climbs to it, so their upper arcade is a blind arch and their aisle has a
+  flat ceiling over the stair; the balcony's floor begins at the third pier.
+- The great doors swing outward, 92 degrees, so they lie clear of the jamb figures. The left leaf has the wicket in it; the wicket nodes are children of `great-door-closed` and the left leaf the open pair carries has the wicket shut in it.
+- Stained glass is drawn at its own proportions: `Art.native` makes a picture `size` pixels wide and `size / aspect` high, so a window 1.4 m by 13 m is not a stretched square. Each window picture glows (an emissive
+  map) and is drawn on the inside of the glass only; the outside is one shared dark leaded picture.
+- Lights follow the shop's budget: 12 point lights for the church (four chandeliers, the altar, the sanctuary lamp, five coloured by the apse glass, one by the rose) in a zone, and two lanterns at the portal; the nunnery has 14.
+- Collision: the shown state of each door pair collides and the hidden one writes `OGLC_collides: false`; the stand-in, the chandeliers, banners, the bell and the sanctuary lamp do not collide.
+
+### History
+
+- Plan first: `arches`, `plan`, `site` with tests for the arches and the vault (the groin lies on both arches), the window outlines, the stair (comfort 0.68), the seats, the apse windows (nine, 14 degrees,
+  0.5 m of stone between) and the great doors; then the registry and the door helper.
+- The nunnery and the close were built by two helpers from the plan's rectangles (their own plans, layouts, pieces and assembly: `nunnery_*`, `furnishings_nunnery*`, `yard_*`, `furnishings_yard*`).
+- Then the church: walls and glazing, the exterior bay, buttress, roof, west front, tower and apse; the artwork (marble, the silver-bound door, the tympanum, the windows); the interior bay, pier, vault, floor, west end,
+  apse and stair; the statues, the furnishings, the layout and the lights; the doors and the document.
+- Defects found in renders: the vault webs and the floor faced up so the nave showed the sky and the plaza; the stained glass had its outside sheet double-sided and fought with the picture; the marble's normal
+  map was pebbled because the strength scales to the 95th percentile of a nearly flat picture; the roof and the carpet were too dark.
+
+### Numbers
+
+- Triangles at levels 0, 1 and 2: exterior bay 3,616, 778, 116; west front 7,629, 1,733, 117; south tower 6,355, 2,971, 674; apse 9,363, 4,365, 945; buttress 374, 150, 24; interior bay 2,904 and 1,268 (two levels);
+  vault bay 1,560 and 596; pier 880 and 424; apse dome 2,610 and 1,228; great leaf 2,742, 102, 12; statue of the goddess 3,748, 3,033, 24; chandelier 7,776, 3,492, 20.
+- The document has 1,870 nodes and 409 meshes for the whole site and is 111.5 MB, nearly all pictures; building it takes 17 s. The church's own models are 48.
+
+### Status and open items
+
+Modules: `heroes.cathedral.arches`, `plan`, `site`, `walls`, `glazing`, `mouldings`, `exterior_bay`, `buttress`, `nave_roof`, `west_front`, `tower`, `apse_geometry`, `apse_exterior`, `inside_bay`, `inside_pier`, `vault`, `inside_floor`,
+`inside_west`, `inside_apse`, `stair`, `church_doors`, `church_standin`, `layout`, `church_walk`, `church_build`, `build`, `furnishings_cathedral`, `furnishings_statues`, and the nunnery's and the yard's modules;
+`heroes.artwork_marble`, `artwork_windows`, `artwork_cathedral`, `library_cathedral`. Tests: `test_cathedral_arches`, `plan`, `walls`, `apse_geometry`, `modelops`, `site`, `layout`, `walk`, `build`, `cli`, `pieces`, `nunnery*`, `yard*`.
+
+- The wicket and the cloister door toggle their pictures and zones at run time and not their colliders.
+- The apse windows have no mullions and the glass pictures are the only tracery; the clerestory and aisle windows have a mullion and a hood.
+- The statues are lathe and tube figures without carved faces; the deer is small.
+- The balcony ceiling is the underside of the roof and is plain; the stair has no stringer decoration beyond its parapet.
+- The bell has no sound; `extras.prop` is `bell`.
