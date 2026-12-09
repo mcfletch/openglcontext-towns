@@ -12,9 +12,11 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, arc_gap, polar, ring_face, ring_floor
+from opengl_towns.heroes.tavern.framing import timbered_face
 from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
 from opengl_towns.heroes.tavern.tower import _arcs_between, broken_top
-from opengl_towns.parts import Opening, WallFrame, beam, wall_panel
+from opengl_towns.heroes.trim import CROWN, NOSING, PLINTH, SKIRTING, loop, ring
+from opengl_towns.parts import EYE, Opening, WallFrame, beam
 from opengl_towns.rng import Stream
 
 __all__ = ['build_upstairs', 'ceiling_height', 'room_angles', 'DOOR_WIDTH']
@@ -47,19 +49,25 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     for a0, a1 in survivors:
         ring_face(frame, 'fieldstone_sooted', r, r, y0, 9.0, [gap], outward=False, a0=a0, a1=a1, step=step,
                   top=lambda a: min(broken_top(plan, a), top))
-        ring_face(frame, 'plaster_smoked', r, r, 8.3, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
+        ring_face(frame, 'plaster_cream', r, r, 8.3, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
+        _survivor_trim(frame, plan, a0, a1, y0, top)
     seat = plan.stone_top
     for b0, b1 in _arcs_between(survivors):
-        ring_face(frame, 'plaster_smoked', r, r, y0, seat, outward=False, a0=b0, a1=b1, step=step)
-        ring_floor(frame, 'stone_warm', r, plan.outer_radius(seat) - 0.3, seat, a0=b0, a1=b1, step=step)
-        _timber_inside(frame, plan, b0, b1, top)
+        ring_face(frame, 'oak_mid', r, r, y0, seat, outward=False, a0=b0, a1=b1, step=step)
+        ring_floor(frame, 'oak_weathered', r, plan.outer_radius(seat) - 0.3, seat, a0=b0, a1=b1, step=step)
+        ring(frame, 'oak_dark', r, y0, SKIRTING, a0=b0, a1=b1, step=step)
+        ring(frame, 'oak_dark', r, seat, NOSING, a0=b0, a1=b1, step=step)
+        _timber_inside(frame, plan, b0, b1, top, stream.child('inside', round(b0 * 100)))
     # partitions
     for angle in room_angles(plan):
         _partition(frame, plan, angle, y0, top, stream)
     _king_ring(frame, plan, top)
+    octagon = [(1.5 * math.sin(2 * math.pi * k / 8), 1.5 * math.cos(2 * math.pi * k / 8)) for k in range(8)]
+    loop(frame, 'stone_blocks', octagon, y0, PLINTH, outward=True)
+    loop(frame, 'oak_dark', octagon, top, CROWN, outward=True)
 
 
-def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: float) -> None:
+def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: float, stream: Stream) -> None:
     """The inner skin of the timber bays of one arc, pierced like the outer, in plaster."""
     radius = plan.outer_radius(plan.stone_top) - 0.3 - 0.2
     count = max(1, round((b1 - b0) * (radius + 0.2) / 2.0))
@@ -72,11 +80,11 @@ def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: fl
         wall = WallFrame(origin, along)
         width = float(np.linalg.norm(along))
         window = Opening(0.3, 0.75, width - 0.3, 3.0, 'window')
-        wall_panel(frame, 'plaster_smoked', wall, width, top - base, [window], reveal=0.12)
+        timbered_face(frame, wall, width, top - base, [window], stream.child('bay', k), skirting=False, dado=None)
 
 
 def _partition(frame: Frame, plan: TavernPlan, angle: float, y0: float, top: float, stream: Stream) -> None:
-    """A radial plastered wall from the stack to the outer wall, a door in it near the stack, and a timber skirting."""
+    """A radial timber-framed wall from the stack to the outer wall, plastered between the timbers on both faces, a door in it near the stack."""
     start, end = 1.55, plan.r_in
     length = end - start
     origin = polar(start, angle, y0)
@@ -85,14 +93,38 @@ def _partition(frame: Frame, plan: TavernPlan, angle: float, y0: float, top: flo
     door = Opening(0.7, 0.0, 0.7 + DOOR_WIDTH, 2.05, 'door')
     for side in (-1, 1):
         across = np.array([radial[2], 0.0, -radial[0]]) * side
-        face_origin = origin + across * 0.06
+        face_origin = origin + across * 0.1
         if side > 0:
             wall = WallFrame(face_origin + radial * length, -radial)
             openings = [Opening(length - door.s1, 0.0, length - door.s0, 2.05, 'door')]
         else:
             wall = WallFrame(face_origin, radial)
             openings = [door]
-        wall_panel(frame, 'plaster_smoked', wall, length, height, openings, reveal=0.12)
+        timbered_face(frame, wall, length, height, openings, stream.child('face', side), plaster='plaster_sage' if side < 0 else 'plaster_cream')
+    _room_door(frame, origin + radial * 0.7, radial)
+
+
+def _room_door(frame: Frame, hinge: np.ndarray, radial: np.ndarray) -> None:
+    """The door of a room, standing a little open: oak planks on iron straps and a ring handle, hinged at the edge nearer the outer wall."""
+    swing = math.radians(62.0)
+    across = np.array([radial[2], 0.0, -radial[0]])
+    direction = radial * math.cos(swing) + across * math.sin(swing)
+    axes = np.stack([direction, np.array([0.0, 1.0, 0.0]), np.cross(direction, np.array([0.0, 1.0, 0.0])) * -1.0])
+    frame.box('door_oak', hinge, axes, (DOOR_WIDTH, 2.02, 0.05), long_axis=1)
+    for y in (0.3, 1.0, 1.7):
+        frame.box('iron', hinge + np.array([0.0, y, 0.0]), axes, (DOOR_WIDTH, 0.1, 0.056))
+
+
+def _survivor_trim(frame: Frame, plan: TavernPlan, a0: float, a1: float, y0: float, top: float) -> None:
+    """Where the old stone wall meets the floor, the ceiling and the timber: a skirting, a cornice, and a timber post at each end that covers the join."""
+    r = plan.r_in
+    step = math.radians(5.0)
+    ring(frame, 'oak_dark', r, y0, SKIRTING, a0=a0, a1=a1, step=step)
+    ring(frame, 'oak_dark', r, top, CROWN, a0=a0, a1=a1, step=step)
+    for angle in (a0, a1):
+        p = polar(r - 0.15, angle, y0)
+        frame.box('oak_dark', p - np.array([0.15, 0.0, 0.15]), EYE, (0.3, top - y0, 0.3), long_axis=1)
+        frame.box('relief_band', p - np.array([0.16, -0.9, 0.16]), EYE, (0.32, 0.5, 0.32), faces='xXzZ', long_axis=1)
 
 
 def _king_ring(frame: Frame, plan: TavernPlan, top: float) -> None:

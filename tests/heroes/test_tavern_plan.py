@@ -4,7 +4,7 @@ import math
 import pytest
 
 from opengl_towns.heroes.tavern.layout import lamps, layout, tapestry_angles
-from opengl_towns.heroes.tavern.plan import TavernPlan, separation, wrap
+from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, separation, wrap
 
 
 @pytest.fixture(scope='module')
@@ -60,7 +60,6 @@ class TestTheWall:
         assert all(w.sill >= plan.gallery for w in plan.windows())
 
     def test_the_stair_climbs_to_the_gallery_in_whole_steps(self, plan):
-        from opengl_towns.heroes.tavern.inside import RISE
         assert abs(plan.gallery / round(plan.gallery / RISE) - RISE) < 0.01
 
 

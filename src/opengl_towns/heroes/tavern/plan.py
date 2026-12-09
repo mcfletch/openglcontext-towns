@@ -11,9 +11,12 @@ from dataclasses import dataclass
 
 from opengl_towns.rng import Stream
 
-__all__ = ['TavernPlan', 'Table', 'Alcove', 'Window']
+__all__ = ['TavernPlan', 'Table', 'Alcove', 'Window', 'RISE']
 
 TAU = 2.0 * math.pi
+
+#: The rise of one step of the stair along the wall.
+RISE = 0.17
 
 
 def wrap(angle: float) -> float:

@@ -22,15 +22,12 @@ from opengl_towns.heroes.masonry import (
     ring_floor,
     stair_arc,
 )
-from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
+from opengl_towns.heroes.tavern.inside_trim import trim_shell
+from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, wrap
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
 __all__ = ['build_shell', 'build_mural_stair', 'wall_gaps', 'RISE']
-
-#: The rise of one step of the stair along the wall.
-RISE = 0.17
-
 
 def wall_gaps(plan: TavernPlan) -> list[Gap]:
     """Every opening in the inside face of the lower wall: the door, the passage, the yard door, the alcoves, the windows and the door of the stair in the wall."""
@@ -58,6 +55,7 @@ def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     ring_face(frame, _wall_material, r, r, 0.0, plan.upper_floor, wall_gaps(plan), outward=False, step=step, rows=[3.4])
     _alcoves(frame, plan)
     _door_passage(frame, plan)
+    trim_shell(frame, plan, wall_gaps(plan))
     _ceiling(frame, plan, stream)
     _columns(frame, plan, stream)
     _gallery(frame, plan, stream)

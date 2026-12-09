@@ -63,7 +63,7 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     # walls and floors
     _art('fieldstone', (128, 118, 104), scale=2.4),
     _art('fieldstone_sooted', (70, 62, 56), scale=2.4),
-    _art('floor_worn', (92, 66, 42), scale=2.0),
+    _art('floor_worn', (92, 66, 42), scale=3.2),
     _art('bar_top', (84, 56, 32), scale=1.0, roughness=0.55),
     _art('plaster_smoked', (150, 134, 110), scale=2.0),
     # carved bas-relief panels in dark oak, 2 wide by 3 high
