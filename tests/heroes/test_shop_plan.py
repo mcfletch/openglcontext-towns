@@ -109,14 +109,31 @@ class TestOpenings:
         door = plan.opening('front-door')
         assert 1.2 <= door.width <= 1.5 and door.height >= 2.2 and door.sill == 0.0
 
-    def test_the_storeroom_door_is_behind_the_counter(self, plan):
+    def test_the_storeroom_door_is_behind_the_counter_at_the_end_by_the_fire(self, plan):
         door = plan.opening('storeroom-door')
         assert door.wall == 'partition'
-        assert plan.counter.x0 < door.centre < plan.counter.x1
-        assert door.x1 + 0.15 <= plan.inner_right
+        assert plan.counter.x0 - 0.5 < door.centre < plan.counter.x0 + 1.0
+        assert 0.0 <= door.x0 - plan.breast[1] <= 0.3
 
-    def test_the_shelves_stop_short_of_the_storeroom_door(self, plan):
-        assert plan.shop_shelf_run[1] < plan.opening('storeroom-door').x0
+    def test_the_shelves_stand_between_the_door_and_the_right_wall(self, plan):
+        x0, x1 = plan.shop_shelf_run
+        door = plan.opening('storeroom-door')
+        assert x0 - door.x1 >= 0.7
+        assert x1 == pytest.approx(plan.inner_right)
+        assert (x1 - x0) / plan.shelf_bays == pytest.approx(plan.shelf_bay)
+
+    def test_the_shelves_are_a_metre_and_a_half_from_the_firebox(self, plan):
+        z0, z1, _height, _depth = plan.firebox
+        x0, _x1 = plan.shop_shelf_run
+        shelf_z = plan.shop_back + plan.shelf_depth
+        gap_x = x0 - plan.breast[1]
+        gap_z = max(0.0, z0 - shelf_z)
+        assert (gap_x ** 2 + gap_z ** 2) ** 0.5 >= 1.5
+
+    def test_the_breast_stands_back_from_the_door_so_a_walker_steps_up_to_it(self, plan):
+        door = plan.opening('storeroom-door')
+        assert plan.breast[2] - plan.partition_z[0] >= 0.45
+        assert door.x0 >= plan.breast[1] - 0.05
 
     def test_the_shop_window_and_the_door_are_both_in_the_stone_storey(self, plan):
         for name in ('front-door', 'shop-window'):
@@ -322,6 +339,31 @@ class TestWalking:
             outside, inside = plan.door_points(plan.opening(name))
             assert ground.can_reach((1.2, 1.0), outside), name
             assert ground.can_reach((1.2, 1.0), inside), name
+
+    def test_a_walker_goes_from_the_counter_gap_to_the_storeroom_door_without_touching_the_breast_or_the_counter(self, plan, ground):
+        door = plan.opening('storeroom-door')
+        gap = plan.counter_gap
+        start = ((gap[0] + gap[1]) / 2.0, plan.counter.z0 - 0.5)
+        stand = plan.reach_point(door, 0.75)
+        assert ground.can_reach(start, stand)
+        r = plan.walker / 2.0
+        for block in plan.blocks(0):
+            if block.name in ('chimney-breast', 'counter'):
+                assert not block.near(stand[0], stand[1], r), block.name
+
+    def test_the_hearth_runs_out_from_the_breast_and_a_little_beside_the_firebox(self, plan):
+        x0, x1, z0, z1, rise = plan.hearth
+        bz0, bz1, height, depth = plan.firebox
+        assert 0.9 <= x1 - plan.breast[1] <= 1.0
+        assert z0 == pytest.approx(bz0 - 0.3) and z1 == pytest.approx(bz1 + 0.3)
+        assert 0.03 <= rise <= 0.06
+
+    def test_the_firebox_is_a_hearth_a_metre_across_inside_the_stack(self, plan):
+        z0, z1, height, depth = plan.firebox
+        assert 0.95 <= z1 - z0 <= 1.05
+        assert (z0 + z1) / 2.0 == pytest.approx(plan.fire_z)
+        assert plan.breast[2] < z0 and z1 < plan.breast[3]
+        assert plan.breast[3] - plan.breast[2] >= plan.chimney[2] + 0.2
 
     def test_a_walker_reaches_the_foot_of_the_stair_and_every_room_of_the_storeroom(self, plan, ground):
         stair = plan.stair

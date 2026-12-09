@@ -433,6 +433,17 @@ class ShopPlan:
         return (self.inner_left, self.inner_left + 0.6, self.fire_z - 0.95, self.fire_z + 0.95)
 
     @property
+    def firebox(self) -> tuple[float, float, float, float]:
+        """``(z0, z1, height, depth)`` of the firebox cut into the stack: 1.0 m across, 1.12 m high and 0.45 m deep into the party wall."""
+        return (self.fire_z - 0.5, self.fire_z + 0.5, 1.12, 0.45)
+
+    @property
+    def hearth(self) -> tuple[float, float, float, float, float]:
+        """``(x0, x1, z0, z1, rise)`` of the flagstone apron before the fire: 0.95 m out from the breast's face and 0.3 m wider than the firebox on each side, ``rise`` above the floor."""
+        z0, z1, _height, _depth = self.firebox
+        return (self.inner_left, self.breast[1] + 0.95, z0 - 0.3, z1 + 0.3, 0.04)
+
+    @property
     def chimney(self) -> tuple[float, float, float]:
         """The ``(x, z, size)`` of the stack where it leaves the roof, a square size across, on the left slope."""
         return (self.inner_left - 0.05 + 0.45, self.fire_z, 1.1)
@@ -445,7 +456,7 @@ class ShopPlan:
         out = [
             Opening('front-door', 'front', 'door', 0, 1.2, 1.3, 0.0, 2.35),
             Opening('shop-window', 'front', 'window', 0, -1.55, 1.7, 0.95, 2.15),
-            Opening('storeroom-door', 'partition', 'door', 0, 1.3, 0.95, 0.0, 2.1),
+            Opening('storeroom-door', 'partition', 'door', 0, -1.9, 0.95, 0.0, 2.1),
             Opening('storeroom-slit', 'rear', 'slit', 0, 0.4, 0.3, 2.1, 2.7),
             Opening('cellar-hatch', 'floor', 'hatch', 0, (self.hatches['cellar'][0] + self.hatches['cellar'][1]) / 2.0, 0.8, 0.0, 0.0,
                     z=(self.hatches['cellar'][2] + self.hatches['cellar'][3]) / 2.0),
@@ -507,8 +518,18 @@ class ShopPlan:
 
     @property
     def shop_shelf_run(self) -> tuple[float, float]:
-        """The ``x`` range of the shelves on the shop's back wall, from the left wall to the storeroom door's jamb."""
-        return (self.inner_left, self.opening('storeroom-door').x0 - 0.15)
+        """The ``x`` range of the shelves on the shop's back wall: three bays of ``shelf_bay`` from the right wall toward the door, which stands beside the fire, leaving 0.75 m of wall between its jamb and the first bay."""
+        return (self.inner_right - self.shelf_bays * self.shelf_bay, self.inner_right)
+
+    @property
+    def shelf_bays(self) -> int:
+        """How many bays of shelves the shop's back wall holds."""
+        return 3
+
+    @property
+    def shelf_bay(self) -> float:
+        """The width of one bay of the shop's shelves."""
+        return 1.225
 
     @property
     def shelf_depth(self) -> float:
@@ -655,7 +676,7 @@ class ShopPlan:
             Lantern('shop-violet', 0, 0.3, lamp_y, -2.7, violet, 4.5, 2.6, 0.31),
             Lantern('shop-amber', 0, -0.8, lamp_y, -4.5, amber, 4.5, 2.4, 0.31),
             Lantern('storeroom-amber', 0, -0.2, lamp_y, -8.2, amber, 4.5, 3.0, 0.31),
-            Lantern('storeroom-door', 0, 1.55, lamp_y, -6.6, amber, 3.5, 2.4, 0.31),
+            Lantern('storeroom-door', 0, self.opening('storeroom-door').centre + 0.25, lamp_y, -6.6, amber, 3.5, 2.4, 0.31),
             Lantern('door-left', 0, 0.15, 2.45, 0.28, violet, 4.0, 3.5),
             Lantern('door-right', 0, 2.25, 2.45, 0.28, green, 4.0, 3.5),
             Lantern('workshop-fire', 1, self.inner_left + 0.55, wh + 0.5, self.fire_z, fire, 10.0, 3.4),
