@@ -37,26 +37,26 @@ right of someone facing the door from the street.
 
 | Part | Where |
 | --- | --- |
-| Street | along z = +17; cobbled forecourt from z = 11 |
-| Tower | centre (0, 0); inner radius 8.5, outer radius 11.0 at the foot (batter 0.4 m over the first storey) |
+| Street | along z = +27; cobbled forecourt from z = 13 |
+| Tower | centre (0, 0); inner radius 9.5, outer radius 12.0 at the foot (the face leans in 0.25 m over the first storey) |
 | Front door | at +z, through the wall; arch 1.7 m wide, 2.6 m high, door set 0.6 m back from the face |
-| Annex (two private rooms, a corridor, store above) | x 10 to 21, z -5 to 5, against the east flank; passage through the tower wall at +x |
-| Stable (two stalls, tack nook, hayloft) | x -20.5 to -10.5, z -13 to -7.5, rear west; stall doors face +z |
-| Woodpile and chopping place | x -10 to -5, z -17 to -13.5 |
-| Rear court | z -12 to -20, between the stable, the woodpile and the garden gate |
-| Vegetable garden | x -20 to 16, z -20 to -48, fenced, gate at (0, -20) |
+| Annex (two private rooms, a corridor, store above) | x 10 to 22, z -5 to 5, against the east flank; passage through the tower wall at +x |
+| Stable (two stalls, tack nook, hayloft) | centre (-16.5, -11.5), 10 by 5.5 m, rear west; stall doors face +z |
+| Woodpile, chopping place, hen coop | woodpile (-8.5, -17.5), chopping block (-3.5, -16), hen coop (-12, -19) |
+| Rear court | z -12 to -22, between the stable, the woodpile and the garden gate; a kennel at (4.5, -14.5) and a washing line at (9, -16.5) |
+| Vegetable garden | x -17 to 17, z -22 to -48, fenced, gate at (0, -22) |
 
 ### The common room
 
 - Floor at y = 0, ceiling at y = 5.2 (the underside of the timbers).
 - Centre: a double-sided hearth of heavy stone, 3.4 m (x) by 2.2 m (z), a fire opening on +z and one on -z, a
-  common flue rising through the upper floor and the roof.
+  common flue rising through the upper floor and the roof. The stew pot hangs on a crane inside the front opening.
 - Around it a gap 1.5 m wide where the cooking pots, the stew crane, the spits and the bread oven stand.
 - Round that, a walking lane 1.2 m wide where the bartender and the cooks go, and the bar counter at its outer edge, with
   a hinged flap at each end. Kegs on cradles stand on the counter with taps toward the customers. A jobs board stands at
   the counter's end by the door.
-- Between the bar and the wall: trestle tables and benches, a ring of timber columns 1.5 m from the wall
-  (radius 7.0), and in the wall, deep alcoves 1.6 m deep with velvet curtains and a settle and a small table.
+- Between the bar and the wall: ten trestle tables with a bench each side, a ring of sixteen timber columns 1.5 m from the wall
+  (radius 8.0), and in the wall, alcoves 1.75 m deep with velvet curtains, a settle and a small table.
 - Radial timbers, from the hearth's stone to slots in the wall, carry the upper floor. They rest on the column
   ring and on a ring beam.
 - A gallery 3 m wide at y = 2.9 on the column ring and corbels, rail 1.0 m, reached by a wide stair along the
@@ -96,4 +96,29 @@ Zones (`OGLC_zone` with `KHR_node_visibility`) decide what is drawn:
 
 ## Status
 
-Work is on branch `hero-buildings`. The engine's writer carries what the zones need (branch `hero-writer` of openglcontext).
+Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcontext, merged first: the document uses
+`SceneNode.visible`, `.light`, `.zone`, `.lod`, `ZoneNode.shows`, `.hides` and `.lights`, and `PunctualLight`).
+
+| Module | What it holds |
+| --- | --- |
+| `heroes.masonry` | round walls with gaps, reveals, stairs, niches, surfaces of revolution |
+| `heroes.tavern.plan` | the dimensions and the angle of every opening, column, alcove, window and table |
+| `heroes.tavern.tower`, `annex`, `upstairs`, `inside`, `hearth`, `door`, `standin` | the architecture |
+| `heroes.tavern.layout` | every furnishing and lamp as data |
+| `heroes.tavern.build` | the document: levels, zones, door, lights |
+| `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodpile, garden and yard pieces, each in three levels |
+| `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, stained glass, tapestries, velvet, sign, notices |
+| `heroes.doorcontrol` | opens and shuts the door of a loaded scene |
+
+Triangles (finest to coarsest): exterior 33,600 / 14,700 / 2,900; interior shell 21,800 / 10,300; stand-in room 680; stable 10,400 / 4,900 / 78; garden
+116,800 / 18,700 / 270; trestle table 2,000 / 570 / 32. The GLB is 117 MB, 78 MB of it embedded pictures.
+
+Known limits and open items:
+
+- The engine builds collision from every node, shown or not, so the leaf of the door that is hidden at write time does not collide and the
+  state a building is written in is the one walked; the door animates visually and in its zones when toggled at run time, and its leaf collider does not follow.
+- Upstairs rooms and the common room share one mesh at two levels; a room's detail does not change from room to room.
+- The garden's wattle fence reads as rails from a distance; the pots and bellows are plain.
+- The pictures are embedded in the file; a version with the pictures beside it, or compressed (`KHR_texture_basisu`), is a smaller file.
+- Interior walls upstairs wear the plaster picture at one scale.
+- Other hero buildings (a smithy, a chapel, a market hall, a guildhall) reuse `masonry`, the artwork module and the furnishing registry.
