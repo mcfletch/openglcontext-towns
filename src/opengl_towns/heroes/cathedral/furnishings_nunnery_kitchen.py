@@ -73,7 +73,7 @@ def bread_oven(f: Frame) -> None:
         box(f, 'scorch', (-0.3, 0.97, 0.0), (0.3, 0.99, 0.56), grain=0)
 
 
-@piece('nun_hanging_herbs', (1.0, 0.69, 0.17), 'a pole hung on two cords with six bunches of herbs tied by their stems and drying head down, among them sage, thyme and yarrow', kind='herbs', budget=1500, rests='hanging')
+@piece('nun_hanging_herbs', (1.0, 0.74, 0.24), 'a pole hung on two cords with six bunches of herbs tied by their stems and drying head down, among them sage, thyme and yarrow', kind='herbs', budget=2600, rests='hanging')
 def hanging_herbs(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, (FRAME, (-0.5, -0.12, -0.03), (0.5, -0.08, 0.03)), ('leaf_dark', (-0.45, -0.8, -0.08), (0.45, -0.15, 0.08)))
@@ -85,9 +85,15 @@ def hanging_herbs(f: Frame) -> None:
     for k, mat in enumerate(('leaf_dark', 'leaf', 'hay', 'leaf_light', 'leaf_dark', 'flower_white')):
         x = -0.4 + 0.16 * k
         length = 0.4 + 0.2 * unit('herb', k)
-        revolve(f, mat, (x, -0.12 - length, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.085, length * 0.35), (0.07, length * 0.8), (0.012, length)], sides(f, 8), axis=(0.0, 1.0, 0.0))
+        stems = 5 if f.detail == 0 else 3
+        for j in range(stems):
+            a = 2.0 * math.pi * (j + 0.3 * k) / stems
+            spread = 0.05 + 0.04 * unit('herb', k, j)
+            end = (x + spread * math.cos(a), -0.12 - length, spread * math.sin(a))
+            bar(f, 'root', (x, -0.12, 0.0), end, 0.016, 0.016)
+            revolve(f, mat, (end[0], end[1] - 0.04, end[2]), [(0.0, 0.0), (0.03, 0.03), (0.045, 0.09), (0.03, 0.15), (0.0, 0.2)], 6, axis=(0.0, 1.0, 0.0))
         if f.detail == 0:
-            bar(f, 'twine', (x, -0.12, 0.0), (x, -0.18, 0.0), 0.012, 0.012)
+            bar(f, 'twine', (x, -0.12, 0.0), (x, -0.2, 0.0), 0.02, 0.02)
 
 
 @piece('nun_water_barrel', (0.72, 0.96, 0.72), 'an oak barrel of staves and three iron hoops with a half lid, a copper dipper hung from its rim and a wet ring on the floor round its foot', kind='barrel', budget=1000)

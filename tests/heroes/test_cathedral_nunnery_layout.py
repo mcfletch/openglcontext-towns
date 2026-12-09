@@ -35,7 +35,7 @@ def level_of(plan, p):
 
 def floor_pieces(plan, placements):
     return [p for p in placements if p.name not in WALL_PIECES and p.name not in HANGING_PIECES and p.name not in MISSING and p.name not in RECESS_PIECES
-            and abs(p.y - plan.floor_height(level_of(plan, p))) < 1e-6]
+            and abs(p.y - plan.floor_height(level_of(plan, p))) < 0.02]
 
 
 #: The pieces that have a back and stand with it to a wall.
@@ -141,7 +141,7 @@ class TestWhereItStands:
         tops = {p.node: p for p in placements}
         for p in placements:
             low = plan.floor_height(level_of(plan, p))
-            if abs(p.y - low) < 1e-6 or p.name in HANGING_PIECES or p.name in WALL_PIECES or p.name in MISSING or p.name in RECESS_PIECES:
+            if abs(p.y - low) < 0.02 or p.name in HANGING_PIECES or p.name in WALL_PIECES or p.name in MISSING or p.name in RECESS_PIECES:
                 continue
             supports = [q for q in tops.values() if q.name in SURFACE_HEIGHT and q.node != p.node and abs(q.y + SURFACE_HEIGHT[q.name] - p.y) < 0.02
                         and footprint(q)[0] - 0.02 <= p.x <= footprint(q)[1] + 0.02 and footprint(q)[2] - 0.02 <= p.z <= footprint(q)[3] + 0.02]

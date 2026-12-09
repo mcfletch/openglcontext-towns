@@ -16,7 +16,7 @@ from opengl_towns.heroes.cathedral.pieces import CATHEDRAL_PIECES, register_piec
 from opengl_towns.heroes.furnishings_base import FURNISHINGS
 from opengl_towns.heroes.shop.plan import Block
 
-__all__ = ['nunnery_layout', 'piece_size', 'footprint', 'WALL_PIECES', 'HANGING_PIECES', 'SURFACE_HEIGHT', 'MISSING', 'solid_blocks', 'rotated', 'RECESS_PIECES']
+__all__ = ['nunnery_layout', 'piece_size', 'footprint', 'WALL_PIECES', 'HANGING_PIECES', 'SURFACE_HEIGHT', 'MISSING', 'solid_blocks', 'rotated', 'RECESS_PIECES', 'RUG_LIFT']
 
 #: Pieces that hang on a wall at a height above the floor.
 WALL_PIECES = frozenset({'nun_peg_rail', 'nun_cell_shelf', 'nun_niche', 'tapestry_meadow', 'tapestry_hunt', 'shelf_jars', 'sconce', 'wall_torch'})
@@ -28,6 +28,8 @@ RECESS_PIECES = frozenset({'nun_hearth_fire', 'stew_crane'})
 MISSING = ('statue_goddess_small',)
 #: The height of the top of each piece that things stand on.
 SURFACE_HEIGHT = {'nun_long_table': 0.775, 'chest': 0.55, 'nun_abbess_desk': 0.76, 'nun_altar': 1.0}
+#: How far a rug lies above the floor, so that its top clears the boards.
+RUG_LIFT = 0.012
 #: The half-turns a piece faces: toward each of the four walls.
 NORTH, EAST, SOUTH, WEST = 0.0, math.pi / 2.0, math.pi, -math.pi / 2.0
 
@@ -57,7 +59,7 @@ def solid_blocks(placements: Sequence[Placement], level: int, plan: NunneryPlan)
     """The footprints of the solid pieces on ``level`` standing on the floor, as blocks for :func:`~opengl_towns.heroes.cathedral.nunnery_walk.floor`."""
     out = []
     for p in placements:
-        if not p.solid or p.name in WALL_PIECES or p.name in HANGING_PIECES or p.name in RECESS_PIECES or abs(p.y - plan.floor_height(level)) > 0.01:
+        if not p.solid or p.name in WALL_PIECES or p.name in HANGING_PIECES or p.name in RECESS_PIECES or abs(p.y - plan.floor_height(level)) > 0.02:
             continue
         if (UPPER if p.y > plan.floor_up - 0.1 else GROUND) != level:
             continue
@@ -82,7 +84,7 @@ class _Put:
         level = UPPER if room in self.plan.rooms() and self.plan.rooms()[room].level == UPPER else GROUND
         label = prop or name.removeprefix('nun_')
         self._counts[label] = n = self._counts.get(label, 0) + 1
-        height = self.plan.floor_height(level) if y is None else y
+        height = self.plan.floor_height(level) + (RUG_LIFT if name.startswith('rug_') else 0.0) if y is None else y
         placement = Placement(name, x, height, z, yaw, room, '%s-%d' % (label, n), solid, (('prop', label), ('room', room)), scale)
         self.out.append(placement)
         return placement

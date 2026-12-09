@@ -175,11 +175,11 @@ class TestTheOpenings:
         for k in range(1, 5):
             assert plan.opening('cell-w%d-window' % k) and plan.opening('cell-e%d-window' % k)
 
-    def test_each_hearth_is_under_a_stack_that_clears_the_ridge(self, plan):
+    def test_each_hearth_is_under_a_stack_that_rises_clear_of_the_eaves(self, plan):
         for h in plan.hearths():
             o = plan.opening('hearth-%s' % h.room)
             assert o.wall == 'east' and o.width == pytest.approx(h.width)
-            assert h.top > plan.ridge and h.stack_wide >= h.width + 0.4
+            assert h.top > plan.plate + 1.0 and h.stack_wide >= h.width + 0.4
 
     def test_the_serving_hatch_is_in_the_wall_between_the_refectory_and_the_kitchen(self, plan):
         hatch = plan.opening('serving-hatch')

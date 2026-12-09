@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from opengl_towns.heroes.cathedral.site import SitePlan
 from opengl_towns.heroes.shop.plan import Block, Lane, Lantern, Room, StairPlan
 
-__all__ = ['HANGING_LAMPS', 'NunneryPlan', 'Wall', 'Opening', 'Hearth', 'KINDS', 'GROUND', 'UPPER', 'LIGHT_BUDGET']
+__all__ = ['HANGING_LAMPS', 'NunneryPlan', 'Wall', 'Opening', 'Hearth', 'KINDS', 'GROUND', 'UPPER', 'LIGHT_BUDGET', 'NODE_BUDGET', 'EXTERIOR_TRIANGLES', 'SHELL_TRIANGLES']
 
 #: The levels: 0 is the ground floor and 1 the upper floor.
 GROUND, UPPER = 0, 1
@@ -30,6 +30,11 @@ HANGING_LAMPS = ('hall', 'study-lamp', 'library-north', 'library-south', 'refect
 
 #: The most point lights the whole range may hold.
 LIGHT_BUDGET = 14
+#: The most nodes the range writes, counting the coarser levels of each placed model.
+NODE_BUDGET = 720
+#: The most triangles each level of the exterior and of a floor's shell may hold, finest first.
+EXTERIOR_TRIANGLES = (22000, 11000, 600)
+SHELL_TRIANGLES = (6500, 2000)
 
 #: The range's outer walls: the north face (+z), the south, the west toward the covered walk and the east.
 OUTER = ('north', 'south', 'west', 'east')
@@ -330,8 +335,8 @@ class NunneryPlan:
         out.append(Opening('serving-hatch', 'p4', 'hatch', GROUND, 1.8, 1.2, 0.95, 1.95))
         out.append(Opening('stair-light', 'north', 'slit', GROUND, 3.4, 0.25, 2.6, 3.1))
         # the doors to the covered walk, the windows on both faces
-        spec = {'hall': ((17.4,), (), ()), 'study-hall': ((10.7,), (13.0, 8.4), (13.2,)), 'library': ((1.7,), (5.4, 3.5, -0.4, -2.2), (5.4, 3.5, 0.7, -1.2)),
-                'refectory': ((-7.6,), (-5.3, -9.9), (-5.2, -7.6, -10.0)), 'kitchen': ((-14.4,), (-12.8,), (-16.0,)), 'larder': ((), (-19.0,), (-19.0,))}
+        spec = {'hall': ((17.4,), (), ()), 'study-hall': ((10.7,), (13.0, 8.4), (13.2,)), 'library': ((1.5,), (5.4, 3.5, -0.4, -2.2), (5.4, 3.5, 0.7, -1.2)),
+                'refectory': ((-7.6,), (-5.3, -9.9), (-5.2, -7.6, -10.0)), 'kitchen': ((-14.4,), (-12.5,), (-16.0,)), 'larder': ((), (-19.0,), (-19.0,))}
         for name, (doors, west, east) in spec.items():
             for z in doors:
                 out.append(Opening('west-door-%s' % name, 'west', 'door', GROUND, z, 1.0, 0.0, 2.2))
@@ -356,7 +361,7 @@ class NunneryPlan:
         cells = self.cell_edges()
         for k in range(self.cells_per_side):
             z = (cells[k] + cells[k + 1]) / 2.0
-            out += [Opening('cell-w%d-window' % (k + 1), 'west', 'slit', UPPER, z, 0.6, up + 1.3, up + 2.3), Opening('cell-e%d-window' % (k + 1), 'east', 'slit', UPPER, z, 0.6, up + 1.3, up + 2.3),
+            out += [Opening('cell-w%d-window' % (k + 1), 'west', 'slit', UPPER, z, 0.6, up + 1.3, up + 2.3), Opening('cell-e%d-window' % (k + 1), 'east', 'slit', UPPER, z + (0.85 if k == 0 else 0.0), 0.6, up + 1.3, up + 2.3),
                     Opening('cell-w%d-door' % (k + 1), 'spine-w', 'door', UPPER, z, 0.85, up, up + 2.05), Opening('cell-e%d-door' % (k + 1), 'spine-e', 'door', UPPER, z, 0.85, up, up + 2.05)]
         for name, wall in (('abbess', 'spine-w'), ('sick-room', 'spine-w'), ('washroom', 'spine-e'), ('linen-store', 'spine-e')):
             room = rooms[name]
@@ -374,8 +379,8 @@ class NunneryPlan:
 
     def hearths(self) -> list[Hearth]:
         """The fireplaces: one in the study hall and one, wider, in the kitchen, each in the east wall under a stack on its outer face."""
-        top = self.ridge + 1.3
-        return [Hearth('study-hall', 'study-hall', 10.7, 1.7, 1.55, 0.9, 2.3, top), Hearth('kitchen', 'kitchen', -13.5, 2.4, 1.75, 1.1, 3.1, top)]
+        top = self.plate + 1.8
+        return [Hearth('study-hall', 'study-hall', 10.7, 1.7, 1.6, 0.9, 2.3, top), Hearth('kitchen', 'kitchen', -13.5, 2.4, 1.9, 1.1, 3.1, top)]
 
     # ------------------------------------------------------------------ the stair
 
