@@ -42,6 +42,7 @@ from opengl_towns.heroes.artwork_surfaces import (
     plaster_smoked,
     velvet,
 )
+from opengl_towns.heroes.artwork_vessels import VESSEL_PAINTERS, VESSEL_SPECS
 from opengl_towns.heroes.artwork_workshop import WORKSHOP_PAINTERS, WORKSHOP_SPECS
 from opengl_towns.materials import Material
 
@@ -105,6 +106,8 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('sign_eye', (60, 40, 90), size=512, scale=0.9, tiled=False, aspect=EYE_ASPECT),
     _art('roundel_glass', (70, 120, 120), size=512, scale=0.6, roughness=0.2, double_sided=True),
     *(_art(label, (200, 180, 130), size=128, scale=0.08, tiled=False, aspect=LABEL_ASPECT) for label in ('label_neat', 'label_spiky')),
+    # the shop's bottles: glowing potions and cloudy liquids
+    *(Art(name, **spec) for name, spec in VESSEL_SPECS.items()),
     # the workshop: stained wood, creature skins, drawn pages, the clouded mirror, the summoning circle and the drapes' velvets
     *(Art(name, **spec) for name, spec in WORKSHOP_SPECS.items()),
     # leathers
@@ -140,6 +143,8 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
                           ('roundel_glass', roundel_glass), ('label_neat', label_neat), ('label_spiky', label_spiky)):
         table[name] = plain(painter)
     for name, painter in WORKSHOP_PAINTERS.items():
+        table[name] = plain(painter)
+    for name, painter in VESSEL_PAINTERS.items():
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))

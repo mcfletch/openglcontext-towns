@@ -160,12 +160,15 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     # the door's lining sits within the wall's thickness: the outer skin's reveal ends 0.15 short of the inner face
     _panelled(frame, wall, width, height, [door, window], upper='plaster_smoked', reveal=0.15)
     wall_l, width_l = faces['left']
-    _panelled(frame, wall_l, width_l, height, [], upper='plaster_smoked')
+    _, _, bz0, bz1 = plan.breast
+    _panelled(frame, wall_l, z_front - bz1, height, [], upper='plaster_smoked')
+    _panelled(frame, WallFrame((xl, 0.0, bz0), (0.0, 0.0, -1.0)), bz0 - z_back, height, [], upper='plaster_smoked')
     wall_r, width_r = faces['right']
     _panelled(frame, wall_r, width_r, height, [], upper='plaster_smoked')
     wall_b, width_b = faces['back']
     store = _opening_on(plan, 'storeroom-door', wall_b)
     _panelled(frame, wall_b, width_b, height, [store], upper='plaster_smoked', reveal=plan.partition / 2.0)
+    # the left wall is panelled in two lengths, one each side of the stack, so no panelling crosses the firebox
     if frame.detail == 0:
         # the same sigil as over the street door, cut small over the storeroom door
         mid = (store.s0 + store.s1) / 2.0

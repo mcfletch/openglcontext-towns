@@ -15,6 +15,8 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import Furnishing, bar, box, revolve
+from opengl_towns.heroes.furnishings_shop_glass import vessel
+from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, ring, spiral, tube
 from opengl_towns.heroes.model import Model, build_model
 from opengl_towns.materials import MaterialLibrary
 
@@ -88,50 +90,24 @@ def sphere(f: Frame, material: str, centre: Sequence[float], radius: float, coun
     revolve(f, material, (cx, cy, cz), profile, count if f.detail == 0 else max(5, count // 2))
 
 
-def glass_jar(f: Frame, x: float, y: float, z: float, radius: float, height: float, liquid: str, *, lid: str = 'oak_mid', fill: float = 0.82,
-              label: str | None = 'label_neat') -> None:
-    """A jar of clear glass with a cork lid, filled to ``fill`` of its height with ``liquid`` and wearing a paper ``label`` on its front."""
-    n = 12 if f.detail == 0 else 7
-    r, h = radius, height
-    revolve(f, 'jar_glass', (x, y, z), [(0.0, 0.0), (r * 0.9, 0.0), (r, h * 0.08), (r, h * 0.8), (r * 0.7, h * 0.92), (r * 0.62, h * 0.96), (r * 0.62, h)], n)
-    revolve(f, liquid, (x, y + 0.004, z), [(0.0, 0.0), (r * 0.9, 0.0), (r * 0.96, h * 0.08), (r * 0.96, h * fill), (0.0, h * fill)], n)
-    if lid and f.detail == 0:
-        revolve(f, lid, (x, y + h - 0.004, z), [(r * 0.66, 0.0), (r * 0.66, h * 0.1), (0.0, h * 0.1)], n)
-    if label and f.detail == 0:
-        half = r * 0.62
-        zf = z + r * 0.985
-        f.quad(label, (x - half, y + h * 0.3, zf), (x + half, y + h * 0.3, zf), (x + half, y + h * 0.3 + 2 * half / 0.8, zf), (x - half, y + h * 0.3 + 2 * half / 0.8, zf),
-               uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])
-
-
-def vial(f: Frame, x: float, y: float, z: float, liquid: str, *, radius: float = 0.022, height: float = 0.12) -> None:
-    """A small stoppered vial of a glowing liquid."""
-    n = 8 if f.detail == 0 else 5
-    r, h = radius, height
-    revolve(f, 'jar_glass', (x, y, z), [(0.0, 0.0), (r, 0.0), (r, h * 0.62), (r * 0.5, h * 0.78), (r * 0.42, h * 0.95), (r * 0.5, h), (0.0, h)], n)
-    revolve(f, liquid, (x, y + 0.003, z), [(0.0, 0.0), (r * 0.88, 0.0), (r * 0.88, h * 0.56), (0.0, h * 0.58)], n)
-    if f.detail == 0:
-        revolve(f, 'oak_mid', (x, y + h - 0.004, z), [(r * 0.4, 0.0), (r * 0.4, h * 0.12), (0.0, h * 0.12)], 6)
-
-
 # ------------------------------------------------------------------------------------------------ the components
 
 
-@item('eye_jar', (0.11, 0.2, 0.11), 'Jar of preserved eyes', 45, ('component', 'eye', 'preserved'), 'glass_clear', 'a jar of green brine with three eyes looking out')
+@item('eye_jar', (0.1, 0.13, 0.1), 'Jar of preserved eyes', 45, ('component', 'eye', 'preserved'), 'glass_clear', 'a squat jar of murky green brine, corked and tied, with three eyes looking out')
 def eye_jar(f: Frame) -> None:
-    glass_jar(f, 0.0, 0.0, 0.0, 0.055, 0.2, 'liquid_green', fill=0.88)
-    for k, (dx, dy, dz) in enumerate(((0.0, 0.07, 0.0), (0.025, 0.12, 0.012), (-0.02, 0.15, -0.01))):
-        sphere(f, 'eyeball', (dx, dy, dz), 0.022)
-        if f.detail == 0:
-            sphere(f, 'glint_green' if k % 2 else 'glint_amber', (dx * 0.9, dy, dz + 0.017), 0.012, 6)
+    v = vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.05, height=0.12, glass='vessel_glass_clear', liquid='murk_green', fill=0.86, closure='cork', label='label_neat', twine=True)
+    for k, (dx, dy, dz) in enumerate(((0.0, 0.04, 0.0), (0.02, 0.066, 0.014), (-0.02, 0.088, -0.01))):
+        r = 0.017
+        ellipsoid(f, 'ws_eyeball', (dx, dy, dz), (r, r, r), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
+    assert v.fill_y > 0.1
 
 
-@item('jar_odd', (0.11, 0.2, 0.11), 'Jar, label in another hand', 1, ('component', 'unlabelled', 'unknown'), 'jar_glass', 'a jar of dark violet liquid with a pale thing in it, its label in a tall angular hand')
+@item('jar_odd', (0.1, 0.135, 0.1), 'Jar, label in another hand', 1, ('component', 'unlabelled', 'unknown'), 'jar_glass', 'a smoked-glass jar of violet liquid with a pale thing in it, sealed in black wax, its label in a tall angular hand')
 def jar_odd(f: Frame) -> None:
-    glass_jar(f, 0.0, 0.0, 0.0, 0.055, 0.2, 'liquid_violet', fill=0.9, label='label_spiky')
-    sphere(f, 'fur_dark', (0.0, 0.1, 0.0), 0.03, 8)
+    vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.05, height=0.12, glass='vessel_glass_smoke', liquid='potion_violet', fill=0.9, closure='wax', seal='seal_black', label='label_spiky')
+    ellipsoid(f, 'skin_pale', (0.0, 0.055, 0.0), (0.024, 0.026, 0.02), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
     if f.detail == 0:
-        sphere(f, 'glint_green', (0.0, 0.11, 0.028), 0.008, 5)
+        ellipsoid(f, 'glint_green', (0.0, 0.063, 0.0185), (0.006, 0.006, 0.004), count=6, rows=4)
 
 
 @item('monkey_head', (0.14, 0.17, 0.1), 'Shrunken monkey head', 120, ('component', 'monkey', 'cursed'), 'skin_dried', 'a dried head on a cord, the lips sewn shut')
@@ -148,24 +124,28 @@ def monkey_head(f: Frame) -> None:
     box(f, 'oak_dark', (-0.04, 0.0, -0.04), (0.04, 0.03, 0.04), bevel=0.005)
 
 
-@item('vial_teal', (0.044, 0.12, 0.044), 'Vial of teal shimmer', 30, ('potion', 'shimmer'), 'glint_teal', 'a vial of a liquid that shimmers teal')
+def _phial(f: Frame, shape: str, radius: float, height: float, glass: str, potion: str, closure: str, **kw: object) -> None:
+    vessel(f, 0.0, 0.0, 0.0, shape=shape, radius=radius, height=height, glass=glass, liquid='potion_' + potion, fill=0.72, closure=closure, **kw)  # type: ignore[arg-type]
+
+
+@item('vial_teal', (0.033, 0.115, 0.033), 'Vial of teal shimmer', 30, ('potion', 'shimmer'), 'glint_teal', 'a tall phial of blue glass, corked, holding a liquid that shimmers teal')
 def vial_teal(f: Frame) -> None:
-    vial(f, 0.0, 0.0, 0.0, 'liquid_teal')
+    _phial(f, 'phial', 0.016, 0.105, 'vessel_glass_blue', 'teal', 'cork')
 
 
-@item('vial_violet', (0.044, 0.12, 0.044), 'Vial of violet shimmer', 38, ('potion', 'shimmer'), 'glint_violet', 'a vial of a liquid that shimmers violet')
+@item('vial_violet', (0.05, 0.1, 0.05), 'Vial of violet shimmer', 38, ('potion', 'shimmer'), 'glint_violet', 'a pear-shaped flask sealed in black wax, holding a liquid that shimmers violet')
 def vial_violet(f: Frame) -> None:
-    vial(f, 0.0, 0.0, 0.0, 'liquid_violet')
+    _phial(f, 'flask', 0.025, 0.085, 'vessel_glass_clear', 'violet', 'wax', seal='seal_black')
 
 
-@item('vial_amber', (0.044, 0.12, 0.044), 'Vial of amber shimmer', 25, ('potion', 'shimmer'), 'glint_amber', 'a vial of a liquid that shimmers amber')
+@item('vial_amber', (0.06, 0.09, 0.06), 'Vial of amber shimmer', 25, ('potion', 'shimmer'), 'glint_amber', 'a round apothecary bottle of amber glass, corked and tied, holding a liquid that shimmers amber')
 def vial_amber(f: Frame) -> None:
-    vial(f, 0.0, 0.0, 0.0, 'liquid_amber')
+    _phial(f, 'round', 0.029, 0.08, 'vessel_glass_amber', 'amber', 'cork', twine=True)
 
 
-@item('vial_green', (0.044, 0.12, 0.044), 'Vial of green shimmer', 34, ('potion', 'shimmer'), 'glint_green', 'a vial of a liquid that shimmers green')
+@item('vial_green', (0.035, 0.11, 0.035), 'Vial of green shimmer', 34, ('potion', 'shimmer'), 'glint_green', 'a phial of green glass held shut with iron wire, holding a liquid that shimmers green')
 def vial_green(f: Frame) -> None:
-    vial(f, 0.0, 0.0, 0.0, 'liquid_green')
+    _phial(f, 'phial', 0.017, 0.1, 'vessel_glass_green', 'green', 'wire')
 
 
 @item('guano_bowl', (0.22, 0.1, 0.22), 'Bowl of bat guano', 6, ('component', 'bat', 'reagent'), 'clay_pot', 'a clay bowl heaped with dark balls')
@@ -203,25 +183,31 @@ def dried_frogs(f: Frame) -> None:
     bar(f, 'rope_silk', (-0.1, 0.014, 0.0), (0.1, 0.014, 0.0), 0.006, 0.006)
 
 
-@item('newt_jar', (0.1, 0.16, 0.1), 'Jar of newts', 18, ('component', 'newt', 'preserved'), 'glass_clear', 'a jar of spirits with a newt coiled in it')
+@item('newt_jar', (0.09, 0.12, 0.09), 'Jar of newts', 18, ('component', 'newt', 'preserved'), 'glass_clear', 'a round green-glass jar of amber spirits with a newt coiled in it')
 def newt_jar(f: Frame) -> None:
-    glass_jar(f, 0.0, 0.0, 0.0, 0.05, 0.16, 'liquid_amber')
-    for k in range(5):
-        a = k * 1.1
-        sphere(f, 'newt', (0.025 * math.cos(a), 0.04 + 0.018 * k, 0.025 * math.sin(a)), 0.014, 6)
-    sphere(f, 'newt', (0.03, 0.14, 0.0), 0.016, 6)
+    vessel(f, 0.0, 0.0, 0.0, shape='round', radius=0.045, height=0.11, glass='vessel_glass_green', liquid='murk_amber', fill=0.82, closure='cork', label='label_neat', twine=True)
+    path = spiral((0.0, 0.026, 0.0), 0.02, 1.4, 0.035, 10 if f.detail == 0 else 6)
+    tube(f, 'newt', path, [0.0, 0.006, 0.008, 0.008, 0.007, 0.007, 0.006, 0.005, 0.004, 0.0][:len(path)] if len(path) == 10 else 0.006, count=6 if f.detail == 0 else 4)
+    ellipsoid(f, 'newt', (float(path[-1][0]), float(path[-1][1]), float(path[-1][2])), (0.009, 0.006, 0.007), count=6, rows=4)
 
 
-@item('spider_bundle', (0.14, 0.2, 0.14), 'Bundle of dried spiders', 22, ('component', 'spider'), 'bone', 'spiders tied head to heel on a stick')
+@item('spider_bundle', (0.14, 0.062, 0.1), 'Case of dried spiders', 22, ('component', 'spider'), 'oak_dark', 'a shallow oak case with a glass lid, a few dried spiders pinned on cork')
 def spider_bundle(f: Frame) -> None:
-    bar(f, 'oak_dark', (0.0, 0.0, 0.0), (0.0, 0.2, 0.0), 0.012, 0.012)
-    for k in range(8):
-        a = k * 0.8
-        y = 0.04 + 0.02 * k
-        sphere(f, 'crow', (0.03 * math.cos(a), y, 0.03 * math.sin(a)), 0.016, 6)
-        if f.detail == 0:
-            for s in range(4):
-                bar(f, 'crow', (0.03 * math.cos(a), y, 0.03 * math.sin(a)), (0.06 * math.cos(a + 0.3 * s - 0.5), y - 0.015, 0.06 * math.sin(a + 0.3 * s - 0.5)), 0.004, 0.004)
+    w, h, d = 0.14, 0.05, 0.1
+    box(f, 'oak_dark', (-w / 2, 0.0, -d / 2), (w / 2, 0.03, d / 2), bevel=0.003, grain=0)
+    box(f, 'cork', (-w / 2 + 0.008, 0.03, -d / 2 + 0.008), (w / 2 - 0.008, 0.034, d / 2 - 0.008))
+    for sx in (-1.0, 1.0):
+        box(f, 'oak_dark', (sx * w / 2 - (0.006 if sx > 0 else 0.0) - 0.0, 0.03, -d / 2), (sx * w / 2 + (0.0 if sx > 0 else 0.006), h + 0.012, d / 2), bevel=0.002, grain=1)
+    for sz in (-1.0, 1.0):
+        box(f, 'oak_dark', (-w / 2, 0.03, sz * d / 2 - (0.006 if sz > 0 else 0.0)), (w / 2, h + 0.012, sz * d / 2 + (0.0 if sz > 0 else 0.006)), bevel=0.002, grain=0)
+    if f.detail == 0:
+        for k, (px, pz, a) in enumerate(((-0.04, -0.015, 0.3), (0.02, 0.02, 1.2), (0.05, -0.02, 2.4), (-0.015, 0.025, 4.0))):
+            ellipsoid(f, 'crow', (px, 0.04, pz), (0.011, 0.007, 0.012), count=8, rows=5)
+            for leg in range(8):
+                side = -1.0 if leg < 4 else 1.0
+                t = (leg % 4 - 1.5) * 0.45 + a
+                bar(f, 'crow', (px, 0.041, pz), (px + 0.026 * math.cos(t), 0.04, pz + side * 0.022), 0.0016, 0.0016)
+    f.quad('glass_glint', (-w / 2 + 0.006, h + 0.011, d / 2 - 0.006), (w / 2 - 0.006, h + 0.011, d / 2 - 0.006), (w / 2 - 0.006, h + 0.011, -d / 2 + 0.006), (-w / 2 + 0.006, h + 0.011, -d / 2 + 0.006))
 
 
 @item('teeth_dish', (0.15, 0.07, 0.15), 'Dish of teeth and small bones', 15, ('component', 'bone'), 'bone', 'a brass dish of teeth, knucklebones and a few small skulls')
@@ -234,31 +220,38 @@ def teeth_dish(f: Frame) -> None:
     sphere(f, 'bone', (0.0, 0.05, 0.0), 0.02, 7)
 
 
-@item('feather_cup', (0.1, 0.28, 0.1), 'Cup of raven feathers', 14, ('component', 'feather'), 'crow', 'a pewter cup with a bunch of long black feathers')
+@item('feather_cup', (0.095, 0.265, 0.1), 'Cup of raven feathers', 14, ('component', 'feather'), 'crow', 'a pewter cup with a fan of long black raven feathers')
 def feather_cup(f: Frame) -> None:
-    revolve(f, 'pewter', (0.0, 0.0, 0.0), [(0.03, 0.0), (0.04, 0.012), (0.045, 0.07), (0.04, 0.07), (0.034, 0.012)], 9 if f.detail == 0 else 6)
+    lathe(f, 'pewter', (0.0, 0.0, 0.0), [(0.0, 0.0), (0.03, 0.0), (0.04, 0.012), (0.045, 0.07), (0.047, 0.074), (0.04, 0.072), (0.036, 0.012), (0.0, 0.01)], count=14 if f.detail == 0 else 8)
     for k in range(7 if f.detail == 0 else 4):
         a = k * 0.9
-        bar(f, 'crow', (0.0, 0.05, 0.0), (0.04 * math.cos(a), 0.27, 0.04 * math.sin(a)), 0.016, 0.003)
+        lean = 0.008 + 0.005 * (k % 3)
+        c, s_ = math.cos(a), math.sin(a)
+        path = [(0.0, 0.06, 0.0), (lean * 0.6 * c, 0.13, lean * 0.6 * s_), (lean * 1.6 * c, 0.2, lean * 1.6 * s_), (lean * 3.0 * c, 0.268 - 0.01 * (k % 2), lean * 3.0 * s_)]
+        tube(f, 'crow', path, [0.003, 0.005, 0.0045, 0.0], count=4)
+        if f.detail == 0:
+            ellipsoid(f, 'ws_feather', (lean * 1.5 * c, 0.19, lean * 1.5 * s_), (0.011, 0.07, 0.0025), count=6, rows=4, axes=np.array([[c, 0.0, s_], [0.0, 1.0, 0.0], [-s_, 0.0, c]]))
 
 
-@item('bottled_light', (0.1, 0.2, 0.1), 'Bottled light', 160, ('component', 'light', 'rare'), 'glint_amber', 'a corked bottle with a pale flame trapped in it')
+@item('bottled_light', (0.07, 0.13, 0.07), 'Bottled light', 160, ('component', 'light', 'rare'), 'glint_amber', 'a wired flask of clear glass with a small pale flame floating in it')
 def bottled_light(f: Frame) -> None:
-    glass_jar(f, 0.0, 0.0, 0.0, 0.05, 0.2, 'jar_glass', fill=0.8, lid='oak_mid')
-    sphere(f, 'light_orb', (0.0, 0.1, 0.0), 0.032, 8, squash=1.3)
+    vessel(f, 0.0, 0.0, 0.0, shape='flask', radius=0.034, height=0.12, glass='vessel_glass_clear', liquid=None, closure='wire')
+    flame = [(0.0, 0.0), (0.01, 0.004), (0.015, 0.014), (0.011, 0.026), (0.006, 0.037), (0.0, 0.05)]
+    lathe(f, 'light_orb', (0.0, 0.022, 0.0), flame, count=12 if f.detail == 0 else 6)
+    if f.detail == 0:
+        ellipsoid(f, 'ws_halo_amber', (0.0, 0.05, 0.0), (0.028, 0.04, 0.028), count=12, rows=7)
 
 
-@item('crystal_cluster', (0.14, 0.16, 0.12), 'Crystal cluster', 70, ('component', 'crystal'), 'crystal_violet', 'a fist of violet crystals on a dark stone')
+@item('crystal_cluster', (0.14, 0.16, 0.12), 'Crystal cluster', 70, ('component', 'crystal'), 'crystal_violet', 'a fist of six-sided violet and teal crystals growing from a dark stone')
 def crystal_cluster(f: Frame) -> None:
-    box(f, 'stone_dark', (-0.06, 0.0, -0.05), (0.06, 0.03, 0.05), bevel=0.008)
+    ellipsoid(f, 'stone_dark', (0.0, 0.016, 0.0), (0.062, 0.02, 0.048), count=10 if f.detail == 0 else 6, rows=5 if f.detail == 0 else 3)
     rng = np.random.default_rng(5)
     for k in range(7):
         x, z = rng.uniform(-0.045, 0.045), rng.uniform(-0.035, 0.035)
-        h = rng.uniform(0.07, 0.15)
-        lean = rng.uniform(-0.03, 0.03)
-        bar(f, 'crystal_violet' if k % 3 else 'crystal_teal', (x, 0.02, z), (x + lean, 0.02 + h, z), 0.024, 0.024)
-        if f.detail == 0:
-            bar(f, 'crystal_violet', (x + lean, 0.02 + h, z), (x + lean, 0.03 + h, z), 0.012, 0.012)
+        h = rng.uniform(0.07, 0.145)
+        lean = (rng.uniform(-0.25, 0.25), 1.0, rng.uniform(-0.25, 0.25))
+        r = rng.uniform(0.011, 0.018)
+        revolve(f, 'crystal_violet' if k % 3 else 'crystal_teal', (x, 0.025, z), [(r * 0.9, 0.0), (r, h * 0.1), (r, h * 0.78), (r * 0.12, h)], 6, axis=lean, phase=rng.uniform(0.0, 1.0))
 
 
 @item('seed_sack', (0.22, 0.2, 0.18), 'Sack of strange seeds', 28, ('component', 'seed'), 'sack', 'an open sack of seeds, some of which are moving')
@@ -277,14 +270,15 @@ def bat_wings(f: Frame) -> None:
     box(f, 'rope_silk', (-0.01, 0.0, -0.075), (0.01, 0.03, 0.075))
 
 
-@item('toad_jar', (0.13, 0.2, 0.13), 'Jar with something moving', 65, ('component', 'live', 'unknown'), 'glass_clear', 'a jar with a pale thing in it that is never quite where it was')
+@item('toad_jar', (0.115, 0.14, 0.115), 'Jar with something moving', 65, ('component', 'live', 'unknown'), 'glass_clear', 'a wide jar of pale murk with a toad-coloured thing in it that is never quite where it was')
 def toad_jar(f: Frame) -> None:
-    glass_jar(f, 0.0, 0.0, 0.0, 0.065, 0.2, 'liquid_violet', fill=0.9)
-    sphere(f, 'frog_dried', (0.0, 0.08, 0.0), 0.04, 8, squash=0.8)
-    for k in range(5):
-        a = k * 1.25
-        bar(f, 'frog_dried', (0.0, 0.08, 0.0), (0.05 * math.cos(a), 0.12 + 0.02 * k, 0.05 * math.sin(a)), 0.01, 0.01)
-    sphere(f, 'eyeball', (0.02, 0.09, 0.035), 0.012, 6)
+    vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.056, height=0.125, glass='vessel_glass_clear', liquid='murk_pale', fill=0.88, closure='wax', seal='seal_green', label='label_neat')
+    n, rows = (12, 8) if f.detail == 0 else (6, 4)
+    ellipsoid(f, 'ws_toad', (0.0, 0.05, 0.0), (0.03, 0.022, 0.026), count=n, rows=rows)
+    if f.detail == 0:
+        for sx in (-1.0, 1.0):
+            tube(f, 'ws_toad', [(sx * 0.022, 0.046, 0.01), (sx * 0.038, 0.04, 0.022), (sx * 0.044, 0.032, 0.01)], 0.006, count=5)
+            ellipsoid(f, 'ws_toad', (sx * 0.012, 0.068, 0.014), (0.007, 0.006, 0.007), count=6, rows=4)
 
 
 @item('skull_candle', (0.12, 0.22, 0.12), 'Skull candle', 20, ('candle', 'skull'), 'bone', 'a small skull with a green candle melted into it')
@@ -312,12 +306,17 @@ def mortar_pestle(f: Frame) -> None:
     bar(f, 'stone_dark', (0.0, 0.03, 0.0), (0.03, 0.12, -0.02), 0.026, 0.026)
 
 
-@item('horn_cup', (0.1, 0.18, 0.1), 'Horn of something', 40, ('component', 'horn'), 'bone', 'a curled horn on a brass foot')
+@item('horn_cup', (0.21, 0.11, 0.065), 'Drinking horn', 40, ('component', 'horn'), 'bone', 'a drinking horn with a brass rim and tip, lying in an oak cradle')
 def horn_cup(f: Frame) -> None:
-    box(f, 'brass', (-0.04, 0.0, -0.04), (0.04, 0.02, 0.04), bevel=0.005)
-    for k in range(6):
-        t = k / 5.0
-        bar(f, 'bone', (0.03 * math.sin(t * 3.0), 0.02 + 0.15 * t, 0.0), (0.03 * math.sin((t + 0.18) * 3.0), 0.02 + 0.15 * (t + 0.18), 0.0), 0.04 * (1.0 - 0.6 * t), 0.04 * (1.0 - 0.6 * t))
+    box(f, 'oak_dark', (-0.09, 0.0, -0.032), (0.09, 0.012, 0.032), bevel=0.003, grain=0)
+    for px, top in ((-0.03, 0.05), (0.055, 0.062)):
+        box(f, 'oak_dark', (px - 0.008, 0.012, -0.03), (px + 0.008, top - 0.012, -0.012), bevel=0.002, grain=1)
+        box(f, 'oak_dark', (px - 0.008, 0.012, 0.012), (px + 0.008, top - 0.012, 0.03), bevel=0.002, grain=1)
+    path = [(-0.092, 0.08, 0.0), (-0.05, 0.058, 0.0), (-0.005, 0.047, 0.0), (0.04, 0.051, 0.0), (0.078, 0.068, 0.0), (0.098, 0.098, 0.0)]
+    tube(f, 'horn', path, [0.028, 0.024, 0.02, 0.016, 0.011, 0.006], count=12 if f.detail == 0 else 6)
+    ring(f, 'brass', (-0.092, 0.08, 0.0), 0.028, 0.004, axis=(1.0, 0.35, 0.0), count=12 if f.detail == 0 else 7, sides=4)
+    if f.detail == 0:
+        ellipsoid(f, 'brass', (0.099, 0.1, 0.0), (0.007, 0.007, 0.007), count=6, rows=4)
 
 
 @item('stuffed_raven', (0.16, 0.44, 0.29), 'Stuffed raven', 90, ('creature', 'raven'), 'crow', 'a raven on a turned perch, one glass eye')

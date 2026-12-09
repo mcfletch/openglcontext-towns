@@ -75,3 +75,23 @@ class TestTheStack:
 
 def stack_xz(hero_lib, plan):
     return build_model(hero_lib, 'ground', lambda f: fireplace(f, plan), levels=(0,)).bounds()[0][[0, 2]]
+
+
+class TestTheStorey:
+    def test_nothing_in_the_workshop_stands_on_the_hearth(self, plan):
+        from opengl_towns.heroes.shop.plan import Block
+        from opengl_towns.heroes.shop.workshop_layout import footprint_block, workshop_layout
+        x0, x1, z0, z1, _rise = plan.hearth
+        hearth = Block('hearth', 1, plan.breast[1], x1, z0, z1)
+        for p in workshop_layout(plan):
+            if not p.solid or p.name.startswith(('ws_rug', 'ws_pillow')):
+                continue
+            assert not footprint_block(p).overlaps(hearth), p.node
+
+    def test_the_door_beside_the_fire_and_the_shelves_are_both_reached_by_the_keeper(self, plan):
+        from opengl_towns.heroes.shop.walk import floor
+        ground = floor(plan, 0)
+        gap = plan.counter_gap
+        start = ((gap[0] + gap[1]) / 2.0, plan.counter.z0 - 0.5)
+        x0, x1 = plan.shop_shelf_run
+        assert ground.can_reach(start, ((x0 + x1) / 2.0, plan.shop_back + plan.shelf_depth + 0.4))

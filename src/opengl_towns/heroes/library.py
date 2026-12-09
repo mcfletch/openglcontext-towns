@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from opengl_towns.heroes.artwork import artwork_materials, bake_artwork
+from opengl_towns.heroes.library_vessels import add_vessel_materials
 from opengl_towns.heroes.library_workshop import add_workshop_materials
 from opengl_towns.kit import kit_library
 from opengl_towns.materials import Material, MaterialLibrary
@@ -46,6 +47,7 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     library.add(Material('rope_silk', tint=(0.74, 0.66, 0.5), plain_roughness=0.45))
     _add_shop_materials(library)
     add_workshop_materials(library)
+    add_vessel_materials(library)
     return library
 
 
@@ -54,6 +56,7 @@ def _add_shop_materials(library: MaterialLibrary) -> None:
     library.add(Material('ashlar_pale', texture='ashlar', scale=1.4, tint=(1.25, 1.18, 1.05)))
     library.add(Material('shop_glass', texture='roundel_glass', scale=0.6, alpha=0.55, double_sided=True))
     library.add(Material('jar_glass', tint=(0.4, 0.55, 0.5), alpha=0.1, double_sided=True, plain_roughness=0.35, plain_metallic=0.0))
+    library.add(Material('fire_orange', tint=(1.0, 0.4, 0.08), emissive=(1.0, 0.3, 0.04), plain_roughness=0.6, double_sided=True))
     library.add(Material('ashlar_sooted', texture='ashlar', scale=1.4, tint=(0.34, 0.31, 0.28)))
     library.add(Material('hearth_flag', texture='stone_tiles', scale=0.9, tint=(1.0, 0.92, 0.82)))
     library.add(Material('glass_black', tint=(0.015, 0.012, 0.02), plain_roughness=0.9, plain_metallic=0.0, double_sided=True))

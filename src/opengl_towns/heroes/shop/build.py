@@ -36,7 +36,7 @@ from OpenGLContext.loaders.gltf.writer import (
 
 from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
-from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store, furnishings_workshop
+from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces, furnishings_shop_store, furnishings_workshop
 from opengl_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
 from opengl_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
 from opengl_towns.heroes.model import Model, build_model, placed
@@ -54,7 +54,7 @@ __all__ = ['Shop', 'build_shop', 'write_shop', 'VIEWS', 'INDOOR_SKY']
 log = logging.getLogger(__name__)
 
 #: The modules whose import registers the shop's pieces.
-PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_store, furnishings_workshop)
+PIECE_MODULES = (furnishings_shop_pieces, furnishings_shop_hearth, furnishings_shop_store, furnishings_workshop)
 
 #: How much of the sky's light reaches the rooms.
 INDOOR_SKY = 0.12
@@ -189,6 +189,11 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
             shown = (p.state == 'drawn') == (drapes == 'drawn')
             node = SceneNode(name=p.node, visible=shown, children=[node])
         workshop_nodes.append(node)
+    # the workshop's fire burns in the same firebox as the shop's, one storey up
+    if 'shop_fire' not in models:
+        models['shop_fire'] = shop_model(library, 'shop_fire')
+    workshop_nodes.append(placed(models['shop_fire'], cache, (plan.inner_left - 0.25, plan.workshop_floor + 0.12, plan.fire_z), math.pi / 2, name='workshop-fire-logs', extras=no_collision,
+                                 coverage=_model_coverage(models['shop_fire'], 8.0, 22.0)))
     workshop_group = SceneNode(name='workshop', children=[workshop_shell, *workshop_nodes])
 
     lights: list[SceneNode] = []

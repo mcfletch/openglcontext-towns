@@ -2,13 +2,16 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
+from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
 from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES, shop_model
 from opengl_towns.heroes.model import Model
 
 #: Triangle budgets at level 0: a piece of the room's fittings and a small item.
 BUDGET_PIECE, BUDGET_ITEM = 1500, 800
+#: The blown-glass items are lathe-turned with a thick lip, a liquid and a closure, the horn is a swept tube: a small item may spend 2500 triangles at level 0.
+BUDGET_TURNED = 2500
 _BUILT: dict[str, Model] = {}
+TURNED_ITEMS = {'horn_cup', 'feather_cup', 'eye_jar', 'jar_odd', 'newt_jar', 'toad_jar', 'bottled_light', 'vial_teal', 'vial_violet', 'vial_amber', 'vial_green', 'spider_bundle'}
 
 
 def built(library, name):
@@ -43,7 +46,7 @@ class TestEachPiece:
 
     def test_the_levels_meet_their_budgets(self, hero_lib, name):
         counts = [built(hero_lib, name).triangles(level) for level in range(3)]
-        budget = BUDGET_ITEM if name in SHOP_ITEMS else BUDGET_PIECE
+        budget = BUDGET_TURNED if name in TURNED_ITEMS else BUDGET_ITEM if name in SHOP_ITEMS else BUDGET_PIECE
         assert counts[0] <= budget and counts[1] <= 0.85 * counts[0] and counts[2] < 100, counts
 
     def test_it_stands_within_its_size(self, hero_lib, name):
@@ -102,7 +105,7 @@ class TestShapes:
     def test_a_shimmering_vial_holds_its_own_liquid(self, hero_lib):
         for colour in ('teal', 'violet', 'amber', 'green'):
             used = {p.extras['material'] for p in built(hero_lib, 'vial_' + colour).levels[0].primitives}
-            assert 'liquid_' + colour in used
+            assert 'potion_' + colour in used
 
     def test_the_odd_book_is_bound_in_pale_hide(self, hero_lib):
         used = {p.extras['material'] for p in built(hero_lib, 'tome_skin').levels[0].primitives}

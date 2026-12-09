@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from opengl_towns.heroes import furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
+from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
 from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES
 from opengl_towns.heroes.shop.layout import BOARD, ITEM_FOOTPRINT, layout
 from opengl_towns.heroes.shop.plan import ShopPlan
@@ -121,8 +121,24 @@ class TestTheShopRoom:
     def test_the_fire_burns_in_the_firebox_and_the_mantel_is_dressed(self, plan, shop):
         fire = next(p for p in shop if p.name == 'shop_fire')
         assert fire.x < plan.inner_left and abs(fire.z - plan.fire_z) < 0.01
-        skulls = [p for p in shop if p.name == 'skull_candle' and abs(p.x - plan.breast[0]) < 0.05 and p.y > 1.0]
+        skulls = [p for p in shop if p.name == 'skull_candle' and abs(p.x - plan.breast[1]) < 0.1 and p.y > 1.0]
         assert len(skulls) == 2
+
+    def test_the_mantel_dressing_stands_on_the_mantel_between_its_sockets(self, plan, shop):
+        from opengl_towns.heroes.shop.fireplace import MANTEL_HEIGHT
+        dressing = [p for p in shop if p.name in ('skull_candle', 'candle_violet') and abs(p.x - plan.breast[1]) < 0.1 and p.y > 1.0]
+        assert len(dressing) == 4
+        for p in dressing:
+            assert p.y == pytest.approx(MANTEL_HEIGHT + 0.16) and abs(p.z - plan.fire_z) <= 0.5
+
+    def test_the_hearths_fittings_stand_on_the_apron_clear_of_the_door_route(self, plan, shop):
+        x0, x1, z0, z1, rise = plan.hearth
+        door = plan.opening('storeroom-door')
+        stand = plan.reach_point(door, 0.75)
+        for name in ('hearth_fender', 'hearth_irons', 'log_basket'):
+            p = next(q for q in shop if q.name == name)
+            assert plan.breast[1] - 0.2 <= p.x <= x1 and z0 <= p.z <= z1 and p.y == pytest.approx(rise + 0.02), name
+            assert math.hypot(p.x - stand[0], p.z - stand[1]) > 0.3 + 0.25, name
 
     def test_the_cabinet_stands_against_the_right_wall_facing_the_room(self, plan, shop):
         cabinet = next(p for p in shop if p.name == 'shop_cabinet')
@@ -130,9 +146,9 @@ class TestTheShopRoom:
         front = (math.sin(cabinet.yaw), math.cos(cabinet.yaw))
         assert front[0] < -0.99
 
-    def test_the_cabinets_curiosities_stand_on_its_glass_shelves(self, shop):
+    def test_the_cabinets_curiosities_stand_on_its_glass_shelves(self, plan, shop):
         cabinet = next(p for p in shop if p.name == 'shop_cabinet')
-        inside = [p for p in shop if p.is_item and abs(p.x - cabinet.x) < 0.01]
+        inside = [p for p in shop if p.is_item and abs(p.x - cabinet.x) < 0.01 and p.z > plan.counter.z1 - 1.5]
         assert len(inside) >= 8
         assert {round(p.y, 3) for p in inside} == {0.514, 0.914, 1.314, 1.664}
 
@@ -145,8 +161,20 @@ class TestTheShopRoom:
     def test_the_herbs_hang_from_the_beams(self, plan, shop):
         herbs = [p for p in shop if p.name == 'herb_bundle']
         assert len(herbs) == 6
+        from opengl_towns.heroes.shop.timbers import ceiling_timbers
+        joists = [t for t in ceiling_timbers(plan.inner_left, plan.inner_right, plan.shop_back, -plan.front_stone, stack=plan.breast, summer=False) if t.kind in ('joist', 'tail')]
         for p in herbs:
             assert p.y + 0.35 <= plan.ground_clear - 0.15 and p.y > 2.0
+            assert any(t.a[0] <= p.x <= t.b[0] and abs(t.a[1] - p.z) < 1e-9 for t in joists), p.node
+            assert p.x > plan.breast[1] + 0.5
+
+    def test_the_fragile_shelves_are_far_from_the_fire_and_the_door_between(self, plan, shop):
+        x0, _x1 = plan.shop_shelf_run
+        fire = [p for p in shop if p.name == 'shop_fire']
+        assert fire
+        for p in shop:
+            if p.is_item and p.z < plan.shop_back + plan.shelf_depth:
+                assert math.hypot(p.x - plan.breast[1], p.z - plan.fire_z) >= 1.5, p.node
 
     def test_the_rug_lies_before_the_counter_clear_of_the_door_swing(self, plan, shop):
         rug = next(p for p in shop if p.name == 'shop_rug')

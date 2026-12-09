@@ -90,6 +90,13 @@ def _walls(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
                 continue
             a, b = sorted(((o.x0 - wall.origin[0]) * wall.right[0], (o.x1 - wall.origin[0]) * wall.right[0]))
             openings.append(Opening(a, o.sill - plan.workshop_floor, b, o.head - plan.workshop_floor, 'window'))
+        if name == 'left':
+            # the left wall is framed in two lengths, one each side of the stack, so no wall crosses the firebox
+            _, _, bz0, bz1 = plan.breast
+            timbered_face(frame, wall, wall.origin[2] - bz1, height, [], stream.child('left-front'), plaster='plaster_smoked', dado=None)
+            timbered_face(frame, WallFrame((wall.origin[0], wall.origin[1], bz0), (0.0, 0.0, -1.0)), bz0 - plan.inner_rear, height, [], stream.child('left-rear'),
+                          plaster='plaster_smoked', dado=None)
+            continue
         timbered_face(frame, wall, width, height, openings, stream.child(name), plaster='plaster_smoked', dado=None)
         if frame.detail < 2:
             for cut in openings:
