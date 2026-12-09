@@ -17,13 +17,14 @@ made the old great hearth the tavern's hearth, the fallen beams its ceiling timb
 chimney, and rebuilt the upper tower in timber with large windows where the broken wall let the weather in. Their
 son Pip was born in the tower. The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
 a wyvern's skull hangs over the door, and the glyphs cut into the door are the wards the wyverns' last survivor
-is said to have been afraid of. Torvald's plate and battle axe hang over the bar, Mirelle's leathers hang
-opposite. The family's room upstairs and the dormitory in the stable's loft each have a way out that the guests do not know about: the thick old wall
+is said to have been afraid of. The family's room upstairs and the dormitory in the stable's loft each have a way out that the guests do not know about: the thick old wall
 still holds the stair the keep's garrison used, and a shaft in the stable's corner leads from under the eaves of the loft to a low door in its rear wall.
 
 What carries the story:
 
-- the lower tower is original fieldstone with arrow slits, a few of them still open to the room; the break is visible
+- the lower tower is original fieldstone, with no windows at the bar level and an arrow slit through the back of each alcove; the
+  mezzanine has six windows cut through the wall with a beast of the siege in stained glass in each (dragon, wyvern, serpent, wolf,
+  basilisk, griffin: `glass_*`); the break is visible
   at the second storey, where stone gives way to timber and plaster, and a scorched streak runs up the outside from the
   break;
 - the door is oak, iron-banded, with ward glyphs cut into the planks (`door_glyphs`);
@@ -70,11 +71,9 @@ right of someone facing the door from the street.
 - A gallery 3 m wide at y = 2.9 on the column ring and corbels, rail 1.0 m, reached by a wide stair along the
   wall just inside the door; a stair in the thickness of the wall leads from it to the upper floor.
 
-- Two trophies hang on the stack, 2.4 to 4.3 m up: the keeper's harness and axe on the ridge toward the door (+z), Mirelle's leathers and kit on the
-  ridge toward the kitchen (-z). Each is an oak board 1.5 m wide standing 5 cm in front of its ridge, a shelf 0.8 m deep on the ledge of the hearth block's
-  cornice with two struts bedded in the cornice, four iron stays (two into the stack's faces, two into the breast), two candles and a brass plaque. The
-  stack's octagon (radius 1.5) overhangs the breast by 0.5 m above 3.5 m, so the lower stays are 0.6 m long. The ring beam's collar at 4.45 m limits their height; the
-  gallery, the kegs, the chandeliers and the torches are all more than a metre away. A candle-coloured point light (4 cd, 3.2 m) stands in front of each.
+- The keeper's harness and axe over the bar and Mirelle's leathers on the far side of the stack were built (boards on the stack's two
+  ridges, lit by a candle each) and taken out: the stands read as a game of twenty years ago. A replacement needs figures and
+  armour modelled with smooth shading and real garment shapes, which `MeshBuilder` does not give; the commit that held them is `8befda1`.
 
 ### Above the ceiling
 
@@ -143,8 +142,7 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.doorcontrol` | opens and shuts the front door and the hidden doors of a loaded scene |
 | `heroes.tavern.secret`, `secret_nodes`, `heroes.stable_loft` | the hidden stair of the family's room (shaft, steps, corridor, doorway, postern, the bookcase and the stone leaf) and the stable's loft (gable windows, shaft, trapdoor, rear door, beds); the nodes and zones of every hidden door |
 | `heroes.tavern.rooms`, `furnishings_family`, `furnishings_dormitory`, `artwork_rooms` | where the upper rooms' furniture stands; the family's pieces and the loft's; the quilt, rugs and map |
-| `heroes.trophy_mount`, `furnishings_trophy`, `furnishings_rogue`, `armour_parts` | the boards, shelves and stays over the hearth; the keeper's harness and axe, Mirelle's leathers and kit; the skins, lathes, dents, plates and blades they are made of |
-| `heroes.artwork_armour` | dented plate steel, stitched and studded leather, the faded tabard, the engraved brass plaque, the runed axe cheek |
+| `heroes.artwork_leather` | stitched and studded leather in three dyes |
 
 Triangles (finest to coarsest): exterior 56,400 / 21,600 / 3,500; interior shell 63,300 / 32,200; stand-in room 680; stable 10,400 / 4,900 / 78; garden
 116,800 / 18,700 / 270; trestle table 2,000 / 570 / 32. The GLB is 132 MB, about 78 MB of it embedded pictures.
@@ -154,10 +152,10 @@ Known limits and open items:
 - The engine builds collision from every node, shown or not, so the leaf of the door that is hidden at write time does not collide and the
   state a building is written in is the one walked; the door animates visually and in its zones when toggled at run time, and its leaf collider does not follow.
 - Upstairs rooms and the common room share one mesh at two levels; a room's detail does not change from room to room.
-- The garden's wattle fence reads as rails from a distance; the pots and bellows are plain.
-- The pictures are embedded in the file; a version with the pictures beside it, or compressed (`KHR_texture_basisu`), is a smaller file.
 - The hidden doors follow the front door's rule: the leaf shown when the file is written is the one that collides, and a door toggled at run time changes its picture and its zones, not its collider. The postern is stone-faced and set 8 cm behind the
   outer face; the tower's plinth is cut at each postern and the shut leaf carries the plinth's stone across, so a shut door leaves no notch. The loft's trapdoor stands up about its south hinge and its leaf is 0.8 m, which the thatch over the corner allows (1.0 m clear).
 - Stair steps wind inside a round shaft: the walker's collision against 32 wedges is the engine's step logic (0.167 m rises), and the tread is 0.77 m clear for a walker 0.6 m wide.
+- The garden's wattle fence reads as rails from a distance; the pots and bellows are plain.
+- The pictures are embedded in the file; a version with the pictures beside it, or compressed (`KHR_texture_basisu`), is a smaller file.
 - Interior walls upstairs wear the plaster picture at one scale.
 - Other hero buildings (a smithy, a chapel, a market hall, a guildhall) reuse `masonry`, the artwork module and the furnishing registry.

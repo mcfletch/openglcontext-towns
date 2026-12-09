@@ -16,8 +16,7 @@ REQUIRED = [
 ]
 
 #: Triangle budgets at detail 0 for the pieces that have their own; the small items share one, every other piece another.
-BUDGETS = {'trestle_table': 2500, 'bench': 900, 'stool': 400, 'settle': 3500, 'armchair': 3000, 'bed_fine': 6000,
-           'keeper_harness': 12000, 'battle_axe': 2500, 'rogue_leathers': 9000, 'rogue_kit': 4000}
+BUDGETS = {'trestle_table': 2500, 'bench': 900, 'stool': 400, 'settle': 3500, 'armchair': 3000, 'bed_fine': 6000}
 SMALL = [
     'tankards', 'bowls_stack', 'bread_board', 'bread_basket', 'bucket', 'kindling_basket', 'candle_dish', 'sconce', 'lantern_hanging',
     'tripod_pot', 'rug_woven', 'rug_hide', 'candle_stand',
@@ -51,13 +50,11 @@ class TestRegistry:
     def test_the_extras_stay_within_ten(self):
         iron = {'wall_torch', 'standing_torch', 'fire_basket', 'cresset_hanging', 'firedogs', 'fireback', 'iron_hooks', 'candle_arm', 'door_furniture',
                 'boot_scraper', 'hitching_ring', 'window_grille', 'pot_trammel', 'bell_bracket', 'lantern_pole', 'fire_irons'}
-        # the keeper's harness and axe and Mirelle's leathers and kit hang over the hearth and have their own tests (test_furnishings_trophy.py)
-        trophies = {'keeper_harness', 'battle_axe', 'rogue_leathers', 'rogue_kit'}
         # the family's room and the sleeping loft are furnished with pieces of their own, tested with the rest below and in test_rooms.py
         from opengl_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
         from opengl_towns.heroes.furnishings_family import FAMILY_PIECES
         assert set(FAMILY_PIECES) | set(DORMITORY_PIECES) <= set(FURNISHINGS)
-        assert len(set(FURNISHINGS) - set(REQUIRED) - iron - trophies - set(FAMILY_PIECES) - set(DORMITORY_PIECES)) <= 10
+        assert len(set(FURNISHINGS) - set(REQUIRED) - iron - set(FAMILY_PIECES) - set(DORMITORY_PIECES)) <= 10
 
     def test_each_carries_its_name_a_size_and_notes(self):
         for name, item in FURNISHINGS.items():
