@@ -8,7 +8,8 @@ from __future__ import annotations
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.shop.inside import ceiling, fireplace
+from opengl_towns.heroes.shop.fireplace import fireplace
+from opengl_towns.heroes.shop.inside import ceiling
 from opengl_towns.heroes.shop.plan import ShopPlan
 from opengl_towns.heroes.tavern.framing import timbered_face
 from opengl_towns.parts import EYE, Opening, WallFrame, beam
@@ -135,7 +136,7 @@ def build_workshop_shell(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     xl, xr = plan.inner_left, plan.inner_right
     zf, zb = plan.front_inner(1), plan.inner_rear
     beams_y = plan.workshop_floor + plan.workshop_clear
-    ceiling(frame, plan, xl, xr, zb, zf, beams_y, stream.child('ceiling'), hole=plan.hatches['attic'], spacing=1.15)
+    ceiling(frame, plan, xl, xr, zb, zf, beams_y, stream.child('ceiling'), hole=plan.hatches['attic'], spacing=1.15, stack=plan.breast)
     fireplace(frame, plan, y0=plan.workshop_floor, height=plan.workshop_clear)
     if frame.detail < 2:
         _stair_rail(frame, plan)

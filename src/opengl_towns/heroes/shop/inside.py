@@ -9,9 +9,11 @@ from __future__ import annotations
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.heroes.shop.fireplace import fireplace
 from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.shop.timbers import COLLAR, PLATE, PLATE_TOP, ceiling_timbers, wall_plates
 from opengl_towns.heroes.tavern.framing import timbered_face
-from opengl_towns.heroes.trim import ARCHITRAVE, CORNICE, DADO_RAIL, SKIRTING, line, opening
+from opengl_towns.heroes.trim import ARCHITRAVE, CORNICE, DADO_RAIL, SKIRTING, corbel, line, opening
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, wall_panel
 from opengl_towns.rng import Stream
 
@@ -83,28 +85,53 @@ def _panelled(frame: Frame, wall: WallFrame, width: float, height: float, openin
         opening(frame, 'oak_dark', wall, o.s0, o.t0, o.s1, o.t1, ARCHITRAVE, offset=0.0, sill=o.kind != 'door')
 
 
-def ceiling(frame: Frame, plan: ShopPlan, x0: float, x1: float, z0: float, z1: float, y: float, stream: Stream, *, hole: tuple[float, float, float, float] | None = None,
-             spacing: float = 1.1) -> None:
-    """Oak boards seen from below with a row of heavy beams across the room (along x) and one summer beam down its middle (along z); a rectangular ``hole`` is left open."""
+def _boards(x0: float, x1: float, z0: float, z1: float, cutouts: list[tuple[float, float, float, float]]) -> list[tuple[float, float, float, float]]:
+    """The rectangle ``x0..x1`` by ``z0..z1`` less each cut-out rectangle, as the rectangles that remain."""
     pieces = [(x0, x1, z0, z1)]
-    if hole is not None:
-        hx0, hx1, hz0, hz1 = hole
-        pieces = [(x0, hx0, z0, z1), (hx1, x1, z0, z1), (hx0, hx1, z0, hz0), (hx0, hx1, hz1, z1)]
-    for a, b, c, d in pieces:
-        if b - a < 0.01 or d - c < 0.01:
-            continue
+    for hx0, hx1, hz0, hz1 in cutouts:
+        left: list[tuple[float, float, float, float]] = []
+        for a, b, c, d in pieces:
+            if hx1 <= a or hx0 >= b or hz1 <= c or hz0 >= d:
+                left.append((a, b, c, d))
+                continue
+            left += [piece for piece in ((a, hx0, c, d), (hx1, b, c, d), (max(a, hx0), min(b, hx1), c, hz0), (max(a, hx0), min(b, hx1), hz1, d)) if piece[1] > piece[0] and piece[3] > piece[2]]
+        pieces = left
+    return pieces
+
+
+def ceiling(frame: Frame, plan: ShopPlan, x0: float, x1: float, z0: float, z1: float, y: float, stream: Stream, *, hole: tuple[float, float, float, float] | None = None,
+             spacing: float = 1.1, stack: tuple[float, float, float, float] | None = None) -> None:
+    """Oak boards seen from below with a row of heavy beams across the room (along x) and one summer beam down its middle (along z); a rectangular ``hole`` is left open.
+
+    A ``stack`` of masonry against the ``x0`` wall passes through the boards: they are cut round its collar, the joists are trimmed round it and the wall plate
+    stops at it (:mod:`opengl_towns.heroes.shop.timbers`). Each joist's end lies on an oak wall plate carried on stone corbels.
+    """
+    cutouts = [] if hole is None else [hole]
+    if stack is not None:
+        cutouts.append((stack[0], stack[1] + COLLAR, stack[2] - COLLAR, stack[3] + COLLAR))
+    for a, b, c, d in _boards(x0, x1, z0, z1, cutouts):
         frame.quad('oak_weathered', (a, y, c), (b, y, c), (b, y, d), (a, y, d), cell=2.0)
     if frame.detail >= 2:
         return
-    count = max(2, int((z1 - z0) / spacing))
-    for k in range(count + 1):
-        z = z0 + (z1 - z0) * (k + 0.5) / (count + 1)
-        if hole is not None and hole[2] - 0.15 < z < hole[3] + 0.15:
-            beam(frame, 'oak_dark', np.array([x0, y - 0.1, z]), np.array([hole[0], y - 0.1, z]), 0.26, 0.22, -UP)
-            continue
-        beam(frame, 'oak_dark', np.array([x0, y - 0.1, z]), np.array([x1, y - 0.1, z]), 0.26, 0.22, -UP)
-    if frame.detail == 0:
-        beam(frame, 'oak_dark', np.array([(x0 + x1) / 2.0 - 0.9, y - 0.2, z1]), np.array([(x0 + x1) / 2.0 - 0.9, y - 0.2, z0]), 0.34, 0.32, -UP)
+    timbers = ceiling_timbers(x0, x1, z0, z1, spacing=spacing, hole=hole, stack=stack, summer=frame.detail == 0)
+    for t in timbers:
+        beam(frame, 'oak_dark', np.array([t.a[0], y - t.drop, t.a[1]]), np.array([t.b[0], y - t.drop, t.b[1]]), t.width, t.depth, -UP)
+    for plate in wall_plates(x0, x1, z0, z1, stack=stack):
+        frame.box('oak_dark', np.array([plate.x0, y - plate.drop - PLATE[1], plate.z0]), EYE, (plate.x1 - plate.x0, PLATE[1], plate.z1 - plate.z0), long_axis=2, faces='xXyYzZ')
+    if frame.detail > 0:
+        return
+    # the wall plate rests on a stone corbel under each joist (one under a doubled trimmer), and the summer beam's ends on one each
+    placed: list[float] = []
+    for t in timbers:
+        if t.kind in ('joist', 'trimmer'):
+            if any(abs(t.a[1] - z) < 0.2 for z in placed):
+                continue
+            placed.append(t.a[1])
+            for wall_x, toward in ((x0, 1.0), (x1, -1.0)):
+                corbel(frame, 'stone_warm', (wall_x, y - PLATE_TOP - PLATE[1], t.a[1]), (toward, 0.0, 0.0), 0.22, 0.2, PLATE[0] + 0.02, steps=2)
+        elif t.kind == 'summer':
+            corbel(frame, 'stone_warm', (t.a[0], y - t.drop - t.depth / 2.0, z1), (0.0, 0.0, -1.0), 0.3, 0.26, 0.24, steps=3)
+            corbel(frame, 'stone_warm', (t.a[0], y - t.drop - t.depth / 2.0, z0), (0.0, 0.0, 1.0), 0.3, 0.26, 0.24, steps=3)
 
 
 def floor(frame: Frame, x0: float, x1: float, z0: float, z1: float, y: float = 0.0) -> None:
@@ -125,7 +152,7 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     xl, xr = plan.inner_left, plan.inner_right
     z_front, z_back = -plan.front_stone, plan.shop_back
     floor(frame, xl, xr, z_back, z_front, 0.02)
-    ceiling(frame, plan, xl, xr, z_back, z_front, plan.ground_clear, stream.child('ceiling'))
+    ceiling(frame, plan, xl, xr, z_back, z_front, plan.ground_clear, stream.child('ceiling'), stack=plan.breast)
     height = plan.ground_clear
     wall, width = faces['front']
     door = _opening_on(plan, 'front-door', wall)
@@ -147,42 +174,6 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     fireplace(frame, plan)
     # the window's lining is the glass's recess: a plain stone sill inside, a board across it
     frame.box('oak_dark', wall.at(window.s0 - 0.06, window.t0 - 0.0, -0.3 + 0.02), np.stack([wall.right, wall.up, wall.normal]), (window.s1 - window.s0 + 0.12, 0.05, 0.3 + 0.08), faces='xXyYZ')
-
-
-def fireplace(frame: Frame, plan: ShopPlan, *, y0: float = 0.0, height: float | None = None) -> None:
-    """The chimney breast on the left wall: a stone surround with a deep firebox cut into the party wall, a heavy oak mantel and a stepped hood, and the hearthstone."""
-    x0, x1, z0, z1 = plan.breast
-    xl = plan.inner_left
-    zc = plan.fire_z
-    top = y0 + (plan.ground_clear if height is None else height)
-    half = 0.78
-    box_h = y0 + 1.12
-    base = y0
-    # the breast in dressed stone, in pieces round the opening
-    frame.box('ashlar_pale', np.array([x0, base, z0]), EYE, (x1 - x0, top - base, (zc - half) - z0), cell=1.0, faces='xXzZ')
-    frame.box('ashlar_pale', np.array([x0, base, zc + half]), EYE, (x1 - x0, top - base, z1 - (zc + half)), cell=1.0, faces='xXzZ')
-    frame.box('ashlar_pale', np.array([x0, box_h, zc - half]), EYE, (x1 - x0, top - box_h, 2 * half), cell=1.0, faces='xXyY')
-    # the firebox: sooted inside, cut 0.45 into the party wall; a stone hearth slab runs out into the room
-    depth = 0.45
-    inner = xl - depth
-    soot = 'fieldstone_sooted'
-    frame.quad(soot, (inner, base, zc - half), (inner, base, zc + half), (inner, box_h, zc + half), (inner, box_h, zc - half))
-    frame.quad(soot, (xl, base, zc - half), (inner, base, zc - half), (inner, box_h, zc - half), (xl, box_h, zc - half))
-    frame.quad(soot, (inner, base, zc + half), (xl, base, zc + half), (xl, box_h, zc + half), (inner, box_h, zc + half))
-    frame.quad(soot, (inner, box_h, zc - half), (inner, box_h, zc + half), (xl, box_h, zc + half), (xl, box_h, zc - half))
-    frame.quad('flagstone', (inner, base + 0.12, zc - half), (inner, base + 0.12, zc + half), (xl, base + 0.12, zc + half), (xl, base + 0.12, zc - half))
-    frame.box('flagstone', np.array([xl, base, zc - half - 0.25]), EYE, (0.75, 0.12, 2 * half + 0.5), faces='xyYzZ')
-    if frame.detail >= 2:
-        return
-    # the mantel: an oak beam on two stone corbels
-    frame.box('oak_dark', np.array([x0 - 0.1, box_h + 0.05, zc - half - 0.3]), EYE, (0.3, 0.15, 2 * half + 0.6), long_axis=2)
-    for sign in (-1.0, 1.0):
-        frame.box('ashlar_pale', np.array([x0 - 0.06, box_h - 0.2, zc + sign * (half + 0.05) - 0.1]), EYE, (0.18, 0.25, 0.2))
-    # the hood: three steps narrowing from the breast to the stack's width, to the ceiling
-    if frame.detail == 0:
-        for k in range(6):
-            t = 1.35 + k * 0.1
-            frame.box('ashlar_pale', np.array([x0 - 0.0, t, zc - half - 0.1 + k * 0.0]), EYE, (x1 - x0 + 0.04, 0.012, 2 * half + 0.2), faces='yY')
 
 
 # ---------------------------------------------------------------------------------------------- the storeroom

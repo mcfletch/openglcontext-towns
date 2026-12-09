@@ -671,7 +671,7 @@ class ShopPlan:
         beam = wh + self.workshop_clear
         lamp_y = self.ground_clear - 0.51
         out = [
-            Lantern('shop-fire', 0, self.inner_left + 0.55, 0.5, self.fire_z, fire, 20.0, 3.6),
+            Lantern('shop-fire', 0, self.inner_left + 0.8, 0.55, self.fire_z, fire, 20.0, 3.6),
             Lantern('shop-teal', 0, -1.4, lamp_y, -1.5, teal, 4.5, 2.6, 0.31),
             Lantern('shop-violet', 0, 0.3, lamp_y, -2.7, violet, 4.5, 2.6, 0.31),
             Lantern('shop-amber', 0, -0.8, lamp_y, -4.5, amber, 4.5, 2.4, 0.31),
@@ -679,7 +679,7 @@ class ShopPlan:
             Lantern('storeroom-door', 0, self.opening('storeroom-door').centre + 0.25, lamp_y, -6.6, amber, 3.5, 2.4, 0.31),
             Lantern('door-left', 0, 0.15, 2.45, 0.28, violet, 4.0, 3.5),
             Lantern('door-right', 0, 2.25, 2.45, 0.28, green, 4.0, 3.5),
-            Lantern('workshop-fire', 1, self.inner_left + 0.55, wh + 0.5, self.fire_z, fire, 10.0, 3.4),
+            Lantern('workshop-fire', 1, self.inner_left + 0.8, wh + 0.55, self.fire_z, fire, 10.0, 3.4),
         ]
         spots = ((-1.9, -1.8, violet), (1.9, -1.8, teal), (-1.9, -5.6, green), (1.9, -5.0, amber), (-1.6, -9.3, teal), (0.4, -8.6, violet))
         for k, (x, z, colour) in enumerate(spots):
