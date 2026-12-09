@@ -110,9 +110,9 @@ def goddess_high(f: Frame) -> None:
     elf_statue(f, 3.6, plinth=(1.4, 1.2, 1.1), bow=True, bough=True, deer=True)
 
 
-@piece('statue_goddess_small', (0.63, 2.09, 0.5), 'the Silver Huntress 1.5 m high on a small plinth, with her bough and her bow', kind='statue', budget=5000, tags=('deity', 'goddess'))
+@piece('statue_goddess_small', (0.5, 1.18, 0.42), 'the Silver Huntress 1.0 m high on a low plinth, with her bough and her bow, small enough for a niche', kind='statue', budget=5000, tags=('deity', 'goddess'))
 def goddess_small(f: Frame) -> None:
-    elf_statue(f, 1.55, plinth=(0.5, 0.5, 0.4), bow=True, bough=True)
+    elf_statue(f, 1.0, plinth=(0.4, 0.15, 0.32), bow=True, bough=True)
 
 
 @piece('cath_statue_attendant', (0.69, 2.38, 0.64), 'an elf of her train, tall and veiled, hands together, on a plinth 0.3 m high', kind='statue', budget=3500, tags=('deity', 'attendant'))

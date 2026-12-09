@@ -58,7 +58,8 @@ def piece(name: str, size: tuple[float, float, float], notes: str, *, kind: str,
 
 
 def register_pieces() -> None:
-    """Import every ``furnishings_*`` module of this package, which registers its pieces."""
+    """Import every ``furnishings_*`` module of this package, which registers its pieces, and the tavern's general furnishings that a layout may name."""
+    importlib.import_module('opengl_towns.heroes.furnishings')
     package = importlib.import_module('opengl_towns.heroes.cathedral')
     for module in pkgutil.iter_modules(package.__path__):
         if module.name.startswith('furnishings_'):

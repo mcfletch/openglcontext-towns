@@ -70,8 +70,9 @@ def zone_of(document, name):
 
 
 class TestWhatIsBuilt:
-    def test_the_only_piece_missing_is_the_statue_the_lead_provides(self, part):
-        assert part.missing == ['statue_goddess_small']
+    def test_every_piece_of_the_layout_has_a_model_the_goddess_in_the_oratory_among_them(self, part):
+        assert part.missing == []
+        assert any(p.name == 'statue_goddess_small' for p in part.placements)
 
     def test_the_exterior_has_three_levels_each_at_least_a_third_simpler(self, part):
         counts = [part.models['nunnery-exterior'].triangles(k) for k in range(3)]

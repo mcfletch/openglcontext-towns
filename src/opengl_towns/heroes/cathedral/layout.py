@@ -88,7 +88,7 @@ def church_layout(plan: CathedralPlan) -> list[Placement]:
     for k in range(1, plan.bays):
         for side in (SOUTH, NORTH):
             name = 'statue_goddess_small' if k % 2 else 'cath_statue_attendant'
-            out.append(Placement(name, side * (plan.nave_half - 0.3), 0.58, plan.pier_z(k), _facing(side), room='nave', node='statue-pier-%s-%d' % ('s' if side > 0 else 'n', k),
+            out.append(Placement(name, side * (plan.nave_half - 0.3), 1.08 if k % 2 else 0.58, plan.pier_z(k), _facing(side), room='nave', node='statue-pier-%s-%d' % ('s' if side > 0 else 'n', k),
                                  extras=(('prop', 'statue'), ('statue', 'goddess' if k % 2 else 'attendant'), ('deity', 'Silver Huntress'))))
     # the jamb figures of the great portal
     for k, (x, y, z, yaw) in enumerate(plan.portal_statues()):

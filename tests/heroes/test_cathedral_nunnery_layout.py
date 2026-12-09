@@ -44,7 +44,7 @@ BACKED = frozenset({'nun_cot', 'nun_abbess_bed', 'nun_abbess_desk', 'chest', 'fo
 
 
 class TestWhatIsPlaced:
-    def test_every_piece_has_a_model_but_the_statue_the_lead_provides(self, placements):
+    def test_every_piece_has_a_model(self, placements):
         unknown = {p.name for p in placements if not known_piece(p.name)}
         assert unknown == set(MISSING)
 

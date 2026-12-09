@@ -25,7 +25,7 @@ HANGING_PIECES = frozenset({'nun_hanging_lamp', 'nun_hanging_herbs'})
 #: Pieces that stand in a hearth's recess, on its floor, beyond the room's east wall.
 RECESS_PIECES = frozenset({'nun_hearth_fire', 'stew_crane'})
 #: Pieces whose models a different part of the site provides and that may not exist yet.
-MISSING = ('statue_goddess_small',)
+MISSING: tuple[str, ...] = ()
 #: The height of the top of each piece that things stand on.
 SURFACE_HEIGHT = {'nun_long_table': 0.775, 'chest': 0.55, 'nun_abbess_desk': 0.76, 'nun_altar': 1.0}
 #: How far a rug lies above the floor, so that its top clears the boards.
