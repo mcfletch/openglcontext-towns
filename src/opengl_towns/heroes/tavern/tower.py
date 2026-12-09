@@ -1,0 +1,215 @@
+"""The outside of the tower: the fieldstone drum with its slits, the porch and door, the broken upper stage of stone and timber, and the roof.
+
+Everything here is drawn when the building is seen from outside. What is inside the wall (the room, the stairs in the
+thickness of the wall) is in :mod:`opengl_towns.heroes.tavern.inside`. The ground stage is original fieldstone with a
+batter; the upper stage keeps four arcs of the old wall with broken tops, and between them timber-framed bays in
+thinner walls carry large windows. A streak of soot runs up the front arc from where the wyrm broke the wall.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from opengl_towns.frame import Frame
+from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, revolve, ring_band, ring_face, reveal, wedge
+from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
+from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame, window
+from opengl_towns.rng import Stream
+
+__all__ = ['build_exterior', 'SCORCH', 'broken_top']
+
+#: The angle of the streak of soot on the front arc.
+SCORCH = math.radians(14.0)
+STEP = math.radians(2.0)
+ROOF = [(11.9, 10.5), (11.3, 10.95), (9.6, 12.3), (7.4, 14.3), (4.8, 16.7), (2.6, 18.3), (1.7, 19.0)]
+
+
+def broken_top(plan: TavernPlan, angle: float, seed: int = 0) -> float:
+    """The height of the original wall's broken top at ``angle``: a run of teeth between 8.5 and 9.6 m."""
+    cell = round(angle / math.radians(2.0))
+    value = Stream(plan.seed + seed, 'break').child(cell).uniform(0.0, 1.0)
+    slow = 0.5 + 0.5 * math.sin(angle * 3.1 + 1.3)
+    return 8.45 + 1.15 * (0.55 * slow + 0.45 * value)
+
+
+def build_exterior(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The tower as seen from outside, at the frame's detail."""
+    stone_stage(frame, plan, stream)
+    upper_stage(frame, plan, stream)
+    roof(frame, plan, stream)
+    portal(frame, plan, stream)
+
+
+def _wall_material(plan: TavernPlan):
+    def choose(angle: float, y: float) -> str:
+        near = abs(wrap(angle - SCORCH))
+        if near < math.radians(7.5 + 2.0 * math.sin(y * 1.7)) and y > 3.0 + 2.5 * near / math.radians(7.5):
+            return 'fieldstone_sooted'
+        return 'fieldstone'
+    return choose
+
+
+def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The outside of the lower wall from the plinth to the top of the stone, pierced by the slits and the yard door."""
+    r0, r1 = plan.outer_radius(0.0), plan.outer_radius(plan.stone_top)
+    mean = (r0 + r1) / 2.0
+    gaps = [arc_gap(w.angle, 0.5, mean, w.sill, w.head) for w in plan.windows()]
+    gaps.append(arc_gap(plan.stable_door, 1.3, mean, 0.0, 2.25))
+    gaps.append(arc_gap(plan.passage, 1.5, mean, 0.0, 2.3))
+    gaps.append(arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height))
+    # arrow slits that carry no glass: the keep's original openings, the few that were not widened
+    for k in range(10):
+        angle = wrap(math.radians(10.0) + k * TAU / 10.0 + 0.11)
+        if all(abs(wrap(angle - g.a0 - (g.a1 - g.a0) / 2)) > math.radians(9.0) for g in gaps):
+            gaps.append(arc_gap(angle, 0.22, mean, 1.5, 2.9))
+    step = STEP if frame.detail == 0 else math.radians(4.0)
+    ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, gaps, step=step, rows=[0.5, 2.5])
+    # the plinth, a stepped course of dressed stone
+    ring_band(frame, 'stone_blocks', r0, r0 + 0.2, -0.3, 0.45, step=math.radians(3.0))
+    for w in plan.windows():
+        _slit(frame, plan, w.angle, w.sill, w.head, w.glass, mean)
+
+
+def _slit(frame: Frame, plan: TavernPlan, angle: float, sill: float, head: float, glass: str, radius: float) -> None:
+    """The glazed slit of one stained-glass window: the pane just inside the face, the lead frame, and a dressed stone surround."""
+    half = math.asin(0.25 / radius)
+    p = [polar(radius - 0.35, angle - half, sill), polar(radius - 0.35, angle + half, sill),
+         polar(radius - 0.35, angle + half, head), polar(radius - 0.35, angle - half, head)]
+    frame.quad(glass, p[0], p[1], p[2], p[3], uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
+    # reveals: the cheeks and sill in plain stone, the lintel a single dressed block
+    outer = Gap(angle - half, angle + half, sill, head)
+    r_in = plan.r_in
+    inner_half = math.asin(0.475 / r_in)
+    reveal(frame, 'stone_warm', outer, radius, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
+    if frame.detail == 0:
+        for y, h in ((sill - 0.1, 0.1), (head, 0.18)):
+            centre = polar(radius + 0.02, angle, y)
+            axes = np.array([[math.cos(angle), 0.0, -math.sin(angle)], [0, 1, 0], [math.sin(angle), 0.0, math.cos(angle)]])
+            frame.box('stone_blocks', centre - axes[0] * 0.4, axes, (0.8, h, 0.22))
+
+
+def _arcs_between(survivors: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The arcs of the circle the ``survivors`` leave open, as (start, end) angles with end after start."""
+    ordered = sorted((wrap(a), wrap(a) + (b - a)) for a, b in survivors)
+    gaps = []
+    for (_a0, a1), (b0, _b1) in zip(ordered, ordered[1:] + [(ordered[0][0] + TAU, 0.0)]):
+        if b0 - a1 > math.radians(3.0):
+            gaps.append((a1, b0))
+    return gaps
+
+
+def _bay(frame: Frame, plan: TavernPlan, stream: Stream, radius: float, left: float, right: float, y0: float, y1: float,
+         openings: bool) -> None:
+    """One flat bay of timber and plaster standing on the circle of ``radius`` between two angles."""
+    origin = polar(radius, left, y0)
+    along = polar(radius, right, y0) - origin
+    wall = WallFrame(origin, along)
+    width = float(np.linalg.norm(along))
+    height = y1 - y0
+    items = []
+    if openings and height > 2.5:
+        items.append(Opening(0.3, 1.05, width - 0.3, 3.35, 'window'))
+    elif openings and height > 1.0:
+        items.append(Opening(width / 2 - 0.3, 0.3, width / 2 + 0.3, height - 0.3, 'window'))
+    key = stream.child('bay', round(left * 1000))
+    timber_frame(frame, wall, width, height, items, key, timber='oak_dark', plaster='plaster_worn' if 'plaster_worn' in frame.mesh.materials else 'plaster_cream',
+                 style='close' if key.uniform() < 0.4 else 'panel', post=0.2)
+    for o in items:
+        window(frame, wall, o, key.child('window'), frame_mat='oak_dark', glass='glass', shutter_mat='shutter_brown',
+               shutters='open', reveal=0.14)
+
+
+def upper_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The stage above the stone: arcs of the old wall with broken tops, timber bays between them, and a timber band under the eaves."""
+    r = plan.outer_radius(plan.stone_top)
+    survivors = plan.survivors
+    step = STEP if frame.detail == 0 else math.radians(5.0)
+    material = _wall_material(plan)
+    for a0, a1 in survivors:
+        ring_face(frame, material, r, r, plan.stone_top, 9.7, a0=a0, a1=a1, step=step,
+                  top=lambda a: broken_top(plan, a))
+        # repair: plaster patched into the gaps between the broken teeth and the timber band
+        ring_face(frame, 'plaster_damaged', r - 0.06, r - 0.06, 8.3, 9.7, a0=a0, a1=a1, step=math.radians(6.0))
+        _rubble_cap(frame, plan, a0, a1)
+        for angle, facing in ((a0, -1.0), (a1, 1.0)):
+            wedge(frame, 'fieldstone', plan.r_in, r, angle, plan.stone_top, broken_top(plan, angle), facing=facing)
+    if frame.detail >= 2:
+        for b0, b1 in _arcs_between(survivors):
+            ring_face(frame, 'plaster_cream', r - 0.3, r - 0.3, plan.stone_top, plan.eaves, a0=b0, a1=b1, step=math.radians(6.0))
+        ring_face(frame, 'plaster_cream', r - 0.3, r - 0.3, 9.7, plan.eaves, step=math.radians(6.0))
+        return
+    ledge_radius = r - 0.3
+    for b0, b1 in _arcs_between(survivors):
+        count = max(1, round((b1 - b0) * ledge_radius / 2.0))
+        for k in range(count):
+            _bay(frame, plan, stream, ledge_radius, b0 + (b1 - b0) * k / count, b0 + (b1 - b0) * (k + 1) / count,
+                 plan.stone_top, plan.eaves, openings=True)
+    # the band of timber and plaster above the broken stone, all the way round
+    band = math.radians(10.0)
+    for k in range(int(TAU / band)):
+        _bay(frame, plan, stream, ledge_radius, k * band, (k + 1) * band, 9.7, plan.eaves, openings=True)
+    # the wall plate
+    ring_band(frame, 'oak_dark', ledge_radius - 0.1, ledge_radius + 0.3, plan.eaves - 0.2, plan.eaves + 0.05, step=math.radians(5.0))
+
+
+def _rubble_cap(frame: Frame, plan: TavernPlan, a0: float, a1: float) -> None:
+    """The top of a broken wall: a rough sloped surface of stone between the teeth, drawn column by column."""
+    r_out = plan.outer_radius(plan.stone_top)
+    count = max(1, math.ceil((a1 - a0) / STEP))
+    for k in range(count):
+        left = a0 + (a1 - a0) * k / count
+        right = a0 + (a1 - a0) * (k + 1) / count
+        yl, yr = broken_top(plan, left), broken_top(plan, right)
+        frame.quad('stone_rubble', polar(plan.r_in, left, yl), polar(plan.r_in, right, yr), polar(r_out, right, yr), polar(r_out, left, yl))
+
+
+def roof(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The conical slate roof with its bell-cast eaves, the soffit beneath, and the stone stack that rises through the apex."""
+    revolve(frame, 'roof_slate', ROOF, step=math.radians(7.5 if frame.detail == 0 else 15.0))
+    if frame.detail < 2:
+        # the soffit and the fascia
+        revolve(frame, 'oak_weathered', [(10.5, plan.eaves - 0.2), (11.9, plan.eaves - 0.2)], step=math.radians(10.0), outward=False)
+        revolve(frame, 'roof_edge', [(11.9, plan.eaves - 0.2), (11.9, 10.5)], step=math.radians(10.0))
+    prism(frame, 'fieldstone', (0.0, 14.5, 0.0), 1.55, 6.3, sides=8, radius_top=1.4, cap=False)
+    prism(frame, 'stone_blocks', (0.0, 20.7, 0.0), 1.7, 0.35, sides=8, cap=True)
+    for k in range(4):
+        angle = k * math.pi / 2
+        frame.box('iron', np.array([1.1 * math.sin(angle) - 0.12, 21.05, 1.1 * math.cos(angle) - 0.12]), EYE, (0.24, 0.5, 0.24))
+
+
+def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The stone porch before the door: two piers, a round arch of voussoirs, the carved lintel under it, a slate pent roof, and the passage through the wall."""
+    mean = plan.outer_radius(1.0)
+    r_face = plan.outer_radius(2.0)
+    reveal(frame, 'stone_warm', arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height), mean,
+           arc_gap(0.0, plan.door_width, plan.r_in, 0.0, plan.door_height), plan.r_in)
+    # the oak lintel over the door and the stone threshold
+    frame.box('oak_dark', np.array([-plan.door_width / 2 - 0.15, plan.door_height, r_face - 1.0]), EYE, (plan.door_width + 0.3, 0.35, 1.2), long_axis=0)
+    frame.box('stone_step', np.array([-plan.door_width / 2 - 0.05, -0.02, r_face - 2.4]), EYE, (plan.door_width + 0.1, 0.14, 2.4))
+    projection = 1.5
+    pier = 0.95
+    clear = 1.5
+    for sign in (-1, 1):
+        x0 = sign * clear - (pier if sign < 0 else 0.0)
+        frame.box('stone_blocks', np.array([x0, -0.05, r_face - 0.4]), EYE, (pier, 4.4, projection + 0.4))
+        frame.box('stone_blocks', np.array([x0 - 0.06, 4.35, r_face - 0.4]), EYE, (pier + 0.12, 0.14, projection + 0.5))
+    # the arch: voussoir blocks round a semicircle, springing from the piers
+    count = 13 if frame.detail == 0 else 7
+    spring = 2.5
+    for k in range(count):
+        a0 = math.pi * k / count
+        a1 = math.pi * (k + 1) / count
+        mid = (a0 + a1) / 2
+        r_in_, r_out_ = clear, clear + 0.5
+        centre = (-math.cos(mid) * (r_in_ + r_out_) / 2, spring + math.sin(mid) * (r_in_ + r_out_) / 2)
+        c, s = math.cos(mid), math.sin(mid)
+        axes = np.array([[s, c, 0.0], [-c, s, 0.0], [0.0, 0.0, 1.0]])
+        width = (r_out_ - r_in_)
+        length = 2 * math.pi * ((r_in_ + r_out_) / 2) / count * 0.97
+        origin = np.array([centre[0], centre[1], r_face - 0.4]) - axes[0] * length / 2 - axes[1] * width / 2
+        frame.box('stone_blocks' if k % 3 else 'stone_warm', origin, axes, (length, width, projection + 0.4))
+    # the pent roof over the porch, sloping back to the wall
+    frame.quad('roof_slate', np.array([-clear - pier - 0.3, 4.9, r_face + projection + 0.3]), np.array([clear + pier + 0.3, 4.9, r_face + projection + 0.3]),
+               np.array([clear + pier + 0.3, 5.5, r_face - 0.3]), np.array([-clear - pier - 0.3, 5.5, r_face - 0.3]), cell=1.0)
+    frame.box('oak_dark', np.array([-clear - pier - 0.3, 4.75, r_face + projection + 0.25]), EYE, (2 * (clear + pier) + 0.6, 0.18, 0.12), long_axis=0)
