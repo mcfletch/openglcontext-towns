@@ -15,7 +15,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, reveal, revolve, ring_band, ring_face, wedge
 from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
-from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame
+from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame, wall_panel
 from opengl_towns.props import bracket_lantern
 from opengl_towns.rng import Stream
 
@@ -49,8 +49,10 @@ def build_exterior(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
 
 def _wall_material(plan: TavernPlan) -> Callable[[float, float], str]:
     def choose(angle: float, y: float) -> str:
-        near = abs(wrap(angle - SCORCH))
-        if near < math.radians(7.5 + 2.0 * math.sin(y * 1.7)) and y > 3.0 + 2.5 * near / math.radians(7.5):
+        # a streak of soot that widens as it rises from the break, ragged at its edges
+        rise = min(max((y - 3.2) / 5.5, 0.0), 1.0)
+        width = math.radians(1.0 + 3.2 * rise + 0.8 * math.sin(y * 2.3))
+        if y > 3.2 and abs(wrap(angle - SCORCH)) < width:
             return 'fieldstone_sooted'
         return 'fieldstone'
     return choose
@@ -202,6 +204,9 @@ def roof(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         # the soffit and the fascia
         revolve(frame, 'oak_weathered', [(11.5, plan.eaves - 0.2), (12.9, plan.eaves - 0.2)], step=math.radians(10.0), outward=False)
         revolve(frame, 'roof_edge', [(12.9, plan.eaves - 0.2), (12.9, 10.5)], step=math.radians(10.0))
+    if frame.detail == 0:
+        for k in range(7):
+            _dormer(frame, math.radians(18.0) + k * TAU / 7.0)
     prism(frame, 'fieldstone', (0.0, 14.5, 0.0), 1.55, 6.3, sides=8, radius_top=1.4, cap=False)
     prism(frame, 'stone_blocks', (0.0, 20.7, 0.0), 1.7, 0.35, sides=8, cap=True)
     for k in range(4):
@@ -286,3 +291,45 @@ def _yard_door(frame: Frame, plan: TavernPlan) -> None:
     for y in (0.35, 1.1, 1.85):
         frame.box('iron', base + radial * 0.1 + np.array([0.0, y, 0.0]), axes, (1.2, 0.12, 0.025))
     frame.box('stone_step', radial * (rho - 0.9) - across * 0.7 + np.array([0.0, -0.02, 0.0]), axes, (1.4, 0.14, 1.5))
+
+
+def _roof_height(radius: float) -> float:
+    """The height of the roof's surface at ``radius``, read from :data:`ROOF`."""
+    for (r_a, y_a), (r_b, y_b) in zip(ROOF, ROOF[1:]):
+        if r_b <= radius <= r_a:
+            return y_a + (y_b - y_a) * (r_a - radius) / (r_a - r_b)
+    return ROOF[-1][1]
+
+
+def _dormer(frame: Frame, angle: float) -> None:
+    """A small gabled dormer on the roof, facing out, with a leaded casement: a front wall, two cheeks, a slate gable and a ridge."""
+    radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
+    tangent = np.array([math.cos(angle), 0.0, -math.sin(angle)])
+    r_front, r_back, half, wall_top, eave = 9.75, 8.5, 0.65, 14.35, 14.35
+    ridge = wall_top + 0.55
+    base = _roof_height(r_front) - 0.45
+
+    def at(radius: float, across: float, y: float) -> np.ndarray:
+        return radial * radius + tangent * across + np.array([0.0, y, 0.0])
+
+    wall = WallFrame(at(r_front, -half, base), tangent)
+    width, height = 2 * half, wall_top - base
+    window = Opening(0.28, height - 1.05, width - 0.28, height - 0.2, 'window')
+    wall_panel(frame, 'plaster_cream', wall, width, height, [window], reveal=0.1)
+    _casement(frame, wall, window)
+    for sign in (-1, 1):
+        x = sign * half
+        frame.quad('plaster_cream', at(r_back, x, base - 0.5) if sign > 0 else at(r_front, x, base),
+                   at(r_front, x, base) if sign > 0 else at(r_back, x, base - 0.5),
+                   at(r_front, x, wall_top) if sign > 0 else at(r_back, x, wall_top),
+                   at(r_back, x, wall_top) if sign > 0 else at(r_front, x, wall_top))
+    # the gable end and the two slopes of the little roof
+    frame.polygon('plaster_cream', [at(r_front, -half - 0.05, wall_top), at(r_front, half + 0.05, wall_top), at(r_front, 0.0, ridge)])
+    over = 0.18
+    for sign in (-1, 1):
+        a, b = at(r_front + over, sign * (half + 0.18), eave - 0.12), at(r_back, sign * (half + 0.18), eave - 0.12)
+        c, d = at(r_back, 0.0, ridge), at(r_front + over, 0.0, ridge)
+        if sign > 0:
+            frame.quad('slate_heavy', a, b, c, d, cell=1.0)
+        else:
+            frame.quad('slate_heavy', b, a, d, c, cell=1.0)
