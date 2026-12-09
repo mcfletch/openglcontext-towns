@@ -37,10 +37,10 @@ def nun_limewash(size: int) -> Picture:
     rng = seeded('nun_limewash')
     lumps = blur(fbm(size, rng, 2, 14, 1.5), 1.5)
     strokes = 0.7 * streaks(size, rng, 7.0, 1.6, 'x') + 0.5 * streaks(size, rng, 9.0, 2.2, 'y') + 0.25 * streaks(size, rng, 40.0, 6.0, 'x')
-    tone = np.clip(0.62 + 0.12 * lumps + 0.07 * strokes + 0.02 * fbm(size, rng, 60, 400, 0.4), 0.0, 1.0)
-    colour = ramp(tone, [(0.0, (206, 199, 182)), (0.5, (231, 225, 207)), (1.0, (246, 242, 229))])
+    tone = np.clip(0.6 + 0.2 * lumps + 0.1 * strokes + 0.02 * fbm(size, rng, 60, 400, 0.4), 0.0, 1.0)
+    colour = ramp(tone, [(0.0, (178, 170, 150)), (0.5, (229, 223, 205)), (1.0, (248, 244, 232))])
     damp = smoothstep(0.55, 1.2, blur(fbm(size, rng, 1.5, 6, 1.5), 8.0) + 0.1 * fbm(size, rng, 6, 30, 1.0))
-    colour = mix(colour, colour * np.array([0.9, 0.9, 0.88], dtype='f4'), (0.5 * damp)[..., None])
+    colour = mix(colour, colour * np.array([0.86, 0.86, 0.83], dtype='f4'), (0.7 * damp)[..., None])
     pits = smoothstep(2.6, 3.2, fbm(size, rng, 80, 700, 0.1))
     colour = colour * (1.0 - 0.25 * pits[..., None])
     height = 0.45 + 0.04 * lumps + 0.03 * strokes - 0.06 * pits

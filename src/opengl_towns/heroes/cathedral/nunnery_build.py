@@ -56,7 +56,7 @@ def _model_coverage(model: Model, near: float, far: float) -> list[float]:
 
 def _weathering(seed: int, age: float) -> Callable[[], Weathering]:
     def make() -> Weathering:
-        return Weathering(Stream(seed, 'nunnery-age'), age=age, height=12.0, size=(10.0, 42.0), irregularity=0.2)
+        return Weathering(Stream(seed, 'nunnery-age'), age=age, height=12.0, size=(10.0, 42.0), irregularity=0.1)
     return make
 
 
