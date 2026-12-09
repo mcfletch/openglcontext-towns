@@ -1,0 +1,127 @@
+"""The plan of the Sleeping Wyrm as arithmetic: what stands where, and what stays clear of what."""
+import math
+
+import pytest
+
+from opengl_towns.heroes.tavern.layout import lamps, layout, tapestry_angles
+from opengl_towns.heroes.tavern.plan import TavernPlan, separation, wrap
+
+
+@pytest.fixture(scope='module')
+def plan():
+    return TavernPlan()
+
+
+def angle_of(x, z):
+    return math.atan2(x, z)
+
+
+class TestTheRings:
+    def test_the_rings_fit_between_the_hearth_and_the_wall(self, plan):
+        sx, sz = plan.stadium
+        assert max(sx, sz) + 2.0 < plan.column_ring < plan.r_in
+
+    def test_the_gap_round_the_hearth_is_one_and_a_half_metres(self, plan):
+        assert plan.pots == pytest.approx(1.5)
+
+    def test_the_gallery_is_three_metres_wide(self, plan):
+        assert plan.r_in - plan.gallery_in == pytest.approx(3.0)
+
+    def test_the_columns_stand_one_and_a_half_metres_from_the_wall(self, plan):
+        assert plan.r_in - plan.column_ring == pytest.approx(1.5)
+
+    def test_the_ceiling_is_over_five_metres_and_the_tower_goes_on_above_it(self, plan):
+        assert plan.ceiling >= 5.0 and plan.eaves > plan.ceiling + 4.0
+
+    def test_the_wall_is_thick_and_leans_in(self, plan):
+        assert plan.wall >= 2.4 and plan.outer_radius(5.0) < plan.outer_radius(0.0)
+
+    def test_no_column_stands_in_the_doorway(self, plan):
+        assert all(separation(a, 0.0) > math.radians(8.0) for a in plan.column_angles)
+
+
+class TestTheWall:
+    def test_there_are_alcoves_and_none_in_the_way(self, plan):
+        keep = [0.0, plan.passage, plan.stable_door, plan.mural_stair[0], *plan.stair]
+        alcoves = plan.alcoves()
+        assert len(alcoves) >= 6
+        assert all(separation(a.angle, k) > math.radians(10.0) for a in alcoves for k in keep)
+
+    def test_each_alcove_is_curtained_in_velvet(self, plan):
+        assert {a.curtain for a in plan.alcoves()} <= {'velvet_red', 'velvet_green', 'velvet_blue'}
+
+    def test_each_beast_has_a_window_and_no_two_share_one(self, plan):
+        glass = [w.glass for w in plan.windows()]
+        assert sorted(glass) == sorted('glass_' + b for b in ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin'))
+        angles = [w.angle for w in plan.windows()]
+        assert min(separation(a, b) for i, a in enumerate(angles) for b in angles[i + 1:]) > math.radians(11.0)
+
+    def test_the_windows_are_above_the_gallery_floor(self, plan):
+        assert all(w.sill >= plan.gallery for w in plan.windows())
+
+    def test_the_stair_climbs_to_the_gallery_in_whole_steps(self, plan):
+        from opengl_towns.heroes.tavern.inside import RISE
+        assert abs(plan.gallery / round(plan.gallery / RISE) - RISE) < 0.01
+
+
+class TestTheTables:
+    def test_there_are_a_dozen_or_so_and_none_in_the_doorway(self, plan):
+        tables = plan.tables()
+        assert 8 <= len(tables)
+        assert all(separation(angle_of(t.x, t.z), 0.0) > math.radians(10.0) for t in tables)
+
+    def test_each_table_with_its_benches_lies_between_the_bar_and_the_columns(self, plan):
+        for t in plan.tables():
+            radius = math.hypot(t.x, t.z)
+            assert radius - 0.85 > plan.bar_reach(angle_of(t.x, t.z)) - 0.05
+            assert radius + 0.85 < plan.column_ring + 0.05
+
+    def test_tables_do_not_overlap_each_other(self, plan):
+        tables = plan.tables()
+        for i, a in enumerate(tables):
+            for b in tables[i + 1:]:
+                assert math.hypot(a.x - b.x, a.z - b.z) > 2.4
+
+    def test_the_bar_reaches_further_across_the_corners_than_along_the_axes(self, plan):
+        assert plan.bar_reach(math.radians(45.0)) > plan.bar_reach(0.0)
+
+
+class TestTheLayout:
+    def test_every_piece_stands_inside_the_building_or_its_annex(self, plan):
+        for item in layout(plan):
+            reach = plan.r_in + (max(a.depth for a in plan.alcoves()) if item.room == 'alcove' else 0.1)
+            assert math.hypot(item.x, item.z) < reach or item.room == 'annex', item
+
+    def test_every_alcove_has_a_settle_and_a_curtain(self, plan):
+        placed = layout(plan)
+        settles = [p for p in placed if p.room == 'alcove' and p.name == 'settle']
+        curtains = [p for p in placed if p.room == 'alcove' and p.name.startswith('curtain')]
+        assert len(settles) == len(curtains) == len(plan.alcoves())
+
+    def test_a_settle_faces_the_middle_of_the_room(self, plan):
+        for p in (q for q in layout(plan) if q.room == 'alcove' and q.name == 'settle'):
+            front = (math.sin(p.yaw), math.cos(p.yaw))
+            toward_centre = (-p.x, -p.z)
+            assert front[0] * toward_centre[0] + front[1] * toward_centre[1] > 0
+
+    def test_the_kegs_stand_on_the_bar_with_their_taps_toward_the_customers(self, plan):
+        kegs = [p for p in layout(plan) if p.name == 'keg_on_cradle' and p.z > 0]
+        assert kegs and all(p.yaw == 0.0 and p.y > 1.0 for p in kegs)
+
+    def test_the_jobs_board_is_beside_the_bar(self, plan):
+        board = next(p for p in layout(plan) if p.name == 'jobs_board')
+        assert plan.stadium[0] < math.hypot(board.x, board.z) < plan.stadium[0] + 2.0
+
+    def test_tapestries_hang_clear_of_every_opening(self, plan):
+        from opengl_towns.heroes.tavern.inside import wall_gaps
+        gaps = wall_gaps(plan)
+        for angle in tapestry_angles(plan):
+            assert not any(g.a0 - 0.05 < angle < g.a1 + 0.05 for g in gaps)
+
+    def test_a_light_for_each_fire_and_for_each_room_above(self, plan):
+        names = {lamp.name for lamp in lamps(plan)}
+        assert {'hearth-south', 'hearth-north'} <= names
+        assert sum(n.startswith('room-') for n in names) == 5
+
+    def test_wrap_keeps_angles_in_a_half_turn(self):
+        assert wrap(3 * math.pi / 2) == pytest.approx(-math.pi / 2)

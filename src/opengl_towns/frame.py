@@ -146,7 +146,7 @@ class Frame:
                 elif wood:
                     grey = 0.82 + 0.18 * blotch
                     red, green, blue = red * grey, green * grey, blue * grey * 0.97
-                elif name.startswith('stone'):
+                elif name.startswith(('stone', 'fieldstone')):
                     moss = np.clip(damp * dirt * 1.5, 0, 0.8)
                     red, green, blue = red * (1 - 0.35 * moss), green * (1 - 0.05 * moss), blue * (1 - 0.45 * moss)
                 if weathering.soot > 0.0 and not name.startswith(('lamp', 'glass', 'light')):

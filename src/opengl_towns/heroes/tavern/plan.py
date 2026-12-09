@@ -7,7 +7,7 @@ from the floor of the common room.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from opengl_towns.rng import Stream
 
@@ -50,12 +50,11 @@ class Window:
 
 @dataclass(frozen=True)
 class Table:
-    """A trestle table with a bench each side: its centre, its heading (the direction its long side runs) and how many benches."""
+    """A trestle table with a bench each side: its centre and its yaw, the turn about +y that lays its long side along the tangent at its angle."""
 
     x: float
     z: float
-    heading: float
-    benches: int = 2
+    yaw: float
 
 
 @dataclass(frozen=True)
@@ -63,8 +62,8 @@ class TavernPlan:
     """The dimensions and layout of the tavern."""
 
     #: Inside radius of the tower, and its outside radius at the foot, and how much the face leans in a metre of height.
-    r_in: float = 8.5
-    r_out: float = 11.0
+    r_in: float = 9.5
+    r_out: float = 12.0
     batter: float = 0.04
     #: The height of the common room's ceiling boards, the underside of the radial timbers, and the top of the upper floor.
     ceiling: float = 5.2
@@ -81,10 +80,10 @@ class TavernPlan:
     lane: float = 1.2
     bar: float = 0.65
     #: The timber columns' ring, and the gallery: its height, rail and inner radius.
-    column_ring: float = 7.0
+    column_ring: float = 8.0
     columns: int = 16
     gallery: float = 2.9
-    gallery_in: float = 5.5
+    gallery_in: float = 6.5
     rail: float = 1.0
     #: The front door.
     door_width: float = 1.7
@@ -119,7 +118,7 @@ class TavernPlan:
     @property
     def mural_stair(self) -> tuple[float, float]:
         """The angle of the gallery door of the stair in the wall and of its door at the upper floor."""
-        return (math.radians(-125.0), math.radians(-150.0))
+        return (math.radians(-150.0), math.radians(-125.0))
 
     @property
     def passage(self) -> float:
@@ -130,6 +129,11 @@ class TavernPlan:
     def stable_door(self) -> float:
         """The angle of a small yard door in the rear wall of the common room's kitchen side."""
         return math.radians(180.0)
+
+    @property
+    def jobs_board_angle(self) -> float:
+        """The angle, from the axis, of the jobs board that stands by the west end of the bar."""
+        return math.atan2(-5.75, 2.2)
 
     @property
     def survivors(self) -> list[tuple[float, float]]:
@@ -147,7 +151,7 @@ class TavernPlan:
             if any(separation(angle, c) < math.radians(15.0) for c in keep_clear):
                 continue
             curtain = stream.child('curtain', k).choice(('velvet_red', 'velvet_red', 'velvet_green', 'velvet_blue'))
-            out.append(Alcove(angle, 1.9, 1.5, curtain, stream.child('drawn', k).uniform(0, 1) < 0.45))
+            out.append(Alcove(angle, 1.9, 1.75, curtain, stream.child('drawn', k).uniform(0, 1) < 0.45))
         return out
 
     def windows(self) -> list[Window]:
@@ -163,14 +167,34 @@ class TavernPlan:
             chosen.append(best)
         return [Window(angle, 3.05, 4.75, 0.95, 'glass_' + beast) for angle, beast in zip(chosen, beasts)]
 
-    def tables(self) -> list[Table]:
-        """The trestle tables, in the ring between the bar and the columns and under the gallery, away from the doorway and the stair."""
+    def bar_reach(self, angle: float) -> float:
+        """How far the bar's customers' face, with its overhang, reaches from the axis along the ray at ``angle``."""
+        from opengl_towns.heroes.masonry import rounded_loop
         sx, sz = self.stadium
-        out: list[Table] = []
-        radius = (sx + self.column_ring) / 2.0 + 0.2
-        for k in range(10):
-            angle = wrap(math.radians(25.0) + k * TAU / 10.0 + (0.1 if k % 2 else 0.0))
-            if separation(angle, 0.0) < math.radians(22.0) or separation(angle, self.passage) < math.radians(16.0):
+        points = rounded_loop(sx + 0.1, sz + 0.1, 2.5, per_corner=12)
+        dx, dz = math.sin(angle), math.cos(angle)
+        best = 0.0
+        for (ax, az), (bx, bz) in zip(points, points[1:] + points[:1]):
+            ex, ez = bx - ax, bz - az
+            det = dx * (-ez) - dz * (-ex)
+            if abs(det) < 1e-9:
                 continue
-            out.append(Table(radius * math.sin(angle), radius * math.cos(angle), angle + math.pi / 2.0))
+            t = (ax * (-ez) - az * (-ex)) / det
+            u = (dx * az - dz * ax) / det
+            if t > 0.0 and 0.0 <= u <= 1.0:
+                best = max(best, t)
+        return best
+
+    def tables(self) -> list[Table]:
+        """The trestle tables, in the ring between the bar and the columns, a bench along each long side, clear of the door, the stair, the passages and the jobs board."""
+        out: list[Table] = []
+        keep_clear = [(0.0, 14.0), (self.passage, 12.0), (self.stable_door, 10.0), (self.jobs_board_angle, 12.0),
+                      (self.stair[0], 6.0), (self.mural_stair[0], 8.0)]
+        angle = math.radians(14.0)
+        while angle < TAU + math.radians(14.0) - 1e-6:
+            a = wrap(angle)
+            radius = (self.bar_reach(a) + self.column_ring) / 2.0 + 0.05
+            if not any(separation(a, centre) < math.radians(width) for centre, width in keep_clear):
+                out.append(Table(radius * math.sin(a), radius * math.cos(a), a))
+            angle += 3.05 / radius
         return out

@@ -1,0 +1,103 @@
+"""The upper floor: five rooms round the chimney stack, under a boarded ceiling, in the broken part of the tower.
+
+Where the old wall survives the rooms are bounded by bare stone; where the wall was rebuilt in timber, a deep window seat
+of the old stone runs under large windows. The rooms are bounded by radial partitions plastered both sides, each with a door
+on the stack side.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from opengl_towns.frame import Frame
+from opengl_towns.heroes.masonry import TAU, arc_gap, polar, ring_face, ring_floor
+from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
+from opengl_towns.heroes.tavern.tower import _arcs_between, broken_top
+from opengl_towns.parts import Opening, WallFrame, beam, wall_panel
+from opengl_towns.rng import Stream
+
+__all__ = ['build_upstairs', 'ceiling_height', 'room_angles', 'DOOR_WIDTH']
+
+DOOR_WIDTH = 0.95
+
+
+def ceiling_height(plan: TavernPlan) -> float:
+    """The height of the boards over the upper rooms."""
+    return plan.upper_floor + 4.05
+
+
+def room_angles(plan: TavernPlan) -> list[float]:
+    """The angle of each partition between the five rooms; the room between two lies at the angle midway."""
+    return [wrap(math.radians(a)) for a in (-105.0, -35.0, 40.0, 112.0, 176.0)]
+
+
+def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The floor, ceiling, walls and partitions of the rooms."""
+    y0 = plan.upper_floor
+    top = ceiling_height(plan)
+    stack = 1.5
+    r = plan.r_in
+    step = math.radians(4.0 if frame.detail == 0 else 8.0)
+    ring_floor(frame, 'floor_worn', stack, r, y0, step=math.radians(6.0), boards=(0.0, 1.0))
+    ring_floor(frame, 'oak_weathered', stack, plan.outer_radius(plan.stone_top) - 0.3, top, up=False, step=math.radians(6.0), boards=(1.0, 0.0))
+    survivors = plan.survivors
+    gap = arc_gap(plan.mural_stair[1], 1.15, r, y0, y0 + 2.1)
+    # the inside of the old wall: stone to its broken top where it survives, a window seat where it does not
+    for a0, a1 in survivors:
+        ring_face(frame, 'fieldstone_sooted', r, r, y0, 9.0, [gap], outward=False, a0=a0, a1=a1, step=step,
+                  top=lambda a: min(broken_top(plan, a), top))
+        ring_face(frame, 'plaster_smoked', r, r, 8.3, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
+    seat = plan.stone_top
+    for b0, b1 in _arcs_between(survivors):
+        ring_face(frame, 'plaster_smoked', r, r, y0, seat, outward=False, a0=b0, a1=b1, step=step)
+        ring_floor(frame, 'stone_warm', r, plan.outer_radius(seat) - 0.3, seat, a0=b0, a1=b1, step=step)
+        _timber_inside(frame, plan, b0, b1, top)
+    # partitions
+    for angle in room_angles(plan):
+        _partition(frame, plan, angle, y0, top, stream)
+    _king_ring(frame, plan, top)
+
+
+def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: float) -> None:
+    """The inner skin of the timber bays of one arc, pierced like the outer, in plaster."""
+    radius = plan.outer_radius(plan.stone_top) - 0.3 - 0.2
+    count = max(1, round((b1 - b0) * (radius + 0.2) / 2.0))
+    base = plan.stone_top
+    for k in range(count):
+        left = b0 + (b1 - b0) * k / count
+        right = b0 + (b1 - b0) * (k + 1) / count
+        origin = polar(radius, right, base)
+        along = polar(radius, left, base) - origin
+        wall = WallFrame(origin, along)
+        width = float(np.linalg.norm(along))
+        window = Opening(0.3, 0.75, width - 0.3, 3.0, 'window')
+        wall_panel(frame, 'plaster_smoked', wall, width, top - base, [window], reveal=0.12)
+
+
+def _partition(frame: Frame, plan: TavernPlan, angle: float, y0: float, top: float, stream: Stream) -> None:
+    """A radial plastered wall from the stack to the outer wall, a door in it near the stack, and a timber skirting."""
+    start, end = 1.55, plan.r_in
+    length = end - start
+    origin = polar(start, angle, y0)
+    radial = polar(1.0, angle, 0.0)
+    height = top - y0
+    door = Opening(0.7, 0.0, 0.7 + DOOR_WIDTH, 2.05, 'door')
+    for side in (-1, 1):
+        across = np.array([radial[2], 0.0, -radial[0]]) * side
+        face_origin = origin + across * 0.06
+        if side > 0:
+            wall = WallFrame(face_origin + radial * length, -radial)
+            openings = [Opening(length - door.s1, 0.0, length - door.s0, 2.05, 'door')]
+        else:
+            wall = WallFrame(face_origin, radial)
+            openings = [door]
+        wall_panel(frame, 'plaster_smoked', wall, length, height, openings, reveal=0.12)
+
+
+def _king_ring(frame: Frame, plan: TavernPlan, top: float) -> None:
+    """Radial ceiling joists, the tie beams of the roof, with a stone collar where the stack goes through."""
+    for k in range(20):
+        angle = TAU * k / 20
+        a, b = polar(1.6, angle, top - 0.0), polar(plan.r_in + 1.5, angle, top - 0.0)
+        beam(frame, 'oak_dark', a, b, 0.3, 0.3, np.array([0.0, -1.0, 0.0]))

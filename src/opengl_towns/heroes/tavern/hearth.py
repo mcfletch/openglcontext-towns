@@ -85,7 +85,7 @@ def _logs(frame: Frame, sign: int, stream: Stream) -> None:
 def bar_loops(plan: TavernPlan) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
     """The outer and inner outlines of the bar, point for point: the customers' face and the staff's."""
     ox, oz = plan.stadium
-    corner = 1.8
+    corner = 2.5
     return rounded_loop(ox, oz, corner), rounded_loop(ox - plan.bar, oz - plan.bar, corner - plan.bar)
 
 

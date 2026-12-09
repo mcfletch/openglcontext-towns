@@ -1,0 +1,217 @@
+"""The Sleeping Wyrm assembled as a glTF document: levels of detail, the interior shown by zones, the door that opens, the furnishings and the lights.
+
+The document's nodes:
+
+- ``exterior`` - the tower and annex from outside, three levels (``MSFT_lod``);
+- ``upper-standin`` - the upper floor seen through the large windows, hidden from a camera inside the building;
+- ``interior`` - the common room, the bar and hearth, the upper floor and the annex rooms, two levels, with the furnishings,
+  shown only to a camera inside, or in front of the open door;
+- ``standin`` - the common room as masses, shown to a camera far in front of the open door;
+- ``door-closed`` and ``door-open`` - the front door shut and standing open; the application shows one and hides the other, and
+  the zones that look through the open door are children of ``door-open``;
+- the stable, the woodpile, the chopping block, the garden and the ground, each with its levels.
+
+Zones: ``inside-view`` shows the interior to a camera inside the tower, ``annex-view`` to a camera in the annex, ``door-near`` and
+``door-far`` (under ``door-open``) show the interior within 18 m of the door and the stand-in from there to 70 m.
+"""
+from __future__ import annotations
+
+import logging
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from OpenGLContext.loaders.gltf.writer import (
+    PunctualLight,
+    SceneNode,
+    ZoneNode,
+    camera_node,
+    write_glb,
+    zone_box,
+)
+
+from opengl_towns.engine import MaterialCache
+from opengl_towns.frame import Weathering
+from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from opengl_towns.heroes.grounds import GROUNDS, grounds_model
+from opengl_towns.heroes.model import Model, build_model, placed
+from opengl_towns.heroes.tavern import annex, hearth, inside, upstairs
+from opengl_towns.heroes.tavern.door import LEAF_WIDTH, build_door_leaf
+from opengl_towns.heroes.tavern.layout import lamps, layout
+from opengl_towns.heroes.tavern.plan import TavernPlan
+from opengl_towns.heroes.tavern.standin import build_standin
+from opengl_towns.heroes.tavern.tower import build_exterior
+from opengl_towns.materials import MaterialLibrary
+from opengl_towns.rng import Stream
+from opengl_towns.views import View
+
+__all__ = ['Tavern', 'build_tavern', 'write_tavern', 'coverage', 'VIEWS']
+
+log = logging.getLogger(__name__)
+
+#: Where the stable, the woodpile, the chopping block and the garden stand in the tavern's frame, as (name, x, z, yaw).
+YARD = (('stable', -16.5, -11.5, 0.0), ('woodpile', -8.5, -17.5, 0.0), ('chopping_block', -3.5, -16.0, 0.4), ('garden', 0.0, -22.0, 0.0))
+
+#: The distance within which the open door shows the full interior, and the distance to which it shows the stand-in.
+NEAR, FAR = 18.0, 70.0
+
+VIEWS = (
+    View('street', (0.0, 1.7, 30.0), (0.0, 4.0, 0.0), 60.0),
+    View('door', (0.0, 1.7, 15.5), (0.0, 1.6, 0.0), 65.0),
+    View('hearth', (-3.0, 1.65, 6.5), (0.0, 1.2, 0.0), 65.0),
+    View('bar', (5.5, 1.65, 6.0), (-2.0, 1.3, 3.5), 65.0),
+    View('alcoves', (0.0, 1.6, 2.5), (-6.5, 1.3, -5.5), 70.0),
+    View('gallery', (-3.0, 3.6, 7.0), (2.0, 1.4, -1.5), 70.0),
+    View('upstairs', (-1.5, 6.9, -2.0), (-6.5, 6.0, 5.0), 70.0),
+    View('annex', (14.5, 1.65, 0.0), (20.0, 1.4, 3.0), 70.0),
+    View('stable', (-12.0, 1.7, -3.0), (-17.0, 1.2, -11.0), 65.0),
+    View('garden', (6.0, 2.5, -18.0), (-4.0, 0.5, -36.0), 60.0),
+    View('aerial', (34.0, 26.0, 42.0), (0.0, 7.0, -6.0), 55.0),
+)
+
+
+def coverage(radius: float, near: float, far: float, *, fov_degrees: float = 60.0) -> list[float]:
+    """The screen-coverage figures for a three-level chain whose second level takes over at ``near`` metres and third at ``far``.
+
+    Coverage is the object's bounding sphere's share of the window's height: ``radius / (distance * tan(fov / 2))``.
+    """
+    scale = radius / math.tan(math.radians(fov_degrees) / 2.0)
+    return [min(1.0, scale / near), min(1.0, scale / far), 0.0]
+
+
+@dataclass
+class Tavern:
+    """The assembled building: its nodes, the stand-in and door nodes the application drives, and what is missing."""
+
+    root: SceneNode
+    nodes: dict[str, SceneNode]
+    missing: list[str] = field(default_factory=list)
+    models: dict[str, Model] = field(default_factory=dict)
+
+    def triangles(self, name: str, level: int = 0) -> int:
+        """The triangles of the model ``name`` at ``level``."""
+        return self.models[name].triangles(level)
+
+
+def _weathering(seed: int, age: float = 0.85):
+    def make() -> Weathering:
+        return Weathering(Stream(seed, 'age'), age=age, height=20.0, size=(24.0, 24.0), irregularity=0.5)
+    return make
+
+
+def _ground_model(library: MaterialLibrary) -> Model:
+    """The ground: grass, a cobbled forecourt before the door, packed earth in the yard and a gravel path to the garden."""
+    def build(frame) -> None:
+        half = 90.0
+        frame.quad('grass', (-half, -0.06, half), (half, -0.06, half), (half, -0.06, -half), (-half, -0.06, -half), cell=30.0)
+        frame.quad('cobble_warm', (-10.0, -0.03, 24.0), (10.0, -0.03, 24.0), (10.0, -0.03, 11.0), (-10.0, -0.03, 11.0), cell=5.0)
+        frame.quad('cobble_grey', (-45.0, -0.04, 30.0), (45.0, -0.04, 30.0), (45.0, -0.04, 24.0), (-45.0, -0.04, 24.0), cell=6.0)
+        frame.quad('yard_mud', (-23.0, -0.04, -6.0), (-3.0, -0.04, -6.0), (-3.0, -0.04, -20.0), (-23.0, -0.04, -20.0), cell=5.0)
+        frame.quad('gravel', (-2.0, -0.04, -12.0), (2.0, -0.04, -12.0), (2.0, -0.04, -22.0), (-2.0, -0.04, -22.0), cell=4.0)
+    return build_model(library, 'ground', build, levels=(0,), cell=30.0)
+
+
+def _lamp_light(lamp) -> PunctualLight:
+    return PunctualLight('point', lamp.color, lamp.intensity, range=lamp.range, name=lamp.name)
+
+
+def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, seed: int = 7, ground: bool = True,
+                 door_open: bool = False) -> Tavern:
+    """Build every model and assemble the document's nodes; the front door starts shut, or standing open with ``door_open``."""
+    plan = plan or TavernPlan()
+    cache = MaterialCache(library)
+    missing: list[str] = []
+    models: dict[str, Model] = {}
+
+    def lay(builder_name: str, builder, levels=(0, 1, 2), **named) -> Model:
+        models[builder_name] = build_model(library, builder_name, builder, levels=levels, cell=1.0, **named)
+        return models[builder_name]
+
+    exterior = lay('exterior', lambda f: (build_exterior(f, plan, Stream(seed, 'ext')), annex.build_annex_exterior(f, Stream(seed, 'annex'))),
+                   weathering=_weathering(seed))
+
+    def shell(frame) -> None:
+        inside.build_shell(frame, plan, Stream(seed, 'in'))
+        hearth.build_hearth(frame, plan, Stream(seed, 'hearth'))
+        hearth.build_bar(frame, plan, Stream(seed, 'bar'))
+        upstairs.build_upstairs(frame, plan, Stream(seed, 'up'))
+        annex.build_annex_interior(frame, Stream(seed, 'annex-in'))
+
+    interior = lay('interior', shell, levels=(0, 1), weathering=_weathering(seed, 0.7))
+    upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), levels=(1,))
+    standin = lay('standin', lambda f: build_standin(f, plan), levels=(0,))
+    lay('door-leaf', build_door_leaf, levels=(0, 1))
+
+    ext_coverage = coverage(17.0, 70.0, 170.0)
+    exterior_node = placed(exterior, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=ext_coverage)
+    upper_node = placed(upper, cache, (0.0, 0.0, 0.0), 0.0, name='upper-standin')
+    interior_node = placed(interior, cache, (0.0, 0.0, 0.0), 0.0, name='interior-shell', coverage=[0.6, 0.0])
+    standin_node = placed(standin, cache, (0.0, 0.0, 0.0), 0.0, name='standin')
+
+    furnishings: list[SceneNode] = []
+    for item in layout(plan):
+        if item.name not in FURNISHINGS:
+            if item.name not in missing:
+                missing.append(item.name)
+            continue
+        if item.name not in models:
+            models[item.name] = furnishing_model(library, item.name)
+        furnishings.append(placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name))
+
+    lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)]
+    interior_group = SceneNode(name='interior', children=[interior_node, *furnishings])
+
+    # the door: shut at the left jamb, or swung inward on the same hinge
+    hinge_x = -LEAF_WIDTH / 2.0
+    door_z = plan.outer_radius(1.0) - 0.75
+    door_closed = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', coverage=[0.15, 0.0])
+    door_closed_group = SceneNode(name='door-closed', visible=not door_open, children=[door_closed])
+    door_swung = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', coverage=[0.15, 0.0])
+    near = SceneNode(name='door-near', translation=(0.0, 2.75, door_z + 1.0 + NEAR / 2.0 - 3.0),
+                     zone=ZoneNode('door-near', zone_box((9.0, 5.5, NEAR + 6.0)), priority=3, shows=(interior_group,)))
+    far = SceneNode(name='door-far', translation=(0.0, 6.0, door_z + NEAR + (FAR - NEAR) / 2.0 + 3.0),
+                    zone=ZoneNode('door-far', zone_box((34.0, 12.0, FAR - NEAR)), priority=2, shows=(standin_node,)))
+    door_open_group = SceneNode(name='door-open', visible=door_open, children=[door_swung, near, far])
+
+    cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': plan.r_in + 0.3, 'radiusBottom': plan.r_in + 0.3, 'height': 13.0}}
+    inside_view = SceneNode(name='inside-view', translation=(0.0, 6.5, 0.0),
+                            zone=ZoneNode('inside-view', cylinder, priority=5, shows=(interior_group,)))
+    inside_hide = SceneNode(name='inside-hide', translation=(0.0, 6.5, 0.0),
+                            zone=ZoneNode('inside-hide', cylinder, priority=5, hides=(standin_node, upper_node)))
+    a = annex.Annex
+    annex_view = SceneNode(name='annex-view', translation=((a.x0 + a.x1) / 2.0 + 1.0, 3.0, 0.0),
+                           zone=ZoneNode('annex-view', zone_box((a.x1 - a.x0 + 2.0, 6.0, a.z1 - a.z0 + 0.6)), priority=5, shows=(interior_group,)))
+    light_zone = SceneNode(name='inside-lights', translation=(8.0, 6.0, 0.0),
+                           zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 14.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
+
+    nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
+                                   'door-closed': door_closed_group, 'door-open': door_open_group}
+    children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
+                                 *lights, inside_view, inside_hide, annex_view, light_zone]
+    for name, x, z, yaw in YARD:
+        if name not in GROUNDS:
+            missing.append(name)
+            continue
+        model = grounds_model(library, name)
+        models[name] = model
+        low, high = model.bounds()
+        radius = float(np.linalg.norm(high - low)) / 2.0
+        node = placed(model, cache, (x, 0.0, z), yaw, name=name, coverage=coverage(radius, 45.0, 110.0))
+        nodes[name] = node
+        children.append(node)
+    if ground:
+        models['ground'] = _ground_model(library)
+        children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
+    root = SceneNode(name='sleeping-wyrm', children=children, extras={'title': 'The Sleeping Wyrm', 'kind': 'tavern'})
+    return Tavern(root, nodes, missing, models)
+
+
+def write_tavern(path: str | Path, library: MaterialLibrary, plan: TavernPlan | None = None, *, seed: int = 7, ground: bool = True,
+                 door_open: bool = False, views: tuple[View, ...] = VIEWS) -> Tavern:
+    """Build the tavern and write it as a GLB at ``path``; the cameras of ``views`` are in the file."""
+    tavern = build_tavern(library, plan, seed=seed, ground=ground, door_open=door_open)
+    cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
+    write_glb([tavern.root, *cameras], path=str(path))
+    return tavern
+

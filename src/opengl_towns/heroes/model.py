@@ -17,11 +17,11 @@ from OpenGLContext.loaders.gltf.writer import SceneNode
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
 
 from opengl_towns.engine import MaterialCache, scene_nodes
-from opengl_towns.frame import Frame
+from opengl_towns.frame import Frame, Weathering
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 
-__all__ = ['Model', 'build_model', 'placed', 'quaternion_y', 'mesh_primitives']
+__all__ = ['Model', 'build_model', 'placed', 'quaternion_y', 'mesh_primitives', 'FURNISHING_COVERAGE']
 
 #: What a model's builder is given: the frame to draw in (its ``detail`` is the level being made).
 Builder = Callable[[Frame], None]
@@ -59,7 +59,7 @@ def mesh_primitives(mesh: Mesh, cache: MaterialCache) -> list[PBRMesh]:
 
 
 def build_model(library: MaterialLibrary, name: str, builder: Builder, *, levels: Sequence[int] = (0, 1, 2),
-                cell: float = 0.75) -> Model:
+                cell: float = 0.75, weathering: Callable[[], Weathering | None] | None = None) -> Model:
     """Run ``builder`` once for each detail in ``levels``; the meshes are the model's levels, finest first.
 
     Detail 0 draws everything. Higher numbers leave out what cannot be seen from further away, and a
@@ -68,8 +68,9 @@ def build_model(library: MaterialLibrary, name: str, builder: Builder, *, levels
     made = []
     for detail in levels:
         mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=cell)
-        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
-        builder(frame)
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, weathering() if weathering is not None else None, detail=detail)
+        with frame.active():
+            builder(frame)
         made.append(mesh.mesh(name))
     return Model(name, made)
 
@@ -80,18 +81,23 @@ def quaternion_y(angle: float) -> tuple[float, float, float, float]:
     return (0.0, float(np.sin(half)), 0.0, float(np.cos(half)))
 
 
-def placed(model: Model, cache: MaterialCache, position: Sequence[float], yaw: float = 0.0, *, name: str | None = None,
-           coverage: Sequence[float] | None = None, scale: float = 1.0, extras: dict[str, Any] | None = None
-           ) -> list[SceneNode]:
-    """The nodes that place ``model`` at ``position`` turned ``yaw`` radians: one node for each level, finest first.
+#: The share of the window's height at which each level of a furnishing takes over, from the finest: a table is
+#: its finest level up to about 18 m and its coarsest from about 45 m, at the engine's default field of view.
+FURNISHING_COVERAGE = (0.12, 0.04, 0.0)
 
-    The first node carries the placement and the levels follow it with no placement of their own, the
-    form :meth:`OpenGLContext.loaders.gltf.writer.GLTFWriter.add_lod` writes as ``MSFT_lod``.
-    ``coverage`` is the share of the window's height at which each level takes over, as
-    ``MSFT_screencoverage``; a one-level model returns one node.
+
+def placed(model: Model, cache: MaterialCache, position: Sequence[float], yaw: float = 0.0, *, name: str | None = None,
+           coverage: Sequence[float] | None = None, scale: float = 1.0, extras: dict[str, Any] | None = None) -> SceneNode:
+    """The node that places ``model`` at ``position`` turned ``yaw`` radians, carrying the model's coarser levels as its ``MSFT_lod`` alternatives.
+
+    ``coverage`` is the share of the window's height at which each level takes over, one figure for each
+    level, as ``MSFT_screencoverage``; the default suits a piece of furniture.
     """
-    nodes = [SceneNode(mesh=model.primitives(cache, level), name=name or model.name,
-                       **({'translation': tuple(float(v) for v in position), 'rotation': quaternion_y(yaw),
-                           'scale': (scale, scale, scale), 'extras': extras} if level == 0 else {}))
-             for level in range(len(model.levels))]
-    return nodes
+    levels = [SceneNode(mesh=model.primitives(cache, level), name='%s-L%d' % (name or model.name, level))
+              for level in range(len(model.levels))]
+    figures = list(coverage if coverage is not None else FURNISHING_COVERAGE[:len(levels)])
+    if len(figures) != len(levels):
+        figures = [0.5 ** (k + 1) for k in range(len(levels) - 1)] + [0.0]
+    return SceneNode(mesh=levels[0].mesh, name=name or model.name, translation=tuple(float(v) for v in position),
+                     rotation=quaternion_y(yaw), scale=(scale, scale, scale) if scale != 1.0 else None, extras=extras,
+                     lod=levels[1:], lod_coverage=figures if len(levels) > 1 else None)

@@ -10,12 +10,23 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, niche, polar, reveal, ring_band, ring_face, ring_floor, stair_arc
+from opengl_towns.heroes.masonry import (
+    TAU,
+    Gap,
+    arc_gap,
+    niche,
+    polar,
+    reveal,
+    ring_band,
+    ring_face,
+    ring_floor,
+    stair_arc,
+)
 from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
-from opengl_towns.parts import EYE, beam, prism
+from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
-__all__ = ['build_shell', 'wall_gaps', 'RISE']
+__all__ = ['build_shell', 'build_mural_stair', 'wall_gaps', 'RISE']
 
 #: The rise of one step of the stair along the wall.
 RISE = 0.17
@@ -51,6 +62,7 @@ def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     _columns(frame, plan, stream)
     _gallery(frame, plan, stream)
     _stairs(frame, plan)
+    build_mural_stair(frame, plan)
 
 
 def _alcoves(frame: Frame, plan: TavernPlan) -> None:
@@ -110,7 +122,7 @@ def _carved_beam(frame: Frame, a: np.ndarray, b: np.ndarray, width: float, depth
 def _columns(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     """The ring of timber columns, each on a stone base, with a collar of carving and a bracket under the gallery."""
     sides = 10 if frame.detail == 0 else 6
-    for k, angle in enumerate(plan.column_angles):
+    for angle in plan.column_angles:
         p = polar(plan.column_ring, angle, 0.0)
         prism(frame, 'stone_blocks', (p[0], 0.0, p[2]), 0.4, 0.35, sides=sides, radius_top=0.34)
         prism(frame, 'oak_dark', (p[0], 0.35, p[2]), 0.27, plan.beams - 0.35, sides=sides, radius_top=0.24, cap=False)
@@ -151,11 +163,32 @@ def _stairs(frame: Frame, plan: TavernPlan) -> None:
     """The wide stair along the wall from the door to the gallery, with its rail on the open side."""
     a0, a1 = plan.stair
     count = int(round(plan.gallery / RISE))
-    stair_arc(frame, 'floor_worn', 'oak_mid', 'oak_dark', plan.column_ring + 0.3, plan.r_in, a0, a1, 0.0, plan.gallery, count, solid_from=0.0)
+    stair_arc(frame, 'floor_worn', 'oak_mid', 'oak_dark', plan.column_ring - 0.2, plan.r_in, a0, a1, 0.0, plan.gallery, count, solid_from=0.0)
     # the outer edge of the top step meets the gallery floor; a handrail rises with the stair along its open side
     steps = 6
     for k in range(steps + 1):
         angle = a0 + (a1 - a0) * k / steps
         height = plan.gallery * k / steps
-        p = polar(plan.column_ring + 0.3, angle, height)
+        p = polar(plan.column_ring - 0.2, angle, height)
         frame.box('oak_dark', p + np.array([-0.04, 0.0, -0.04]), EYE, (0.08, 0.95 + 0.17, 0.08))
+
+
+def build_mural_stair(frame: Frame, plan: TavernPlan) -> None:
+    """The stair in the thickness of the wall that climbs from the gallery's door to the upper floor, a dark tunnel of stone steps."""
+    start, end = plan.mural_stair
+    r_a, r_b = plan.r_in + 0.3, plan.r_in + 1.5
+    half = math.asin(0.575 / plan.r_in)
+    a_start = start - half
+    count = 14
+    height = plan.upper_floor - plan.gallery
+    span = (end - a_start)
+    stair_arc(frame, 'stone_step', 'stone_step', 'stone_step', r_a, r_b, a_start, end, plan.gallery, plan.upper_floor, count)
+    for k in range(count):
+        left = a_start + span * k / count
+        right = a_start + span * (k + 1) / count
+        low = plan.gallery + height * k / count
+        high = plan.gallery + height * (k + 1) / count
+        if left > start + half:
+            ring_face(frame, 'stone_warm', r_a, r_a, low, high + 2.0, a0=left, a1=right, step=1.0)
+        ring_face(frame, 'stone_warm', r_b, r_b, low, high + 2.0, outward=False, a0=left, a1=right, step=1.0)
+        frame.quad('stone_warm', polar(r_a, right, high + 2.0), polar(r_b, right, high + 2.0), polar(r_b, left, high + 2.0), polar(r_a, left, high + 2.0))

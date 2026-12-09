@@ -12,9 +12,9 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, revolve, ring_band, ring_face, reveal, wedge
+from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, reveal, revolve, ring_band, ring_face, wedge
 from opengl_towns.heroes.tavern.plan import TavernPlan, wrap
-from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame, window
+from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_frame
 from opengl_towns.rng import Stream
 
 __all__ = ['build_exterior', 'SCORCH', 'broken_top']
@@ -22,7 +22,7 @@ __all__ = ['build_exterior', 'SCORCH', 'broken_top']
 #: The angle of the streak of soot on the front arc.
 SCORCH = math.radians(14.0)
 STEP = math.radians(2.0)
-ROOF = [(11.9, 10.5), (11.3, 10.95), (9.6, 12.3), (7.4, 14.3), (4.8, 16.7), (2.6, 18.3), (1.7, 19.0)]
+ROOF = [(12.9, 10.5), (12.3, 10.95), (10.5, 12.3), (8.2, 14.3), (5.3, 16.7), (3.0, 18.4), (1.7, 19.2)]
 
 
 def broken_top(plan: TavernPlan, angle: float, seed: int = 0) -> float:
@@ -109,15 +109,33 @@ def _bay(frame: Frame, plan: TavernPlan, stream: Stream, radius: float, left: fl
     height = y1 - y0
     items = []
     if openings and height > 2.5:
-        items.append(Opening(0.3, 1.05, width - 0.3, 3.35, 'window'))
+        items.append(Opening(0.3, 0.75, width - 0.3, 3.0, 'window'))
     elif openings and height > 1.0:
         items.append(Opening(width / 2 - 0.3, 0.3, width / 2 + 0.3, height - 0.3, 'window'))
     key = stream.child('bay', round(left * 1000))
     timber_frame(frame, wall, width, height, items, key, timber='oak_dark', plaster='plaster_worn' if 'plaster_worn' in frame.mesh.materials else 'plaster_cream',
                  style='close' if key.uniform() < 0.4 else 'panel', post=0.2)
     for o in items:
-        window(frame, wall, o, key.child('window'), frame_mat='oak_dark', glass='glass', shutter_mat='shutter_brown',
-               shutters='open', reveal=0.14)
+        _casement(frame, wall, o)
+
+
+def _casement(frame: Frame, wall: WallFrame, o: Opening) -> None:
+    """A leaded casement: a clear pane with lead cames in a grid, a timber frame and a sill, set at the face of the plaster."""
+    n = wall.normal
+    d = -0.02
+    frame.quad('glass_clear', wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d), wall.at(o.s0, o.t1, d), cell=9.0)
+    width, height = o.s1 - o.s0, o.t1 - o.t0
+    for k in range(1, 4 if frame.detail == 0 else 1):
+        s = o.s0 + width * k / 4
+        beam(frame, 'lead', wall.at(s, o.t0, d + 0.01), wall.at(s, o.t1, d + 0.01), 0.018, 0.02, n)
+    for k in range(1, 6 if frame.detail == 0 else 1):
+        t = o.t0 + height * k / 6
+        beam(frame, 'lead', wall.at(o.s0, t, d + 0.01), wall.at(o.s1, t, d + 0.01), 0.018, 0.02, n)
+    for t in (o.t0 + 0.04, o.t1 - 0.04):
+        beam(frame, 'oak_dark', wall.at(o.s0 - 0.04, t, 0.02), wall.at(o.s1 + 0.04, t, 0.02), 0.09, 0.1, n)
+    for s in (o.s0 + 0.04, o.s1 - 0.04, (o.s0 + o.s1) / 2):
+        beam(frame, 'oak_dark', wall.at(s, o.t0, 0.02), wall.at(s, o.t1, 0.02), 0.09 if s != (o.s0 + o.s1) / 2 else 0.12, 0.1, n)
+    frame.box('stone_warm', wall.at(o.s0 - 0.12, o.t0 - 0.09, -0.02), np.stack([wall.right, wall.up, wall.normal]), (width + 0.24, 0.09, 0.3))
 
 
 def upper_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
@@ -169,8 +187,8 @@ def roof(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     revolve(frame, 'roof_slate', ROOF, step=math.radians(7.5 if frame.detail == 0 else 15.0))
     if frame.detail < 2:
         # the soffit and the fascia
-        revolve(frame, 'oak_weathered', [(10.5, plan.eaves - 0.2), (11.9, plan.eaves - 0.2)], step=math.radians(10.0), outward=False)
-        revolve(frame, 'roof_edge', [(11.9, plan.eaves - 0.2), (11.9, 10.5)], step=math.radians(10.0))
+        revolve(frame, 'oak_weathered', [(11.5, plan.eaves - 0.2), (12.9, plan.eaves - 0.2)], step=math.radians(10.0), outward=False)
+        revolve(frame, 'roof_edge', [(12.9, plan.eaves - 0.2), (12.9, 10.5)], step=math.radians(10.0))
     prism(frame, 'fieldstone', (0.0, 14.5, 0.0), 1.55, 6.3, sides=8, radius_top=1.4, cap=False)
     prism(frame, 'stone_blocks', (0.0, 20.7, 0.0), 1.7, 0.35, sides=8, cap=True)
     for k in range(4):

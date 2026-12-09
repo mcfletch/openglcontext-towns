@@ -34,21 +34,26 @@ class TestModel:
 
 
 class TestPlacing:
-    def test_nodes_share_one_mesh_in_the_document(self, hero_lib):
-        model = build_model(hero_lib, 'block', _block, levels=(0,))
+    def test_nodes_share_one_mesh_per_level_in_the_document(self, hero_lib):
+        model = build_model(hero_lib, 'block', _block, levels=(0, 2))
         cache = MaterialCache(hero_lib)
         writer = GLTFWriter()
         for x in range(6):
-            for node in placed(model, cache, (x * 2.0, 0.0, 0.0), 0.3 * x):
-                writer.add_node(node)
-        assert len(writer.document()['meshes']) == 1
-        assert len(writer.document()['nodes']) == 6
+            writer.add_node(placed(model, cache, (x * 2.0, 0.0, 0.0), 0.3 * x))
+        document = writer.document()
+        assert len(document['meshes']) == 2
+        assert len([n for n in document['nodes'] if 'mesh' in n]) == 12
 
-    def test_the_first_node_carries_the_placement_and_the_levels_none(self, hero_lib):
+    def test_the_node_carries_the_placement_and_names_its_levels(self, hero_lib):
         model = build_model(hero_lib, 'block', _block, levels=(0, 2))
-        first, coarse = placed(model, MaterialCache(hero_lib), (1.0, 2.0, 3.0), 0.5)
-        assert first.translation == (1.0, 2.0, 3.0) and first.rotation == quaternion_y(0.5)
-        assert coarse.translation is None and coarse.rotation is None
+        node = placed(model, MaterialCache(hero_lib), (1.0, 2.0, 3.0), 0.5)
+        assert node.translation == (1.0, 2.0, 3.0) and node.rotation == quaternion_y(0.5)
+        assert len(node.lod) == 1 and len(node.lod_coverage) == 2
+
+    def test_a_one_level_model_has_no_alternatives(self, hero_lib):
+        model = build_model(hero_lib, 'block', _block, levels=(0,))
+        node = placed(model, MaterialCache(hero_lib), (0.0, 0.0, 0.0))
+        assert not node.lod and node.lod_coverage is None
 
     def test_a_quarter_turn_is_the_quaternion_of_a_quarter_turn(self):
         x, y, z, w = quaternion_y(np.pi / 2)
