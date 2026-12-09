@@ -465,24 +465,24 @@ def _loft(frame: Frame, st: Stamps, stream: Stream) -> None:
     # stacked under the ridge, where the thatch leaves room: a stack of three at the middle, two a little to the side
     bales = [(-3.9, -0.45, 0), (-3.9, -0.45, 1), (-3.9, -0.45, 2), (-3.9, 0.0, 0), (-3.9, 0.0, 1), (-3.9, 0.0, 2), (-3.0, -0.45, 0), (-3.0, -0.45, 1),
              (-3.0, 0.0, 0), (-3.0, 0.0, 1), (-2.1, -0.45, 0), (-2.1, 0.0, 0), (-1.2, -0.45, 0), (-3.4, 0.62, 0), (-3.4, 0.62, 1), (-2.4, 0.62, 0)]
-    for k, (x, z, level) in enumerate(bales if detail == 0 else bales[:11]):
+    for k, (bx, bz, level) in enumerate(bales if detail == 0 else bales[:11]):
         s = stream.child('bale', k)
-        frame.box('hay', np.array([x - 0.45 + s.uniform(-0.03, 0.03), LOFT + level * 0.42, z - 0.22 + s.uniform(-0.03, 0.03)]), EYE, (0.9, 0.4, 0.44),
+        frame.box('hay', np.array([bx - 0.45 + s.uniform(-0.03, 0.03), LOFT + level * 0.42, bz - 0.22 + s.uniform(-0.03, 0.03)]), EYE, (0.9, 0.4, 0.44),
                   long_axis=0, color=tone(s, 0.75, 1.0))
         if detail == 0:
             for band in (-0.25, 0.25):
-                frame.box('sack', np.array([x + band - 0.012, LOFT + level * 0.42 - 0.005, z - 0.225]), EYE, (0.024, 0.41, 0.45), color=(0.7, 0.65, 0.55))
+                frame.box('sack', np.array([bx + band - 0.012, LOFT + level * 0.42 - 0.005, bz - 0.225]), EYE, (0.024, 0.41, 0.45), color=(0.7, 0.65, 0.55))
     if detail == 0:
         for k in range(30):
             s = stream.child('loose', k)
-            x, z = s.uniform(-4.5, 4.5), s.uniform(-2.2, 2.2)
-            if hatch[0] - 0.2 < x < hatch[1] + 0.2 and hatch[2] - 0.2 < z < hatch[3] + 0.2:
+            lx, lz = s.uniform(-4.5, 4.5), s.uniform(-2.2, 2.2)
+            if hatch[0] - 0.2 < lx < hatch[1] + 0.2 and hatch[2] - 0.2 < lz < hatch[3] + 0.2:
                 continue
-            st.rod('hay', (x, LOFT + 0.01, z), (x + s.uniform(-0.3, 0.3), LOFT + 0.02, z + s.uniform(-0.3, 0.3)), 0.008, 0.004, sides=3, caps='none', colour=tone(s, 0.8, 1.0))
+            st.rod('hay', (lx, LOFT + 0.01, lz), (lx + s.uniform(-0.3, 0.3), LOFT + 0.02, lz + s.uniform(-0.3, 0.3)), 0.008, 0.004, sides=3, caps='none', colour=tone(s, 0.8, 1.0))
         for k in range(9):
-            x = -4.4 + k * 1.1
+            rx = -4.4 + k * 1.1
             for side in (-1.0, 1.0):
-                beam(frame, 'oak_dark', np.array([x, EAVE - 0.05, side * (HALF_Z - 0.05)]), np.array([x, EAVE + RIDGE - 0.12, side * 0.1]), 0.1, 0.1,
+                beam(frame, 'oak_dark', np.array([rx, EAVE - 0.05, side * (HALF_Z - 0.05)]), np.array([rx, EAVE + RIDGE - 0.12, side * 0.1]), 0.1, 0.1,
                      np.array([1.0, 0, 0]))
 
 

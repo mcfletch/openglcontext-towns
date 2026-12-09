@@ -11,9 +11,10 @@ at a time by :class:`Stamps`, so a garden of a hundred thousand triangles is bui
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache
+from typing import Any
 
 import numpy as np
 from opengl_extrusions import Primitive
@@ -86,7 +87,12 @@ def cylinder_solid(sides: int = 8, top: float = 1.0, caps: str = 'both', smooth:
     ``caps`` is ``'both'``, ``'top'``, ``'bottom'`` or ``'none'``; ``smooth`` shares one normal across each corner, as for a
     log, and ``False`` leaves the facets flat, as for a post.
     """
-    p, n, t, uv, h, idx = [], [], [], [], [], []
+    p: list[Any] = []
+    n: list[Any] = []
+    t: list[Any] = []
+    uv: list[Any] = []
+    h: list[Any] = []
+    idx: list[Any] = []
     slope = 1.0 - top
     for k in range(sides):
         a0, a1 = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
@@ -124,7 +130,12 @@ def cylinder_solid(sides: int = 8, top: float = 1.0, caps: str = 'both', smooth:
 @cache
 def sphere_solid(sides: int = 8, rings: int = 5) -> Solid:
     """A sphere of radius 1: ``rings`` bands of latitude, ``sides`` around."""
-    p, n, t, uv, h, idx = [], [], [], [], [], []
+    p: list[Any] = []
+    n: list[Any] = []
+    t: list[Any] = []
+    uv: list[Any] = []
+    h: list[Any] = []
+    idx: list[Any] = []
     for r in range(rings + 1):
         phi = -math.pi / 2 + math.pi * r / rings
         for k in range(sides + 1):
@@ -153,7 +164,12 @@ def disc_solid(sides: int = 10) -> Solid:
 @cache
 def blade_solid(bend: float = 0.35, segments: int = 3, both: bool = True) -> Solid:
     """A leaf blade of height 1 and width 1 at its base, curving over by ``bend`` and tapering to a point; both faces when ``both``."""
-    p, n, t, uv, h, idx = [], [], [], [], [], []
+    p: list[Any] = []
+    n: list[Any] = []
+    t: list[Any] = []
+    uv: list[Any] = []
+    h: list[Any] = []
+    idx: list[Any] = []
     for s in range(segments + 1):
         v = s / segments
         width = 0.5 * (1.0 - v) if s < segments else 0.0
@@ -657,7 +673,12 @@ def tone(stream: Stream, low: float = 0.78, high: float = 1.0, warm: float = 0.0
 def ribbed_solid(ribs: int = 10, rings: int = 6, depth: float = 0.07) -> Solid:
     """A sphere of radius 1 with ``ribs`` shallow grooves running from pole to pole: a pumpkin or a squash."""
     sides = ribs * 2
-    p, n, t, uv, h, idx = [], [], [], [], [], []
+    p: list[Any] = []
+    n: list[Any] = []
+    t: list[Any] = []
+    uv: list[Any] = []
+    h: list[Any] = []
+    idx: list[Any] = []
     for r in range(rings + 1):
         phi = -math.pi / 2 + math.pi * r / rings
         for k in range(sides + 1):
@@ -676,7 +697,7 @@ def ribbed_solid(ribs: int = 10, rings: int = 6, depth: float = 0.07) -> Solid:
     return _solid(p, n, t, uv, h, idx)
 
 
-def _rows(bed: Bed, pitch_x: float, pitch_z: float, stream: Stream, *, margin: float = 0.22, miss: float = 0.04):
+def _rows(bed: Bed, pitch_x: float, pitch_z: float, stream: Stream, *, margin: float = 0.22, miss: float = 0.04) -> Iterator[tuple[float, float, int, Stream]]:
     """Planting places in rows along the bed: ``(x, z, row, stream)`` for each, the rows a little uneven and a few places empty."""
     width = bed.x1 - bed.x0 - 2 * margin
     length = bed.z0 - bed.z1 - 2 * margin
@@ -1189,13 +1210,13 @@ def _cold_frame(frame: Frame, st: Stamps, x: float, z: float, stream: Stream, op
     rise = 0.65 if open_lid else -math.atan2(hb - hf, d)         # the lid's slope from the hinge: propped up, or falling to the front
     direction = np.array([0.0, math.sin(rise), math.cos(rise)])
     far = hinge + direction * length
-    pts = [np.array([x0 - 0.03, hinge[1], hinge[2]]), np.array([x1 + 0.03, hinge[1], hinge[2]]),
+    lid: list[np.ndarray] = [np.array([x0 - 0.03, hinge[1], hinge[2]]), np.array([x1 + 0.03, hinge[1], hinge[2]]),
            np.array([x1 + 0.03, far[1], far[2]]), np.array([x0 - 0.03, far[1], far[2]])]
-    frame.quad('glass', *[tuple(p) for p in pts], cell=2.0)
-    frame.quad('glass', *[tuple(p) for p in (pts[1], pts[0], pts[3], pts[2])], cell=2.0)
-    for a, b in ((pts[0], pts[3]), (pts[1], pts[2]), (pts[0], pts[1]), (pts[3], pts[2])):
+    frame.quad('glass', lid[0], lid[1], lid[2], lid[3], cell=2.0)
+    frame.quad('glass', lid[1], lid[0], lid[3], lid[2], cell=2.0)
+    for a, b in ((lid[0], lid[3]), (lid[1], lid[2]), (lid[0], lid[1]), (lid[3], lid[2])):
         rod_between(frame, 'oak_dark', a + UP * 0.012, b + UP * 0.012, 0.045, 0.04)
-    mid = (pts[0] + pts[1]) / 2, (pts[3] + pts[2]) / 2
+    mid = (lid[0] + lid[1]) / 2, (lid[3] + lid[2]) / 2
     rod_between(frame, 'oak_dark', mid[0] + UP * 0.01, mid[1] + UP * 0.01, 0.03, 0.03)
     if open_lid:
         st.rod('oak_mid', (x0 + 0.12, hf + 0.05, z + 0.5), (x0 + 0.12, far[1] - 0.05, far[2] + 0.1), 0.015, sides=5)

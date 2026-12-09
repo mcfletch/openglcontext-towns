@@ -61,15 +61,17 @@ def render_model(model: Model, library: MaterialLibrary, out_dir: str | Path, *,
     floor = [SceneNode(mesh=p, name='floor') for p in _floor(library, cache, radius * 4)]
     parts = [SceneNode(mesh=primitives, name=model.name) for primitives in [model.primitives(cache, level)]]
     views = []
+    names: list[str] = []
     for name, angle, lift in (('front', 0.0, 0.25), ('right', math.pi / 2, 0.25), ('back', math.pi, 0.25),
                               ('left', -math.pi / 2, 0.25), ('high', math.pi / 4, 1.3)):
         eye = centre + np.array([math.sin(angle) * math.cos(lift) * distance, math.sin(lift) * distance,
                                  math.cos(angle) * math.cos(lift) * distance])
         views.append(camera_node(name, eye, centre, yfov=math.radians(40)))
+        names.append(name)
     path = Path(out_dir) / ('%s_L%d.glb' % (model.name, level))
     path.parent.mkdir(parents=True, exist_ok=True)
     write_glb([*floor, *parts, *views], path=str(path))
-    return render_glb(path, out_dir, [v.name for v in views], size=size)
+    return render_glb(path, out_dir, names, size=size)
 
 
 def _floor(library: MaterialLibrary, cache: MaterialCache, half: float) -> list:
