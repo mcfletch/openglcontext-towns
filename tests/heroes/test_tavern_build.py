@@ -164,3 +164,17 @@ class TestTheEngineReadsIt:
         assert len(scene.zones) == 7
         assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 5
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
+
+
+class TestCollision:
+    def test_what_only_stands_in_for_something_does_not_collide(self, written):
+        document, _ = written
+        for name in ('standin', 'upper-standin'):
+            assert by_name(document, name)['extras']['OGLC_collides'] is False
+
+    def test_only_the_leaf_of_the_door_that_starts_shown_collides(self, hero_lib):
+        for opened in (False, True):
+            document, _ = document_of(build_tavern(hero_lib, ground=False, door_open=opened))
+            shut, swung = by_name(document, 'door-closed-leaf'), by_name(document, 'door-open-leaf')
+            assert shut.get('extras', {}).get('OGLC_collides', True) is (not opened)
+            assert swung.get('extras', {}).get('OGLC_collides', True) is opened

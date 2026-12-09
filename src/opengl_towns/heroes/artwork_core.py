@@ -28,7 +28,7 @@ class Picture:
     colour: Array
     #: ``(size, size)`` height; the normal map is its slope.
     height: Array
-    #: Slope of the normal map for a height that rises by 1 across the picture's width.
+    #: Tangent of the tilt the steepest 5 percent of the picture gives the normal map.
     strength: float = 1.0
     ao: Array | float = 1.0
     roughness: Array | float = 0.8
@@ -97,18 +97,38 @@ def streaks(size: int | tuple[int, int], rng: np.random.Generator, across: float
     return field if axis == 'y' else field.T.copy()
 
 
+def _fast_length(n: int) -> int:
+    """The smallest length of at least ``n`` whose only prime factors are 2, 3 and 5, which FFTs handle quickly."""
+    while True:
+        m = n
+        for prime in (2, 3, 5):
+            while m % prime == 0:
+                m //= prime
+        if m == 1:
+            return n
+        n += 1
+
+
 def blur(field: Array, sigma: float, wrap: bool = True) -> Array:
     """Gaussian blur of a 2D or 3D field by ``sigma`` pixels; edges wrap or repeat their last row."""
     if sigma <= 0:
         return field
     if field.ndim == 3:
         return np.stack([blur(field[..., i], sigma, wrap) for i in range(field.shape[2])], axis=2)
-    pad = 0 if wrap else int(sigma * 3) + 1
-    work = np.pad(field.astype('f4'), pad, mode='edge') if pad else field.astype('f4')
-    ky, kx = _frequencies(work.shape)
-    kernel = np.exp(-2.0 * (np.pi * sigma) ** 2 * ((kx / work.shape[1]) ** 2 + (ky / work.shape[0]) ** 2)).astype('f4')
-    out = np.fft.irfft2(np.fft.rfft2(work) * kernel, s=work.shape).astype('f4')
-    return out[pad:out.shape[0] - pad, pad:out.shape[1] - pad] if pad else out
+    if wrap:
+        work = field.astype('f4')
+        pad = 0
+        shape = work.shape
+    else:
+        pad = int(sigma * 3) + 1
+        work = np.pad(field.astype('f4'), pad, mode='edge')
+        shape = (_fast_length(work.shape[0]), _fast_length(work.shape[1]))
+    ky, kx = _frequencies(shape)
+    kernel = np.exp(-2.0 * (np.pi * sigma) ** 2 * ((kx / shape[1]) ** 2 + (ky / shape[0]) ** 2)).astype('f4')
+    out = np.fft.irfft2(np.fft.rfft2(work, s=shape) * kernel, s=shape).astype('f4')
+    if not pad:
+        return out
+    return out[pad:pad + field.shape[0], pad:pad + field.shape[1]]
 
 
 def smoothstep(low: float, high: float, value: Array) -> Array:
@@ -203,16 +223,17 @@ def cavity(height: Array, radius: float, amount: float, wrap: bool = True) -> Ar
 def normal_from_height(height: Array, strength: float, wrap: bool = True) -> Array:
     """OpenGL-convention normals (green up) as 0 to 255 bytes from a height field.
 
-    ``strength`` is the slope that a height rising by 1 across the picture's width gives.
+    ``strength`` is the slope, as a tangent, that the steepest 5 percent of the picture reaches; the rest is scaled with
+    it, so the same value reads alike at any picture size.
     """
     h = height.astype('f4')
-    size = h.shape[1]
     if wrap:
         gx = (np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)) * 0.5
         gy = (np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)) * 0.5
     else:
         gy, gx = np.gradient(h)
-    scale = strength * size
+    reference = float(np.percentile(np.hypot(gx, gy)[::2, ::2], 95))
+    scale = strength / reference if reference > 1e-12 else 0.0
     normal = np.stack([-gx * scale, gy * scale, np.ones_like(gx)], axis=2)
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     return np.clip((normal * 0.5 + 0.5) * 255.0 + 0.5, 0, 255).astype('u1')

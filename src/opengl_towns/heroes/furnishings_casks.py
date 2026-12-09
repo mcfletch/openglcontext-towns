@@ -8,7 +8,16 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import (
-    FURNISHINGS, bar, box, extrude, furnishing, massing, nail, revolve, sides, unit, wedge, _face,
+    Point,
+    bar,
+    box,
+    extrude,
+    face,
+    furnishing,
+    massing,
+    nail,
+    revolve,
+    unit,
 )
 from opengl_towns.vecmath import cross
 
@@ -17,12 +26,14 @@ __all__ = ['cask', 'chock']
 STAVE_WOODS = ('oak_mid', 'oak_weathered', 'oak_dark')
 
 
-def cask(f: Frame, centre: Sequence[float], length: float, belly: float, end: float, *, axis: Sequence[float] = (0.0, 1.0, 0.0),
-         staves: int = 14, hoops: Sequence[float] = (0.08, 0.2), hoop_width: float = 0.035, iron: str = 'iron', wood: str = 'oak_mid') -> None:
+def cask(f: Frame, centre: Point, length: float, belly: float, end: float, *, axis: Point = (0.0, 1.0, 0.0),
+         staves: int = 14, hoops: Point = (0.08, 0.2), hoop_width: float = 0.035, iron: str = 'iron', wood: str = 'oak_mid',
+         open_top: bool = False, rows: int = 8) -> None:
     """A cask of ``length`` along ``axis`` through ``centre``: ``belly`` the radius at the middle, ``end`` the radius at the heads.
 
     ``hoops`` are distances from each end, a hoop at each side of the middle. At detail 0 the staves are separate strips
-    with a groove between them over a dark core; at detail 1 the body is a single surface.
+    with a groove between them over a dark core; at detail 1 the body is a single surface. ``open_top`` leaves the far end open
+    with a lip and a bottom ``0.03`` inside (a bucket).
     """
     c = np.asarray(centre, dtype='f8')
     a = unit(axis)
@@ -34,9 +45,11 @@ def cask(f: Frame, centre: Sequence[float], length: float, belly: float, end: fl
 
     inset = 0.02
     r_in = end * 0.92
-    samples = [length * k / 8 for k in range(9)]
+    samples = [length * k / rows for k in range(rows + 1)]
     near = [(0.0, inset), (r_in, inset), (r_in, 0.0), (end + 0.004, 0.0)]
     far = [(end + 0.004, length), (r_in, length), (r_in, length - inset), (0.0, length - inset)]
+    if open_top:
+        far = [(end + 0.004, length), (end - 0.012, length), (end - 0.012, 0.05), (0.0, 0.05)]
     revolve(f, 'oak_dark', o, near, 12 if f.detail == 0 else 8, axis=a)
     revolve(f, 'oak_dark', o, far, 12 if f.detail == 0 else 8, axis=a)
     if f.detail > 0:
@@ -54,20 +67,21 @@ def cask(f: Frame, centre: Sequence[float], length: float, belly: float, end: fl
             material = STAVE_WOODS[(k * 7 + 3) % 3] if k % 5 else wood
             for i in range(len(samples) - 1):
                 s0, s1 = samples[i], samples[i + 1]
-                rows = []
+                ring_rows = []
                 for s in (s0, s1):
                     r = radius(s)
-                    rows.append([o + a * s + (u * math.cos(t) + w * math.sin(t)) * (r + (0.004 if abs(t - tm) < 1e-9 else 0.0))
+                    ring_rows.append([o + a * s + (u * math.cos(t) + w * math.sin(t)) * (r + (0.004 if abs(t - tm) < 1e-9 else 0.0))
                                  for t in (t0, tm, t1)])
                 for j in range(2):
-                    quad = [rows[0][j], rows[0][j + 1], rows[1][j + 1], rows[1][j]]
+                    quad = [ring_rows[0][j], ring_rows[0][j + 1], ring_rows[1][j + 1], ring_rows[1][j]]
                     want = (u * math.cos(tm) + w * math.sin(tm))
-                    _face(f, material, quad, want, u_axis=tuple(unit(cross(a, want))), v_up=tuple(a))
+                    face(f, material, quad, want, u_axis=tuple(unit(cross(a, want))), v_up=tuple(a))
+    sides_around = 2 * staves if f.detail == 0 else 10
     for h in hoops:
         for s0 in (h, length - h - hoop_width):
             s1 = s0 + hoop_width
-            r0, r1 = radius(s0) + 0.008, radius(s1) + 0.008
-            revolve(f, iron, o, [(r0 - 0.008, s0), (r0, s0), (r1, s1), (r1 - 0.008, s1)], 14 if f.detail == 0 else 8, axis=a)
+            r0, r1 = radius(s0) + 0.012, radius(s1) + 0.012
+            revolve(f, iron, o, [(r0 - 0.012, s0), (r0, s0), (r1, s1), (r1 - 0.012, s1)], sides_around, axis=a)
 
 
 def chock(f: Frame, x: float, z: float, thickness: float, width: float = 0.58, height: float = 0.2, valley: float = 0.11, material: str = 'oak_dark') -> None:
@@ -85,7 +99,7 @@ def barrel_big(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('oak_mid', (-0.4, 0.0, -0.4), (0.4, 1.1, 0.4)))
         return
-    cask(f, (0.0, 0.55, 0.0), 1.1, 0.45, 0.38, staves=18, hoops=(0.1, 0.27), hoop_width=0.045)
+    cask(f, (0.0, 0.55, 0.0), 1.1, 0.45, 0.38, staves=18, hoops=(0.1, 0.27), hoop_width=0.045, rows=8)
 
 
 @furnishing('keg_on_cradle', (0.58, 0.62, 0.85), 'a keg lying on a timber cradle with a brass tap toward +z; the origin is on the bar top')
@@ -108,3 +122,30 @@ def keg_on_cradle(f: Frame) -> None:
     revolve(f, 'brass', (0.0, axis_y - 0.07, head + 0.1), [(0.016, 0.0), (0.016, -0.08), (0.011, -0.095), (0.0, -0.095)], 8 if f.detail == 0 else 6)
     box(f, 'brass', (-0.04, axis_y - 0.07 + 0.016, head + 0.07), (0.04, axis_y - 0.07 + 0.03, head + 0.085), bevel=0.004, grain=0)
     nail(f, (-0.18, axis_y + 0.0, z0 + 0.3), size=0.01)
+
+
+@furnishing('cask_rack', (1.8, 1.5, 0.8), 'a timber rack with three casks lying on it, two below and one above')
+def cask_rack(f: Frame) -> None:
+    if f.detail >= 2:
+        massing(f, ('oak_dark', (-0.92, 0.0, -0.4), (0.92, 0.1, 0.4)), ('oak_mid', (-0.92, 0.1, -0.34), (-0.34, 0.65, 0.34)),
+                ('oak_mid', (0.34, 0.1, -0.34), (0.92, 0.65, 0.34)), ('oak_mid', (-0.3, 0.9, -0.34), (0.3, 1.45, 0.34)),
+                ('oak_dark', (-0.92, 0.0, -0.4), (0.92, 1.5, -0.32)))
+        return
+    for x in (-0.46, 0.46):
+        cask(f, (x, 0.38, 0.0), 0.68, 0.27, 0.22, axis=(0.0, 0.0, 1.0), staves=8, hoops=(0.06, 0.17), hoop_width=0.03, rows=6)
+        chock(f, x, -0.2, 0.08, width=0.5, height=0.14, valley=0.07)
+        chock(f, x, 0.2, 0.08, width=0.5, height=0.14, valley=0.07)
+    cask(f, (0.0, 1.17, 0.0), 0.68, 0.27, 0.22, axis=(0.0, 0.0, 1.0), staves=8, hoops=(0.06, 0.17), hoop_width=0.03, rows=6)
+    for z in (-0.2, 0.2):
+        box(f, 'oak_dark', (-0.92, 0.0, z - 0.05), (0.92, 0.07, z + 0.05), bevel=0.012, grain=0)
+        box(f, 'oak_dark', (-0.92, 0.84, z - 0.06), (0.92, 0.93, z + 0.06), bevel=0.012, grain=0)
+        for x in (-0.28, 0.28):
+            box(f, 'oak_dark', (x - 0.05, 0.93, z - 0.04), (x + 0.05, 1.04, z + 0.04), bevel=0.01, grain=1)
+    for x in (-0.92, 0.0, 0.92):
+        for z in (-0.38, 0.38):
+            box(f, 'oak_dark', (x - 0.05, 0.0, z - 0.04), (x + 0.05, 1.5, z + 0.04), bevel=0.012, grain=1)
+            nail(f, (x, 0.75, z + math.copysign(0.041, z)), size=0.016)
+    for z in (-0.38, 0.38):
+        box(f, 'oak_dark', (-0.92, 1.38, z - 0.05), (0.92, 1.5, z + 0.05), bevel=0.012, grain=0)
+        bar(f, 'oak_dark', (-0.86, 0.1, z), (-0.1, 0.8, z), 0.08, 0.06, bevel=0.01)
+        bar(f, 'oak_dark', (0.86, 0.1, z), (0.1, 0.8, z), 0.08, 0.06, bevel=0.01)

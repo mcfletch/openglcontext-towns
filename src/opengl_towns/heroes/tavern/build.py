@@ -8,7 +8,8 @@ The document's nodes:
   shown only to a camera inside, or in front of the open door;
 - ``standin`` - the common room as masses, shown to a camera far in front of the open door;
 - ``door-closed`` and ``door-open`` - the front door shut and standing open; the application shows one and hides the other, and
-  the zones that look through the open door are children of ``door-open``;
+  the zones that look through the open door are children of ``door-open``. The engine builds its collision mesh once, from every
+  node, so the leaf that is hidden when the file is written does not collide and the door's state at load is the one walked;
 - the stable, the woodpile, the chopping block, the garden and the ground, each with its levels.
 
 Zones: ``inside-view`` shows the interior to a camera inside the tower, ``annex-view`` to a camera in the annex, ``door-near`` and
@@ -146,13 +147,15 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     interior = lay('interior', shell, levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.7))
     upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), levels=(1,))
     standin = lay('standin', lambda f: build_standin(f, plan), levels=(0,))
-    lay('door-leaf', build_door_leaf, levels=(0, 1))
+    lay('door-leaf', build_door_leaf, levels=(0,))
 
     ext_coverage = coverage(17.0, 70.0, 170.0)
     exterior_node = placed(exterior, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=ext_coverage)
-    upper_node = placed(upper, cache, (0.0, 0.0, 0.0), 0.0, name='upper-standin')
+    # the engine builds its collision mesh once from every node, shown or not: what only stands in for something else does not collide
+    no_collision = {'OGLC_collides': False}
+    upper_node = placed(upper, cache, (0.0, 0.0, 0.0), 0.0, name='upper-standin', extras=no_collision)
     interior_node = placed(interior, cache, (0.0, 0.0, 0.0), 0.0, name='interior-shell', coverage=[0.6, 0.0])
-    standin_node = placed(standin, cache, (0.0, 0.0, 0.0), 0.0, name='standin')
+    standin_node = placed(standin, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras=no_collision)
 
     furnishings: list[SceneNode] = []
     for item in layout(plan):
@@ -170,9 +173,9 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     # the door: shut at the left jamb, or swung inward on the same hinge
     hinge_x = -LEAF_WIDTH / 2.0
     door_z = plan.outer_radius(1.0) - 0.75
-    door_closed = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', coverage=[0.15, 0.0])
+    door_closed = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', extras=None if not door_open else no_collision)
     door_closed_group = SceneNode(name='door-closed', visible=not door_open, children=[door_closed])
-    door_swung = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', coverage=[0.15, 0.0])
+    door_swung = placed(models['door-leaf'], cache, (hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', extras=no_collision if not door_open else None)
     near = SceneNode(name='door-near', translation=(0.0, 2.75, door_z + 1.0 + NEAR / 2.0 - 3.0),
                      zone=ZoneNode('door-near', zone_box((9.0, 5.5, NEAR + 6.0)), priority=3, shows=(interior_group,)))
     far = SceneNode(name='door-far', translation=(0.0, 6.0, door_z + NEAR + (FAR - NEAR) / 2.0 + 3.0),

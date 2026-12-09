@@ -20,12 +20,12 @@ from opengl_towns.heroes.artwork_core import (
     wrap_lines,
 )
 
-__all__ = ['fieldstone', 'fieldstone_sooted', 'floor_worn', 'bar_top', 'plaster_smoked', 'velvet']
+__all__ = ['oak_grain', 'fieldstone', 'fieldstone_sooted', 'floor_worn', 'bar_top', 'plaster_smoked', 'velvet']
 
 Array = np.ndarray
 
 _STONE_COLOURS = (
-    ((128, 122, 112), 5), ((150, 142, 128), 4), ((165, 138, 88), 3), ((112, 92, 70), 3), ((132, 124, 116), 3),
+    ((128, 122, 112), 5), ((150, 142, 128), 4), ((158, 138, 98), 3), ((112, 92, 70), 3), ((132, 124, 116), 3),
     ((148, 96, 74), 1), ((96, 90, 84), 2),
 )
 
@@ -44,7 +44,13 @@ def _stone_fields(size: int) -> tuple[Array, Array, Array, Array, Array]:
     rng = seeded('fieldstone')
     sites = scatter_sites(rng, _stone_radii(rng), gap=0.9, tries=90)
     ident, edge, _ = weighted_voronoi(size, sites)
-    edge = blur(edge, size / 400.0)
+    # wobble the cell edges so the stones are not polygons
+    yy, xx = np.mgrid[0:size, 0:size]
+    reach = size / 1024.0
+    sx = (xx + (7.0 * fbm(size, rng, 3, 14, 1.0) + 1.6 * fbm(size, rng, 18, 90, 0.8)) * reach).astype(int) % size
+    sy = (yy + (7.0 * fbm(size, rng, 3, 14, 1.0) + 1.6 * fbm(size, rng, 18, 90, 0.8)) * reach).astype(int) % size
+    ident = ident[sy, sx]
+    edge = blur(edge[sy, sx], size / 400.0)
     count = len(sites)
     radius = (sites[:, 2] * size)[ident]
     # each stone is a dome: the profile climbs from its rim to a crown that stands about 45 percent of its radius in
@@ -53,9 +59,9 @@ def _stone_fields(size: int) -> tuple[Array, Array, Array, Array, Array]:
         palette.extend([colour] * weight)
     choice = rng.integers(0, len(palette), count)
     base = np.array([palette[i] for i in choice], dtype='f4') / 255.0
-    tone = rng.uniform(0.82, 1.12, count).astype('f4')
+    tone = rng.uniform(0.86, 1.1, count).astype('f4')
     stone_rgb = (base * tone[:, None])[ident]
-    gap = 2.4 + 1.2 * fbm(size, rng, 3, 40)
+    gap = (2.0 + 1.6 * fbm(size, rng, 3, 40)) * size / 1024
     t = np.clip((edge - gap) / (0.5 * radius + 3.0), 0.0, 1.0)
     dome = np.sqrt(1.0 - (1.0 - t) ** 2)
     crown = rng.uniform(0.6, 1.0, count).astype('f4')[ident]
@@ -64,7 +70,7 @@ def _stone_fields(size: int) -> tuple[Array, Array, Array, Array, Array]:
     y, x = np.mgrid[0:size, 0:size].astype('f4')
     local = np.stack([x / size, y / size])
     fine = fbm(size, rng, 6, 220, 1.3)
-    height = dome * crown * (1.0 + 0.0 * tilt_x) + 0.03 * fine * dome
+    height = dome * crown + 0.03 * fine * dome
     height += 0.05 * (tilt_x * np.sin(local[0] * 40.0) + tilt_y * np.sin(local[1] * 40.0)) * dome
     mortar = 1.0 - smoothstep(gap - 0.5, gap + 1.5, edge)
     # grain and speckle inside each stone
@@ -76,7 +82,7 @@ def _stone_fields(size: int) -> tuple[Array, Array, Array, Array, Array]:
     moisture = smoothstep(0.1, 0.9, 0.5 + 0.35 * fbm(size, rng, 2, 12, 1.5))
     lichen = smoothstep(0.7, 0.8, 0.5 + 0.2 * fbm(size, rng, 5, 60, 1.0) + 0.1 * fbm(size, rng, 30, 200, 0.5)) * (1.0 - mortar)
     lichen *= (t > 0.25)
-    mortar_rgb = np.array([0.34, 0.30, 0.25], dtype='f4') * (0.8 + 0.2 * fbm(size, rng, 30, 300, 0.3)[..., None])
+    mortar_rgb = np.array([0.50, 0.46, 0.39], dtype='f4') * (0.75 + 0.25 * fbm(size, rng, 30, 300, 0.3)[..., None])
     colour = mix(colour, mortar_rgb, mortar[..., None])
     lichen_rgb = ramp(0.5 + 0.5 * fbm(size, rng, 20, 200, 0.5), [(0, (118, 128, 98)), (1, (150, 152, 120))])
     colour = mix(colour, lichen_rgb, 0.8 * lichen[..., None])
@@ -90,7 +96,7 @@ def fieldstone(size: int) -> Picture:
     ao = cavity(height, size / 40.0, 1.6)
     colour = colour * (0.55 + 0.45 * ao)[..., None]
     rough = np.clip(0.88 + 0.1 * mortar - 0.12 * moisture - 0.05 * lichen, 0.5, 1.0)
-    return Picture(np.clip(colour, 0, 1), height, strength=0.9, ao=ao, roughness=rough)
+    return Picture(np.clip(colour, 0, 1), height, strength=1.0, ao=ao, roughness=rough)
 
 
 def fieldstone_sooted(size: int) -> Picture:
@@ -115,7 +121,7 @@ def fieldstone_sooted(size: int) -> Picture:
 _OAK = [(0.0, (40, 24, 12)), (0.35, (74, 47, 25)), (0.7, (112, 76, 41)), (1.0, (156, 112, 64))]
 
 
-def _oak(size: int, rng: np.random.Generator, plank: Array, across: Array, rings: float, axis: str) -> tuple[Array, Array]:
+def oak_grain(size: int, rng: np.random.Generator, plank: Array, across: Array, rings: float, axis: str) -> tuple[Array, Array]:
     """Oak grain for planks: a tone 0 (dark) to 1 (pale) and the height of the ridges grain leaves.
 
     ``across`` is 0 to 1 over each plank's width and ``rings`` the growth lines that cross a plank; ``axis`` is the
@@ -138,7 +144,7 @@ def _plank_layout(size: int, rng: np.random.Generator, count: int, axis: str) ->
 
     Planks run along ``axis`` and have one butt joint each (the plank above or beside it joins at another place).
     """
-    y, x = np.mgrid[0:size, 0:size].astype('f4')
+    y, x = np.mgrid[0:size, 0:size].astype('f4') + 0.5
     across_axis, along_axis = (x, y) if axis == 'y' else (y, x)
     width = size / count
     column = np.floor(across_axis / width).astype(int)
@@ -164,7 +170,7 @@ def floor_worn(size: int) -> Picture:
     columns = 7
     scale = size / 1024
     plank, across, edge = _plank_layout(size, rng, columns, 'y')
-    tone, ridges = _oak(size, rng, plank, across, 9.0, 'y')
+    tone, ridges = oak_grain(size, rng, plank, across, 9.0, 'y')
     colour = ramp(tone, _OAK)
     face = smoothstep(2.2 * scale, 7.0 * scale, edge)
     # dished and polished patches wherever feet gather: blotches, not a path, so the tile repeats
@@ -195,7 +201,7 @@ def floor_worn(size: int) -> Picture:
     height = 0.05 * ridges * (1.0 - 0.7 * polish) + 0.55 * face + 0.05 * heads + 0.12 * blur(fbm(size, rng, 2, 10, 1.5), 3) - 0.06 * polish
     ao = cavity(height, size / 80.0, 2.0)
     rough = np.clip(0.8 - 0.4 * polish + 0.1 * stain + 0.1 * scuff - 0.05 * ridges, 0.25, 1.0)
-    return Picture(np.clip(colour * (0.55 + 0.45 * ao[..., None]), 0, 1), height, strength=0.5, ao=ao,
+    return Picture(np.clip(colour * (0.55 + 0.45 * ao[..., None]), 0, 1), height, strength=0.9, ao=ao,
                    roughness=np.where(face > 0.5, rough, 1.0), metallic=0.4 * (heads > 0.5))
 
 
@@ -204,24 +210,28 @@ def bar_top(size: int) -> Picture:
     rng = seeded('bar_top')
     scale = size / 1024
     plank, across, edge = _plank_layout(size, rng, 3, 'x')
-    tone, ridges = _oak(size, rng, plank, across, 14.0, 'x')
+    tone, ridges = oak_grain(size, rng, plank, across, 14.0, 'x')
     colour = ramp(tone * 0.95, [(0.0, (26, 14, 8)), (0.4, (68, 40, 21)), (0.75, (112, 72, 40)), (1.0, (150, 104, 60))])
     face = smoothstep(0.8 * scale, 3.0 * scale, edge)
     colour = colour * (0.3 + 0.7 * face)[..., None]
     y, x = np.mgrid[0:size, 0:size].astype('f4')
     # ring stains left by tankards: a dark rim with a faint stain inside, some overlapping
     stains = np.zeros((size, size), dtype='f4')
-    for _ in range(24):
+    for _ in range(16):
         cx, cy = rng.random(2) * size
-        r = rng.uniform(0.03, 0.042) * size
-        strength = rng.uniform(0.6, 1.0)
+        r = rng.uniform(0.028, 0.046) * size
+        strength = rng.uniform(0.5, 1.0)
+        phase = rng.uniform(0, 6.3)
+        gap_depth = rng.uniform(0.0, 0.9)
         for oy in (-size, 0, size):
             for ox in (-size, 0, size):
                 if abs(cx + ox - size / 2) > size / 2 + 2 * r or abs(cy + oy - size / 2) > size / 2 + 2 * r:
                     continue
                 d = np.hypot(x - cx - ox, y - cy - oy)
-                ring = np.exp(-((d - r) / (0.09 * r + 0.6)) ** 2) * (1.0 - 0.5 * smoothstep(0.0, 1.0, np.sin(np.arctan2(y - cy - oy, x - cx - ox) * 3 + cx)))
-                stains = np.maximum(stains, strength * np.maximum(ring, 0.25 * (d < r)))
+                arc = 1.0 - gap_depth * smoothstep(0.2, 0.9, np.sin(np.arctan2(y - cy - oy, x - cx - ox) + phase))
+                ring = np.exp(-((d - r) / (0.13 * r + 0.8)) ** 2) * arc
+                halo = 0.3 * np.exp(-((d - r) / (0.5 * r)) ** 2)
+                stains = np.maximum(stains, strength * np.maximum(ring, np.maximum(halo, 0.2 * (d < r))))
     colour = colour * (1.0 - 0.62 * stains)[..., None]
     scratches = []
     for _ in range(300):
@@ -241,8 +251,8 @@ def bar_top(size: int) -> Picture:
     ao = cavity(height, size / 90.0, 2.0)
     sheen = _blotches(size, rng, 3, 14, 0.35, 0.8)
     rough = np.clip(0.55 - 0.2 * sheen + 0.18 * stains - 0.25 * scratch + 0.1 * band, 0.3, 0.7)
-    return Picture(np.clip(colour * (0.7 + 0.3 * ao[..., None]), 0, 1), height, strength=0.3, ao=ao,
-                   roughness=np.where(face > 0.4, rough, 0.9))
+    return Picture(np.clip(colour * (0.7 + 0.3 * ao[..., None]), 0, 1), height, strength=0.7, ao=ao,
+                   roughness=np.where(face > 0.4, rough, 0.7))
 
 
 def plaster_smoked(size: int) -> Picture:
@@ -250,13 +260,13 @@ def plaster_smoked(size: int) -> Picture:
     rng = seeded('plaster_smoked')
     lumps = blur(fbm(size, rng, 2, 12, 1.6), 2.0) + 0.25 * fbm(size, rng, 12, 60, 1.2)
     fine = fbm(size, rng, 60, 500, 0.3)
-    base = ramp(np.clip(0.5 + 0.22 * lumps + 0.03 * fine, 0, 1), [(0, (160, 138, 108)), (0.5, (190, 168, 134)), (1, (208, 188, 152))])
+    base = ramp(np.clip(0.5 + 0.22 * lumps + 0.03 * fine, 0, 1), [(0, (172, 156, 132)), (0.5, (200, 184, 156)), (1, (216, 202, 172))])
     smoke = smoothstep(0.0, 1.0, 0.5 + 0.3 * fbm(size, rng, 1.5, 5, 1.6) + 0.08 * fbm(size, rng, 5, 30, 1.0))
-    colour = mix(base, base * np.array([0.52, 0.5, 0.48], dtype='f4') + 0.015, (0.6 * smoke)[..., None])
+    colour = mix(base, base * np.array([0.58, 0.56, 0.54], dtype='f4') + 0.015, (0.55 * smoke)[..., None])
     damp = 0.5 + 0.3 * fbm(size, rng, 2, 8, 1.4)
-    blotch = smoothstep(0.5, 0.85, blur(damp, 6.0) + 0.06 * fbm(size, rng, 10, 40, 1.0))
+    blotch = smoothstep(0.45, 1.05, blur(damp, 9.0) + 0.06 * fbm(size, rng, 10, 40, 1.0))
     tide = np.exp(-((blur(damp, 6.0) - 0.66) / 0.035) ** 2)
-    colour = colour * (1.0 - 0.18 * blotch[..., None]) * (1.0 - 0.1 * tide[..., None]) + np.array([0.02, 0.012, -0.006], dtype='f4') * tide[..., None]
+    colour = colour * (1.0 - 0.16 * blotch[..., None]) * (1.0 - 0.05 * tide[..., None]) + np.array([0.02, 0.012, -0.006], dtype='f4') * tide[..., None]
     cracks = []
     for _ in range(9):
         x0, y0 = rng.random(2) * size
@@ -270,10 +280,10 @@ def plaster_smoked(size: int) -> Picture:
             pts.append((x0, y0))
         cracks.append(pts)
     crack = blur(wrap_lines(size, cracks, max(1.0, size / 600.0)), 0.5)
-    colour = colour * (1.0 - 0.55 * crack[..., None])
+    colour = colour * (1.0 - 0.4 * crack[..., None])
     height = 0.6 * lumps + 0.015 * fine - 0.8 * crack
     ao = cavity(height, size / 60.0, 0.7)
-    return Picture(np.clip(colour, 0, 1), height, strength=0.14, ao=np.clip(ao * (1 - 0.2 * crack), 0, 1),
+    return Picture(np.clip(colour, 0, 1), height, strength=0.3, ao=np.clip(ao * (1 - 0.2 * crack), 0, 1),
                    roughness=np.clip(0.92 - 0.1 * smoke, 0, 1))
 
 
@@ -288,4 +298,4 @@ def velvet(size: int, tone: tuple[int, int, int]) -> Picture:
     sheen = np.clip(0.5 + 0.5 * patch, 0, 1) ** 2 * 0.07
     colour = base[None, None] * shade[..., None] + sheen[..., None] * np.array([1.0, 0.85, 0.85], dtype='f4')
     height = 0.5 * patch + 0.35 * crush + 0.25 * fibre
-    return Picture(np.clip(colour, 0, 1), height, strength=0.12, ao=np.clip(0.88 + 0.12 * shade, 0, 1), roughness=0.9)
+    return Picture(np.clip(colour, 0, 1), height, strength=0.4, ao=np.clip(0.88 + 0.12 * shade, 0, 1), roughness=0.9)

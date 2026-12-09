@@ -2,16 +2,23 @@
 
 Every picture is a texture set written into the kit's texture directory: ``<stem>_diff.png``, ``<stem>_nor_gl.jpg`` and
 ``<stem>_arm.jpg`` (ambient occlusion, roughness, metal), and ``<stem>_emi.png`` for a picture that glows. :data:`ARTWORK`
-says what each is and how a material draws it; :func:`bake_artwork` writes the files that are missing and
-:func:`artwork_materials` makes the materials.
+says what each is and how a material draws it; :func:`bake_artwork` draws and writes the sets that are missing and
+:func:`artwork_materials` makes the materials. The drawing is NumPy and Pillow only, from fixed seeds, so a bake gives the
+same files every time. The painters are in the ``artwork_*`` modules beside this one.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
-from PIL import Image
-
+from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, tapestry_hunt, tapestry_meadow
+from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
+from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
+from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
+from opengl_towns.heroes.artwork_signs import notice, sign_wyrm
+from opengl_towns.heroes.artwork_surfaces import bar_top, fieldstone, fieldstone_sooted, floor_worn, plaster_smoked, velvet
 from opengl_towns.materials import Material
 
 __all__ = ['ARTWORK', 'Art', 'bake_artwork', 'artwork_materials']
@@ -29,7 +36,7 @@ class Art:
     scale: float
     #: Whether the picture is drawn once over a panel (texture coordinates 0 to 1) or repeats.
     tiled: bool
-    #: Flat colour of the stand-in, 0 to 255.
+    #: The picture's dominant colour, 0 to 255; velvet is dyed with it.
     colour: tuple[int, int, int]
     glows: bool = False
     roughness: float = 1.0
@@ -59,31 +66,66 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     *(_art('glass_' + beast, (60, 90, 120), size=1024, scale=0.9, tiled=False, glows=True, roughness=0.15,
            aspect=9 / 16) for beast in ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')),
     _art('glass_rose', (60, 90, 120), size=1024, scale=1.2, tiled=False, glows=True, roughness=0.15),
-    # hangings
+    # hangings, 7 wide by 11 high
     *(_art('tapestry_' + subject, (120, 70, 50), size=1024, scale=1.4, tiled=False, aspect=7 / 11, double_sided=True)
       for subject in ('hunt', 'dragon', 'arms', 'meadow')),
     _art('velvet_red', (110, 20, 30), size=256, scale=0.5, double_sided=True),
     _art('velvet_green', (24, 70, 44), size=256, scale=0.5, double_sided=True),
     _art('velvet_blue', (24, 36, 90), size=256, scale=0.5, double_sided=True),
     _art('sign_wyrm', (150, 110, 60), size=512, scale=0.9, tiled=False, aspect=0.9 / 0.7),
+    # parchment notices for the jobs board
+    *(_art('notice_' + variant, (214, 196, 150), size=512, scale=0.3, tiled=False, aspect=0.72, double_sided=True)
+      for variant in 'abc'),
 )}
 
 
-def bake_artwork(directory: Path) -> None:
-    """Write every picture of :data:`ARTWORK` that the texture directory lacks."""
+#: The six beasts of the siege, in the order of their windows.
+SIEGE = ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')
+
+
+def _painters() -> dict[str, Callable[[Art, int], Picture]]:
+    """The function that draws each picture, by name; each takes the art and the side in pixels."""
+    table: dict[str, Callable[[Art, int], Picture]] = {}
+
+    def plain(painter: Painter) -> Callable[[Art, int], Picture]:
+        return lambda art, size: painter(size)
+
+    for name, painter in (('fieldstone', fieldstone), ('fieldstone_sooted', fieldstone_sooted), ('floor_worn', floor_worn),
+                          ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
+                          ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),
+                          ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),
+                          ('tapestry_meadow', tapestry_meadow), ('sign_wyrm', sign_wyrm)):
+        table[name] = plain(painter)
+    for beast in SIEGE:
+        table['relief_' + beast] = plain(partial(relief_beast, name=beast))  # type: ignore[arg-type] # Painter takes the size only
+        table['glass_' + beast] = plain(partial(glass_beast, name=beast))  # type: ignore[arg-type] # Painter takes the size only
+    for tone in ('red', 'green', 'blue'):
+        table['velvet_' + tone] = lambda art, size: velvet(size, art.colour)
+    for variant in 'abc':
+        table['notice_' + variant] = plain(partial(notice, variant=variant))  # type: ignore[arg-type] # Painter takes the size only
+    return table
+
+
+def _files(art: Art) -> list[str]:
+    """The names of the files of ``art``'s texture set."""
+    names = ['%s_diff.png', '%s_nor_gl.jpg', '%s_arm.jpg']
+    if art.glows:
+        names.append('%s_emi.png')
+    return [pattern % art.name for pattern in names]
+
+
+def bake_artwork(directory: Path, size: int | None = None) -> None:
+    """Draw and write every picture of :data:`ARTWORK` whose texture set is not complete in ``directory``.
+
+    ``size`` replaces every picture's own side in pixels, which lets a test bake the whole table quickly.
+    """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+    painters = _painters()
     for art in ARTWORK.values():
-        diffuse = directory / ('%s_diff.png' % art.name)
-        if diffuse.exists():
+        if all((directory / name).exists() for name in _files(art)):
             continue
-        side = min(art.size, 64)
-        Image.new('RGB', (side, side), art.colour).save(diffuse)
-        Image.new('RGB', (side, side), (128, 128, 255)).save(directory / ('%s_nor_gl.jpg' % art.name), quality=90)
-        Image.new('RGB', (side, side), (255, int(art.roughness * 255), int(art.metallic * 255))).save(
-            directory / ('%s_arm.jpg' % art.name), quality=90)
-        if art.glows:
-            Image.new('RGB', (side, side), tuple(c // 2 for c in art.colour)).save(directory / ('%s_emi.png' % art.name))
+        write_picture(directory, art.name, painters[art.name](art, size or art.size))
 
 
 def artwork_materials() -> list[Material]:

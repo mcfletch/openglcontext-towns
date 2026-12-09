@@ -67,7 +67,7 @@ class TestTheWall:
 class TestTheTables:
     def test_there_are_a_dozen_or_so_and_none_in_the_doorway(self, plan):
         tables = plan.tables()
-        assert 8 <= len(tables)
+        assert len(tables) >= 8
         assert all(separation(angle_of(t.x, t.z), 0.0) > math.radians(10.0) for t in tables)
 
     def test_each_table_with_its_benches_lies_between_the_bar_and_the_columns(self, plan):
