@@ -110,7 +110,7 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     models: dict[str, Model] = {}
     missing: list[str] = []
 
-    def lay(name: str, builder: Callable[[Frame], None], levels: tuple[int, ...] = (0, 1, 2), cell: float | tuple[float, ...] = (2.5, 4.0, 8.0), age: float = 0.4,
+    def lay(name: str, builder: Callable[[Frame], None], levels: tuple[int, ...] = (0, 1, 2), cell: float | tuple[float, ...] = (2.5, 4.0, 8.0), age: float = 0.1,
             weather: bool = True) -> Model:
         models[name] = build_model(library, name, builder, levels=levels, cell=cell, weathering=_weathering(seed, age) if weather else None)
         return models[name]
@@ -156,7 +156,7 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     shells: dict[str, Model] = {}
 
     def shell(name: str, builder: Callable[[Frame], None], cell: float | tuple[float, ...] = (2.5, 5.0)) -> Model:
-        shells[name] = lay(name, builder, levels=(0, 1), cell=cell, age=0.25)
+        shells[name] = lay(name, builder, levels=(0, 1), cell=cell, age=0.0)
         return shells[name]
 
     in_bay = shell('bay-in', lambda f: inside_bay.build_bay_in(f, plan))
