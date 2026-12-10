@@ -235,8 +235,8 @@ def _iron(plan: TavernPlan) -> list[Placement]:
     for angle in (math.radians(14.0), math.radians(-17.0)):
         x, z = _at(plan.r_in - 0.05, angle)
         out.append(Placement('iron_hooks', x, 1.75, z, facing_centre(angle)))
-    for x, wall, sign in _annex_seats():
-        out.append(Placement('candle_arm', x, 1.75, wall - 0.15 * sign, math.pi if sign > 0 else 0.0, 'annex'))
+    for x, wall, north in _annex_seats():
+        out.append(Placement('candle_arm', x, 1.75, wall - 0.15 * north, math.pi if north > 0 else 0.0, 'annex'))
     return out
 
 

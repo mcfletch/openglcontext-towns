@@ -37,7 +37,7 @@ def build_door_leaf(frame: Frame, *, hand: int = 1) -> None:
     w, h, t = LEAF_WIDTH, LEAF_HEIGHT, LEAF_THICKNESS
 
     def box(material: str, x: float, y: float, z: float, sx: float, sy: float, sz: float, **keywords: object) -> None:
-        frame.box(material, np.array([x if hand > 0 else -(x + sx), y, z]), EYE, (sx, sy, sz), **keywords)  # type: ignore[arg-type]  # keywords are Frame.box's
+        frame.box(material, np.array([x if hand > 0 else -(x + sx), y, z]), EYE, (sx, sy, sz), **keywords)
 
     # the edges and the inside are plain planks; the outside carries the picture of carved planks, straps and glyphs
     box('door_oak', 0.0, 0.0, -t, w, h, t, long_axis=1, faces='xXyYz')
