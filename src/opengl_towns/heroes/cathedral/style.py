@@ -50,8 +50,9 @@ class Style:
     candle: tuple[float, float, float]
     lamp_power: float
     lamp_wash: float
-    #: How far inside the apse wall the lamps that colour its light stand, in metres.
+    #: How far inside the apse wall the lamps that colour its light stand, in metres, and their share of the power the other lamps have.
     glass_standoff: float
+    glass_power: float
     #: The intensity in candela of each of the two glows beside the great door.
     portal_glow: float
     #: The piece a section of the communion rail is.
@@ -62,10 +63,10 @@ class Style:
 
 GOTHIC = Style('gothic', 1.5, 'marble_white', 3, 0.13, 'roof_pale_slate', 'roof_pale_slate_ridge', 'roof_verdigris', '', False, 49.0, 0.28, False, 0.45, False,
                'cath_statue_goddess_high', 'statue_goddess_small', ('cath_statue_attendant',), None,
-               (1.0, 0.72, 0.42), 1.0, 0.0, 0.8, 5.0, 'cath_rail', 1.0)
-ELVISH = Style('elvish', 1.18, 'lace_stone', 7, 0.065, 'roof_copper_pale', 'roof_copper_pale_ridge', 'spire_copper_pale', '_fine', True, 62.0, 0.12, True, 0.5, True,
+               (1.0, 0.72, 0.42), 1.0, 0.0, 0.8, 1.0, 5.0, 'cath_rail', 1.0)
+ELVISH = Style('elvish', 1.18, 'lace_stone', 7, 0.065, 'roof_copper_pale', 'roof_copper_pale_ridge', 'spire_copper_pale', '_fine', True, 62.0, 0.12, True, 0.65, True,
                'elf_statue_goddess_high', 'elf_statue_goddess_small', ('elf_statue_priestess', 'elf_statue_acolyte'), 'elf_statue_stag',
-               (0.88, 0.94, 1.0), 0.4, 0.4, 2.6, 0.7, 'elf_rail', 0.35)
+               (0.88, 0.94, 1.0), 0.4, 0.4, 2.6, 0.55, 0.7, 'elf_rail', 0.35)
 
 #: Every style by name.
 STYLES: dict[str, Style] = {s.name: s for s in (GOTHIC, ELVISH)}

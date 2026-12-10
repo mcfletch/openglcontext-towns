@@ -140,7 +140,10 @@ def church_lamps(plan: CathedralPlan) -> list[Lamp]:
         r, g, b = (c + (1.0 - c) * look.lamp_wash for c in colour)
         return (r, g, b)
 
-    return [Lamp(lamp.name, lamp.x, lamp.y, lamp.z, washed(lamp.colour), lamp.intensity * look.lamp_power, lamp.range) for lamp in out]
+    def power(name: str) -> float:
+        return look.lamp_power * (look.glass_power if name.startswith('glass-') else 1.0)
+
+    return [Lamp(lamp.name, lamp.x, lamp.y, lamp.z, washed(lamp.colour), lamp.intensity * power(lamp.name), lamp.range) for lamp in out]
 
 
 def window_markers(plan: CathedralPlan) -> list[Marker]:

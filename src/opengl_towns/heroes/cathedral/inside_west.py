@@ -52,7 +52,14 @@ def build_west_in(f: Frame, plan: CathedralPlan) -> None:
 
 
 def build_end_strip(f: Frame, plan: CathedralPlan) -> None:
-    """The 0.6 m of the nave face of the first pier between the west wall and the first bay, on the +x side, from the floor to the springing of the vault."""
+    """The 0.6 m between the west wall and the first bay, on the +x side: the nave face of the first pier from the floor to the springing of
+    the vault, and the aisle's outer wall and ceiling."""
     width = plan.pier_depth / 2.0
-    wall = wall_frame((plan.nave_half, 0.0, -plan.west_wall - width), (0.0, 0.0, 1.0))
+    z = -plan.west_wall - width
+    wall = wall_frame((plan.nave_half, 0.0, z), (0.0, 0.0, 1.0))
     skin(f, plan.look.wall, wall, (0.0, width), (0.0, plan.vault_spring), [], cell=6.0)
+    ceiling = plan.stair_ceiling
+    outer = wall_frame((plan.aisle_x, 0.0, z), (0.0, 0.0, 1.0))
+    skin(f, plan.look.wall, outer, (0.0, width), (0.0, ceiling), [], cell=6.0)
+    x0, x1 = plan.arcade_x, plan.aisle_x
+    f.quad(WEB, (x0, ceiling, z + width), (x0, ceiling, z), (x1, ceiling, z), (x1, ceiling, z + width), u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))

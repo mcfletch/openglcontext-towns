@@ -53,6 +53,9 @@ def build_east_in(f: Frame, plan: CathedralPlan) -> None:
         else:
             f.quad(material, (x0, y, z_end), (x1, y, z_end), (x1, y, z_pier), (x0, y, z_pier), u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, -1.0))
     f.quad(WEB, (x1, low, z_pier), (x0, plan.aisle_ridge, z_pier), (x0, plan.aisle_ridge, z_end), (x1, low, z_end), u_axis=(0.0, 0.0, -1.0), v_up=(-1.0, 0.0, 0.0))
+    # the outer wall between the last pier line and the end wall
+    outer = wall_frame((x1, 0.0, z_end), (0.0, 0.0, 1.0))
+    skin(f, plan.look.wall, outer, (0.0, z_pier - z_end), (0.0, low), [], cell=3.0)
     # the pier's nave face and end face beside the apse
     strip = wall_frame((plan.nave_half, 0.0, z_end), (0.0, 0.0, 1.0))
     skin(f, plan.look.wall, strip, (0.0, z_pier - z_end), (0.0, plan.vault_spring), [], cell=6.0)

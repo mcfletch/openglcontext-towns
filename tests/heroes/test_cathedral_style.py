@@ -9,7 +9,17 @@ import pytest
 from OpenGLContext.loaders.gltf.writer import write_glb
 
 from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, carved_lattice, leaf_net
-from opengl_towns.heroes.cathedral import church_doors, inside_apse, inside_bay, lace, tower, west_front
+from opengl_towns.heroes.cathedral import (
+    church_doors,
+    exterior_bay,
+    inside_apse,
+    inside_bay,
+    inside_floor,
+    inside_west,
+    lace,
+    tower,
+    west_front,
+)
 from opengl_towns.heroes.cathedral.build import build_cathedral
 from opengl_towns.heroes.cathedral.glazing import hole_quads
 from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, church_lamps, church_layout, window_markers
@@ -239,6 +249,11 @@ class TestTheElvishFittings:
                     assert plan.apse_radius - math.hypot(lamp.x - cx, lamp.z - cz) == pytest.approx(look.glass_standoff)
         assert ELVISH.glass_standoff > 2.0 * GOTHIC.glass_standoff
 
+    def test_the_elvish_apse_lamps_are_turned_down_further_than_the_rest(self):
+        gothic, elf = ({lamp.name: lamp.intensity for lamp in church_lamps(CathedralPlan(style=s))} for s in ('gothic', 'elvish'))
+        # pale glass and white tracery wash out under the power the coloured glass takes
+        assert elf['glass-goddess'] / gothic['glass-goddess'] < 0.7 * elf['chandelier-1'] / gothic['chandelier-1']
+
     def test_the_portal_s_glow_is_cool_and_faint_in_the_elvish_church(self, elvish, gothic):
         def portal(site):
             document = names(site)
@@ -268,32 +283,73 @@ class TestTheElvishLantern:
         assert 10000 < model.triangles(0) < 50000 and model.triangles(1) < model.triangles(0) / 4
 
 
-def covered(model, z, x, y):
-    """Whether a face of the finest level in the plane ``z`` covers the point ``(x, y)``."""
+def covered(model, axis, value, point, facing):
+    """Whether a face of the finest level in the plane where coordinate ``axis`` is ``value`` covers ``point`` (the other two coordinates in
+    order) and looks toward ``facing`` (+1 or -1) along that axis."""
+    others = [k for k in range(3) if k != axis]
+    u, v = point
     for primitive in model.levels[0].primitives:
         positions = np.asarray(primitive.positions, dtype='f8')
         corners = positions[np.asarray(primitive.indices).reshape(-1, 3)]
-        flat = corners[np.all(np.abs(corners[:, :, 2] - z) < 0.01, axis=1)][:, :, :2]
-        if not len(flat):
+        corners = corners[np.all(np.abs(corners[:, :, axis] - value) < 0.01, axis=1)]
+        normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        corners = corners[normals[:, axis] * facing > 0]
+        if not len(corners):
             continue
-        a, b, c = flat[:, 0], flat[:, 1], flat[:, 2]
-        sides = [(q[:, 0] - p[:, 0]) * (y - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0]) for p, q in ((a, b), (b, c), (c, a))]
+        a, b, c = (corners[:, k][:, others] for k in range(3))
+        sides = [(q[:, 0] - p[:, 0]) * (v - p[:, 1]) - (q[:, 1] - p[:, 1]) * (u - p[:, 0]) for p, q in ((a, b), (b, c), (c, a))]
         if np.any(np.all(np.stack(sides) >= -1e-9, axis=0) | np.all(np.stack(sides) <= 1e-9, axis=0)):
             return True
     return False
 
 
+def shell(hero_lib, builder):
+    return build_model(hero_lib, 'shell', builder, levels=(0,), cell=50.0)
+
+
 @pytest.mark.parametrize('style', ['gothic', 'elvish'])
-class TestNoSkyShowsOverTheGallery:
+class TestNoSkyShowsFromInside:
     def test_the_east_end_is_closed_up_to_the_sloping_ceiling(self, hero_lib, style):
         plan = CathedralPlan(style=style)
-        model = build_model(hero_lib, 'east', lambda f: inside_apse.build_east_in(f, plan), levels=(0,), cell=50.0)
+        model = shell(hero_lib, lambda f: inside_apse.build_east_in(f, plan))
         low, high = inside_bay.roof_underside(plan)
-        assert covered(model, plan.aisle_end, plan.arcade_x + 0.3, low + (high - low) * 0.5)
+        assert covered(model, 2, plan.aisle_end, (plan.arcade_x + 0.3, low + (high - low) * 0.5), +1)
+
+    def test_the_outer_wall_reaches_the_east_end(self, hero_lib, style):
+        plan = CathedralPlan(style=style)
+        model = shell(hero_lib, lambda f: inside_apse.build_east_in(f, plan))
+        z = (plan.aisle_end + plan.pier_z(plan.bays)) / 2.0
+        low, _high = inside_bay.roof_underside(plan)
+        for y in (0.2, 3.0, plan.balcony + 2.0, low - 0.2):
+            assert covered(model, 0, plan.aisle_x, (y, z), -1), y
+
+    def test_the_outer_wall_and_ceiling_reach_the_west_wall(self, hero_lib, style):
+        plan = CathedralPlan(style=style)
+        model = shell(hero_lib, lambda f: inside_west.build_end_strip(f, plan))
+        z = (-plan.west_wall + plan.pier_z(0)) / 2.0
+        for y in (0.2, 4.5, plan.stair_ceiling - 0.2):
+            assert covered(model, 0, plan.aisle_x, (y, z), -1), y
+        assert covered(model, 1, plan.stair_ceiling, ((plan.arcade_x + plan.aisle_x) / 2.0, z), -1)
+
+    def test_the_raised_floor_of_the_choir_has_sides_toward_the_aisles(self, hero_lib, style):
+        plan = CathedralPlan(style=style)
+        model = shell(hero_lib, lambda f: inside_floor.build_floor(f, plan))
+        steps = plan.steps()
+        spans = [(step, steps[k + 1].z if k + 1 < len(steps) else plan.apse_centre[1]) for k, step in enumerate(steps)]
+        for step, east in spans:
+            z = (step.z + east) / 2.0
+            for sign in (-1.0, 1.0):
+                assert covered(model, 0, sign * plan.arcade_x, (step.top / 2.0, z), sign), (z, sign)
 
     def test_the_space_over_the_stair_s_ceiling_is_closed_toward_the_balcony(self, hero_lib, style):
         plan = CathedralPlan(style=style)
-        model = build_model(hero_lib, 'stair-bay', lambda f: inside_bay.build_bay_in(f, plan, stair=True), levels=(0,), cell=50.0)
+        model = shell(hero_lib, lambda f: inside_bay.build_bay_in(f, plan, stair=True))
         low, high = inside_bay.roof_underside(plan)
         for x, y in ((plan.arcade_x + 0.3, plan.stair_ceiling + 0.5), (plan.aisle_x - 0.3, low - 0.3), (plan.arcade_x + 0.2, high - 0.4)):
-            assert covered(model, -plan.bay / 2.0, x, y), (x, y)
+            assert covered(model, 2, -plan.bay / 2.0, (x, y), -1), (x, y)
+
+    def test_the_clerestory_window_under_the_tower_is_glazed(self, hero_lib, style):
+        plan = CathedralPlan(style=style)
+        model = shell(hero_lib, lambda f: exterior_bay.build_bay_side(f, plan, tower=True))
+        window = plan.clerestory_window()
+        assert covered(model, 0, plan.clerestory_x - plan.pier / 2.0, (window.sill + 1.0, -window.centre + 0.3), -1)

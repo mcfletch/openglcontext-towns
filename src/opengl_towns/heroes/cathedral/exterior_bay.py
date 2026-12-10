@@ -45,7 +45,8 @@ def eave_edge(plan: CathedralPlan) -> tuple[float, float]:
 def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tower: bool = False) -> None:
     """The bay: its outer walls, windows, mouldings and roof, at the detail ``frame.detail`` (2 is the masses and flat glass).
 
-    With ``tower`` the bay is the first, over which the tower stands: it ends at the eaves, with neither roof nor clerestory.
+    With ``tower`` the bay is the first, over which the tower stands: it ends at the eaves, with neither roof nor clerestory wall, and
+    glazes the clerestory window the nave sees, which gives into the tower.
     """
     half = plan.bay / 2.0
     lower = plan.cloister_door() if door else plan.aisle_window()
@@ -62,7 +63,10 @@ def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tow
             skin(frame, plan.look.wall, high, (0.0, plan.bay), (plan.eaves - 0.2, plan.cornice), clear_holes, cell=2.5)
         for o, hole in zip((lower, upper), aisle_holes, strict=True):
             _opening(frame, plan, wall, o, hole, plan.wall, door=door and o is lower, detail=frame.detail)
-        if not tower:
+        if tower:
+            lining(frame, MARBLE, high, clear_holes[0], 0.0, -plan.pier)
+            glazing.glaze(frame, high, clear_holes[0], clerestory.glass, -plan.pier / 2.0)
+        else:
             _opening(frame, plan, high, clerestory, clear_holes[0], plan.pier, detail=frame.detail)
         _courses(frame, plan, wall, high, tower=tower)
         if plan.look.lace and not tower:

@@ -7,6 +7,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
+from opengl_towns.heroes.cathedral.walls import skin, wall_frame
 from opengl_towns.heroes.furnishings_base import face
 
 __all__ = ['build_floor', 'RUNNER_HALF', 'runner_segments']
@@ -50,6 +51,10 @@ def build_floor(f: Frame, plan: CathedralPlan) -> None:
         east = steps[k + 1].z if k + 1 < len(steps) else plan.apse_centre[1]
         f.quad(FLOOR, (-half, previous, step.z), (half, previous, step.z), (half, step.top, step.z), (-half, step.top, step.z), u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 1.0, 0.0))
         _tread(f, FLOOR, -half, half, step.z, east, step.top)
+        # the side of the raised floor, seen from the aisle below it
+        for sign in (-1.0, 1.0):
+            side = wall_frame((sign * half, 0.0, step.z if sign > 0 else east), (0.0, 0.0, -sign))
+            skin(f, FLOOR, side, (0.0, step.z - east), (0.0, step.top), [], cell=6.0)
         if detail < 2:
             f.box(CARVED, np.array([-half, step.top - 0.05, step.z - 0.0]), EYE, (2.0 * half, 0.05, 0.05), faces='yYzZ')
         previous = step.top
