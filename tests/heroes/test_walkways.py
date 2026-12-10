@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.tavern import annex, annex_inside, inside
+from opengl_towns.heroes.tavern import annex, annex_inside, hearth, inside
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.tower import build_exterior
 from opengl_towns.meshbuilder import MeshBuilder
@@ -55,3 +55,20 @@ def test_nothing_stands_across_the_doorway(walls, name, angle):
             start, end = radial * (PLAN.r_in - 0.6) + offset, radial * (PLAN.r_out + 1.2) + offset
             blocked += [(height, side, round(PLAN.r_in - 0.6 + float(t), 2)) for t in crossed(walls, start, end)]
     assert not blocked, name
+
+
+@pytest.fixture(scope='module')
+def bar(hero_lib):
+    """The corners of every triangle of the counter."""
+    frame = Frame(MeshBuilder({n: hero_lib[n] for n in hero_lib._materials}, cell=50.0), (0.0, 0.0, 0.0), 0.0, None)
+    hearth.build_bar(frame, PLAN, Stream(7, 'bar'))
+    return np.concatenate([np.concatenate(b.positions)[np.concatenate(b.indices).reshape(-1, 3)] for b in frame.mesh.chunks.values()])
+
+
+@pytest.mark.parametrize('end', [-1.0, 1.0])
+def test_each_end_of_the_bar_is_open_only_at_the_staffs_flap(bar, end):
+    def met(z):
+        start = np.array([end * (PLAN.stadium[0] + 1.0), 0.5, z])
+        return len(crossed(bar, start, np.array([end * 2.5, 0.5, z]))) > 0
+    assert not met(0.0)
+    assert all(met(z) for z in (-1.8, -1.2, -0.7, 0.7, 1.2, 1.8))

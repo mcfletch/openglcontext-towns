@@ -83,12 +83,26 @@ def bar_loops(plan: TavernPlan) -> tuple[list[tuple[float, float]], list[tuple[f
     """The outer and inner outlines of the bar, point for point: the customers' face and the staff's."""
     ox, oz = plan.stadium
     corner = 2.5
-    return rounded_loop(ox, oz, corner), rounded_loop(ox - plan.bar, oz - plan.bar, corner - plan.bar)
+    return _marked(rounded_loop(ox, oz, corner)), _marked(rounded_loop(ox - plan.bar, oz - plan.bar, corner - plan.bar))
+
+
+#: Half the width of the opening at each end of the bar.
+FLAP = 0.55
+
+
+def _marked(loop: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """``loop`` with a point either side of the flap in each of its two straight ends, so that leaving the flap out leaves the rest of the end."""
+    out: list[tuple[float, float]] = []
+    for a, b in zip(loop, loop[1:] + loop[:1], strict=True):
+        out.append(a)
+        if abs(a[0] - b[0]) < 1e-6:
+            out.extend((a[0], z) for z in sorted((-FLAP, FLAP), reverse=a[1] > b[1]) if min(a[1], b[1]) < z < max(a[1], b[1]))
+    return out
 
 
 def _flap(x: float, z: float) -> bool:
     """Whether a point of the bar's outline is at one of its two ends, where the counter is open for the staff."""
-    return abs(z) < 0.55 and abs(x) > 3.0
+    return abs(z) < FLAP and abs(x) > 3.0
 
 
 def build_bar(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
