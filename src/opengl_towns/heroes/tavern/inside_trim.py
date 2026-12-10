@@ -104,8 +104,8 @@ def _casings(frame: Frame, plan: TavernPlan, gaps: list[Gap]) -> None:
         half = (gap.a1 - gap.a0) / 2.0
         wall = inner_wall(plan, angle, half, 0.0)
         width = 2.0 * r * math.sin(half)
-        door = gap.y0 < 0.3
-        window = gap.y0 > 2.0 and gap.y0 < plan.gallery + 0.6
+        door = gap.y0 < 0.3 or abs(gap.y0 - plan.gallery) < 0.01
+        window = not door and gap.y0 > 2.0 and gap.y0 < plan.gallery + 0.6
         opening(frame, 'oak_dark', wall, 0.0, gap.y0, width, gap.y1, ARCHITRAVE, sill=not door)
         # the lintel board carved with runes, and a cap over it
         sweep(frame, 'relief_band', [wall.at(-0.14, gap.y1 + 0.14), wall.at(width + 0.14, gap.y1 + 0.14)], [wall.normal] * 2, [wall.up] * 2,

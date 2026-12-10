@@ -73,7 +73,7 @@ def voids(plan):
         out.append((name, [tuple(radial * plan.r_in + across * s) for s in (-width / 2, width / 2)]
                     + [tuple(radial * plan.r_out + across * s) for s in (width / 2, -width / 2)], 0.0, height))
     first, last = plan.mural_stair
-    out.append(('stair in the wall', sector(plan.r_in + 0.3, plan.r_in + 1.5, first - math.asin(0.575 / plan.r_in), last), plan.gallery, plan.upper_floor + 2.0))
+    out.append(('stair in the wall', sector(plan.r_in + 0.3, plan.r_in + 1.5, first - math.asin(0.575 / plan.r_in), last + math.asin(0.575 / plan.r_in)), plan.gallery, plan.upper_floor + 2.0))
     return out
 
 

@@ -54,7 +54,7 @@ class TestTheMezzanine:
 
     def test_the_stair_in_the_wall_has_steps_a_walker_can_climb(self, plan):
         start, end = plan.mural_stair
-        run = (end - start + math.asin(0.575 / plan.r_in)) * (plan.r_in + 0.9)
+        run = (end - start - 2.0 * math.asin(0.575 / plan.r_in)) * (plan.r_in + 0.9)
         assert (plan.upper_floor - plan.gallery) / plan.mural_steps <= 0.2
         assert run / plan.mural_steps >= 0.25
 

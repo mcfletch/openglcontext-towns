@@ -329,7 +329,7 @@ class TavernPlan:
     @property
     def mural_stair(self) -> tuple[float, float]:
         """The angle of the gallery door of the stair in the wall and of its door at the upper floor."""
-        return (math.radians(-155.0), math.radians(-125.0))
+        return (math.radians(-165.0), math.radians(-125.0))
 
     @property
     def mural_steps(self) -> int:
@@ -418,7 +418,8 @@ class TavernPlan:
     def windows(self) -> list[Window]:
         """The stained-glass windows of the mezzanine: one for each of the beasts, set into the wall above the gallery's floor and clear of the doors, the stairs and the hidden stairs' shafts."""
         beasts = ('dragon', 'wyvern', 'serpent', 'wolf', 'basilisk', 'griffin')
-        taken = [0.0, self.passage, self.stable_door, self.mural_stair[0], *self.stair, *[r.shaft for r in self.secret_routes]]
+        # the second entry of the stair in the wall keeps windows out from under its lower steps
+        taken = [0.0, self.passage, self.stable_door, self.mural_stair[0], self.mural_stair[0] + math.radians(10.0), *self.stair, *[r.shaft for r in self.secret_routes]]
         candidates = [wrap(math.radians(5.0) + k * TAU / 36.0) for k in range(36)]
         chosen: list[float] = []
         for beast_index in range(len(beasts)):
