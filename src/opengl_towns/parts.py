@@ -133,15 +133,16 @@ def prism(frame: Frame, material: str, center: Sequence[float], radius: float, h
 def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, openings: Sequence[Opening],
                  stream: Stream, *, timber: str, plaster: str, style: str = 'panel',
                  post: float = 0.17, member: float = 0.11, relief: float = 0.07,
-                 plaster_inset: float = 0.03, mid_rail: float | None = None, foot: float = 0.0) -> None:
+                 plaster_inset: float = 0.03, mid_rail: float | None = None, foot: float = 0.0, door_reveal: float = DOOR_REVEAL) -> None:
     """A box-framed wall: posts, plates, studs, rails and braces over plaster panels.
 
+    ``door_reveal`` is the depth of a door's lining behind the plaster.
     ``foot`` is the height of a stone plinth the framing stands on: no member starts below it.
     ``style`` is ``'panel'`` (studs about a metre apart, braced), ``'close'`` (studs about
     0.35 m apart) or ``'grid'`` (square panels, diagonal braces).
     """
     wall_panel(frame, plaster, wall, width, height, openings, inset=plaster_inset,
-               reveal=0.14, reveal_material=plaster)
+               reveal=0.14, reveal_material=plaster, door_reveal=door_reveal)
     n = wall.normal
     if frame.detail == 0:
         _damage(frame, wall, width, height, openings, stream.child('damage'), foot)

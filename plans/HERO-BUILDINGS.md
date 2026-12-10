@@ -190,6 +190,13 @@ The plan holds the hints of the shopkeeper's other work, each with what and wher
 - Then the exterior, the ground floor, the workshop shell, 40 kinds of items and their layout, the document with its zones and doors, the CLI and the demo.
 - The workshop's furnishing starts from the plan's bed corner, circle, bookcases, drapes, lanes and hanging lanterns; it is described under "The workshop's furnishing".
 
+### What is drawn from where
+
+The ground floor is `interior-shop` and `interior-storeroom` (`heroes.shop.sight`). With the storeroom's door shut each is drawn for a camera in it, and the
+shop also from the street and the window; the zones that look through the door are children of `store-door-open`. The shut door has a seal,
+`store-door-closed-seal`, which closes the gap round the leaf out to the weathered lining. The workshop draws the storeroom under its stair; the cellar is
+drawn from the storeroom while the trapdoor is open.
+
 ### The shop room, the storeroom and the stock
 
 - Lighting: the viewer's automatic exposure brightens a dark room, so the dark is made of light that does not reach: a fire (20 cd, 3.6 m) and three lanterns (4.5 cd, 2.4 to 2.6 m) cover

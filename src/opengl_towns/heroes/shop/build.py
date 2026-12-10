@@ -3,21 +3,24 @@
 The document's nodes:
 
 - ``exterior`` - the building from outside, three levels (``MSFT_lod``), and ``sign`` its hanging sign;
-- ``interior`` - the shop, the storeroom and the stair, two levels, with their furnishings and every item for sale as a node of its own
-  (``item-<kind>-<n>``, its ``extras.item`` the name, kind, price and tags), shown only to a camera inside, at the open door or at the window;
+- ``interior`` - the ground floor as two nodes shown apart, ``interior-shop`` and ``interior-storeroom`` (with the stair): each room's walls at two
+  levels, its furnishings and every item for sale as a node of its own (``item-<kind>-<n>``, its ``extras.item`` the name, kind, price and tags);
 - ``workshop`` - the workshop's shell and the attic, two levels, and its furnishings (``workshop_layout``: each piece its own node), shown to a camera on the upper floors and
   in the half of the storeroom that holds the stair. Each window's velvet is two wrapper nodes, ``drape-<window>-drawn`` and ``drape-<window>-open``, one shown;
 - ``standin`` - the shop as masses, shown to a camera far in front of the open door or the window;
-- ``cellar`` - the vaulted hall under the building, the stair and the sewer under the street with their furnishings, shown to a camera in them or at the open trapdoor;
+- ``cellar`` - the vaulted hall under the building, the stair and the sewer under the street with their furnishings, shown to a camera in them, in the
+  storeroom while the trapdoor is open, and in the shop while the storeroom's door is open;
 - ``cellar-trap-closed`` and ``cellar-trap-open`` - the two leaves of the trapdoor in the storeroom's floor, ``sewer-door-closed`` and ``sewer-door-open`` the heavy door from the cellar to the sewer.
   Neither trap leaf collides, so the stairwell is open to a walker whichever state is shown; the sewer door collides in the state it is written in;
 - ``door-closed`` and ``door-open`` - the front door shut and standing open, ``store-door-closed`` and ``store-door-open`` the door to the
-  storeroom. The application shows one of each pair and hides the other; the zones that look through the front door are children of
-  ``door-open``. The engine builds its collision mesh once from every node, so the leaf hidden when the file is written does not collide and the door's
+  storeroom. The application shows one of each pair and hides the other; the zones that look through each door are children of its
+  open node. The engine builds its collision mesh once from every node, so the leaf hidden when the file is written does not collide and the door's
   state at load is the one walked.
 
-Zones: ``inside-view`` (the ground floor), ``workshop-view``, ``attic-view`` and ``stair-view`` show the rooms to a camera in them,
-``window-near`` and ``window-far`` the interior and the stand-in through the window, ``door-near`` and ``door-far`` the same through the open door.
+Zones: those of :mod:`~opengl_towns.heroes.shop.sight` show the ground floor's rooms and the cellar through the storeroom's door and the trapdoor;
+``workshop-view`` (the workshop and the storeroom under its stair), ``attic-view`` and ``stair-view`` show the upper floors; ``window-near``
+and ``window-far`` the shop and its stand-in through the window, ``door-near`` and ``door-far`` the same through the open front door;
+``inside-view`` gives a camera on the ground floor the light of indoors.
 """
 from __future__ import annotations
 
@@ -52,6 +55,7 @@ from opengl_towns.heroes.shop.motion_build import animation as motion_animation
 from opengl_towns.heroes.shop.motion_build import hang
 from opengl_towns.heroes.shop.pieces import PIECE_MODULES
 from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.shop.sight import room_zones, trap_box
 from opengl_towns.heroes.shop.store_layout import StorePlacement
 from opengl_towns.heroes.shop.workshop_layout import Placement as WorkshopPlacement
 from opengl_towns.heroes.shop.workshop_layout import workshop_lamps, workshop_layout
@@ -64,8 +68,14 @@ __all__ = ['Shop', 'build_shop', 'write_shop', 'VIEWS', 'INDOOR_SKY']
 
 log = logging.getLogger(__name__)
 
+#: The node of each room of the ground floor, by the room's name in the layout.
+ROOM_NODES = {'shop': 'interior-shop', 'store': 'interior-storeroom'}
+
 #: How much of the sky's light reaches the rooms.
 INDOOR_SKY = 0.12
+
+#: The distance beyond which a ground-floor room's walls are drawn at their coarser level, further than any zone shows them from.
+SHELL_REACH = 22.0
 
 #: The distance within which an open door or the window shows the interior, and the distance to which they show the stand-in.
 NEAR, FAR = 6.0, 60.0
@@ -140,7 +150,7 @@ def _light(name: str, position: tuple[float, float, float], colour: tuple[float,
     return SceneNode(name='light-%s' % name, translation=position, light=PunctualLight('point', colour, intensity, range=light_range, name=name))
 
 
-def _cellar_nodes(library: MaterialLibrary, cache: MaterialCache, plan: ShopPlan, seed: int, models: dict[str, Model], missing: list[str], *, interior: SceneNode,
+def _cellar_nodes(library: MaterialLibrary, cache: MaterialCache, plan: ShopPlan, seed: int, models: dict[str, Model], missing: list[str], *, storeroom: SceneNode,
                   cellar_open: bool, sewer_open: bool) -> tuple[list[SceneNode], dict[str, SceneNode], list[StorePlacement]]:
     """The cellar's nodes: the group of the hall, stair, sewer and furnishings, the trapdoor's and the sewer door's pairs of states, the zones and the lights.
 
@@ -189,11 +199,12 @@ def _cellar_nodes(library: MaterialLibrary, cache: MaterialCache, plan: ShopPlan
         stood.rotation = turn(pose.open, pose.open_pitch)
         swung.append(stood)
     near_box = zone_box((hole[1] - hole[0] + 3.0, 3.4, hole[3] - hole[2] + 3.4))
-    below_box = zone_box((hole[1] - hole[0] + 2.4, cellar_plan.crown - cellar_plan.floor, hole[3] - hole[2] + 2.0))
+    below = trap_box(plan)
+    below_box = zone_box((below[0][1] - below[0][0], below[1][1] - below[1][0], below[2][1] - below[2][0]))
     trap_near = SceneNode(name='cellar-trap-near', translation=((hole[0] + hole[1]) / 2.0, 1.0, zc),
                           zone=ZoneNode('cellar-trap-near', near_box, priority=4, shows=(group,), lights=tuple(cellar_lights)))
-    trap_below = SceneNode(name='cellar-trap-below', translation=((hole[0] + hole[1]) / 2.0, (cellar_plan.crown + cellar_plan.floor) / 2.0, zc),
-                           zone=ZoneNode('cellar-trap-below', below_box, priority=4, environment={'intensity': INDOOR_SKY}, shows=(group, interior), lights=tuple(cellar_lights)))
+    trap_below = SceneNode(name='cellar-trap-below', translation=((hole[0] + hole[1]) / 2.0, (below[1][0] + below[1][1]) / 2.0, zc),
+                           zone=ZoneNode('cellar-trap-below', below_box, priority=4, environment={'intensity': INDOOR_SKY}, shows=(group, storeroom), lights=tuple(cellar_lights)))
     trap_closed = SceneNode(name='cellar-trap-closed', visible=not cellar_open, children=shut)
     trap_open = SceneNode(name='cellar-trap-open', visible=cellar_open, children=[*swung, trap_near, trap_below])
     frame_node = placed(coaming, cache, (0.0, 0.0, 0.0), 0.0, name='cellar-trap-frame', extras=no_collision, coverage=_model_coverage(coaming, 8.0, 22.0))
@@ -243,7 +254,12 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
 
     log.debug('registered pieces: %d', len(PIECE_MODULES))
     ext = lay('exterior', lambda f: exterior.build_exterior(f, plan, Stream(seed, 'ext')), cell=(1.0, 2.5, 8.0), weathering=_weathering(seed, 0.55))
-    ground_shell = lay('ground-shell', lambda f: inside.build_ground_shell(f, plan, Stream(seed, 'in')), levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.6))
+
+    def room_shell(name: str, build: Callable[[Frame, ShopPlan, Stream], None]) -> Model:
+        return lay(name, lambda f: build(f, plan, Stream(seed, 'in')), levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.6))
+
+    # the ground floor's two rooms are models of their own, so that each is shown and hidden apart
+    room_shells = {'shop': room_shell('shop-room-shell', inside.build_shop_room), 'store': room_shell('storeroom-shell', inside.build_storeroom)}
 
     def upstairs(f: Frame) -> None:
         workshop.build_workshop_shell(f, plan, Stream(seed, 'up'))
@@ -253,18 +269,20 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     stand = lay('standin', lambda f: standin.build_standin(f, plan), levels=(0,))
     lay('door-front-leaf', door.build_front_leaf, levels=(0, 1, 2))
     lay('door-store-leaf', door.build_store_leaf, levels=(0, 1, 2))
+    lay('door-store-seal', door.build_store_seal, levels=(0,))
     sign_model = lay('shop-sign', sign.build_shop_sign)
 
     no_collision = {'OGLC_collides': False}
     exterior_node = placed(ext, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=coverage(9.0, 40.0, 110.0))
     sx, sy, sz, _reach = plan.sign
     sign_node = _dress(placed(sign_model, cache, (sx, sy - 1.3, sz), -math.pi / 2, name='sign', coverage=_model_coverage(sign_model, 18.0, 60.0)), sign_model, cache)
-    shell_node = placed(ground_shell, cache, (0.0, 0.0, 0.0), 0.0, name='interior-shell', coverage=[0.5, 0.0])
+    #: what each room of the ground floor holds: its shell, then its furnishings and fires
+    held = {room: [placed(model, cache, (0.0, 0.0, 0.0), 0.0, name=ROOM_NODES[room] + '-shell', coverage=[_model_coverage(model, SHELL_REACH, SHELL_REACH)[0], 0.0])]
+            for room, model in room_shells.items()}
     workshop_shell = placed(up_shell, cache, (0.0, 0.0, 0.0), 0.0, name='workshop-shell', coverage=[0.5, 0.0])
     standin_node = placed(stand, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras=no_collision)
 
     placements = layout(plan, seed)
-    furnishings: list[SceneNode] = []
     for p in placements:
         if p.name not in SHOP_PIECES:
             if p.name not in missing:
@@ -275,9 +293,12 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
         model = models[p.name]
         size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
-        furnishings.append(_dress(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)), model, cache))
-    flames = [fire_effects(p.node, (p.x, p.y, p.z), p.yaw) for p in placements if p.name == 'shop_fire']
-    interior_group = SceneNode(name='interior', children=[shell_node, *furnishings, *flames])
+        held[p.room].append(_dress(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)), model, cache))
+    for p in placements:
+        if p.name == 'shop_fire':
+            held[p.room].append(fire_effects(p.node, (p.x, p.y, p.z), p.yaw))
+    rooms = {room: SceneNode(name=ROOM_NODES[room], children=children) for room, children in held.items()}
+    interior_group = SceneNode(name='interior', children=list(rooms.values()))
     workshop_placements = workshop_layout(plan)
     workshop_nodes: list[SceneNode] = []
     for w in workshop_placements:
@@ -335,7 +356,7 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     near_box = zone_box((5.0, 3.6, near_z1 - near_z0))
     centre_x = opening.centre
     door_near = SceneNode(name='door-near', translation=(centre_x, 1.8, (near_z0 + near_z1) / 2.0),
-                          zone=ZoneNode('door-near', near_box, priority=3, shows=(interior_group,)))
+                          zone=ZoneNode('door-near', near_box, priority=3, shows=(rooms['shop'],)))
     door_near_hide = SceneNode(name='door-near-hide', translation=(centre_x, 1.8, (near_z0 + near_z1) / 2.0), zone=ZoneNode('door-near-hide', near_box, priority=4, hides=(standin_node,)))
     door_far = SceneNode(name='door-far', translation=(centre_x, 3.0, (far_z0 + far_z1) / 2.0),
                          zone=ZoneNode('door-far', zone_box((14.0, 6.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
@@ -348,7 +369,8 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     store_shut = None if not store_door_open else no_collision
     store_swung = no_collision if not store_door_open else None
     store_closed = SceneNode(name='store-door-closed', visible=not store_door_open,
-                             children=[placed(models['door-store-leaf'], cache, (store.x0 + 0.01, 0.0, pz), 0.0, name='store-door-closed-leaf', extras=store_shut)])
+                             children=[placed(models['door-store-leaf'], cache, (store.x0 + 0.01, 0.0, pz), 0.0, name='store-door-closed-leaf', extras=store_shut),
+                                       placed(models['door-store-seal'], cache, (store.x0 + 0.01, 0.0, pz), 0.0, name='store-door-closed-seal', extras=no_collision)])
     store_open = SceneNode(name='store-door-open', visible=store_door_open,
                            children=[placed(models['door-store-leaf'], cache, (store.x0 + 0.01, 0.0, pz), math.radians(88.0), name='store-door-open-leaf', extras=store_swung)])
 
@@ -357,15 +379,14 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     ground_depth = -plan.front_stone - plan.inner_rear
     ground_zc = (-plan.front_stone + plan.inner_rear) / 2.0
     inside_view = SceneNode(name='inside-view', translation=(0.0, 1.7, ground_zc),
-                            zone=ZoneNode('inside-view', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY},
-                                          shows=(interior_group,)))
+                            zone=ZoneNode('inside-view', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}))
     inside_hide = SceneNode(name='inside-hide', translation=(0.0, 1.7, ground_zc),
                             zone=ZoneNode('inside-hide', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, hides=(standin_node,)))
     wz = (plan.front_inner(1) + plan.inner_rear) / 2.0
     wdepth = plan.front_inner(1) - plan.inner_rear
     workshop_view = SceneNode(name='workshop-view', translation=(0.0, plan.workshop_floor + 1.4, wz),
                               zone=ZoneNode('workshop-view', zone_box((width, 3.0, wdepth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY},
-                                            shows=(workshop_group, interior_group)))
+                                            shows=(workshop_group, rooms['store'])))
     attic_view = SceneNode(name='attic-view', translation=(0.0, plan.attic_floor + 2.2, wz),
                            zone=ZoneNode('attic-view', zone_box((width, 4.4, wdepth + 0.4)), priority=5, environment={'intensity': INDOOR_SKY}, shows=(workshop_group,)))
     # a camera by the stair can look up through its opening, so the workshop is drawn to one in the storeroom's half that holds the stair
@@ -374,22 +395,31 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
                            zone=ZoneNode('stair-view', zone_box((plan.inner_right - stair_x0, 3.4, plan.partition_z[1] - plan.inner_rear)), priority=6, shows=(workshop_group,)))
     window = plan.opening('shop-window')
     wnear_box = zone_box((window.width + 1.4, 2.6, NEAR))
-    window_near = SceneNode(name='window-near', translation=(window.centre, 1.5, NEAR / 2.0), zone=ZoneNode('window-near', wnear_box, priority=3, shows=(interior_group,)))
+    window_near = SceneNode(name='window-near', translation=(window.centre, 1.5, NEAR / 2.0), zone=ZoneNode('window-near', wnear_box, priority=3, shows=(rooms['shop'],)))
     window_hide = SceneNode(name='window-near-hide', translation=(window.centre, 1.5, NEAR / 2.0), zone=ZoneNode('window-near-hide', wnear_box, priority=4, hides=(standin_node,)))
     window_far = SceneNode(name='window-far', translation=(window.centre - 4.0, 1.5, (NEAR - 1.5 + FAR) / 2.0),
                            zone=ZoneNode('window-far', zone_box((14.0, 3.0, FAR - NEAR + 1.5)), priority=2, shows=(standin_node,)))
     light_zone = SceneNode(name='inside-lights', translation=(0.0, 5.0, -5.0),
                            zone=ZoneNode('inside-lights', zone_box((plan.width + 2.0, 12.0, plan.depth + 2.0)), priority=1, lights=tuple(lights)))
 
-    nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'sign': sign_node, 'interior': interior_group, 'workshop': workshop_group, 'standin': standin_node,
+    nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'sign': sign_node, 'interior': interior_group, **{ROOM_NODES[room]: node for room, node in rooms.items()},
+                                   'workshop': workshop_group, 'standin': standin_node,
                                    'door-closed': closed_group, 'door-open': open_group, 'store-door-closed': store_closed, 'store-door-open': store_open}
     children: list[SceneNode] = [exterior_node, sign_node, interior_group, workshop_group, standin_node, closed_group, open_group, store_closed, store_open, *lights,
                                  *outside_lights, inside_view, inside_hide, workshop_view, attic_view, stair_view, window_near, window_hide, window_far, light_zone]
     if ground:
         models['ground'] = build_model(library, 'ground', lambda f: exterior.build_ground(f), levels=(0,), cell=2.0)
         children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
-    cellar_children, cellar_named, cellar_placements = _cellar_nodes(library, cache, plan, seed, models, missing, interior=interior_group, cellar_open=cellar_open, sewer_open=sewer_door_open)
+    cellar_children, cellar_named, cellar_placements = _cellar_nodes(library, cache, plan, seed, models, missing, storeroom=rooms['store'], cellar_open=cellar_open,
+                                                                     sewer_open=sewer_door_open)
     children += cellar_children
+    # the space in front of the door and the window, which the zones above show the shop from
+    street = ((min(window.centre - (window.width + 1.4) / 2.0, centre_x - 2.5), max(window.centre + (window.width + 1.4) / 2.0, centre_x + 2.5)), (0.0, 3.6), (near_z0, near_z1))
+    looking = room_zones(plan, shop=rooms['shop'], storeroom=rooms['store'], cellar=cellar_named['cellar'], street=street)
+    children += looking.always
+    store_open.children = [*store_open.children, *looking.store_door]
+    trap_open = cellar_named['cellar-trap-open']
+    trap_open.children = [*trap_open.children, *looking.trap]
     nodes.update(cellar_named)
     root = SceneNode(name='hand-and-eye', children=children, extras={'title': 'The Hand and Eye', 'kind': 'shop'})
     moving = motion_plan(plan, seed)

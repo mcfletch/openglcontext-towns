@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.trim import ARCHITRAVE, CORNICE, DADO_RAIL, SKIRTING, line, opening
-from opengl_towns.parts import Opening, WallFrame, timber_frame
+from opengl_towns.parts import DOOR_REVEAL, Opening, WallFrame, timber_frame
 from opengl_towns.rng import Stream
 
 __all__ = ['timbered_face', 'RELIEF']
@@ -20,9 +20,13 @@ RELIEF = 0.1
 
 
 def timbered_face(frame: Frame, wall: WallFrame, width: float, height: float, openings: Sequence[Opening], stream: Stream, *,
-                  plaster: str = 'plaster_cream', style: str = 'panel', dado: float | None = 1.0, skirting: bool = True, cornice: bool = True) -> None:
-    """Draw ``wall`` as a timber-framed face ``width`` by ``height`` with ``openings`` cased, a skirting, a dado rail and a cornice."""
-    timber_frame(frame, wall, width, height, list(openings), stream, timber='oak_dark', plaster=plaster, style=style, post=0.2)
+                  plaster: str = 'plaster_cream', style: str = 'panel', dado: float | None = 1.0, skirting: bool = True, cornice: bool = True,
+                  door_reveal: float = DOOR_REVEAL) -> None:
+    """Draw ``wall`` as a timber-framed face ``width`` by ``height`` with ``openings`` cased, a skirting, a dado rail and a cornice.
+
+    ``door_reveal`` is the depth of a door's lining behind the plaster.
+    """
+    timber_frame(frame, wall, width, height, list(openings), stream, timber='oak_dark', plaster=plaster, style=style, post=0.2, door_reveal=door_reveal)
     if frame.detail >= 2:
         return
     n = wall.normal

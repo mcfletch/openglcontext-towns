@@ -43,10 +43,13 @@ def _floor(frame: Frame, plan: ShopPlan) -> None:
     zf, zb = plan.front_inner(1), plan.inner_rear
     y = plan.workshop_floor
     hx0, hx1, hz0, hz1 = plan.stairwell
-    pieces = [(xl, hx0, zb, zf), (hx1, xr, zb, zf), (hx0, hx1, zb, hz0), (hx0, hx1, hz1, zf)]
-    for a, b, c, d in pieces:
-        if b - a > 0.01 and d - c > 0.01:
-            frame.quad('floor_worn', (a, y, d), (b, y, d), (b, y, c), (a, y, c), cell=3.0, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
+    # the boards are laid as a grid on the lines of the opening's sides, so that neighbours have the same vertices along their joint
+    # and weathering moves them together
+    xs, zs = (xl, hx0, hx1, xr), (zb, hz0, hz1, zf)
+    for i, (a, b) in enumerate(zip(xs, xs[1:])):
+        for k, (c, d) in enumerate(zip(zs, zs[1:])):
+            if (i, k) != (1, 1) and b - a > 0.01 and d - c > 0.01:
+                frame.quad('floor_worn', (a, y, d), (b, y, d), (b, y, c), (a, y, c), cell=3.0, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
     # the edge of the opening: a trimmer board all round
     for p, q in (((hx0, hz1), (hx0, hz0)), ((hx0, hz0), (hx1, hz0)), ((hx1, hz1), (hx0, hz1))):
         frame.quad('oak_weathered', (p[0], y - 0.3, p[1]), (q[0], y - 0.3, q[1]), (q[0], y, q[1]), (p[0], y, p[1]))

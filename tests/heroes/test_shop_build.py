@@ -9,7 +9,7 @@ from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
-from opengl_towns.heroes.shop.build import VIEWS, build_shop, coverage, write_shop
+from opengl_towns.heroes.shop.build import INDOOR_SKY, VIEWS, build_shop, coverage, write_shop
 from opengl_towns.heroes.shop.motion import pivot_name
 from opengl_towns.heroes.shop.plan import ShopPlan
 from opengl_towns.heroes.shop.workshop_layout import workshop_lamps
@@ -52,7 +52,7 @@ class TestWhatIsBuilt:
         assert counts[2] < 0.35 * counts[0]
 
     def test_the_shells_have_two_levels_each(self, shop):
-        for name in ('ground-shell', 'workshop-shell'):
+        for name in ('shop-room-shell', 'storeroom-shell', 'workshop-shell'):
             assert len(shop.models[name].levels) == 2
             assert shop.triangles(name, 1) < shop.triangles(name, 0)
 
@@ -68,7 +68,7 @@ class TestWhatIsBuilt:
 
     def test_the_interior_shells_stay_inside_the_building(self, shop):
         plan = ShopPlan()
-        for name in ('ground-shell', 'workshop-shell'):
+        for name in ('shop-room-shell', 'storeroom-shell', 'workshop-shell'):
             low, high = shop.models[name].bounds()
             assert low[0] > plan.x_left - 0.05 and high[0] < plan.x_right + 0.15, name
             assert low[2] > plan.z_rear - 0.05 and high[2] < plan.front_plane(1) + 0.15, name
@@ -120,16 +120,22 @@ class TestTheRoomsAreShownByZones:
     def zone(self, document, name):
         return by_name(document, name)['extensions']['OGLC_zone']
 
-    def test_a_camera_on_the_ground_floor_sees_the_interior_and_not_the_stand_in(self, written):
+    def test_each_ground_floor_room_has_a_zone_that_shows_it(self, written):
         document, _ = written
-        assert self.zone(document, 'inside-view')['extensions']['KHR_node_visibility'] == {'nodes': [index_of(document, 'interior')], 'visible': True}
+        for zone, room in (('shop-view', 'interior-shop'), ('storeroom-view', 'interior-storeroom')):
+            assert self.zone(document, zone)['extensions']['KHR_node_visibility'] == {'nodes': [index_of(document, room)], 'visible': True}
+
+    def test_a_camera_on_the_ground_floor_has_the_light_of_indoors_and_no_stand_in(self, written):
+        document, _ = written
+        indoors = self.zone(document, 'inside-view')
+        assert indoors['environment'] == {'intensity': INDOOR_SKY} and 'KHR_node_visibility' not in indoors.get('extensions', {})
         hide = self.zone(document, 'inside-hide')['extensions']['KHR_node_visibility']
         assert hide == {'nodes': [index_of(document, 'standin')], 'visible': False}
 
-    def test_a_camera_in_the_workshop_sees_it_and_the_ground_floor_below(self, written):
+    def test_a_camera_in_the_workshop_sees_it_and_the_storeroom_below(self, written):
         document, _ = written
         shown = self.zone(document, 'workshop-view')['extensions']['KHR_node_visibility']
-        assert set(shown['nodes']) == {index_of(document, 'workshop'), index_of(document, 'interior')} and shown['visible'] is True
+        assert set(shown['nodes']) == {index_of(document, 'workshop'), index_of(document, 'interior-storeroom')} and shown['visible'] is True
 
     def test_a_camera_in_the_attic_and_one_by_the_stair_see_the_workshop(self, written):
         document, _ = written
@@ -155,17 +161,17 @@ class TestTheRoomsAreShownByZones:
         stair = plan.stair
         assert sx0 <= stair.x0 - 1.0 and sx1 >= stair.x1 and sz0 <= stair.top and sz1 >= stair.foot and sy0 <= 0.1 and sy1 >= plan.workshop_floor - 0.1
 
-    def test_the_door_zones_show_the_interior_near_and_the_stand_in_far(self, written):
+    def test_the_door_zones_show_the_shop_near_and_the_stand_in_far(self, written):
         document, _ = written
         near = self.zone(document, 'door-near')['extensions']['KHR_node_visibility']
         far = self.zone(document, 'door-far')['extensions']['KHR_node_visibility']
-        assert near['nodes'] == [index_of(document, 'interior')] and far['nodes'] == [index_of(document, 'standin')]
+        assert near['nodes'] == [index_of(document, 'interior-shop')] and far['nodes'] == [index_of(document, 'standin')]
 
     def test_the_window_zones_do_the_same_through_the_glass(self, written):
         document, _ = written
         near = self.zone(document, 'window-near')['extensions']['KHR_node_visibility']
         far = self.zone(document, 'window-far')['extensions']['KHR_node_visibility']
-        assert near['nodes'] == [index_of(document, 'interior')] and far['nodes'] == [index_of(document, 'standin')]
+        assert near['nodes'] == [index_of(document, 'interior-shop')] and far['nodes'] == [index_of(document, 'standin')]
         hide = self.zone(document, 'window-near-hide')
         assert hide['extensions']['KHR_node_visibility'] == {'nodes': [index_of(document, 'standin')], 'visible': False}
         assert hide['priority'] > self.zone(document, 'window-far')['priority']
@@ -175,6 +181,12 @@ class TestTheRoomsAreShownByZones:
         opened = by_name(document, 'door-open')
         assert opened['extensions']['KHR_node_visibility'] == {'visible': False}
         assert {index_of(document, n) for n in ('door-near', 'door-near-hide', 'door-far')} <= set(opened['children'])
+
+    def test_the_zones_that_look_through_the_storeroom_door_are_under_the_open_door(self, written):
+        document, _ = written
+        opened = by_name(document, 'store-door-open')
+        names = ('store-door-from-shop', 'store-door-from-storeroom', 'store-door-from-street', 'store-door-from-trap')
+        assert {index_of(document, n) for n in names} <= set(opened['children'])
 
     def test_the_door_zones_overlap_so_that_no_camera_is_in_neither(self, written):
         document, _ = written
@@ -270,8 +282,8 @@ class TestTheCamerasAndTheFile:
     def test_the_loader_makes_the_zones_and_their_settings(self, written):
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/shop.glb')
-        assert len(scene.zones) == 15
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 14
+        assert len(scene.zones) == 22
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 20
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 4
 
     def test_the_file_is_written_with_its_cameras_and_a_title(self, hero_lib, tmp_path):

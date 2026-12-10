@@ -175,7 +175,9 @@ class TestTheDocument:
         closed, opened = by_name(document, 'cellar-trap-closed'), by_name(document, 'cellar-trap-open')
         assert closed['extensions']['KHR_node_visibility']['visible'] if 'extensions' in closed else True
         assert opened['extensions']['KHR_node_visibility']['visible'] is False
-        assert len(closed['children']) == 2 and len(opened['children']) == 4
+        # two leaves each way; the open pair carries the three zones that look down the trap or up it
+        assert len(closed['children']) == 2 and len(opened['children']) == 5
+        assert index_of(document, 'cellar-trap-room') in opened['children']
 
     def test_the_trap_can_start_open_and_so_can_the_sewer_door(self, hero_lib):
         shop = build_shop(hero_lib, ground=False, cellar_open=True, sewer_door_open=True)
@@ -213,7 +215,7 @@ class TestTheDocument:
         near = by_name(document, 'cellar-trap-near')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
         below = by_name(document, 'cellar-trap-below')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
         assert near['nodes'] == [index_of(document, 'cellar')]
-        assert set(below['nodes']) == {index_of(document, 'cellar'), index_of(document, 'interior')}
+        assert set(below['nodes']) == {index_of(document, 'cellar'), index_of(document, 'interior-storeroom')}
         opened = by_name(document, 'cellar-trap-open')
         assert index_of(document, 'cellar-trap-near') in opened['children'] and index_of(document, 'cellar-trap-below') in opened['children']
 

@@ -132,13 +132,15 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   bolts and a peephole slot on the cellar side, two bar brackets with an oak bar standing beside them, and a hasp, staple and heavy padlock on the sewer side; its sill is scraped in an arc by the swing.
   The trapdoor is two leaves (`cellar-trap-closed`, `cellar-trap-open`, with a new padlock on an old hasp on the storeroom side and bolts on the cellar side); neither collides, so a walker goes down the stairwell whichever is shown.
   The sewer door is a pair of nodes, `sewer-door-closed` and `sewer-door-open`, and the shown leaf is the one that collides. `DoorControl.named(scene, 'cellar-trap')` and `DoorControl.named(scene, 'sewer-door')` toggle them, `--cellar open` and
-  `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it or standing at the open trapdoor (within 1.5 m of the stairwell and from the stair under it).
+  `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it, in the storeroom while the trapdoor is open, and in the shop while the storeroom's door is open.
 - The two fires (the shop's and the workshop's, one above the other) are charred logs crossed on iron firedogs over a heap of coals, with light maps in their cracks, and flames and sparks drawn as the engine's particles. Each plume is an
   `OGLC_hook` node of kind `fire` whose sprite sheet of four tongues travels in the file as a `data:` URI (`opengl_towns.heroes.shop.flames`). The viewer's OpenGLContext needs the particle fields `upright`, `sheetColumns`, `sheetRows`
   and `prewarm`; without them the flames are round glows.
 - The imp, the rats and the ravens (in their cages, stacked, stuffed on a perch and on the roof) are stored meshes with painted skins, generated from pictures: `opengl_towns.heroes.organics` places them, and
   [tools/organics/README.md](tools/organics/README.md) says how they are made.
-- Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
+- Zones draw what a camera can see (`opengl_towns.heroes.shop.sight`). The ground floor is two nodes, `interior-shop` and `interior-storeroom`. With the
+  storeroom's door shut, a camera in one room is not drawn the other, and from the street only the shop is drawn; with it open, both are. The workshop draws
+  the storeroom under its stair and not the shop. At the window or the open front door the shop is drawn within 6 m, and a stand-in of it from there to 60 m.
   `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
   its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.
 - A game that places the shop in a town supplies the sun: the file carries only its own lights, so a viewer that adds a default rig only when a file has none
