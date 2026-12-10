@@ -18,6 +18,7 @@ from PIL import Image
 from opengl_towns.heroes.artwork_cellar import CELLAR_PAINTERS, CELLAR_SPECS
 from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, tapestry_hunt, tapestry_meadow
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
+from opengl_towns.heroes.artwork_fire import FIRE_PAINTERS, FIRE_SPECS
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_leather import LEATHER_TONES, leather
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
@@ -111,6 +112,8 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     *(Art(name, **spec) for name, spec in WORKSHOP_SPECS.items()),
     # the cellar: old brick, sewer water, the chalk ring and the sigils on the crates
     *(Art(name, **spec) for name, spec in CELLAR_SPECS.items()),
+    # the fire: charred wood and embers
+    *(Art(name, **spec) for name, spec in FIRE_SPECS.items()),
     # the shop's bottles: glowing potions and cloudy liquids
     *(Art(name, **spec) for name, spec in VESSEL_SPECS.items()),
     # leathers
@@ -150,6 +153,8 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
     for name, painter in CELLAR_PAINTERS.items():
         table[name] = plain(painter)
     for name, painter in VESSEL_PAINTERS.items():
+        table[name] = plain(painter)
+    for name, painter in FIRE_PAINTERS.items():
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))

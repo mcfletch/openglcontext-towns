@@ -5,13 +5,16 @@ Each is a piece of :mod:`opengl_towns.heroes.furnishings_shop` standing on the f
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from functools import partial
 
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.heroes.artwork_core import seeded
 from opengl_towns.heroes.furnishings_base import bar, box, chain, massing, obox, revolve
 from opengl_towns.heroes.furnishings_shop import piece, sphere
+from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, frames_along, skin, tube
 
 __all__ = ['COUNTER_LENGTH', 'COUNTER_HEIGHT', 'SHELF_BAY']
 
@@ -268,42 +271,70 @@ def shop_case_rings(f: Frame) -> None:
     box(f, 'brass', (-0.03, 0.0, d / 2 - 0.004), (0.03, 0.05, d / 2 + 0.008))
 
 
-def _tongue(f: Frame, material: str, x: float, y: float, z: float, height: float, width: float, angle: float) -> None:
-    """A flame tongue: a teardrop card standing at ``(x, y, z)`` turned ``angle`` about the vertical, drawn from both sides."""
-    c, s = math.cos(angle), math.sin(angle)
-    outline = [(-0.5, 0.0), (0.5, 0.0), (0.62, 0.22), (0.38, 0.55), (0.12, 0.82), (0.0, 1.0), (-0.12, 0.8), (-0.4, 0.5), (-0.6, 0.2)]
-    pts = [(x + c * u * width, y + v * height, z + s * u * width) for u, v in outline]
-    f.polygon(material, pts)
-    f.polygon(material, pts[::-1])
+#: The logs on the fire, each as the two ends of its length (across the hearth, up, out) and its radius: two on the dogs and three leaning over them.
+_LOGS = (
+    ((-0.39, 0.1, -0.15), (0.37, 0.11, -0.12), 0.062),
+    ((-0.36, 0.1, 0.15), (0.39, 0.1, 0.13), 0.056),
+    ((-0.31, 0.14, 0.2), (0.1, 0.25, -0.17), 0.048),
+    ((0.33, 0.14, 0.19), (-0.08, 0.23, -0.18), 0.044),
+    ((0.02, 0.12, 0.24), (0.14, 0.27, -0.11), 0.036),
+)
 
 
-@piece('shop_fire', (1.0, 0.6, 0.6), 'round logs on iron firedogs over a bed of embers, with orange flame tongues, for the fireplace')
+def _log(f: Frame, start: tuple[float, float, float], end: tuple[float, float, float], radius: float, rng: np.random.Generator) -> None:
+    """A burnt log from ``start`` to ``end``: a crooked, swelling and shrinking stick of char with a glowing face where it broke at each end."""
+    count = 8 if f.detail == 0 else 6
+    t = np.linspace(0.0, 1.0, 9)
+    path = np.asarray(start) + (np.asarray(end) - np.asarray(start)) * t[:, None] + rng.uniform(-0.006, 0.006, (len(t), 3))
+    radii = radius * rng.uniform(0.82, 1.14, len(t))
+    radii[[0, -1]] *= 0.82
+    tube(f, 'fire_charwood', list(path), radii.tolist(), count=count, ends=False)
+    _, across, other = frames_along(path)
+    angles = np.linspace(0.0, 2.0 * math.pi, count + 1)[:-1]
+    for k, facing in ((0, path[0] - path[1]), (-1, path[-1] - path[-2])):
+        ring_ = path[k] + radii[k] * (np.cos(angles)[:, None] * across[k] + np.sin(angles)[:, None] * other[k])
+        if float(np.dot(np.cross(ring_[1] - ring_[0], ring_[2] - ring_[0]), facing)) < 0.0:
+            ring_ = ring_[::-1]
+        f.polygon('fire_embers', [tuple(v) for v in ring_])
+
+
+def _knobbly(factors: np.ndarray) -> Callable[[np.ndarray], np.ndarray]:
+    """The uneven radius of a lump of charcoal, as :func:`ellipsoid`'s ``bumps``: ``factors`` dealt out over its points."""
+    return lambda directions: np.resize(factors, len(directions))
+
+
+def _bed_height(x: np.ndarray, z: np.ndarray) -> np.ndarray:
+    """How high the heap of embers stands at ``(x, z)``: a low mound that thins to nothing at its edges."""
+    return 0.012 + 0.07 * np.clip(1.0 - (x / 0.43) ** 4, 0.0, 1.0) * np.clip(1.0 - (z / 0.27) ** 2, 0.0, 1.0)
+
+
+@piece('shop_fire', (0.86, 0.4, 0.68), 'charred logs crossed on iron firedogs over a heap of glowing coals and ash, for the fireplace; the flames are particles the shop stands over it')
 def shop_fire(f: Frame) -> None:
     if f.detail >= 2:
-        massing(f, ('tavern_ember', (-0.4, 0.0, -0.25), (0.4, 0.5, 0.25)))
+        massing(f, ('fire_embers', (-0.43, 0.0, -0.27), (0.43, 0.1, 0.27)), ('fire_charwood', (-0.36, 0.1, -0.16), (0.36, 0.3, 0.16)))
         return
+    rng = seeded('shop_fire')
     for sz in (-1.0, 1.0):
         bar(f, 'iron', (-0.4, 0.02, sz * 0.32), (0.4, 0.02, sz * 0.32), 0.04, 0.03)
         bar(f, 'iron', (-0.4, 0.02, sz * 0.32), (-0.4, 0.4, sz * 0.32), 0.04, 0.03)
         bar(f, 'iron', (0.4, 0.02, sz * 0.32), (0.4, 0.4, sz * 0.32), 0.04, 0.03)
-    box(f, 'tavern_ember', (-0.45, 0.0, -0.28), (0.45, 0.07, 0.28))
-    n = 9 if f.detail == 0 else 6
-    # two logs on the dogs and one across them, each ending in a pale cut face
-    for z, y, r in ((-0.15, 0.11, 0.06), (0.17, 0.11, 0.065), (0.0, 0.2, 0.055)):
-        revolve(f, 'oak_dark', (-0.42, y, z), [(0.0, 0.0), (r, 0.0), (r, 0.84), (0.0, 0.84)], n, axis=(1.0, 0.0, 0.0), materials=['oak_mid', 'oak_dark', 'oak_mid'])
-    if f.detail == 0:
-        for z, y in ((-0.15, 0.17), (0.17, 0.176)):
-            box(f, 'ws_char', (-0.38, y, z - 0.03), (0.38, y + 0.008, z + 0.03))
-    count = 5 if f.detail == 0 else 3
-    for k in range(count):
-        x = -0.3 + 0.6 * k / max(count - 1, 1)
-        h = 0.3 + 0.14 * (1.0 - abs(2.0 * k / max(count - 1, 1) - 1.0)) + 0.03 * (k % 2)
-        # each flame is a part standing at its base, so it grows and shrinks on its own
-        flame = f.split('flame%d' % k, (x, 0.14, 0.0))
-        for a in ((0.0, 1.2) if f.detail == 0 else (0.6,)):
-            _tongue(flame, 'fire_orange', x, 0.14, 0.0 if f.detail else 0.04 * (k % 3 - 1), h, 0.14, a)
-            if f.detail == 0:
-                _tongue(flame, 'flame', x, 0.14, 0.04 * (k % 3 - 1), h * 0.55, 0.07, a)
+    nx, nz = (18, 10) if f.detail == 0 else (8, 4)
+    x, z = np.meshgrid(np.linspace(-0.43, 0.43, nx + 1), np.linspace(-0.27, 0.27, nz + 1), indexing='ij')
+    inner = np.zeros_like(x)
+    inner[1:-1, 1:-1] = 1.0
+    y = _bed_height(x, z) + inner * rng.uniform(-0.012, 0.016, x.shape)
+    # the heap's outline: rounded at the corners and ragged round the rim
+    ragged = 1.0 - (1.0 - inner) * rng.uniform(0.0, 0.14, x.shape)
+    outline = np.stack([x * (1.0 - 0.14 * (z / 0.27) ** 2) * ragged, y, z * (1.0 - 0.45 * (x / 0.43) ** 4) * ragged], axis=2)
+    skin(f, 'fire_embers', outline, around=np.array([0.0, -5.0, 0.0]))
+    for start, end, radius in _LOGS:
+        _log(f, start, end, radius, rng)
+    # loose coals, mostly toward the front where they have rolled from the logs
+    for k in range(18 if f.detail == 0 else 5):
+        cx, cz = float(rng.uniform(-0.37, 0.37)), float(rng.uniform(-0.06, 0.25))
+        size = float(rng.uniform(0.018, 0.04))
+        ellipsoid(f, 'fire_embers' if k % 3 else 'fire_charwood', (cx, float(_bed_height(np.array(cx), np.array(cz))) + size * 0.4, cz), (size, size * 0.7, size * 0.9),
+                  count=6, rows=3, bumps=_knobbly(rng.uniform(0.65, 1.25, 28)))
 
 
 def _lantern(f: Frame, glow: str) -> None:

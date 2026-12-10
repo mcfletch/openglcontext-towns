@@ -18,6 +18,7 @@ from opengl_towns.heroes.furnishings_base import Furnishing, bar, box, revolve
 from opengl_towns.heroes.furnishings_shop_glass import vessel
 from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, ring, spiral, tube
 from opengl_towns.heroes.model import Model, build_model
+from opengl_towns.heroes.organics import place_organic
 from opengl_towns.materials import MaterialLibrary
 
 __all__ = ['SHOP_PIECES', 'SHOP_ITEMS', 'Item', 'piece', 'item', 'shop_model', 'sphere', 'LEVELS']
@@ -319,17 +320,12 @@ def horn_cup(f: Frame) -> None:
         ellipsoid(f, 'brass', (0.099, 0.1, 0.0), (0.007, 0.007, 0.007), count=6, rows=4)
 
 
-@item('stuffed_raven', (0.16, 0.44, 0.29), 'Stuffed raven', 90, ('creature', 'raven'), 'crow', 'a raven on a turned perch, one glass eye')
+@item('stuffed_raven', (0.16, 0.44, 0.29), 'Stuffed raven', 90, ('creature', 'raven'), 'crow', 'a stuffed raven on a turned perch')
 def stuffed_raven(f: Frame) -> None:
     box(f, 'oak_dark', (-0.08, 0.0, -0.08), (0.08, 0.02, 0.08), bevel=0.006)
     bar(f, 'oak_dark', (0.0, 0.02, 0.0), (0.0, 0.2, 0.0), 0.025, 0.025)
     bar(f, 'oak_dark', (-0.07, 0.2, 0.0), (0.07, 0.2, 0.0), 0.02, 0.02)
-    revolve(f, 'crow', (0.0, 0.22, 0.0), [(0.0, 0.0), (0.045, 0.03), (0.055, 0.1), (0.035, 0.2), (0.0, 0.22)], 9 if f.detail == 0 else 5)
-    sphere(f, 'crow', (0.0, 0.4, 0.04), 0.035, 8)
-    box(f, 'bone', (-0.012, 0.385, 0.07), (0.012, 0.4, 0.12), bevel=0.003)
-    bar(f, 'crow', (0.0, 0.25, -0.03), (0.0, 0.2, -0.17), 0.05, 0.012)
-    if f.detail == 0:
-        sphere(f, 'glint_amber', (0.028, 0.405, 0.062), 0.009, 5)
+    place_organic(f, 'raven', (0.0, 0.205, 0.0), height=0.23)
 
 
 @item('herb_bundle', (0.12, 0.35, 0.12), 'Hanging herbs', 3, ('component', 'herb'), 'leaf_dark', 'a bunch of dried herbs hung by a cord')

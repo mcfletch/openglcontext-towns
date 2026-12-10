@@ -99,7 +99,7 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 `oglc-hero shop` writes a narrow street building 7 m wide and 11.5 m deep that opens straight on the pavement: a dressed-ashlar ground floor with a
 1.3 by 2.35 m oak door cut with runes (a picture with a glow map, a knocker in the shape of an eye), a barred window of bottle-glass roundels and
 iron lanterns either side of the door; two timber-and-plaster storeys that overhang it on carved bearers and corbels, the first with blackened
-casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, crows and a hanging sign on an iron bracket.
+casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, ravens and a hanging sign on an iron bracket.
 
 - Ground floor: the shop room (6.0 by 4.7 m, dark, lit by a stone fireplace and three magic lanterns of teal, violet and amber glass as low-range
   lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, and a plank door to the storeroom at the left end of the back wall beside the fireplace.
@@ -133,6 +133,11 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   The trapdoor is two leaves (`cellar-trap-closed`, `cellar-trap-open`, with a new padlock on an old hasp on the storeroom side and bolts on the cellar side); neither collides, so a walker goes down the stairwell whichever is shown.
   The sewer door is a pair of nodes, `sewer-door-closed` and `sewer-door-open`, and the shown leaf is the one that collides. `DoorControl.named(scene, 'cellar-trap')` and `DoorControl.named(scene, 'sewer-door')` toggle them, `--cellar open` and
   `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it or standing at the open trapdoor (within 1.5 m of the stairwell and from the stair under it).
+- The two fires (the shop's and the workshop's, one above the other) are charred logs crossed on iron firedogs over a heap of coals, with light maps in their cracks, and flames and sparks drawn as the engine's particles. Each plume is an
+  `OGLC_hook` node of kind `fire` whose sprite sheet of four tongues travels in the file as a `data:` URI (`opengl_towns.heroes.shop.flames`). The viewer's OpenGLContext needs the particle fields `upright`, `sheetColumns`, `sheetRows`
+  and `prewarm`; without them the flames are round glows.
+- The imp, the rats and the ravens (in their cages, stacked, stuffed on a perch and on the roof) are stored meshes with painted skins, generated from pictures: `opengl_towns.heroes.organics` places them, and
+  [tools/organics/README.md](tools/organics/README.md) says how they are made.
 - Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
   `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
   its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.
@@ -140,13 +145,13 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   needs `oglc-view --lights on` to light the outside.
 - The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop`, `trapdoor`, `cellar`, `sewer` and `aerial`. `--no-ground` leaves out the strip of paving.
 - Motion: the file carries one animation of 60 seconds, which `oglc-view` and the walk demo play in a loop. The sign's board swings on its bracket; the lamps, cages, herbs, dried bats and fish and the skeleton hang from pivot nodes and sway a few degrees, none in step with another;
-  the flames of the two fires change size and the lights of the fires, the door lanterns and the cellar flicker three to eight times a second while the magic lanterns and the workshop's glows pulse slowly; the balance's beam rocks on its pin with its pans level; the
+  the embers and the cracks of the burning logs glow brighter and dimmer and the lights of the fires, the door lanterns and the cellar flicker three to eight times a second while the magic lanterns and the workshop's glows pulse slowly; the balance's beam rocks on its pin with its pans level; the
   workshop's clock has a pendulum (period 2 s) and seven turning wheels, the gyroscope's rings, the armillary's rings, the orrery's three arms, the smoke globe's curls, the crystal on its cradle and the automaton's chest gears turn and its head looks about;
   the still's bubbles bob, the hoist's chain sways, the emissive glass and glows breathe, and the sewer water flows along its channel. The moving parts are nodes of their own under the node that places the model (`<node>-<part>`, pivot at the point the real part turns on;
   `Frame.split`, `Model.parts`, `part_nodes`); `opengl_towns.heroes.shop.motion` holds what each does as data and `motion_build` makes the animation. The stuffed raven, the drapes and the furniture stand still, and nothing that collides moves.
   `--still` (`oglc-hero shop`, `demos/walk_shop.py`) writes the same nodes without the animation.
 
-The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+The pictures (carved panels, tapestries, fieldstone and floor; the shop's ashlar, tile, runed door, sign and jar labels; the fire's charred wood and embers; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
 
 ## Reviewing buildings

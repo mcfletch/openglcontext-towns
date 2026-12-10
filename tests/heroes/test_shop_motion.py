@@ -168,7 +168,7 @@ class TestTheNodesTheyNamed:
         for move in plan.moves:
             if move.target in nodes and move.kind in ('spin', 'bob', 'flicker') and not move.target.startswith(('light-', 'material:')) and not move.target.endswith('-pivot'):
                 assert (nodes[move.target].extras or {}).get('OGLC_collides') is False, move.target
-        for part in ('sign-board', 'shop_fire-1-flame0', 'clock_bare-1-pendulum'):
+        for part in ('sign-board', 'clock_bare-1-pendulum'):
             assert (nodes[part].extras or {}).get('OGLC_collides') is False, part
 
     def test_a_solid_piece_that_hangs_is_out_of_a_walkers_reach(self, shop, plan):
@@ -276,14 +276,8 @@ class TestPlayedBack:
             t1, r1, s1 = after[index]
             assert np.allclose(t0, t1, atol=1e-4) and np.allclose(s0, s1, atol=1e-4) and abs(float(np.dot(r0, r1))) > 1 - 1e-6, index
 
-    def test_the_flames_change_size_and_the_lights_change_brightness(self, played):
+    def test_the_lights_change_brightness(self, played):
         scene, player = played
-        flame = node_of(scene, 'shop_fire-1-flame2')
-        scales = []
-        for t in (0.0, 0.4, 0.9, 1.7):
-            player.evaluate(t)
-            scales.append(float(flame.scale[1]))
-        assert max(scales) - min(scales) > 0.05
         player.evaluate(0.0)
         first = sorted(light.intensity for light in lights_of(scene))
         player.evaluate(3.1)

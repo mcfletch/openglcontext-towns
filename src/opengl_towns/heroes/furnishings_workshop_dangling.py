@@ -11,7 +11,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import bar, box, chain, massing, obox
 from opengl_towns.heroes.furnishings_workshop_cages import box_cage
-from opengl_towns.heroes.furnishings_workshop_creatures import bat, rat, spider, toad
+from opengl_towns.heroes.furnishings_workshop_creatures import bat, spider, toad
 from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y
 from opengl_towns.heroes.furnishings_workshop_shapes import (
     cloth_over,
@@ -22,6 +22,7 @@ from opengl_towns.heroes.furnishings_workshop_shapes import (
     tube,
     workshop,
 )
+from opengl_towns.heroes.organics import place_organic
 
 __all__ = ['HANGING_DROP']
 
@@ -191,7 +192,7 @@ def cages_stack(f: Frame) -> None:
         def build(g: Frame, kind: str = kind) -> None:
             box_cage(g, 0.4, cage_h, 0.28, base=0.02, pitch=0.07, lid=False)
             if kind == 'rats':
-                rat(g, -0.05, 0.02, 0.0, 0.4)
+                place_organic(g, 'rat', (-0.04, 0.02, 0.0), length=0.2, yaw=1.4)
             elif kind == 'toads':
                 toad(g, 0.05, 0.02, 0.02, 0.5)
             else:

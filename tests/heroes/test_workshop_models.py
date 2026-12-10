@@ -32,7 +32,7 @@ _BUILT: dict[str, Model] = {}
 OFF_CENTRE = {'drape', 'mirror'}
 #: What gives light: the materials that glow.
 GLOWING = ('ws_glow_', 'ws_gem_', 'ws_liquid_', 'ws_flame_', 'ws_eye_', 'ws_jelly', 'ws_circle', 'ws_runestone')
-#: Models whose creature has no eye of its own that glows: the eyeball is the eye, the jelly glows all over, and the tank's thing is under water.
+#: Models whose creature has neither: the eyeball is the eye, the jelly glows all over, and the tank's thing is under water.
 NO_EYE = {'ws_cage_eyeball', 'ws_jar_jelly', 'ws_tank_tentacle'}
 
 
@@ -141,10 +141,10 @@ class TestEachModel:
             pytest.skip('does not glow')
         assert any(m.startswith(GLOWING) for m in used(built(hero_lib, name))), used(built(hero_lib, name))
 
-    def test_a_creature_in_a_cage_has_a_glowing_eye(self, hero_lib, name):
+    def test_a_creature_has_a_painted_skin_or_a_glowing_eye(self, hero_lib, name):
         if 'creature' not in WORKSHOP[name].tags or name in NO_EYE:
-            pytest.skip('no eye to glow')
-        assert any(m.startswith('ws_eye_') for m in used(built(hero_lib, name))), used(built(hero_lib, name))
+            pytest.skip('no creature to look at')
+        assert any(m.startswith(('org_', 'ws_eye_')) for m in used(built(hero_lib, name))), used(built(hero_lib, name))
 
 
 class TestShapes:

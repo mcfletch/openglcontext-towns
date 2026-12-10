@@ -52,7 +52,7 @@ class TestTheHints:
 
     def test_the_workshop_windows_are_blackened_with_a_violet_seep_and_the_pot_glows_green(self, shop):
         used = materials(shop, 'exterior')
-        assert {'glass_black', 'violet_seep', 'glow_green', 'pot_scorched', 'crow', 'bone'} <= used
+        assert {'glass_black', 'violet_seep', 'glow_green', 'pot_scorched', 'org_raven', 'bone'} <= used
 
     def test_the_odd_jar_and_the_odd_book_are_stock_in_the_shop(self, shop):
         placed = {p.name for p in shop.placements if p.is_item}

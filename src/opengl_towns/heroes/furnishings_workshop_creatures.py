@@ -1,4 +1,4 @@
-"""The small creatures the shopkeeper keeps: a rat, a raven, a toad, a two-headed snake, a spider, an imp, an eyeball on legs, a bat, a jellyfish and a thing of tentacles.
+"""Creatures drawn from smooth bodies: a toad, a two-headed snake, a spider, an eyeball on legs, a bat, a jellyfish and a thing of tentacles.
 
 Each is drawn at the origin in a pose of its own, standing on ``y = 0`` (a bat hangs below it), its front toward +x, and turned by ``yaw`` about +y. They are smooth
 bodies (ellipsoids and swept tubes) under drawn skins, with glowing eyes; a creature is small and seen in shadow behind bars, so its silhouette and its eyes carry it.
@@ -12,9 +12,9 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_workshop_curios import spin_y
-from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, spiral, tube
+from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, spiral, tube
 
-__all__ = ['rat', 'raven', 'toad', 'snake_two_headed', 'spider', 'imp', 'eyeball', 'bat', 'jellyfish', 'tentacles']
+__all__ = ['toad', 'snake_two_headed', 'spider', 'eyeball', 'bat', 'jellyfish', 'tentacles']
 
 Array = np.ndarray
 
@@ -48,38 +48,6 @@ class _Pose:
     def eye(self, material: str, centre: tuple[float, float, float], radius: float) -> None:
         r = radius * self.s
         ellipsoid(self.f, material, self.at(*centre), (r, r, r), count=6 if self.hi else 4, rows=4 if self.hi else 3)
-
-
-def rat(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
-    """A brown rat, 0.3 m with its tail, crouched with its head up and its whiskers forward."""
-    p = _Pose(f, x, y, z, yaw, scale)
-    p.body('ws_fur', (0.0, 0.048, 0.0), (0.105, 0.048, 0.042), count=12, rows=7, tilt=0.12)
-    p.body('ws_fur', (0.118, 0.062, 0.0), (0.05, 0.033, 0.03), count=10, rows=6, tilt=-0.18)
-    p.body('ws_tail', (0.163, 0.056, 0.0), (0.018, 0.013, 0.013), count=7, rows=4)
-    for side in (-1, 1):
-        p.body('ws_tail', (0.1, 0.092, side * 0.026), (0.013, 0.018, 0.004), count=6, rows=4, tilt=0.3)
-        p.eye('ws_eye_red', (0.134, 0.074, side * 0.021), 0.0055)
-        p.body('ws_fur', (0.075, 0.012, side * 0.035), (0.02, 0.012, 0.01), count=6, rows=4)
-        p.body('ws_fur', (-0.06, 0.016, side * 0.04), (0.03, 0.016, 0.014), count=6, rows=4)
-    p.tube('ws_tail', [(-0.1, 0.05, 0.0), (-0.15, 0.03, 0.05), (-0.17, 0.012, 0.0), (-0.12, 0.01, -0.06)], [0.007, 0.0055, 0.004, 0.0025], count=5)
-
-
-def raven(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
-    """A raven 0.3 m long on its feet at ``y``, the head turned a little to one side, glossy black with an amber eye."""
-    p = _Pose(f, x, y, z, yaw, scale)
-    p.body('ws_feather', (0.0, 0.125, 0.0), (0.1, 0.066, 0.058), count=12, rows=8, tilt=0.45)
-    p.body('ws_feather', (0.09, 0.185, 0.005), (0.04, 0.038, 0.034), count=10, rows=6)
-    p.body('ws_feather', (-0.085, 0.085, 0.0), (0.075, 0.018, 0.05), count=8, rows=4, tilt=-0.35)
-    for side in (-1, 1):
-        p.body('ws_feather', (-0.01, 0.13, side * 0.054), (0.1, 0.045, 0.014), count=10, rows=6, tilt=0.3)
-        p.tube('ws_iron_black', [(0.02, 0.08, side * 0.02), (0.025, 0.04, side * 0.022), (0.03, 0.0, side * 0.024)], 0.0085, count=4)
-        p.eye('ws_eye_amber', (0.108, 0.197, side * 0.026), 0.0065)
-    lathe(f, 'ws_wax_black', p.at(0.122, 0.185, 0.005), [(0.02 * scale, 0.0), (0.016 * scale, 0.03 * scale), (0.006 * scale, 0.075 * scale), (0.0, 0.085 * scale)], count=8 if p.hi else 5,
-          axis=tuple(p.axes.T @ np.array([1.0, -0.12, 0.0])))
-    if p.hi:
-        for side in (-1, 1):
-            for k in range(3):
-                p.tube('plain_dark', [(0.03, 0.005, side * 0.024), (0.045 + 0.01 * k, 0.004, side * (0.024 + 0.012 * (k - 1)))], 0.0025, count=3)
 
 
 def toad(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
@@ -138,29 +106,6 @@ def spider(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: floa
     if p.hi:
         for side in (-1, 1):
             p.tube('bone', [(0.034, 0.04, side * 0.006), (0.044, 0.026, side * 0.006)], [0.003, 0.001], count=3)
-
-
-def imp(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
-    """A pot-bellied imp 0.3 m tall, crouched with its arms up on the bars, batwinged, horned and eared, a thin tail ending in a spade, amber eyes."""
-    p = _Pose(f, x, y, z, yaw, scale)
-    p.body('ws_imp', (0.0, 0.1, 0.0), (0.05, 0.07, 0.045), count=12, rows=8, tilt=-0.15)
-    p.body('ws_imp', (0.035, 0.19, 0.0), (0.034, 0.036, 0.032), count=10, rows=7)
-    for side in (-1, 1):
-        p.eye('ws_eye_amber', (0.066, 0.2, side * 0.015), 0.0065)
-        p.tube('ws_imp', [(0.036, 0.22, side * 0.022), (0.03, 0.26, side * 0.04), (0.036, 0.29, side * 0.052)], [0.008, 0.006, 0.0015], count=5)
-        p.tube('ws_imp', [(0.03, 0.2, side * 0.03), (0.032, 0.215, side * 0.062), (0.04, 0.24, side * 0.085)], [0.01, 0.008, 0.002], count=4)
-        p.tube('ws_imp', [(0.02, 0.15, side * 0.04), (0.06, 0.21, side * 0.075), (0.09, 0.3, side * 0.085)], [0.011, 0.009, 0.006], count=5)
-        p.tube('ws_imp', [(0.0, 0.04, side * 0.03), (0.06, 0.04, side * 0.045), (0.07, 0.0, side * 0.045)], [0.014, 0.011, 0.009], count=5)
-        if p.hi:
-            wing = [(-0.02, 0.16, side * 0.03), (-0.1, 0.27, side * 0.1), (-0.07, 0.32, side * 0.17), (-0.12, 0.2, side * 0.2), (-0.12, 0.14, side * 0.12)]
-            f.polygon('ws_imp', [tuple(p.at(*v)) for v in (wing if side > 0 else wing[::-1])])
-            for v in wing[1:4]:
-                p.tube('plain_dark', [wing[0], v], 0.0022, count=3)
-    p.tube('ws_imp', [(-0.03, 0.06, 0.0), (-0.12, 0.04, 0.02), (-0.17, 0.1, -0.02), (-0.19, 0.16, 0.0)], [0.009, 0.006, 0.004, 0.003], count=5)
-    if p.hi:
-        spade = [(-0.19, 0.16, 0.0), (-0.215, 0.185, 0.0), (-0.2, 0.2, 0.0), (-0.18, 0.18, 0.0)]
-        f.polygon('ws_imp', [tuple(p.at(*v)) for v in spade])
-        f.polygon('ws_imp', [tuple(p.at(*v)) for v in spade[::-1]])
 
 
 def eyeball(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:

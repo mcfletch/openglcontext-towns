@@ -117,7 +117,6 @@ PARTS: dict[str, dict[str, PartMove]] = {
         'pan_left': PartMove('bob', (0.0, 1.0, 0.0), -SCALES_ARM * math.sin(_radians(5.0)), 12.0, 'translation', sync='balance'),
         'pan_right': PartMove('bob', (0.0, 1.0, 0.0), SCALES_ARM * math.sin(_radians(5.0)), 12.0, 'translation', sync='balance'),
     },
-    'shop_fire': {'flame%d' % k: PartMove('flicker', amount=0.22, channel='scale', rate=(3.0, 6.0)) for k in range(5)},
     'store_hoist': {'tackle': PartMove('swing', (1.0, 0.0, 0.0), _radians(2.0), 12.0)},
     'ws_clock_bare': {
         'pendulum': PartMove('swing', (0.0, 0.0, 1.0), _radians(7.0), 2.0),
@@ -148,6 +147,7 @@ TURNING = {'ws_wire_constellation': 30.0}
 MATERIAL_PULSES: dict[str, tuple[float, float]] = {
     'ws_glow_violet': (12.0, 0.25), 'ws_glow_amber': (15.0, 0.2), 'ws_glow_teal': (10.0, 0.25), 'ws_glow_green': (20.0, 0.25),
     'glint_violet': (12.0, 0.2), 'glint_amber': (15.0, 0.2), 'glint_teal': (10.0, 0.2), 'glint_green': (20.0, 0.2),
+    'fire_embers': (4.0, 0.3), 'fire_charwood': (6.0, 0.35),
 }
 
 #: The water of the sewer slides along the channel: texture widths a second, which over the animation is a whole number.

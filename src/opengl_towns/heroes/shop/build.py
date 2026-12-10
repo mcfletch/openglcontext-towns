@@ -45,6 +45,7 @@ from opengl_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_m
 from opengl_towns.heroes.model import Model, build_model, part_nodes, placed
 from opengl_towns.heroes.shop import cellar, cellar_door, door, exterior, inside, sign, standin, workshop
 from opengl_towns.heroes.shop.cellar_layout import cellar_layout
+from opengl_towns.heroes.shop.flames import fire_effects
 from opengl_towns.heroes.shop.layout import Placement, layout
 from opengl_towns.heroes.shop.motion import MotionPlan, motion_plan
 from opengl_towns.heroes.shop.motion_build import animation as motion_animation
@@ -275,7 +276,8 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
         size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
         furnishings.append(_dress(placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node, extras=p.extras(), coverage=_model_coverage(model, near, far)), model, cache))
-    interior_group = SceneNode(name='interior', children=[shell_node, *furnishings])
+    flames = [fire_effects(p.node, (p.x, p.y, p.z), p.yaw) for p in placements if p.name == 'shop_fire']
+    interior_group = SceneNode(name='interior', children=[shell_node, *furnishings, *flames])
     workshop_placements = workshop_layout(plan)
     workshop_nodes: list[SceneNode] = []
     for w in workshop_placements:
@@ -297,8 +299,10 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     # the workshop's fire burns in the same firebox as the shop's, one storey up
     if 'shop_fire' not in models:
         models['shop_fire'] = shop_model(library, 'shop_fire')
-    workshop_nodes.append(_dress(placed(models['shop_fire'], cache, (plan.inner_left - 0.25, plan.workshop_floor + 0.12, plan.fire_z), math.pi / 2, name='workshop-fire-logs', extras=no_collision,
+    hearth = (plan.inner_left - 0.25, plan.workshop_floor + 0.12, plan.fire_z)
+    workshop_nodes.append(_dress(placed(models['shop_fire'], cache, hearth, math.pi / 2, name='workshop-fire-logs', extras=no_collision,
                                         coverage=_model_coverage(models['shop_fire'], 8.0, 22.0)), models['shop_fire'], cache))
+    workshop_nodes.append(fire_effects('workshop-fire', hearth, math.pi / 2))
     workshop_group = SceneNode(name='workshop', children=[workshop_shell, *workshop_nodes])
 
     lights: list[SceneNode] = []

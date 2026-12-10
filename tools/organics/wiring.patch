@@ -1,0 +1,1292 @@
+--- a/src/opengl_towns/heroes/furnishings_shop.py
++++ b/src/opengl_towns/heroes/furnishings_shop.py
+@@ -16,7 +16,7 @@
+ from opengl_towns.frame import Frame
+ from opengl_towns.heroes.furnishings_base import Furnishing, bar, box, revolve
+ from opengl_towns.heroes.furnishings_shop_glass import vessel
+-from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, ring, spiral, tube
++from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe
+ from opengl_towns.heroes.model import Model, build_model
+ from opengl_towns.heroes.organics import place_organic
+ from opengl_towns.materials import MaterialLibrary
+@@ -97,32 +97,21 @@
+ @item('eye_jar', (0.1, 0.13, 0.1), 'Jar of preserved eyes', 45, ('component', 'eye', 'preserved'), 'glass_clear', 'a squat jar of murky green brine, corked and tied, with three eyes looking out')
+ def eye_jar(f: Frame) -> None:
+     v = vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.05, height=0.12, glass='vessel_glass_clear', liquid='murk_green', fill=0.86, closure='cork', label='label_neat', twine=True)
+-    for k, (dx, dy, dz) in enumerate(((0.0, 0.04, 0.0), (0.02, 0.066, 0.014), (-0.02, 0.088, -0.01))):
+-        r = 0.017
+-        ellipsoid(f, 'ws_eyeball', (dx, dy, dz), (r, r, r), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
++    for (dx, dy, dz), yaw in (((0.004, 0.036, 0.012), 0.2), ((0.018, 0.064, 0.002), 0.9), ((-0.018, 0.084, 0.006), -0.7)):
++        place_organic(f, 'eyeball', (dx, dy, dz), length=0.033, yaw=yaw, anchor='centre')
+     assert v.fill_y > 0.1
+ 
+ 
+-@item('jar_odd', (0.1, 0.135, 0.1), 'Jar, label in another hand', 1, ('component', 'unlabelled', 'unknown'), 'jar_glass', 'a smoked-glass jar of violet liquid with a pale thing in it, sealed in black wax, its label in a tall angular hand')
++@item('jar_odd', (0.1, 0.135, 0.1), 'Jar, label in another hand', 1, ('component', 'unlabelled', 'unknown'), 'jar_glass', 'a smoked-glass jar of violet liquid with a pale curled thing in it, sealed in black wax, its label in a tall angular hand')
+ def jar_odd(f: Frame) -> None:
+     vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.05, height=0.12, glass='vessel_glass_smoke', liquid='potion_violet', fill=0.9, closure='wax', seal='seal_black', label='label_spiky')
+-    ellipsoid(f, 'skin_pale', (0.0, 0.055, 0.0), (0.024, 0.026, 0.02), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
+-    if f.detail == 0:
+-        ellipsoid(f, 'glint_green', (0.0, 0.063, 0.0185), (0.006, 0.006, 0.004), count=6, rows=4)
++    place_organic(f, 'pale_thing', (0.0, 0.058, 0.008), length=0.066, yaw=0.3, anchor='centre')
+ 
+ 
+-@item('monkey_head', (0.14, 0.17, 0.1), 'Shrunken monkey head', 120, ('component', 'monkey', 'cursed'), 'skin_dried', 'a dried head on a cord, the lips sewn shut')
++@item('monkey_head', (0.14, 0.17, 0.1), 'Shrunken monkey head', 120, ('component', 'monkey', 'cursed'), 'skin_dried', 'a dried head on a wooden block, the eyes and lips sewn shut')
+ def monkey_head(f: Frame) -> None:
+-    sphere(f, 'skin_dried', (0.0, 0.1, 0.0), 0.05, 10, squash=1.15)
+-    box(f, 'fur_dark', (-0.052, 0.14, -0.052), (0.052, 0.17, 0.052), bevel=0.01)
+-    for sx in (-1.0, 1.0):
+-        sphere(f, 'skin_dried', (sx * 0.055, 0.1, 0.0), 0.016, 6)
+-        if f.detail == 0:
+-            sphere(f, 'plain_dark', (sx * 0.02, 0.115, 0.043), 0.008, 5)
+-    if f.detail == 0:
+-        box(f, 'bone', (-0.025, 0.063, 0.045), (0.025, 0.071, 0.05))
+-        bar(f, 'rope_silk', (0.0, 0.0, 0.0), (0.0, 0.05, 0.0), 0.01, 0.01)
+-    box(f, 'oak_dark', (-0.04, 0.0, -0.04), (0.04, 0.03, 0.04), bevel=0.005)
++    box(f, 'oak_dark', (-0.04, 0.0, -0.04), (0.04, 0.025, 0.04), bevel=0.005)
++    place_organic(f, 'shrunken_head', (0.0, 0.025, 0.0), height=0.14)
+ 
+ 
+ def _phial(f: Frame, shape: str, radius: float, height: float, glass: str, potion: str, closure: str, **kw: object) -> None:
+@@ -161,35 +150,22 @@
+         sphere(f, 'guano', (d * math.cos(a), h * 0.55 + 0.02 * (1 - d / r), d * math.sin(a)), 0.026, 6)
+ 
+ 
+-@item('mandrake_root', (0.17, 0.22, 0.07), 'Mandrake root', 80, ('component', 'plant', 'scream'), 'root', 'a forked root shaped like a small person')
++@item('mandrake_root', (0.17, 0.22, 0.07), 'Mandrake root', 80, ('component', 'plant', 'scream'), 'root', 'a forked root shaped like a small person with a tuft of leaves')
+ def mandrake_root(f: Frame) -> None:
+-    sphere(f, 'root', (0.0, 0.17, 0.0), 0.035, 8, squash=1.2)
+-    box(f, 'root', (-0.03, 0.07, -0.025), (0.03, 0.14, 0.025), bevel=0.01)
+-    for sx in (-1.0, 1.0):
+-        bar(f, 'root', (sx * 0.02, 0.08, 0.0), (sx * 0.035, 0.0, 0.01), 0.025, 0.02)
+-        bar(f, 'root', (sx * 0.03, 0.13, 0.0), (sx * 0.075, 0.07, 0.02), 0.018, 0.016)
+-    for k in range(3):
+-        bar(f, 'leaf_dark', (0.0, 0.2, 0.0), (-0.03 + k * 0.03, 0.22, 0.0), 0.014, 0.005)
++    place_organic(f, 'mandrake', (0.0, 0.0, 0.0), height=0.22)
+ 
+ 
+ @item('dried_frogs', (0.24, 0.03, 0.15), 'Dried frogs, a string', 12, ('component', 'frog'), 'frog_dried', 'three flattened frogs strung on a cord')
+ def dried_frogs(f: Frame) -> None:
+-    for k in range(3):
+-        x = -0.065 + k * 0.065
+-        box(f, 'frog_dried', (x - 0.025, 0.0, -0.05), (x + 0.025, 0.014, 0.05), bevel=0.004)
+-        sphere(f, 'frog_dried', (x, 0.012, 0.056), 0.016, 6)
+-        for sx in (-1.0, 1.0):
+-            bar(f, 'frog_dried', (x + sx * 0.02, 0.01, 0.03), (x + sx * 0.05, 0.01, 0.06), 0.012, 0.006)
+-            bar(f, 'frog_dried', (x + sx * 0.02, 0.01, -0.04), (x + sx * 0.045, 0.01, -0.075), 0.012, 0.006)
+-    bar(f, 'rope_silk', (-0.1, 0.014, 0.0), (0.1, 0.014, 0.0), 0.006, 0.006)
++    for k, yaw in enumerate((0.15, -0.1, 0.05)):
++        place_organic(f, 'frog_dried', (-0.07 + k * 0.07, 0.0, 0.0), width=0.07, yaw=yaw)
++    bar(f, 'rope_silk', (-0.11, 0.012, 0.0), (0.11, 0.012, 0.0), 0.004, 0.004)
+ 
+ 
+ @item('newt_jar', (0.09, 0.12, 0.09), 'Jar of newts', 18, ('component', 'newt', 'preserved'), 'glass_clear', 'a round green-glass jar of amber spirits with a newt coiled in it')
+ def newt_jar(f: Frame) -> None:
+     vessel(f, 0.0, 0.0, 0.0, shape='round', radius=0.045, height=0.11, glass='vessel_glass_green', liquid='murk_amber', fill=0.82, closure='cork', label='label_neat', twine=True)
+-    path = spiral((0.0, 0.026, 0.0), 0.02, 1.4, 0.035, 10 if f.detail == 0 else 6)
+-    tube(f, 'newt', path, [0.0, 0.006, 0.008, 0.008, 0.007, 0.007, 0.006, 0.005, 0.004, 0.0][:len(path)] if len(path) == 10 else 0.006, count=6 if f.detail == 0 else 4)
+-    ellipsoid(f, 'newt', (float(path[-1][0]), float(path[-1][1]), float(path[-1][2])), (0.009, 0.006, 0.007), count=6, rows=4)
++    place_organic(f, 'newt', (0.0, 0.045, 0.004), length=0.068, yaw=0.2, roll=0.5, anchor='centre')
+ 
+ 
+ @item('spider_bundle', (0.14, 0.062, 0.1), 'Case of dried spiders', 22, ('component', 'spider'), 'oak_dark', 'a shallow oak case with a glass lid, a few dried spiders pinned on cork')
+@@ -202,36 +178,19 @@
+     for sz in (-1.0, 1.0):
+         box(f, 'oak_dark', (-w / 2, 0.03, sz * d / 2 - (0.006 if sz > 0 else 0.0)), (w / 2, h + 0.012, sz * d / 2 + (0.0 if sz > 0 else 0.006)), bevel=0.002, grain=0)
+     if f.detail == 0:
+-        for k, (px, pz, a) in enumerate(((-0.04, -0.015, 0.3), (0.02, 0.02, 1.2), (0.05, -0.02, 2.4), (-0.015, 0.025, 4.0))):
+-            ellipsoid(f, 'crow', (px, 0.04, pz), (0.011, 0.007, 0.012), count=8, rows=5)
+-            for leg in range(8):
+-                side = -1.0 if leg < 4 else 1.0
+-                t = (leg % 4 - 1.5) * 0.45 + a
+-                bar(f, 'crow', (px, 0.041, pz), (px + 0.026 * math.cos(t), 0.04, pz + side * 0.022), 0.0016, 0.0016)
++        for px, pz, yaw, size in ((-0.034, -0.012, 0.3, 0.046), (0.016, 0.018, 2.6, 0.036), (0.04, -0.018, 4.1, 0.04)):
++            place_organic(f, 'spider', (px, 0.034, pz), length=size, yaw=yaw, material='org_spider_dried')
+     f.quad('glass_glint', (-w / 2 + 0.006, h + 0.011, d / 2 - 0.006), (w / 2 - 0.006, h + 0.011, d / 2 - 0.006), (w / 2 - 0.006, h + 0.011, -d / 2 + 0.006), (-w / 2 + 0.006, h + 0.011, -d / 2 + 0.006))
+ 
+ 
+-@item('teeth_dish', (0.15, 0.07, 0.15), 'Dish of teeth and small bones', 15, ('component', 'bone'), 'bone', 'a brass dish of teeth, knucklebones and a few small skulls')
++@item('teeth_dish', (0.15, 0.07, 0.15), 'Dish of teeth and small bones', 15, ('component', 'bone'), 'bone', 'a brass dish of teeth, knucklebones and two small bird skulls')
+ def teeth_dish(f: Frame) -> None:
+-    revolve(f, 'brass', (0.0, 0.0, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.075, 0.03), (0.075, 0.035), (0.0, 0.035)], 12 if f.detail == 0 else 7)
+-    rng = np.random.default_rng(11)
+-    for _k in range(14 if f.detail == 0 else 6):
+-        a, d = rng.uniform(0, 6.28), rng.uniform(0.0, 0.055)
+-        box(f, 'bone', (d * math.cos(a) - 0.008, 0.03, d * math.sin(a) - 0.008), (d * math.cos(a) + 0.008, 0.042, d * math.sin(a) + 0.008), bevel=0.003)
+-    sphere(f, 'bone', (0.0, 0.05, 0.0), 0.02, 7)
++    place_organic(f, 'teeth_dish', (0.0, 0.0, 0.0), width=0.15)
+ 
+ 
+-@item('feather_cup', (0.095, 0.265, 0.1), 'Cup of raven feathers', 14, ('component', 'feather'), 'crow', 'a pewter cup with a fan of long black raven feathers')
++@item('feather_cup', (0.18, 0.265, 0.1), 'Cup of raven feathers', 14, ('component', 'feather'), 'crow', 'a pewter cup with a fan of long black raven feathers')
+ def feather_cup(f: Frame) -> None:
+-    lathe(f, 'pewter', (0.0, 0.0, 0.0), [(0.0, 0.0), (0.03, 0.0), (0.04, 0.012), (0.045, 0.07), (0.047, 0.074), (0.04, 0.072), (0.036, 0.012), (0.0, 0.01)], count=14 if f.detail == 0 else 8)
+-    for k in range(7 if f.detail == 0 else 4):
+-        a = k * 0.9
+-        lean = 0.008 + 0.005 * (k % 3)
+-        c, s_ = math.cos(a), math.sin(a)
+-        path = [(0.0, 0.06, 0.0), (lean * 0.6 * c, 0.13, lean * 0.6 * s_), (lean * 1.6 * c, 0.2, lean * 1.6 * s_), (lean * 3.0 * c, 0.268 - 0.01 * (k % 2), lean * 3.0 * s_)]
+-        tube(f, 'crow', path, [0.003, 0.005, 0.0045, 0.0], count=4)
+-        if f.detail == 0:
+-            ellipsoid(f, 'ws_feather', (lean * 1.5 * c, 0.19, lean * 1.5 * s_), (0.011, 0.07, 0.0025), count=6, rows=4, axes=np.array([[c, 0.0, s_], [0.0, 1.0, 0.0], [-s_, 0.0, c]]))
++    place_organic(f, 'feathers', (0.0, 0.0, 0.0), height=0.265)
+ 
+ 
+ @item('bottled_light', (0.07, 0.13, 0.07), 'Bottled light', 160, ('component', 'light', 'rare'), 'glint_amber', 'a wired flask of clear glass with a small pale flame floating in it')
+@@ -263,33 +222,21 @@
+         sphere(f, 'glint_green', (rng.uniform(-0.05, 0.05), 0.16 + rng.uniform(0, 0.02), rng.uniform(-0.05, 0.05)), 0.01, 5)
+ 
+ 
+-@item('bat_wings', (0.2, 0.03, 0.15), 'Pair of bat wings', 9, ('component', 'bat'), 'fur_dark', 'two folded bat wings tied with thread')
++@item('bat_wings', (0.2, 0.03, 0.15), 'Pair of bat wings', 9, ('component', 'bat'), 'fur_dark', 'two dried bat wings tied together with thread')
+ def bat_wings(f: Frame) -> None:
+-    for sz in (-1.0, 1.0):
+-        box(f, 'fur_dark', (-0.1, 0.0, sz * 0.035 - 0.03), (0.1, 0.012, sz * 0.035 + 0.03), bevel=0.003)
+-        bar(f, 'bone', (-0.1, 0.012, sz * 0.035), (0.1, 0.014, sz * 0.05), 0.006, 0.006)
+-    box(f, 'rope_silk', (-0.01, 0.0, -0.075), (0.01, 0.03, 0.075))
++    place_organic(f, 'bat_wings', (0.0, 0.0, 0.0), width=0.2)
+ 
+ 
+ @item('toad_jar', (0.115, 0.14, 0.115), 'Jar with something moving', 65, ('component', 'live', 'unknown'), 'glass_clear', 'a wide jar of pale murk with a toad-coloured thing in it that is never quite where it was')
+ def toad_jar(f: Frame) -> None:
+     vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.056, height=0.125, glass='vessel_glass_clear', liquid='murk_pale', fill=0.88, closure='wax', seal='seal_green', label='label_neat')
+-    n, rows = (12, 8) if f.detail == 0 else (6, 4)
+-    ellipsoid(f, 'ws_toad', (0.0, 0.05, 0.0), (0.03, 0.022, 0.026), count=n, rows=rows)
+-    if f.detail == 0:
+-        for sx in (-1.0, 1.0):
+-            tube(f, 'ws_toad', [(sx * 0.022, 0.046, 0.01), (sx * 0.038, 0.04, 0.022), (sx * 0.044, 0.032, 0.01)], 0.006, count=5)
+-            ellipsoid(f, 'ws_toad', (sx * 0.012, 0.068, 0.014), (0.007, 0.006, 0.007), count=6, rows=4)
++    place_organic(f, 'toad', (0.0, 0.052, 0.004), length=0.07, yaw=0.4, pitch=-0.2, anchor='centre', material='org_toad_pale')
+ 
+ 
+ @item('skull_candle', (0.12, 0.22, 0.12), 'Skull candle', 20, ('candle', 'skull'), 'bone', 'a small skull with a green candle melted into it')
+ def skull_candle(f: Frame) -> None:
+-    sphere(f, 'bone', (0.0, 0.05, 0.0), 0.05, 10, squash=0.95)
+-    box(f, 'bone', (-0.03, 0.0, -0.02), (0.03, 0.03, 0.045), bevel=0.006)
+-    if f.detail == 0:
+-        for sx in (-1.0, 1.0):
+-            sphere(f, 'plain_dark', (sx * 0.02, 0.06, 0.042), 0.013, 6)
+-    revolve(f, 'wax_green', (0.0, 0.085, 0.0), [(0.022, 0.0), (0.022, 0.12), (0.0, 0.122)], 8 if f.detail == 0 else 5)
++    place_organic(f, 'skull', (0.0, 0.0, 0.0), height=0.1)
++    revolve(f, 'wax_green', (0.0, 0.092, 0.0), [(0.022, 0.0), (0.022, 0.113), (0.0, 0.115)], 8 if f.detail == 0 else 5)
+     if f.detail == 0:
+         revolve(f, 'flame_green', (0.0, 0.207, 0.0), [(0.0, 0.0), (0.008, 0.005), (0.011, 0.016), (0.006, 0.03), (0.0, 0.045)], 6)
+ 
+@@ -309,15 +256,7 @@
+ 
+ @item('horn_cup', (0.21, 0.11, 0.065), 'Drinking horn', 40, ('component', 'horn'), 'bone', 'a drinking horn with a brass rim and tip, lying in an oak cradle')
+ def horn_cup(f: Frame) -> None:
+-    box(f, 'oak_dark', (-0.09, 0.0, -0.032), (0.09, 0.012, 0.032), bevel=0.003, grain=0)
+-    for px, top in ((-0.03, 0.05), (0.055, 0.062)):
+-        box(f, 'oak_dark', (px - 0.008, 0.012, -0.03), (px + 0.008, top - 0.012, -0.012), bevel=0.002, grain=1)
+-        box(f, 'oak_dark', (px - 0.008, 0.012, 0.012), (px + 0.008, top - 0.012, 0.03), bevel=0.002, grain=1)
+-    path = [(-0.092, 0.08, 0.0), (-0.05, 0.058, 0.0), (-0.005, 0.047, 0.0), (0.04, 0.051, 0.0), (0.078, 0.068, 0.0), (0.098, 0.098, 0.0)]
+-    tube(f, 'horn', path, [0.028, 0.024, 0.02, 0.016, 0.011, 0.006], count=12 if f.detail == 0 else 6)
+-    ring(f, 'brass', (-0.092, 0.08, 0.0), 0.028, 0.004, axis=(1.0, 0.35, 0.0), count=12 if f.detail == 0 else 7, sides=4)
+-    if f.detail == 0:
+-        ellipsoid(f, 'brass', (0.099, 0.1, 0.0), (0.007, 0.007, 0.007), count=6, rows=4)
++    place_organic(f, 'horn', (0.0, 0.0, 0.0), width=0.21)
+ 
+ 
+ @item('stuffed_raven', (0.16, 0.44, 0.29), 'Stuffed raven', 90, ('creature', 'raven'), 'crow', 'a stuffed raven on a turned perch')
+@@ -325,12 +264,10 @@
+     box(f, 'oak_dark', (-0.08, 0.0, -0.08), (0.08, 0.02, 0.08), bevel=0.006)
+     bar(f, 'oak_dark', (0.0, 0.02, 0.0), (0.0, 0.2, 0.0), 0.025, 0.025)
+     bar(f, 'oak_dark', (-0.07, 0.2, 0.0), (0.07, 0.2, 0.0), 0.02, 0.02)
+-    place_organic(f, 'raven', (0.0, 0.205, 0.0), height=0.23)
++    place_organic(f, 'raven', (0.0, 0.208, 0.0), height=0.23)
+ 
+ 
+ @item('herb_bundle', (0.12, 0.35, 0.12), 'Hanging herbs', 3, ('component', 'herb'), 'leaf_dark', 'a bunch of dried herbs hung by a cord')
+ def herb_bundle(f: Frame) -> None:
+     bar(f, 'rope_silk', (0.0, 0.3, 0.0), (0.0, 0.35, 0.0), 0.008, 0.008)
+-    for k in range(9 if f.detail == 0 else 4):
+-        a = k * 0.7
+-        bar(f, 'leaf_dark' if k % 2 else 'hay', (0.0, 0.3, 0.0), (0.05 * math.cos(a), 0.0, 0.05 * math.sin(a)), 0.02, 0.01)
++    place_organic(f, 'herbs', (0.0, 0.305, 0.0), height=0.24, anchor='top')
+--- a/src/opengl_towns/heroes/furnishings_shop_store.py
++++ b/src/opengl_towns/heroes/furnishings_shop_store.py
+@@ -11,6 +11,7 @@
+ from opengl_towns.heroes.furnishings_base import bar, box, massing, nail, revolve
+ from opengl_towns.heroes.furnishings_casks import cask
+ from opengl_towns.heroes.furnishings_shop import item, piece, sphere
++from opengl_towns.heroes.organics import place_organic
+ 
+ __all__ = ['RACK_BAY']
+ 
+@@ -171,13 +172,10 @@
+ 
+ @item('staff_gnarled', (0.09, 1.68, 0.09), 'Gnarled staff', 260, ('staff', 'wood'), 'oak_dark', 'a staff of black thorn crowned with a clenched root holding a stone')
+ def staff_gnarled(f: Frame) -> None:
+-    for k in range(6 if f.detail == 0 else 3):
+-        y0, y1 = 0.0 + k * 0.28, 0.28 + k * 0.28
+-        bar(f, 'oak_dark', (0.012 * math.sin(k), y0, 0.0), (0.012 * math.sin(k + 1), y1, 0.0), 0.034 - 0.002 * k, 0.034 - 0.002 * k)
+-    for k in range(4):
+-        a = k * math.pi / 2
+-        bar(f, 'oak_dark', (0.0, 1.68, 0.0), (0.04 * math.cos(a), 1.58, 0.04 * math.sin(a)), 0.016, 0.016)
+-    sphere(f, 'glint_green', (0.0, 1.64, 0.0), 0.028, 8)
++    for k in range(5 if f.detail == 0 else 3):
++        y0, y1 = 0.0 + k * 0.285, 0.285 + k * 0.285
++        bar(f, 'oak_dark', (0.012 * math.sin(k), y0, 0.0), (0.012 * math.sin(k + 1) if k < 4 else 0.0, y1, 0.0), 0.034 - 0.002 * k, 0.034 - 0.002 * k)
++    place_organic(f, 'root_claw', (0.005, 1.68, 0.0), height=0.3, anchor='top')
+ 
+ 
+ @item('scroll_single', (0.09, 0.09, 0.32), 'Sealed scroll', 55, ('scroll', 'sealed'), 'parchment', 'a rolled scroll tied with a cord and a wax seal')
+@@ -304,7 +302,7 @@
+     box(f, 'parchment', (-0.09, 0.006, -0.13), (0.1, 0.054, 0.13), grain=2)
+     box(f, 'iron', (-0.1, 0.0, -0.01), (-0.09, 0.062, 0.01))
+     if f.detail == 0:
+-        sphere(f, 'eyeball', (0.0, 0.062, 0.0), 0.016, 6, squash=0.4)
++        place_organic(f, 'eyeball', (0.0, 0.056, 0.0), length=0.032, pitch=-math.pi / 2, anchor='centre')
+ 
+ 
+ @item('lamp_brass', (0.2, 0.18, 0.1), 'Brass lamp', 480, ('lamp', 'binding'), 'brass', 'a brass oil lamp with a stopper that is sealed with wax')
+@@ -316,11 +314,7 @@
+     sphere(f, 'candle_wax_old', (0.0, 0.1, 0.0), 0.018, 6)
+ 
+ 
+-@item('mask_pale', (0.16, 0.22, 0.14), 'Pale mask', 290, ('mask', 'wearable'), 'bone', 'a pale full-face mask with no mouth and eyes of green glass')
++@item('mask_pale', (0.16, 0.22, 0.14), 'Pale mask', 290, ('mask', 'wearable'), 'bone', 'a pale porcelain mask with closed lips and eyes of green glass')
+ def mask_pale(f: Frame) -> None:
+-    box(f, 'bone', (-0.08, 0.0, -0.01), (0.08, 0.22, 0.01), bevel=0.012, grain=1)
+-    sphere(f, 'bone', (0.0, 0.11, 0.015), 0.07, 8, squash=1.4)
+-    for sx in (-1.0, 1.0):
+-        sphere(f, 'glint_green', (sx * 0.035, 0.14, 0.055), 0.012, 6)
+-    box(f, 'bone', (-0.01, 0.07, 0.065), (0.01, 0.13, 0.08), bevel=0.004)
+-    nail(f, (0.0, 0.1, 0.0))
++    place_organic(f, 'mask', (0.0, 0.0, 0.01), height=0.22)
++    nail(f, (0.0, 0.1, -0.03))
+--- a/src/opengl_towns/heroes/furnishings_workshop_apparatus.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_apparatus.py
+@@ -16,6 +16,7 @@
+     tube,
+     workshop,
+ )
++from opengl_towns.heroes.organics import place_organic
+ 
+ __all__ = ['flask']
+ 
+@@ -202,7 +203,7 @@
+                 bar(f, 'iron', (end[0], end[1], 0.0), (end[0] + sx * 0.045, pan + 0.012, sz * 0.03), 0.003, 0.003)
+         lathe(f, BRASS, (end[0], pan, 0.0), [(0.0, 0.0), (0.05, 0.012), (0.056, 0.022), (0.05, 0.02), (0.0, 0.006)], count=n)
+         if stuff == 'bone':
+-            obox(f, 'bone', (end[0], pan + 0.02, 0.0), spin_y(0.5), (0.03, 0.007, 0.007))
++            place_organic(f, 'bone', (end[0], pan + 0.012, 0.0), length=0.072, yaw=0.5)
+         else:
+             ellipsoid(f, 'ws_gem_violet', (end[0], pan + 0.03, 0.0), (0.024, 0.024, 0.02), count=8 if f.detail == 0 else 5, rows=5 if f.detail == 0 else 3)
+ 
+@@ -214,7 +215,7 @@
+         rough(f, 'bone', (0.17, 0.2, 0.17))
+         return
+     box(f, 'stone_dark', (-0.11, 0.0, -0.11), (0.11, 0.025, 0.11), bevel=0.006)
+-    skull(f, 0.0, 0.025, 0.0, 0.3, 1.1, jaw=True)
++    skull(f, 0.0, 0.025, 0.0, 0.3, 1.1)
+     if f.detail == 0:
+         for y in (0.07, 0.12):
+             ring(f, 'ws_iron_black', (0.0, 0.025 + y + 0.04, 0.0), 0.085 - 0.01 * (y > 0.1), 0.003, axis=(0.0, 1.0, 0.1), count=14, sides=3)
+--- a/src/opengl_towns/heroes/furnishings_workshop_cages.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_cages.py
+@@ -7,15 +7,6 @@
+ 
+ from opengl_towns.frame import Frame
+ from opengl_towns.heroes.furnishings_base import bar, box, chain, nail, obox
+-from opengl_towns.heroes.furnishings_workshop_creatures import (
+-    bat,
+-    eyeball,
+-    jellyfish,
+-    snake_two_headed,
+-    spider,
+-    tentacles,
+-    toad,
+-)
+ from opengl_towns.heroes.furnishings_workshop_curios import spin_y
+ from opengl_towns.heroes.furnishings_workshop_shapes import lathe, ring, rough, tube, workshop
+ from opengl_towns.heroes.organics import place_organic
+@@ -129,9 +120,9 @@
+         return
+     lathe(f, 'ws_oak_stained', (0.1, 0.03, -0.03), [(0.0, 0.0), (0.06, 0.0), (0.065, 0.02), (0.055, 0.02), (0.0, 0.005)], count=12 if f.detail == 0 else 7)
+     lathe(f, 'puddle', (0.1, 0.044, -0.03), [(0.0, 0.0), (0.056, 0.0)], count=12 if f.detail == 0 else 7)
+-    toad(f, -0.1, 0.03, 0.02, -1.0)
+-    toad(f, -0.02, 0.03, -0.06, -2.0, 0.85)
+-    toad(f, 0.06, 0.03, 0.06, -1.7, 0.75)
++    place_organic(f, 'toad', (-0.11, 0.03, 0.02), length=0.11, yaw=0.4)
++    place_organic(f, 'toad', (-0.005, 0.03, -0.065), length=0.09, yaw=-0.5)
++    place_organic(f, 'toad', (0.07, 0.03, 0.065), length=0.08, yaw=0.1, material='org_toad_pale')
+ 
+ 
+ @workshop('ws_cage_snake', (0.36, 0.35, 0.37), 'a wire cage with a two-headed snake in a green and black diamond pattern coiled on straw, both heads reared and tasting the air', kind='cage', budget=4800,
+@@ -140,7 +131,7 @@
+     box_cage(f, 0.34, 0.26, 0.34, pitch=0.04)
+     if f.detail >= 2:
+         return
+-    snake_two_headed(f, 0.0, 0.03, 0.0, -1.0, 1.0)
++    place_organic(f, 'snake', (0.0, 0.03, 0.0), length=0.29, yaw=0.2)
+ 
+ 
+ @workshop('ws_cage_spider', (0.32, 0.33, 0.33), 'a small wire cage holding a hand-sized black spider with red eyes in a web strung between the bars', kind='cage', budget=3800, tags=('cage', 'creature'))
+@@ -148,7 +139,7 @@
+     box_cage(f, 0.3, 0.24, 0.3, pitch=0.04)
+     if f.detail >= 2:
+         return
+-    spider(f, 0.0, 0.03, 0.02, -1.3, 1.0)
++    place_organic(f, 'spider', (0.0, 0.03, 0.01), length=0.22, yaw=0.15)
+     if f.detail == 0:
+         for k in range(8):
+             a = 2 * math.pi * k / 8
+@@ -160,7 +151,7 @@
+     _dome_cage(f, 0.13, 0.36, bars=12)
+     if f.detail >= 2:
+         return
+-    eyeball(f, 0.0, 0.035, 0.0, -1.4, 1.1)
++    place_organic(f, 'eyeball_walker', (0.0, 0.035, 0.0), height=0.2, yaw=0.15)
+ 
+ 
+ @workshop('ws_jar_jelly', (0.16, 0.29, 0.16), 'a tall glass jar of green water with a glowing jellyfish drifting in it, the cork waxed and wired', kind='jar', budget=2400, tags=('jar', 'creature', 'glow'))
+@@ -175,7 +166,7 @@
+     if f.detail == 0:
+         ring(f, 'ws_brass_dark', (0.0, 0.262, 0.0), 0.043, 0.003, count=12, sides=3)
+         lathe(f, 'ws_wax_black', (0.0, 0.26, 0.0), [(0.045, 0.0), (0.05, 0.004), (0.046, 0.012), (0.04, 0.018)], count=12)
+-    jellyfish(f, 0.0, 0.12, 0.0, 1.0)
++    place_organic(f, 'jellyfish', (0.0, 0.125, 0.0), height=0.17, anchor='centre')
+ 
+ 
+ @workshop('ws_tank_tentacle', (0.32, 0.24, 0.27), 'a glass tank in an iron frame of dark water with a mound of wet rock and six olive tentacles curling from it, a pale eye watching between them', kind='tank',
+@@ -200,21 +191,21 @@
+     for sz in (-1, 1):
+         f.quad('ws_glass', (-hw, 0.015, sz * hd), (hw, 0.015, sz * hd), (hw, h - 0.01, sz * hd), (-hw, h - 0.01, sz * hd), fade=(0.2, 0.2))
+     f.quad('ws_water_teal', (-hw + 0.004, 0.19, hd - 0.004), (hw - 0.004, 0.19, hd - 0.004), (hw - 0.004, 0.19, -hd + 0.004), (-hw + 0.004, 0.19, -hd + 0.004), fade=(0.22, 0.22))
+-    tentacles(f, 0.0, 0.02, 0.0, 0.2, 0.75)
++    place_organic(f, 'tentacles', (0.0, 0.015, 0.0), width=0.23)
+ 
+ 
+ # --- hanging cages ---------------------------------------------------------------------------------
+ 
+ 
+-@workshop('ws_cage_bats', (0.3, 0.86, 0.3), 'a domed cage hung from a beam on an iron chain, three bats asleep head down from its crown with their wings folded and one red eye open', kind='cage',
++@workshop('ws_cage_bats', (0.3, 0.86, 0.3), 'a domed cage hung from a beam on an iron chain, three brown bats asleep head down from its crown with their wings wrapped round them', kind='cage',
+           budget=5200, rests='hanging', tags=('cage', 'creature', 'hanging'))
+ def cage_bats(f: Frame) -> None:
+     _dome_cage(f, 0.14, 0.3, bars=12, hang=HANG)
+     if f.detail >= 2:
+         return
+     top = 0.035 + 0.3 - 0.02
+-    for x, z, yaw, s in ((0.0, 0.0, 0.3, 1.0), (0.055, 0.04, 2.0, 0.85), (-0.05, -0.04, 4.0, 0.9)):
+-        bat(f, x, top, z, yaw, s)
++    for x, z, yaw, tall in ((0.0, 0.0, 0.3, 0.15), (0.06, 0.045, 2.0, 0.12), (-0.055, -0.045, 4.0, 0.135)):
++        place_organic(f, 'bat', (x, top, z), height=tall, yaw=yaw, anchor='top')
+ 
+ 
+ @workshop('ws_cage_imp', (0.38, 0.96, 0.36), 'a tall domed cage hung from a beam on an iron chain, a horned red imp crouched inside it with its tail round its feet, wings half open, glaring out', kind='cage',
+--- a/src/opengl_towns/heroes/furnishings_workshop_curios.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_curios.py
+@@ -7,7 +7,8 @@
+ 
+ from opengl_towns.frame import Frame
+ from opengl_towns.heroes.furnishings_base import Point, box, obox, revolve
+-from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, tube
++from opengl_towns.heroes.furnishings_workshop_shapes import tube
++from opengl_towns.heroes.organics import place_organic
+ 
+ __all__ = ['skull', 'witch_candle', 'wax_pool', 'web', 'spin_y', 'tilt_z', 'standing_book', 'lying_book', 'BINDINGS']
+ 
+@@ -27,26 +28,9 @@
+     return np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+ 
+ 
+-def skull(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0, *, jaw: bool = True) -> None:
++def skull(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+     """A human skull of 0.17 m standing on its jaw at ``(x, y, z)``, the face along the turned +z."""
+-    s = scale
+-    turn = spin_y(yaw)
+-
+-    def at(px: float, py: float, pz: float) -> np.ndarray:
+-        return np.array([x, y, z]) + turn.T @ np.array([px, py, pz]) * s
+-
+-    rows, count = (7, 10) if f.detail == 0 else (4, 6)
+-    ellipsoid(f, 'bone', at(0, 0.105, -0.005), (0.078 * s, 0.075 * s, 0.092 * s), axes=turn, count=count, rows=rows)
+-    if f.detail > 0:
+-        return
+-    ellipsoid(f, 'bone', at(0, 0.062, 0.05), (0.056 * s, 0.05 * s, 0.045 * s), axes=turn, count=8, rows=5)
+-    for sx in (-1, 1):
+-        ellipsoid(f, 'plain_dark', at(sx * 0.03, 0.098, 0.082), (0.022 * s, 0.024 * s, 0.014 * s), axes=turn, count=7, rows=4)
+-    obox(f, 'plain_dark', at(0, 0.071, 0.094), turn, (0.007 * s, 0.011 * s, 0.006 * s))
+-    if jaw:
+-        obox(f, 'bone', at(0, 0.03, 0.04), turn, (0.044 * s, 0.026 * s, 0.04 * s), bevel=0.004)
+-        for k in range(6):
+-            obox(f, 'candle_wax_old', at(-0.032 + k * 0.0128, 0.058, 0.078), turn, (0.005 * s, 0.007 * s, 0.004 * s))
++    place_organic(f, 'skull', (x, y, z), height=0.17 * scale, yaw=yaw)
+ 
+ 
+ def wax_pool(f: Frame, x: float, y: float, z: float, radius: float, *, material: str = 'ws_wax_black') -> None:
+--- a/src/opengl_towns/heroes/furnishings_workshop_dangling.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_dangling.py
+@@ -1,4 +1,4 @@
+-"""What hangs in the workshop and what is stacked in it: a half-assembled skeleton on a hook, bats, herbs and fish dried on strings, a constellation of wire and glass beads, and a frame of stacked cages.
++"""What hangs in the workshop and what is stacked in it: half a skeleton on a hook, bats, herbs and fish dried on strings, a constellation of wire and glass beads, and a frame of stacked cages.
+ 
+ A hanging piece has its highest point on the ceiling (its chain, cord or hook runs up to the board) and nothing lower than 0.9 m below it, so a standing person walks under it.
+ """
+@@ -9,10 +9,8 @@
+ import numpy as np
+ 
+ from opengl_towns.frame import Frame
+-from opengl_towns.heroes.furnishings_base import bar, box, chain, massing, obox
++from opengl_towns.heroes.furnishings_base import bar, box, chain, massing
+ from opengl_towns.heroes.furnishings_workshop_cages import box_cage
+-from opengl_towns.heroes.furnishings_workshop_creatures import bat, spider, toad
+-from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y
+ from opengl_towns.heroes.furnishings_workshop_shapes import (
+     cloth_over,
+     ellipsoid,
+@@ -31,43 +29,15 @@
+ HANGING_DROP = 0.9
+ 
+ 
+-@workshop('ws_skeleton_hung', (0.2, 0.88, 0.19), 'half a skeleton hung from an iron hook by a chain: skull, spine, a ribcage wired together, one arm, a pelvis with loose wires and no legs, the missing bones on a shelf below', kind='skeleton',
+-          budget=3800, rests='hanging', tags=('skeleton', 'hanging', 'bone'))
++@workshop('ws_skeleton_hung', (0.34, 0.9, 0.19), 'half a skeleton hung from an iron hook by a chain: skull, spine, ribs, both arms hanging and a pelvis with no legs, old bone joined with wire', kind='skeleton',
++          budget=5400, rests='hanging', tags=('skeleton', 'hanging', 'bone'))
+ def skeleton_hung(f: Frame) -> None:
+-    top = 0.88
+-    if f.detail >= 2:
+-        massing(f, ('bone', (-0.12, 0.0, -0.08), (0.12, 0.6, 0.08)), (IRON, (-0.01, 0.6, -0.01), (0.01, top, 0.01)))
+-        return
+-    n = 8 if f.detail == 0 else 5
+-    chain(f, (0.0, top, 0.0), (0.0, 0.64, 0.0), link=0.03, material=IRON)
+-    lathe(f, IRON, (0.0, 0.62, 0.0), [(0.0, 0.0), (0.016, 0.0), (0.016, 0.02), (0.0, 0.02)], count=8)
+-    skull(f, 0.0, 0.46, 0.0, math.pi, 1.0, jaw=True)
+-    # the spine: a column of small vertebrae on a wire
+-    for k in range(10 if f.detail == 0 else 5):
+-        y = 0.1 + k * (0.34 / (9 if f.detail == 0 else 4))
+-        obox(f, 'bone', (0.0, y, -0.01), spin_y(0.3 * k), (0.016, 0.0095, 0.014), bevel=0.003)
+-    tube(f, 'ws_iron_black', [(0.0, 0.1, -0.01), (0.0, 0.3, -0.01), (0.0, 0.46, -0.01)], 0.0015, count=3)
+-    # the ribs: ten curved bones in pairs, the lowest pair shortest, and the breastbone in front
+-    for k in range(4 if f.detail == 0 else 3):
+-        y = 0.38 - 0.055 * k
+-        r = 0.075 - 0.006 * abs(k - 1.5)
+-        for s in (-1, 1):
+-            tube(f, 'bone', [(s * 0.012, y, -0.015), (s * r, y - 0.008, 0.0), (s * r * 0.9, y - 0.02, 0.05), (s * 0.015, y - 0.03, 0.07)], 0.0045, count=4)
+-    obox(f, 'bone', (0.0, 0.31, 0.07), spin_y(0.0), (0.01, 0.07, 0.004), bevel=0.002)
+-    if f.detail == 0:
+-        # a shoulder, an arm hanging with its hand open, wired at the elbow
+-        tube(f, 'bone', [(0.012, 0.4, -0.01), (0.09, 0.41, -0.01)], 0.007, count=5)
+-        tube(f, 'bone', [(0.09, 0.41, -0.01), (0.1, 0.3, 0.0), (0.105, 0.2, 0.01)], 0.007, count=5)
+-        tube(f, 'bone', [(0.105, 0.2, 0.01), (0.11, 0.12, 0.02), (0.11, 0.06, 0.03)], 0.006, count=5)
+-        for k in range(4):
+-            bar(f, 'bone', (0.105 + 0.007 * (k - 1.5), 0.06, 0.03), (0.105 + 0.008 * (k - 1.5), 0.01 + 0.004 * (k % 2), 0.04), 0.004, 0.004)
+-        for y in (0.3, 0.2):
+-            ring(f, IRON, (0.1, y, 0.005), 0.009, 0.0016, axis=(0.0, 1.0, 0.0), count=8, sides=3)
+-    # the pelvis, with wires for legs that are not there
+-    obox(f, 'bone', (0.0, 0.065, 0.0), spin_y(0.0), (0.055, 0.03, 0.035), bevel=0.01)
+-    for s in (-1, 1):
+-        ellipsoid(f, 'bone', (s * 0.055, 0.055, 0.0), (0.02, 0.045, 0.03), count=n, rows=5)
+-        tube(f, 'ws_iron_black', [(s * 0.05, 0.03, 0.0), (s * 0.06, 0.0, 0.01), (s * 0.05, -0.0, 0.02)], 0.0015, count=3, ends=False)
++    top = 0.9
++    if f.detail < 2:
++        chain(f, (0.0, top, 0.0), (0.0, 0.62, 0.0), link=0.03, material=IRON)
++    else:
++        massing(f, (IRON, (-0.01, 0.62, -0.01), (0.01, top, 0.01)))
++    place_organic(f, 'skeleton', (0.0, 0.64, 0.0), height=0.64, anchor='top')
+ 
+ 
+ @workshop('ws_dried_bats', (0.4, 0.51, 0.17), 'a bundle of four bats hung by their feet from a split stick on strings of different lengths, their wings wrapped, shrivelled and black', kind='dried', budget=5200, rests='hanging',
+@@ -75,15 +45,12 @@
+ def dried_bats(f: Frame) -> None:
+     top = 0.9
+     f = lowered(f, 0.39)
+-    if f.detail >= 2:
+-        massing(f, ('ws_dried', (-0.18, 0.4, -0.1), (0.18, top, 0.1)))
+-        return
+     bar(f, 'oak_mid', (-0.19, 0.74, 0.0), (0.19, 0.74, 0.0), 0.014, 0.014)
+     for s in (-1, 1):
+         tube(f, 'ws_cord', [(s * 0.17, 0.74, 0.0), (s * 0.12, 0.82, 0.0), (s * 0.02, top, 0.0)], 0.0025, count=4, ends=False)
+-    for k, (x, z, drop) in enumerate(((-0.15, 0.0, 0.1), (-0.06, 0.05, 0.22), (0.05, -0.04, 0.14), (0.14, 0.03, 0.26))):
++    for k, (x, z, drop, tall) in enumerate(((-0.15, 0.0, 0.1, 0.19), (-0.06, 0.04, 0.22, 0.17), (0.05, -0.03, 0.14, 0.2), (0.14, 0.02, 0.26, 0.16))):
+         tube(f, 'ws_cord', [(x, 0.74, z), (x, 0.74 - drop * 0.5, z)], 0.0016, count=3, ends=False)
+-        bat(f, x, 0.74 - drop * 0.5, z, k * 1.1, 1.0)
++        place_organic(f, 'bat_dried', (x, 0.74 - drop * 0.5 + 0.006, z), height=tall, yaw=(0.2, -0.5, 0.4, -0.1)[k], anchor='top')
+ 
+ 
+ @workshop('ws_dried_herbs', (0.68, 0.47, 0.12), 'five bunches of herbs tied by their stems and hung to dry from a pole on two cords, with a string of red chillies and a head of garlic', kind='dried', budget=1800,
+@@ -91,63 +58,37 @@
+ def dried_herbs(f: Frame) -> None:
+     top = 0.9
+     f = lowered(f, 0.43)
+-    if f.detail >= 2:
+-        massing(f, ('ws_herb', (-0.3, 0.44, -0.06), (0.3, top, 0.06)))
+-        return
+     bar(f, 'oak_mid', (-0.34, 0.78, 0.0), (0.34, 0.78, 0.0), 0.016, 0.016)
+-    for s in (-1, 1):
+-        bar(f, 'ws_cord', (s * 0.3, 0.78, 0.0), (s * 0.04, top, 0.0), 0.005, 0.005)
+-    rng = np.random.default_rng(81)
+-    for k in range(5 if f.detail == 0 else 3):
+-        x = -0.26 + 0.13 * k * (1.0 if f.detail == 0 else 2.0)
+-        length = float(rng.uniform(0.2, 0.3))
+-        bar(f, 'ws_cord', (x, 0.78, 0.0), (x, 0.74, 0.0), 0.006, 0.006)
+-        for leaf in range(7 if f.detail == 0 else 3):
+-            a = 2 * math.pi * leaf / 7 + k
+-            spread = 0.035 + 0.02 * leaf / 7
+-            dx, dz = math.cos(a) * spread, math.sin(a) * spread
+-            base = (x, 0.74, 0.0)
+-            tip = (x + dx, 0.74 - length * float(rng.uniform(0.8, 1.0)), dz)
+-            side = (-math.sin(a) * 0.016, 0.0, math.cos(a) * 0.016)
+-            f.quad('ws_herb', (base[0] - side[0], base[1], base[2] - side[2]), (base[0] + side[0], base[1], base[2] + side[2]),
+-                   (tip[0] + side[0] * 2.0, tip[1], tip[2] + side[2] * 2.0), (tip[0] - side[0] * 2.0, tip[1], tip[2] - side[2] * 2.0))
+-    if f.detail > 0:
+-        return
+-    path = [(0.28, 0.78, 0.0), (0.3, 0.7, 0.01), (0.28, 0.6, 0.0), (0.3, 0.52, 0.01)]
+-    tube(f, 'ws_cord', path, 0.0022, count=3, ends=False)
+-    for k, (x, y) in enumerate(((0.3, 0.7), (0.285, 0.62), (0.3, 0.56))):
+-        ellipsoid(f, 'ws_wax_red', (x + 0.012, y, 0.012 * (k % 2) - 0.004), (0.012, 0.03, 0.012), count=6, rows=4)
+-    ellipsoid(f, 'linen', (-0.31, 0.6, 0.0), (0.03, 0.03, 0.03), count=8, rows=5)
++    for side in (-1, 1):
++        bar(f, 'ws_cord', (side * 0.3, 0.78, 0.0), (side * 0.04, top, 0.0), 0.005, 0.005)
++    bunches = (('herbs', 0.28, 0.4), ('lavender', 0.3, -0.3), ('herbs', 0.24, 2.4), ('lavender', 0.26, 1.2), ('herbs', 0.3, -1.9))
++    for k, (kind, tall, yaw) in enumerate(bunches):
++        x = -0.26 + 0.12 * k
++        bar(f, 'ws_cord', (x, 0.78, 0.0), (x, 0.75, 0.0), 0.006, 0.006)
++        place_organic(f, kind, (x, 0.755, 0.0), height=tall, yaw=yaw, anchor='top')
++    bar(f, 'ws_cord', (0.31, 0.78, 0.0), (0.31, 0.74, 0.0), 0.004, 0.004)
++    place_organic(f, 'chillies', (0.31, 0.745, 0.0), height=0.25, anchor='top')
++    bar(f, 'ws_cord', (-0.33, 0.78, 0.0), (-0.33, 0.64, 0.0), 0.003, 0.003)
++    place_organic(f, 'garlic', (-0.33, 0.645, 0.0), height=0.075, anchor='top')
+ 
+ 
+-@workshop('ws_dried_fish', (0.6, 0.6, 0.07), 'a cord of five dried fish hung by their tails, stiff and silver-grey, beside a dried lizard and a string of small bones', kind='dried', budget=2400, rests='hanging',
++@workshop('ws_dried_fish', (0.6, 0.6, 0.07), 'a cord of five dried fish hung by their tails, stiff and leathery, beside a dried lizard', kind='dried', budget=2400, rests='hanging',
+           tags=('dried', 'hanging', 'fish'))
+ def dried_fish(f: Frame) -> None:
+     top = 0.9
+     f = lowered(f, 0.3)
+-    if f.detail >= 2:
+-        massing(f, ('ws_dried', (-0.28, 0.34, -0.04), (0.28, top, 0.04)))
+-        return
+     sag = [(x, 0.8 - 0.05 * (1.0 - (x / 0.3) ** 2), 0.0) for x in np.linspace(-0.3, 0.3, 7)]
+     tube(f, 'ws_cord', sag, 0.0025, count=3, ends=False)
+-    for s in (-1, 1):
+-        tube(f, 'ws_cord', [(s * 0.3, 0.8, 0.0), (s * 0.25, 0.86, 0.0), (s * 0.05, top, 0.0)], 0.0025, count=4, ends=False)
+-    rng = np.random.default_rng(91)
+-    for k in range(5 if f.detail == 0 else 3):
+-        x = -0.24 + 0.12 * k * (1.0 if f.detail == 0 else 2.0)
+-        y0 = 0.8 - 0.05 * (1.0 - (x / 0.3) ** 2)
+-        length = float(rng.uniform(0.28, 0.4))
+-        tube(f, 'ws_cord', [(x, y0, 0.0), (x, y0 - 0.03, 0.0)], 0.0015, count=3, ends=False)
+-        top_y = y0 - 0.03
+-        ellipsoid(f, 'ws_scales', (x, top_y - length * 0.5, 0.0), (0.014, length * 0.5, 0.034), count=8 if f.detail == 0 else 5, rows=8 if f.detail == 0 else 4)
+-        if f.detail == 0:
+-            ellipsoid(f, 'ws_dried', (x, top_y - length - 0.012, 0.0), (0.004, 0.022, 0.03), count=5, rows=3)
+-        if f.detail == 0:
+-            ellipsoid(f, 'ws_eye_amber', (x + 0.012, top_y - length * 0.85, 0.016), (0.004, 0.004, 0.004), count=4, rows=3)
+-    lizard = [(0.23, 0.78, 0.0), (0.24, 0.66, 0.0), (0.22, 0.58, 0.01), (0.235, 0.5, 0.0), (0.23, 0.44, -0.01)]
+-    tube(f, 'ws_dried', lizard, [0.009, 0.014, 0.016, 0.01, 0.003], count=6)
+-    for y, s in ((0.7, 1), (0.62, -1)):
+-        tube(f, 'ws_dried', [(0.23, y, 0.0), (0.23 + s * 0.04, y - 0.015, 0.02), (0.23 + s * 0.05, y - 0.04, 0.02)], 0.004, count=4)
++    for side in (-1, 1):
++        tube(f, 'ws_cord', [(side * 0.3, 0.8, 0.0), (side * 0.25, 0.86, 0.0), (side * 0.05, top, 0.0)], 0.0025, count=4, ends=False)
++    fish = ((0.32, 1.45), (0.38, 1.75), (0.29, -1.5), (0.36, 1.35), (0.31, -1.75))
++    for k, (long, yaw) in enumerate(fish):
++        x = -0.24 + 0.095 * k
++        y = 0.8 - 0.05 * (1.0 - (x / 0.3) ** 2)
++        tube(f, 'ws_cord', [(x, y, 0.0), (x, y - 0.025, 0.0)], 0.0015, count=3, ends=False)
++        place_organic(f, 'fish_dried', (x, y - 0.02, 0.0), height=long, yaw=yaw - math.pi / 2, anchor='top')
++    tube(f, 'ws_cord', [(0.23, 0.78, 0.0), (0.23, 0.74, 0.0)], 0.0015, count=3, ends=False)
++    place_organic(f, 'lizard_dried', (0.23, 0.745, 0.0), height=0.3, roll=math.pi, anchor='top')
+ 
+ 
+ @workshop('ws_wire_constellation', (0.61, 0.76, 0.07), 'a constellation of wire and beads hung on three threads: glass beads of teal, violet and amber joined by thin brass wires, a crescent moon of frosted glass and a ring of the zodiac', kind='hanging',
+@@ -194,9 +135,9 @@
+             if kind == 'rats':
+                 place_organic(g, 'rat', (-0.04, 0.02, 0.0), length=0.2, yaw=1.4)
+             elif kind == 'toads':
+-                toad(g, 0.05, 0.02, 0.02, 0.5)
++                place_organic(g, 'toad', (0.05, 0.02, 0.02), length=0.11, yaw=-0.3)
+             else:
+-                spider(g, 0.0, 0.02, 0.0, 0.3, 0.9)
++                place_organic(g, 'spider', (0.0, 0.02, 0.0), length=0.19, yaw=0.4)
+ 
+         f.part(('stack-cage', kind), build, (0.0, y + 0.03, 0.0))
+     # a grey cloth thrown over the top cage and hanging down its right side
+@@ -206,22 +147,11 @@
+     cloth_over(f, 'wool_grey', grid)
+ 
+ 
+-@workshop('ws_owl_stuffed', (0.2, 0.34, 0.18), 'a stuffed barn owl on a small oak plinth, wings folded, head turned over its shoulder, two amber glass eyes that catch the light', kind='creature', budget=1400,
+-          tags=('creature', 'stuffed', 'glow'))
++@workshop('ws_owl_stuffed', (0.22, 0.36, 0.2), 'a stuffed barn owl on a small oak plinth, wings folded, its white face turned on the room', kind='creature', budget=3200,
++          tags=('creature', 'stuffed'))
+ def owl_stuffed(f: Frame) -> None:
+-    n = 10 if f.detail == 0 else 6
+     if f.detail >= 2:
+-        massing(f, ('ws_oak_stained', (-0.09, 0.0, -0.07), (0.09, 0.03, 0.07)), ('ws_feather', (-0.06, 0.03, -0.05), (0.06, 0.34, 0.05)))
+-        return
+-    box(f, 'ws_oak_stained', (-0.1, 0.0, -0.08), (0.1, 0.03, 0.08), bevel=0.005, grain=0)
+-    ellipsoid(f, 'ws_feather', (0.0, 0.16, 0.0), (0.06, 0.13, 0.055), count=n + 2, rows=n)
+-    ellipsoid(f, 'ws_feather', (0.015, 0.29, 0.01), (0.055, 0.05, 0.05), count=n, rows=n // 2 + 2)
+-    for s in (-1, 1):
+-        ellipsoid(f, 'ws_feather', (s * 0.05, 0.15, -0.015), (0.02, 0.11, 0.05), count=8, rows=6)
+-        ellipsoid(f, 'ws_eye_amber', (0.015 + s * 0.02, 0.298, 0.052), (0.012, 0.012, 0.007), count=7, rows=5)
+-        if f.detail == 0:
+-            lathe(f, 'ws_feather', (0.015 + s * 0.038, 0.325, 0.0), [(0.012, 0.0), (0.0, 0.025)], count=5)
+-            tube(f, 'bone', [(s * 0.025, 0.03, 0.03), (s * 0.025, 0.03, 0.06)], 0.004, count=4)
+-    lathe(f, 'horn', (0.015, 0.28, 0.058), [(0.008, 0.0), (0.0, 0.025)], count=5, axis=(0.0, -0.3, 1.0))
+-    if f.detail == 0:
+-        ellipsoid(f, 'linen', (0.015, 0.285, 0.044), (0.03, 0.03, 0.01), count=8, rows=5)
++        massing(f, ('ws_oak_stained', (-0.09, 0.0, -0.07), (0.09, 0.03, 0.07)))
++    else:
++        box(f, 'ws_oak_stained', (-0.1, 0.0, -0.08), (0.1, 0.03, 0.08), bevel=0.005, grain=0)
++    place_organic(f, 'owl', (0.0, 0.03, 0.0), height=0.32)
+--- a/src/opengl_towns/heroes/furnishings_workshop_dishes.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_dishes.py
+@@ -7,9 +7,10 @@
+ 
+ from opengl_towns.frame import Frame
+ from opengl_towns.heroes.furnishings_base import bar, box, disc, obox, revolve
+-from opengl_towns.heroes.furnishings_vessels import bowl, loaf, mug
++from opengl_towns.heroes.furnishings_vessels import bowl, mug
+ from opengl_towns.heroes.furnishings_workshop_curios import spin_y
+ from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, rough, tube, workshop
++from opengl_towns.heroes.organics import place_organic
+ 
+ 
+ def _plate(f: Frame, x: float, y: float, z: float, radius: float, material: str = 'pewter') -> None:
+@@ -38,9 +39,7 @@
+         return
+     _plate(f, 0.0, 0.0, 0.0, 0.125)
+     revolve(f, 'ws_grease', (0.0, 0.0045, 0.0), [(0.0, 0.0), (0.075, 0.0), (0.075, 0.002), (0.0, 0.004)], 10 if f.detail == 0 else 6)
+-    for end in (-1, 1):
+-        ellipsoid(f, 'bone', (end * 0.075, 0.03, 0.01), (0.021, 0.021, 0.021), count=8 if f.detail == 0 else 5, rows=5 if f.detail == 0 else 3)
+-    tube(f, 'bone', [(-0.075, 0.03, 0.01), (0.0, 0.028, 0.012), (0.075, 0.03, 0.01)], 0.012, count=6 if f.detail == 0 else 4, ends=False)
++    place_organic(f, 'bone', (0.0, 0.01, 0.012), length=0.19, yaw=0.15)
+     for x, z in ((-0.02, 0.0), (0.03, 0.03), (0.0, -0.035)):
+         ellipsoid(f, 'meat', (x, 0.012, z), (0.026, 0.01, 0.018), count=7 if f.detail == 0 else 5, rows=4 if f.detail == 0 else 3)
+     if f.detail == 0:
+@@ -68,8 +67,7 @@
+         rough(f, 'loaf', (0.4, 0.08, 0.28))
+         return
+     box(f, 'oak_weathered', (-0.2, 0.0, -0.13), (0.2, 0.02, 0.13), bevel=0.004, grain=0)
+-    loaf(f, -0.06, 0.02, 0.0, 0.1, 0.17, 0.055)
+-    revolve(f, 'ws_crumb', (0.025, 0.02 + 0.047, 0.0), [(0.0, 0.0), (0.048, 0.0)], 10 if f.detail == 0 else 6, axis=(1.0, 0.0, 0.0))
++    place_organic(f, 'loaf', (-0.07, 0.02, 0.0), length=0.18, yaw=1.3)
+     if f.detail == 0:
+         rng = np.random.default_rng(3)
+         for _ in range(9):
+@@ -83,26 +81,24 @@
+         rough(f, 'oak_mid', (0.26, 0.1, 0.26))
+         return
+     bowl(f, 0.0, 0.0, 0.0, 0.13, 0.07, material='oak_mid', inner='oak_mid', count=14 if f.detail == 0 else 8)
+-    n, rows = (10, 6) if f.detail == 0 else (6, 4)
+-    for x, z, mat in ((-0.04, 0.0, 'ws_apple'), (0.05, 0.03, 'ws_apple'), (0.0, -0.05, 'ws_fruit_rot'), (0.03, -0.03, 'ws_apple_core')):
+-        ellipsoid(f, mat, (x, 0.07, z), (0.035, 0.033, 0.035), count=n, rows=rows, bumps=lambda d: 1.0 - 0.1 * np.exp(-8.0 * (d[:, 1] - 1.0) ** 2))
++    for x, z, yaw, material in ((-0.045, 0.0, 0.3, None), (0.048, 0.032, 2.1, None), (0.0, -0.05, 4.0, 'org_apple_rotten'), (0.045, -0.035, 5.2, None)):
++        place_organic(f, 'apple', (x, 0.035, z), height=0.075, yaw=yaw, material=material)
+     if f.detail == 0:
+         rng = np.random.default_rng(11)
+         for _ in range(7):
+             _fly(f, rng.uniform(-0.1, 0.1), 0.13 + rng.uniform(0.0, 0.08), rng.uniform(-0.1, 0.1), rng.uniform(0, 6.28))
+ 
+ 
+-@workshop('ws_apple_core', (0.16, 0.06, 0.16), 'a saucer with an apple core browned and a pip or two', kind='dish', budget=250, tags=('dish', 'food'))
++@workshop('ws_apple_core', (0.16, 0.06, 0.16), 'a saucer with a small apple gone brown and a pip or two', kind='dish', budget=250, tags=('dish', 'food'))
+ def apple_core(f: Frame) -> None:
+     if f.detail >= 2:
+         rough(f, 'clay_pot', (0.15, 0.04, 0.15))
+         return
+     _plate(f, 0.0, 0.0, 0.0, 0.075, 'clay_pot')
+-    n = 8 if f.detail == 0 else 5
+-    lathe(f, 'ws_apple_core', (0.0, 0.01, 0.0), [(0.0, 0.0), (0.028, 0.0), (0.012, 0.012), (0.014, 0.035), (0.03, 0.05), (0.0, 0.05)], count=n)
++    place_organic(f, 'apple', (0.0, 0.006, 0.0), height=0.048, roll=1.3, yaw=0.6, material='org_apple_rotten')
+     if f.detail == 0:
+         for sx in (-1, 1):
+-            ellipsoid(f, 'oak_dark', (sx * 0.03, 0.008, 0.02), (0.004, 0.002, 0.003), count=5, rows=3)
++            ellipsoid(f, 'oak_dark', (sx * 0.045, 0.008, 0.02), (0.004, 0.002, 0.003), count=5, rows=3)
+ 
+ 
+ @workshop('ws_cups', (0.32, 0.15, 0.19), 'a pewter cup on its side in its own spill, one left upright with a dark ring dried in it, and a clay mug', kind='dish', budget=600, tags=('dish', 'spill'))
+--- a/src/opengl_towns/heroes/furnishings_workshop_engines.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_engines.py
+@@ -22,6 +22,7 @@
+     tube,
+     workshop,
+ )
++from opengl_towns.heroes.organics import place_organic
+ 
+ BRASS, DARK, COPPER, IRON = 'brass', 'ws_brass_dark', 'copper', 'ws_iron_black'
+ 
+@@ -141,17 +142,9 @@
+     for s in (-1, 1):
+         lathe(f, BRASS, (jx + s * 0.035, v.y + 0.419, 0.0), [(0.0, 0.0), (0.011, 0.0), (0.011, 0.024), (0.0, 0.024)], count=8)
+         tube(f, COPPER, [(jx + s * 0.035, v.y + 0.38, 0.0), (jx + s * 0.03, v.y + 0.3, 0.0), (jx + s * 0.02, v.y + 0.2, 0.0)], 0.0025, count=4)
+-    # the hand, floating palm up and fingers curled: a palm, four fingers in three joints and a thumb
+-    hy = v.y + 0.2
+-    if f.detail == 0:
+-        obox(f, 'ws_flesh', (jx, hy, 0.0), spin_y(0.4), (0.036, 0.012, 0.04), bevel=0.006)
+-        for k in range(4):
+-            x = -0.027 + 0.018 * k
+-            tube(f, 'ws_flesh', [(jx + x, hy + 0.0, 0.04), (jx + x * 1.1, hy + 0.012, 0.075 + 0.005 * (k % 2)), (jx + x * 1.15, hy + 0.04, 0.09), (jx + x * 1.1, hy + 0.06, 0.07)], 0.0065, count=6)
+-        tube(f, 'ws_flesh', [(jx - 0.036, hy, 0.0), (jx - 0.06, hy + 0.012, 0.03), (jx - 0.065, hy + 0.04, 0.045)], 0.008, count=6)
+-        tube(f, 'ws_flesh', [(jx, hy, -0.04), (jx + 0.01, hy - 0.02, -0.08), (jx + 0.03, hy - 0.06, -0.11)], 0.015, count=6)
+-    else:
+-        ellipsoid(f, 'ws_flesh', (jx, hy, 0.02), (0.05, 0.02, 0.07), count=7, rows=4)
++    # the hand, upright in the fluid with its wrist toward the base
++    hy = v.y + 0.19
++    place_organic(f, 'hand', (jx, hy, 0.0), height=0.22, yaw=0.3, roll=0.12, anchor='centre')
+     # the box: a wooden case on feet with a lid slanted back, three dials, a toggle and two binding posts
+     bx = 0.2
+     box(f, 'ws_oak_stained', (bx - 0.11, 0.0, -0.075), (bx + 0.11, 0.1, 0.075), bevel=0.006, grain=0)
+@@ -288,11 +281,11 @@
+         elif k == 3:
+             lathe(f, 'plain_dark', (x, 0.05, z), [(0.0, 0.0), (0.03, 0.0), (0.0, 0.05)], count=4)
+         elif k == 4:
+-            lathe(f, 'bone', (x, 0.05, z), [(0.0, 0.0), (0.02, 0.0), (0.016, 0.02), (0.006, 0.04), (0.0, 0.044)], count=7)
++            place_organic(f, 'fang', (x, 0.05, z), length=0.05, yaw=0.8)
+         elif k == 5:
+             ellipsoid(f, 'ws_glow_amber', (x, 0.075, z), (0.02, 0.028, 0.02), count=n, rows=6)
+         elif k == 6:
+-            skull(f, x, 0.05, z, 0.5, 0.24, jaw=False)
++            skull(f, x, 0.05, z, 0.5, 0.24)
+         else:
+             ring(f, IRON, (x, 0.06, z), 0.022, 0.007, axis=(0.0, 1.0, 0.0), count=14, sides=5)
+     if f.detail == 0:
+--- a/src/opengl_towns/heroes/furnishings_workshop_papers.py
++++ b/src/opengl_towns/heroes/furnishings_workshop_papers.py
+@@ -12,7 +12,7 @@
+ from opengl_towns.frame import Frame
+ from opengl_towns.heroes.artwork_workshop_charts import CHART_ASPECTS
+ from opengl_towns.heroes.furnishings_base import bar, box, massing, obox, revolve, sheet, unit
+-from opengl_towns.heroes.furnishings_workshop_curios import spin_y
++from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y
+ from opengl_towns.heroes.furnishings_workshop_shapes import (
+     ellipsoid,
+     lathe,
+@@ -21,6 +21,7 @@
+     tube,
+     workshop,
+ )
++from opengl_towns.heroes.organics import place_organic
+ 
+ __all__ = ['CHART_SIZE', 'wall_name', 'beam_name', 'PILES', 'SCROLLS']
+ 
+@@ -264,7 +265,7 @@
+         elif kind == 'brass':
+             lathe(f, 'ws_brass_dark', (cx, 0.0, cz), [(0.0, 0.0), (0.03, 0.0), (0.026, 0.02), (0.012, 0.032), (0.0, 0.034)], count=10 if f.detail == 0 else 6)
+         elif kind == 'skull':
+-            ellipsoid(f, 'bone', (cx, 0.04, cz), (0.035, 0.035, 0.04), count=8 if f.detail == 0 else 5, rows=5 if f.detail == 0 else 3)
++            skull(f, cx, 0.004, cz, -0.6, 0.45)
+         elif kind == 'ink':
+             lathe(f, 'ws_iron_black', (cx, 0.0, cz), [(0.0, 0.0), (0.03, 0.0), (0.032, 0.012), (0.03, 0.045), (0.016, 0.05), (0.016, 0.04)], count=10 if f.detail == 0 else 6)
+         else:
+@@ -430,24 +431,9 @@
+             tube(f, 'ws_string_red', [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.02, a[2] + 0.004), b], 0.0014, count=3, ends=False)
+ 
+ 
+-@workshop('ws_quill_jar', (0.13, 0.3, 0.12), 'a stoneware pot of five quill pens with ragged feathers, black at the nibs', kind='paper', budget=700, tags=('paper', 'quill'))
++@workshop('ws_quill_jar', (0.2, 0.3, 0.12), 'a glazed stoneware pot of quill pens with ragged feathers', kind='paper', budget=1500, tags=('paper', 'quill'))
+ def quill_jar(f: Frame) -> None:
+-    n = 10 if f.detail == 0 else 6
+-    lathe(f, 'ws_porcelain', (0.0, 0.0, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.045, 0.01), (0.046, 0.09), (0.04, 0.1)], count=n)
+-    lathe(f, 'ws_ink', (0.0, 0.0, 0.0), [(0.04, 0.1), (0.036, 0.095), (0.0, 0.07)], count=n, inside=True)
+-    if f.detail >= 2:
+-        massing(f, ('ws_feather', (-0.05, 0.1, -0.05), (0.05, 0.3, 0.05)))
+-        return
+-    for k in range(5 if f.detail == 0 else 3):
+-        a = 2 * math.pi * k / 5 + 0.4
+-        lean = 0.18 + 0.05 * (k % 3)
+-        top = (math.cos(a) * lean * 0.28, 0.1 + 0.2 * math.cos(lean), math.sin(a) * lean * 0.28)
+-        tube(f, 'bone', [(0.0, 0.07, 0.0), ((top[0]) / 2, 0.17, top[2] / 2), top], 0.0025, count=4, ends=False)
+-        if f.detail == 0:
+-            side = unit(np.array([-math.sin(a), 0.0, math.cos(a)])) * 0.012
+-            base = np.array([top[0] * 0.3, 0.13, top[2] * 0.3])
+-            f.quad('ws_feather', tuple(base - side), tuple(base + side), tuple(np.array(top) + side * 0.4), tuple(np.array(top) - side * 0.4))
+-            f.quad('ws_feather', tuple(base + side), tuple(base - side), tuple(np.array(top) - side * 0.4), tuple(np.array(top) + side * 0.4))
++    place_organic(f, 'quills', (0.0, 0.0, 0.0), height=0.3)
+ 
+ 
+ @workshop('ws_candle_stubs', (0.14, 0.1, 0.13), 'a pewter saucer of three tallow candle stubs in pools of wax, one still lit', kind='paper', budget=500, tags=('paper', 'candle', 'glow'))
+--- a/src/opengl_towns/heroes/shop/exterior.py
++++ b/src/opengl_towns/heroes/shop/exterior.py
+@@ -181,8 +181,9 @@
+             material = glints[(k + row * 2) % 4] if stream.uniform() < 0.7 else 'glass_clear'
+             frame.box(material, wall.at(s - r, t, back + 0.1), axes, (2 * r, h, 2 * r))
+     # a skull and a hanging bunch of herbs behind the glass
+-    frame.box('bone', wall.at((o.s0 + o.s1) / 2.0 - 0.06, o.t0 + 0.59, back + 0.14), axes, (0.12, 0.1, 0.1))
+-    frame.box('leaf_dark', wall.at(o.s0 + 0.2, o.t1 - 0.3, back + 0.1), axes, (0.1, 0.3, 0.1))
++    outward = math.atan2(float(wall.normal[0]), float(wall.normal[2]))
++    place_organic(frame, 'skull', wall.at((o.s0 + o.s1) / 2.0, o.t0 + 0.59, back + 0.2), height=0.15, yaw=outward)
++    place_organic(frame, 'herbs', wall.at(o.s0 + 0.25, o.t1 - 0.02, back + 0.16), height=0.32, yaw=outward, anchor='top')
+ 
+ 
+ def _hand_marks(frame: Frame, plan: ShopPlan, wall: WallFrame, window: Opening) -> None:
+@@ -430,7 +431,7 @@
+         # a few bones lie in the left gutter
+         if sign < 0:
+             for k, z in enumerate((0.5, -0.6, -2.4)):
+-                frame.box('bone', np.array([x + 0.04, y + 0.15, z]), EYE, (0.03, 0.025, 0.14 - 0.02 * k))
++                place_organic(frame, 'bone', (x + 0.055, y + 0.145, z + 0.07), length=0.16 - 0.02 * k, yaw=math.pi / 2 + 0.3 * (k - 1))
+ 
+ 
+ def _drain_pipe(frame: Frame, plan: ShopPlan) -> None:
+@@ -447,7 +448,7 @@
+ 
+ 
+ def _creatures(frame: Frame, plan: ShopPlan, tan: float) -> None:
+-    """Ravens on the ridge and the eave."""
++    """Crows on the ridge and the eave."""
+     y_edge = plan.plate - plan.eave_over * tan
+     for x, y, z, yaw in ((-1.2, plan.ridge + 0.14, -0.4, 0.4), (0.8, plan.ridge + 0.14, -2.6, -0.8), (-3.5 - plan.eave_over * 0.7, y_edge + 0.18, 0.2, 1.5)):
+         place_organic(frame, 'raven', (x, y + 0.04, z), height=0.27, yaw=yaw)
+--- a/src/opengl_towns/heroes/artwork_workshop.py
++++ b/src/opengl_towns/heroes/artwork_workshop.py
+@@ -32,17 +32,9 @@
+ )
+ from opengl_towns.heroes.artwork_workshop_skins import (
+     wool,
+-    ws_chitin,
+-    ws_eyeball,
+-    ws_feather,
+-    ws_fur,
+-    ws_imp,
+-    ws_jelly,
+     ws_rug,
+     ws_runestone,
+-    ws_scales,
+     ws_tabletop,
+-    ws_toad,
+ )
+ 
+ __all__ = ['WORKSHOP_SPECS', 'WORKSHOP_PAINTERS', 'VELVET_WINE', 'VELVET_MIDNIGHT']
+@@ -60,14 +52,6 @@
+ WORKSHOP_SPECS: dict[str, dict[str, Any]] = {
+     'ws_rug': _spec(512, 1.3, tiled=False, colour=(80, 24, 26), roughness=1.0),
+     'ws_tabletop': _spec(512, 1.0, tiled=True, colour=(52, 34, 20), roughness=0.62),
+-    'ws_fur': _spec(256, 0.18, tiled=True, colour=(70, 56, 46), roughness=0.9),
+-    'ws_feather': _spec(256, 0.18, tiled=True, colour=(30, 32, 48), roughness=0.5),
+-    'ws_scales': _spec(256, 0.16, tiled=True, colour=(40, 80, 44), roughness=0.4),
+-    'ws_toad': _spec(256, 0.14, tiled=True, colour=(90, 84, 44), roughness=0.3),
+-    'ws_chitin': _spec(256, 0.12, tiled=True, colour=(30, 18, 14), roughness=0.3),
+-    'ws_imp': _spec(256, 0.2, tiled=True, colour=(110, 34, 30), roughness=0.55, double_sided=True),
+-    'ws_eyeball': _spec(256, 0.1, tiled=False, colour=(200, 190, 140), roughness=0.4),
+-    'ws_jelly': _spec(256, 0.2, tiled=False, colour=(60, 120, 160), glows=True, roughness=0.3, double_sided=True),
+     'ws_circle': _spec(1024, 3.0, tiled=False, colour=(40, 28, 20), glows=True, roughness=0.75),
+     'ws_mirror_grime': _spec(256, 0.5, tiled=False, colour=(120, 120, 110), roughness=0.4, metallic=1.0),
+     'ws_spread_runes': _spec(512, 0.3, tiled=False, colour=(200, 175, 125), double_sided=True, aspect=SPREAD_ASPECT),
+@@ -96,8 +80,7 @@
+ 
+ #: The function that draws each picture, taking its side in pixels.
+ WORKSHOP_PAINTERS: dict[str, Callable[[int], Picture]] = {
+-    'ws_rug': ws_rug, 'ws_tabletop': ws_tabletop, 'ws_fur': ws_fur, 'ws_feather': ws_feather, 'ws_scales': ws_scales, 'ws_toad': ws_toad, 'ws_chitin': ws_chitin,
+-    'ws_imp': ws_imp, 'ws_eyeball': ws_eyeball, 'ws_jelly': ws_jelly, 'ws_circle': ws_circle, 'ws_mirror_grime': ws_mirror_grime,
++    'ws_rug': ws_rug, 'ws_tabletop': ws_tabletop, 'ws_circle': ws_circle, 'ws_mirror_grime': ws_mirror_grime,
+     **PAGES,
+     **CHARTS,
+     'ws_runestone': ws_runestone, 'ws_book_spines': ws_book_spines, 'ws_book_covers': ws_book_covers, 'ws_page_edge': ws_page_edge, 'ws_parchment': ws_parchment, 'ws_chalk': ws_chalk, 'ws_board_notes': ws_board_notes,
+--- a/src/opengl_towns/heroes/artwork_workshop_skins.py
++++ b/src/opengl_towns/heroes/artwork_workshop_skins.py
+@@ -1,4 +1,4 @@
+-"""Skins for the workshop's creatures and the stained wood of its tables: fur, feathers, scales, toad hide, chitin, imp hide, an eyeball and a jellyfish bell."""
++"""The workshop's surfaces: the stained wood of its tables, coarse wool, its worn rug and the rune stone."""
+ from __future__ import annotations
+ 
+ import math
+@@ -9,15 +9,13 @@
+ from opengl_towns.heroes.artwork_core import (
+     Picture,
+     fbm,
+-    ramp,
+     rune_strokes,
+     seeded,
+     smoothstep,
+     streaks,
+-    weighted_voronoi,
+ )
+ 
+-__all__ = ['ws_rug', 'wool', 'ws_tabletop', 'ws_fur', 'ws_feather', 'ws_scales', 'ws_toad', 'ws_chitin', 'ws_imp', 'ws_eyeball', 'ws_jelly', 'ws_runestone']
++__all__ = ['ws_rug', 'wool', 'ws_tabletop', 'ws_runestone']
+ 
+ Array = np.ndarray
+ 
+@@ -34,15 +32,6 @@
+     return np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy))
+ 
+ 
+-def _sites(rng: np.random.Generator, per_side: int, jitter: float = 0.8) -> Array:
+-    """A jittered grid of sites for cells that tile: rows of ``x, y, weight``."""
+-    k = np.arange(per_side)
+-    gx, gy = np.meshgrid(k, k)
+-    x = (gx + 0.5 + rng.uniform(-jitter / 2, jitter / 2, gx.shape)) / per_side
+-    y = (gy + 0.5 + rng.uniform(-jitter / 2, jitter / 2, gy.shape)) / per_side
+-    return np.stack([x.ravel() % 1.0, y.ravel() % 1.0, np.zeros(x.size)], axis=1)
+-
+-
+ def ws_tabletop(size: int) -> Picture:
+     """Dark oak boards running along u, scored by knives, with ink blots, scorched rings, wax drops and the ring of a cup; tiles."""
+     rng = seeded('ws_tabletop')
+@@ -106,142 +95,6 @@
+     return Picture(np.clip(colour, 0, 1), height, strength=0.55, ao=np.clip(1.0 - 0.5 * gap, 0, 1), roughness=0.62 - 0.25 * ink)
+ 
+ 
+-def ws_fur(size: int) -> Picture:
+-    """Dark brown-grey fur in fine strands, lighter at the tips; tiles."""
+-    rng = seeded('ws_fur')
+-    strand = streaks(size, rng, size / 3.0, size / 24.0) + 0.6 * streaks(size, rng, size / 5.0, size / 40.0)
+-    patch = fbm(size, rng, 2, 8, 1.0)
+-    tips = np.clip(0.5 + 0.35 * strand, 0, 1)
+-    base = ramp(tips, [(0.0, (22, 17, 14)), (0.5, (62, 50, 42)), (1.0, (122, 104, 86))])
+-    colour = base * (0.85 + 0.15 * patch)[..., None]
+-    return Picture(np.clip(colour, 0, 1), 0.7 * strand, strength=0.8, ao=np.clip(0.55 + 0.35 * tips, 0, 1), roughness=0.92)
+-
+-
+-def ws_feather(size: int) -> Picture:
+-    """Black feathers in overlapping rows with a blue and violet sheen along each shaft; tiles."""
+-    rng = seeded('ws_feather')
+-    x, y = _grid(size)
+-    rows = 8
+-    row = np.floor(y * rows + 0.5)
+-    u = ((x * 6.0) + 0.5 * (row % 2)) % 1.0
+-    v = (y * rows + 0.5) % 1.0
+-    # each feather: a rounded end at the bottom of its cell, a shaft down its middle
+-    shaft = smoothstep(0.045, 0.0, np.abs(u - 0.5))
+-    round_end = smoothstep(0.0, 0.18, (1.0 - v) * 0.7 - 0.28 * (u - 0.5) ** 2 * 4.0 + 0.02)
+-    barbs = streaks(size, rng, size / 6.0, size / 30.0, axis='y')
+-    sheen = np.clip(0.5 + 0.5 * np.sin((u - 0.5) * 7.0 + v * 2.0), 0, 1)
+-    dark = np.array([0.045, 0.05, 0.07], dtype='f4')
+-    blue = np.array([0.10, 0.16, 0.34], dtype='f4')
+-    violet = np.array([0.20, 0.10, 0.30], dtype='f4')
+-    colour = dark + (blue * sheen[..., None] + violet * (1 - sheen)[..., None]) * (0.45 * smoothstep(0.1, 0.9, v))[..., None]
+-    colour = colour * (0.8 + 0.2 * barbs)[..., None]
+-    colour *= (0.55 + 0.45 * round_end)[..., None]
+-    colour += shaft[..., None] * 0.04
+-    height = 0.6 * v - 0.5 * (1 - round_end) + 0.3 * barbs + 0.4 * shaft
+-    return Picture(np.clip(colour, 0, 1), height, strength=0.6, ao=np.clip(0.5 + 0.5 * round_end, 0, 1), roughness=0.45, metallic=0.1)
+-
+-
+-def ws_scales(size: int) -> Picture:
+-    """Diamond-patterned snake scales, bottle green and black with a pale band, each scale ridged along its length; tiles."""
+-    rng = seeded('ws_scales')
+-    cells = size // 10
+-    sites = _sites(rng, max(8, cells // 2), 0.5)
+-    _, edge, _ = weighted_voronoi(size, sites)
+-    scale = smoothstep(0.0, size / 80.0 + 1.0, edge)
+-    x, y = _grid(size)
+-    diamond = 0.5 + 0.5 * np.sin(2 * math.pi * (x * 3.0 + y * 3.0)) * np.sin(2 * math.pi * (x * 3.0 - y * 3.0))
+-    tone = np.clip(diamond + 0.15 * fbm(size, rng, 2, 8, 1.0), 0, 1)
+-    colour = ramp(tone, [(0.0, (14, 22, 14)), (0.45, (28, 62, 34)), (0.8, (96, 112, 52)), (1.0, (150, 150, 90))])
+-    shade = (0.4 + 0.6 * scale) * (0.9 + 0.2 * streaks(size, rng, size / 4.0, size / 14.0, axis='y'))
+-    colour = colour * shade[..., None]
+-    return Picture(np.clip(colour, 0, 1), 0.7 * scale + 0.1 * tone, strength=1.0, ao=np.clip(0.4 + 0.6 * scale, 0, 1), roughness=0.38)
+-
+-
+-def ws_toad(size: int) -> Picture:
+-    """Moist olive and brown toad hide with raised warts and darker blotches; tiles."""
+-    rng = seeded('ws_toad')
+-    sites = _sites(rng, max(10, size // 14), 0.9)
+-    _, edge, _ = weighted_voronoi(size, sites)
+-    wart = smoothstep(0.0, size / 22.0, edge)
+-    blotch = fbm(size, rng, 2, 7, 1.0)
+-    tone = np.clip(0.5 + 0.3 * blotch + 0.2 * wart, 0, 1)
+-    colour = ramp(tone, [(0.0, (30, 24, 14)), (0.4, (74, 70, 32)), (0.75, (118, 108, 56)), (1.0, (150, 128, 74))])
+-    colour = colour * (0.65 + 0.35 * wart)[..., None]
+-    return Picture(np.clip(colour, 0, 1), wart + 0.2 * blotch, strength=1.1, ao=np.clip(0.45 + 0.55 * wart, 0, 1), roughness=0.22)
+-
+-
+-def ws_chitin(size: int) -> Picture:
+-    """Glossy near-black plates with rust-orange mottling, a spider's body; tiles."""
+-    rng = seeded('ws_chitin')
+-    sites = _sites(rng, max(6, size // 40), 0.7)
+-    _, edge, _ = weighted_voronoi(size, sites)
+-    plate = smoothstep(0.0, size / 60.0 + 1.0, edge)
+-    mottle = fbm(size, rng, 3, 14, 1.0)
+-    tone = np.clip(0.35 + 0.35 * mottle, 0, 1)
+-    colour = ramp(tone, [(0.0, (12, 8, 8)), (0.55, (34, 20, 16)), (1.0, (110, 52, 22))])
+-    hair = streaks(size, rng, size / 3.0, size / 28.0)
+-    colour = colour * (0.5 + 0.5 * plate)[..., None] + 0.04 * np.clip(hair, 0, 1)[..., None]
+-    return Picture(np.clip(colour, 0, 1), 0.5 * plate + 0.1 * hair, strength=0.7, ao=np.clip(0.5 + 0.5 * plate, 0, 1), roughness=0.3, metallic=0.1)
+-
+-
+-def ws_imp(size: int) -> Picture:
+-    """Leathery brick-red hide with wrinkles and a net of dark veins; tiles."""
+-    rng = seeded('ws_imp')
+-    sites = _sites(rng, max(6, size // 36), 0.9)
+-    _, edge, _ = weighted_voronoi(size, sites)
+-    vein = smoothstep(size / 90.0 + 0.5, 0.0, edge)
+-    wrinkle = streaks(size, rng, size / 5.0, size / 16.0) + 0.5 * fbm(size, rng, 4, 20, 0.9)
+-    tone = np.clip(0.5 + 0.25 * wrinkle, 0, 1)
+-    colour = ramp(tone, [(0.0, (46, 12, 14)), (0.5, (104, 30, 28)), (1.0, (156, 62, 44))])
+-    colour = colour * (1.0 - 0.45 * vein)[..., None] + vein[..., None] * np.array([0.1, 0.0, 0.04], dtype='f4')
+-    return Picture(np.clip(colour, 0, 1), 0.5 * wrinkle - 0.8 * vein, strength=0.9, ao=np.clip(1.0 - 0.4 * vein, 0, 1), roughness=0.55)
+-
+-
+-def ws_eyeball(size: int) -> Picture:
+-    """An eyeball over a sphere whose pole faces front: a yellowed white with red veins, an amber iris with a slit pupil.
+-
+-    The picture is drawn once. Along u it goes round the pole and down v it runs from the back (top) to the front pole (bottom).
+-    """
+-    rng = seeded('ws_eyeball')
+-    x, y = _grid(size)
+-    angle = (1.0 - y) * math.pi
+-    azimuth = x * 2 * math.pi
+-    px, py = angle * np.cos(azimuth), angle * np.sin(azimuth)
+-    radius = angle
+-    streak = streaks(size, rng, size / 2.5, size / 30.0, axis='y')
+-    veins = 0.7 * smoothstep(0.9, 1.4, streak) * smoothstep(0.6, 1.2, radius)
+-    white = np.array([0.62, 0.56, 0.4], dtype='f4')
+-    colour = white[None, None] * (0.8 + 0.2 * fbm(size, rng, 3, 14, 1.0))[..., None]
+-    colour = colour * (1.0 - veins[..., None]) + np.array([0.55, 0.06, 0.05], dtype='f4') * veins[..., None]
+-    iris_r = 0.55
+-    iris = smoothstep(iris_r, iris_r - 0.05, radius)
+-    fibres = 0.5 + 0.5 * np.sin(azimuth * 40.0 + 3.0 * fbm(size, rng, 4, 30, 0.8))
+-    iris_colour = ramp(np.clip(radius / iris_r * 0.7 + 0.25 * fibres, 0, 1), [(0.0, (30, 14, 6)), (0.45, (190, 120, 30)), (0.9, (120, 60, 14)), (1.0, (30, 14, 6))])
+-    colour = colour * (1 - iris[..., None]) + iris_colour * iris[..., None]
+-    pupil = smoothstep(0.06, 0.03, np.abs(px)) * smoothstep(0.5, 0.42, np.abs(py))
+-    colour *= (1.0 - pupil)[..., None]
+-    return Picture(np.clip(colour, 0, 1), 0.3 * iris - 0.4 * veins + 0.2 * pupil, strength=0.4, ao=1.0, roughness=0.15 + 0.4 * (1 - iris), wrap=True)
+-
+-
+-def ws_jelly(size: int) -> Picture:
+-    """A glowing jellyfish bell: violet and sea-green ribs from the crown to the rim, dark between them, bright where the ribs cross a blotch.
+-
+-    Drawn once over the bell; u goes round the bell and v runs from the rim (bottom) to the crown. It glows.
+-    """
+-    rng = seeded('ws_jelly')
+-    x, y = _grid(size)
+-    ribs = 0.5 + 0.5 * np.cos(x * 2 * math.pi * 14.0)
+-    ribs = smoothstep(0.55, 0.95, ribs)
+-    blotch = np.clip(0.5 + 0.45 * fbm(size, rng, 2, 10, 1.0), 0, 1)
+-    ring = smoothstep(0.82, 0.95, y) * 0.6
+-    glow = np.clip(0.18 + 0.7 * ribs * (0.5 + 0.5 * blotch) + 0.4 * ring + 0.1 * blotch, 0, 1)
+-    colour = ramp(glow, [(0.0, (8, 6, 22)), (0.4, (60, 30, 150)), (0.75, (50, 190, 170)), (1.0, (200, 255, 230))])
+-    colour = np.where((ribs < 0.15)[..., None], colour * 0.35, colour)
+-    emissive = colour * 0.9 * (ribs[..., None] * 0.8 + 0.2)
+-    return Picture(np.clip(colour, 0, 1), 0.4 * ribs, strength=0.3, ao=1.0, roughness=0.2, emissive=np.clip(emissive, 0, 1), wrap=True)
+-
+-
+-
+ def wool(size: int, name: str, tone: tuple[int, int, int], *, stained: float = 0.5, weave: float = 28.0) -> Picture:
+     """Coarse woven cloth in ``tone`` with a fuzz of loose fibre and dark stains from a floor and a table; tiles.
+ 
+--- a/src/opengl_towns/heroes/library_workshop.py
++++ b/src/opengl_towns/heroes/library_workshop.py
+@@ -55,9 +55,6 @@
+     library.add(Material('ws_cheese_mould', tint=(0.36, 0.5, 0.3), plain_roughness=0.85))
+     library.add(Material('ws_crust', tint=(0.5, 0.32, 0.14), plain_roughness=0.85))
+     library.add(Material('ws_crumb', tint=(0.78, 0.66, 0.42), plain_roughness=0.95))
+-    library.add(Material('ws_apple', tint=(0.3, 0.04, 0.03), plain_roughness=0.35))
+-    library.add(Material('ws_apple_core', tint=(0.62, 0.48, 0.26), plain_roughness=0.7))
+-    library.add(Material('ws_fruit_rot', tint=(0.18, 0.12, 0.06), plain_roughness=0.5))
+     library.add(Material('ws_fly', tint=(0.015, 0.015, 0.02), plain_roughness=0.3))
+     library.add(Material('ws_gravy', tint=(0.17, 0.09, 0.04), plain_roughness=0.25))
+     library.add(Material('ws_grease', tint=(0.5, 0.45, 0.3), plain_roughness=0.2))
+@@ -66,7 +63,6 @@
+         library.add(Material('ws_book_' + name, tint=tint, plain_roughness=0.5))
+     library.add(Material('ws_book_pages', tint=(0.42, 0.35, 0.24), plain_roughness=0.95))
+     library.add(Material('ws_ribbon', tint=(0.22, 0.015, 0.025), plain_roughness=0.6, double_sided=True))
+-    library.add(Material('ws_tail', tint=(0.4, 0.26, 0.24), plain_roughness=0.5))
+     # cords, rubber, wax seals, patinas and the dried and pickled things of the apparatus
+     library.add(Material('ws_cord', tint=(0.5, 0.4, 0.25), plain_roughness=0.95))
+     library.add(Material('ws_rubber', tint=(0.1, 0.055, 0.045), plain_roughness=0.45))
+@@ -74,8 +70,6 @@
+     library.add(Material('ws_string_red', tint=(0.5, 0.04, 0.035), plain_roughness=0.85))
+     library.add(Material('ws_verdigris', tint=(0.18, 0.46, 0.36), plain_roughness=0.6, plain_metallic=0.3))
+     library.add(Material('ws_dried', tint=(0.22, 0.15, 0.09), plain_roughness=0.85))
+-    library.add(Material('ws_herb', tint=(0.18, 0.24, 0.08), plain_roughness=0.9, double_sided=True))
+-    library.add(Material('ws_flesh', tint=(0.52, 0.42, 0.35), plain_roughness=0.4))
+     library.add(Material('ws_rust', tint=(0.24, 0.11, 0.06), plain_roughness=0.7, plain_metallic=0.5))
+     library.add(Material('ws_slate', tint=(0.07, 0.075, 0.08), plain_roughness=0.9))
+     library.add(library['oak_dark'].tinted('ws_oak_stained', (0.55, 0.5, 0.46)))
+--- a/src/opengl_towns/heroes/library.py
++++ b/src/opengl_towns/heroes/library.py
+@@ -75,13 +75,11 @@
+         library.add(Material('liquid_' + name, tint=colour, emissive=tuple(c * 0.25 for c in colour), plain_roughness=0.2))
+     library.add(Material('skin_pale', tint=(0.72, 0.6, 0.5), plain_roughness=0.7))
+     library.add(Material('scorch', tint=(0.03, 0.025, 0.02), plain_roughness=1.0))
+-    library.add(Material('eyeball', tint=(0.86, 0.82, 0.74), plain_roughness=0.25))
+     library.add(Material('fur_dark', tint=(0.07, 0.05, 0.04), plain_roughness=1.0))
+     library.add(Material('skin_dried', tint=(0.38, 0.24, 0.15), plain_roughness=0.85))
+     library.add(Material('guano', tint=(0.09, 0.07, 0.06), plain_roughness=0.95))
+     library.add(Material('root', tint=(0.5, 0.38, 0.22), plain_roughness=0.9))
+     library.add(Material('frog_dried', tint=(0.32, 0.34, 0.14), plain_roughness=0.9))
+-    library.add(Material('newt', tint=(0.55, 0.28, 0.08), plain_roughness=0.5))
+     library.add(Material('crystal_violet', tint=(0.5, 0.25, 0.9), emissive=(0.12, 0.04, 0.3), plain_roughness=0.1))
+     library.add(Material('crystal_teal', tint=(0.2, 0.8, 0.8), emissive=(0.04, 0.22, 0.22), plain_roughness=0.1))
+     library.add(Material('light_orb', tint=(1.0, 0.95, 0.75), emissive=(1.0, 0.9, 0.6), plain_roughness=0.3))
+diff --git a/src/opengl_towns/heroes/furnishings_workshop_creatures.py b/src/opengl_towns/heroes/furnishings_workshop_creatures.py
+deleted file mode 100644
+--- a/src/opengl_towns/heroes/furnishings_workshop_creatures.py
++++ /dev/null
+@@ -1,176 +0,0 @@
+-"""Creatures drawn from smooth bodies: a toad, a two-headed snake, a spider, an eyeball on legs, a bat, a jellyfish and a thing of tentacles.
+-
+-Each is drawn at the origin in a pose of its own, standing on ``y = 0`` (a bat hangs below it), its front toward +x, and turned by ``yaw`` about +y. They are smooth
+-bodies (ellipsoids and swept tubes) under drawn skins, with glowing eyes; a creature is small and seen in shadow behind bars, so its silhouette and its eyes carry it.
+-"""
+-from __future__ import annotations
+-
+-import math
+-from collections.abc import Callable
+-
+-import numpy as np
+-
+-from opengl_towns.frame import Frame
+-from opengl_towns.heroes.furnishings_workshop_curios import spin_y
+-from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, spiral, tube
+-
+-__all__ = ['toad', 'snake_two_headed', 'spider', 'eyeball', 'bat', 'jellyfish', 'tentacles']
+-
+-Array = np.ndarray
+-
+-
+-class _Pose:
+-    """A creature's frame: a place, a yaw and a scale, mapping its own coordinates into the model's."""
+-
+-    def __init__(self, f: Frame, x: float, y: float, z: float, yaw: float, scale: float) -> None:
+-        self.f = f
+-        self.origin = np.array([x, y, z], dtype='f8')
+-        self.axes = spin_y(yaw)
+-        self.s = scale
+-        self.hi = f.detail == 0
+-
+-    def at(self, px: float, py: float, pz: float) -> Array:
+-        return self.origin + self.axes.T @ (np.array([px, py, pz]) * self.s)
+-
+-    def body(self, material: str, centre: tuple[float, float, float], radii: tuple[float, float, float], *, count: int = 10, rows: int = 6, tilt: float = 0.0, uv: str = 'metric',
+-             bumps: Callable[[Array], Array] | None = None, cut: tuple[float, float] = (0.0, 1.0)) -> None:
+-        """An ellipsoid at ``centre`` (the creature's coordinates), its first radius along the creature's front, pitched ``tilt`` radians up."""
+-        c, sn = math.cos(tilt), math.sin(tilt)
+-        local = np.array([[c, sn, 0.0], [-sn, c, 0.0], [0.0, 0.0, 1.0]]) @ self.axes
+-        n, r = (count, rows) if self.hi else (max(5, count // 2 + 1), max(3, rows // 2 + 1))
+-        ellipsoid(self.f, material, self.at(*centre), tuple(v * self.s for v in radii), axes=local, count=n, rows=r, bumps=bumps, uv=uv, cut=cut)
+-
+-    def tube(self, material: str, points: list[tuple[float, float, float]], radii: float | list[float], *, count: int = 6, ends: bool = True) -> None:
+-        r = radii if isinstance(radii, (int, float)) else list(radii)
+-        scaled = [v * self.s for v in r] if isinstance(r, list) else r * self.s
+-        tube(self.f, material, [self.at(*p) for p in points], scaled, count=count if self.hi else max(3, count - 2), ends=ends)
+-
+-    def eye(self, material: str, centre: tuple[float, float, float], radius: float) -> None:
+-        r = radius * self.s
+-        ellipsoid(self.f, material, self.at(*centre), (r, r, r), count=6 if self.hi else 4, rows=4 if self.hi else 3)
+-
+-
+-def toad(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+-    """A warty toad squatting, 0.13 m long, with gold eyes set high on its head."""
+-    p = _Pose(f, x, y, z, yaw, scale)
+-    p.body('ws_toad', (0.0, 0.04, 0.0), (0.065, 0.042, 0.055), count=12, rows=8, tilt=0.1,
+-           bumps=lambda d: 1.0 + 0.07 * np.sin(d[:, 0] * 25.0 + d[:, 2] * 9.0) * np.sin(d[:, 2] * 21.0 - d[:, 1] * 6.0))
+-    p.body('ws_toad', (0.055, 0.052, 0.0), (0.03, 0.025, 0.04), count=9, rows=6)
+-    for side in (-1, 1):
+-        p.body('ws_toad', (0.065, 0.078, side * 0.024), (0.014, 0.014, 0.014), count=6, rows=4)
+-        p.eye('ws_eye_amber', (0.074, 0.08, side * 0.026), 0.008)
+-        p.body('ws_toad', (-0.03, 0.026, side * 0.056), (0.045, 0.025, 0.018), count=8, rows=5, tilt=0.5)
+-        p.body('ws_toad', (-0.06, 0.008, side * 0.07), (0.03, 0.01, 0.012), count=6, rows=4)
+-        p.body('ws_toad', (0.05, 0.015, side * 0.04), (0.02, 0.012, 0.01), count=6, rows=4)
+-
+-
+-def snake_two_headed(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+-    """A snake 0.8 m long coiled in two turns with two heads reared from its neck, one looking left and one right, tongues out."""
+-    p = _Pose(f, x, y, z, yaw, scale)
+-    s = scale
+-    count = 28 if p.hi else 14
+-    path = spiral((0.0, 0.015, 0.0), 0.08, 2.2, 0.05, count, start=0.3, taper=0.8)
+-    radii = [0.006 + 0.012 * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.7 for t in np.linspace(0.0, 1.0, count)]
+-    tube(f, 'ws_scales', [p.at(*v / s) for v in path], [r * s for r in radii], count=9 if p.hi else 5, ends=True)
+-    base = np.asarray(path[-1], dtype='f8')
+-    for k, side in enumerate((-1, 1)):
+-        neck = [tuple(base), tuple(base + (0.0, 0.03, 0.0)), (base[0] + 0.01, 0.1, side * 0.03), (base[0] + 0.02, 0.16 + 0.02 * k, side * 0.05), (base[0] + 0.05, 0.17 + 0.02 * k, side * 0.075)]
+-        p.tube('ws_scales', neck, [0.015, 0.0145, 0.012, 0.0105, 0.01], count=8)
+-        head = np.array(neck[-1]) + (0.012, -0.002, side * 0.006)
+-        p.body('ws_scales', tuple(head), (0.026, 0.011, 0.015), count=9, rows=5, tilt=-0.2)
+-        for eye_side in (-1, 1):
+-            p.eye('ws_eye_amber', (head[0] + 0.012, head[1] + 0.008, head[2] + eye_side * 0.009), 0.0035)
+-        if p.hi:
+-            tongue = np.array([head[0] + 0.024, head[1] - 0.003, head[2]])
+-            p.tube('ws_blood', [tuple(tongue), tuple(tongue + (0.022, 0.0, 0.0))], 0.0014, count=3)
+-            for fork in (-1, 1):
+-                p.tube('ws_blood', [tuple(tongue + (0.022, 0.0, 0.0)), tuple(tongue + (0.034, 0.0, fork * 0.006))], 0.001, count=3)
+-
+-
+-def spider(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+-    """A spider with a body the size of a thumb and eight jointed legs spread 0.22 m, a row of red eyes and a pair of fangs."""
+-    p = _Pose(f, x, y, z, yaw, scale)
+-    p.body('ws_chitin', (-0.034, 0.05, 0.0), (0.04, 0.032, 0.03), count=10, rows=7, tilt=0.15)
+-    p.body('ws_chitin', (0.016, 0.045, 0.0), (0.022, 0.016, 0.018), count=9, rows=6)
+-    for side in (-1, 1):
+-        for k, a in enumerate((0.55, 1.2, 1.9, 2.55)):
+-            reach = 0.11
+-            direction = (math.cos(a), side * math.sin(a))
+-            root = (0.016, 0.048, side * 0.012)
+-            knee = (root[0] + direction[0] * reach * 0.5, 0.11 + 0.012 * (k % 2), root[2] + direction[1] * reach * 0.5)
+-            foot = (root[0] + direction[0] * reach * 1.15, 0.003, root[2] + direction[1] * reach * 1.15)
+-            p.tube('ws_chitin', [root, knee, foot], [0.0042, 0.0034, 0.0016], count=4)
+-    for k, (ey, ez) in enumerate(((0.056, 0.007), (0.056, -0.007), (0.05, 0.014), (0.05, -0.014))):
+-        if p.hi or k < 2:
+-            p.eye('ws_eye_red', (0.036, ey, ez), 0.0034)
+-    if p.hi:
+-        for side in (-1, 1):
+-            p.tube('bone', [(0.034, 0.04, side * 0.006), (0.044, 0.026, side * 0.006)], [0.003, 0.001], count=3)
+-
+-
+-def eyeball(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+-    """A big eyeball 0.1 m across looking forward, on six thin jointed legs and trailing a stalk of optic nerve."""
+-    p = _Pose(f, x, y, z, yaw, scale)
+-    r = 0.05 * scale
+-    front = spin_y(yaw)
+-    turn = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]) @ front
+-    n, rows = (14, 10) if p.hi else (8, 6)
+-    ellipsoid(f, 'ws_eyeball', p.at(0.0, 0.075, 0.0), (r, r, r), axes=turn, count=n, rows=rows, uv='unit')
+-    for k in range(6):
+-        side = -1 if k % 2 else 1
+-        a = (k // 2 - 1) * 0.55
+-        top = (0.02 * math.cos(a), 0.06, side * 0.04)
+-        knee = (0.02 * math.cos(a) + 0.05 * math.cos(a) * 0.8, 0.095, side * 0.09)
+-        foot = (0.108 * math.cos(a), 0.0, side * 0.12)
+-        p.tube('plain_dark', [top, knee, foot], [0.003, 0.0026, 0.0014], count=4)
+-    p.tube('ws_tail', [(-0.04, 0.07, 0.0), (-0.08, 0.04, 0.02), (-0.11, 0.015, -0.01), (-0.13, 0.006, 0.02)], [0.007, 0.0055, 0.004, 0.003], count=5)
+-
+-
+-def bat(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+-    """A bat hanging by its feet from ``y`` with its wings wrapped about it, 0.14 m long, ears up and a red eye."""
+-    p = _Pose(f, x, y, z, yaw, scale)
+-    p.body('ws_fur', (0.0, -0.075, 0.0), (0.026, 0.05, 0.026), count=10, rows=7)
+-    p.body('ws_fur', (0.002, -0.14, 0.0), (0.021, 0.02, 0.02), count=8, rows=5)
+-    for side in (-1, 1):
+-        p.body('ws_imp', (0.0, -0.075, side * 0.024), (0.02, 0.055, 0.007), count=8, rows=6, tilt=0.0)
+-        p.tube('ws_imp', [(0.0, -0.15, side * 0.012), (0.004, -0.175, side * 0.025), (0.01, -0.19, side * 0.03)], [0.007, 0.005, 0.001], count=4)
+-        p.eye('ws_eye_red', (0.016, -0.14, side * 0.011), 0.0028)
+-        p.tube('ws_imp', [(0.0, -0.026, side * 0.008), (0.0, 0.0, side * 0.012)], 0.003, count=4)
+-
+-
+-def jellyfish(f: Frame, x: float, y: float, z: float, scale: float = 1.0) -> None:
+-    """A glowing jellyfish: a ribbed bell 0.1 m across over eight fine tentacles and four frilled arms, its crown at ``y + 0.07``."""
+-    p = _Pose(f, x, y, z, 0.0, scale)
+-    s = scale
+-    n, rows = (16, 8) if p.hi else (8, 4)
+-    ellipsoid(f, 'ws_jelly', p.at(0.0, 0.0, 0.0), (0.052 * s, 0.06 * s, 0.052 * s), count=n, rows=rows, cut=(0.5, 1.0), uv='unit',
+-              bumps=lambda d: 1.0 + 0.04 * np.sin(np.arctan2(d[:, 2], d[:, 0]) * 8.0))
+-    for k in range(8):
+-        a = 2 * math.pi * k / 8
+-        r0 = 0.05
+-        path = [(r0 * math.cos(a), 0.0, r0 * math.sin(a))] + [((r0 - 0.006 * t * 4) * math.cos(a) + 0.01 * math.sin(t * 9.0 + k), -0.04 * t, (r0 - 0.006 * t * 4) * math.sin(a) + 0.01 * math.cos(t * 8.0 + k))
+-                                                                for t in (1.0, 2.0, 3.0)]
+-        p.tube('ws_gem_teal', path, [0.003, 0.0026, 0.002, 0.001], count=4)
+-    for k in range(4):
+-        a = 2 * math.pi * k / 4 + 0.4
+-        path = [(0.0, 0.0, 0.0), (0.012 * math.cos(a), -0.05, 0.012 * math.sin(a)), (0.02 * math.cos(a + 1.0), -0.1, 0.02 * math.sin(a + 1.0))]
+-        p.tube('ws_gem_violet', path, [0.011, 0.008, 0.003], count=5)
+-
+-
+-def tentacles(f: Frame, x: float, y: float, z: float, yaw: float = 0.0, scale: float = 1.0) -> None:
+-    """A mound of wet stone with six dark tentacles curling from it and a pale eye looking out between them, 0.22 m tall."""
+-    p = _Pose(f, x, y, z, yaw, scale)
+-    p.body('stone_dark', (0.0, 0.03, 0.0), (0.08, 0.04, 0.07), count=10, rows=6,
+-           bumps=lambda d: 1.0 + 0.12 * np.sin(d[:, 0] * 9.0 + 2.0) * np.cos(d[:, 2] * 7.0))
+-    for k in range(6):
+-        a = 2 * math.pi * k / 6 + 0.3
+-        lean = 0.04 + 0.025 * (k % 3)
+-        path: list[tuple[float, float, float]] = []
+-        for t in np.linspace(0.0, 1.0, 9):
+-            wave = 0.02 * math.sin(t * 7.0 + k * 1.7)
+-            curl = 0.05 * max(0.0, t - 0.6) ** 1.5 * 6.0
+-            path.append((float(0.04 * math.cos(a) + (lean * t * 2.0 + wave) * math.cos(a) - curl * math.sin(a) * 0.3), float(0.05 + 0.2 * t - 0.03 * max(0.0, t - 0.7) * 6.0),
+-                         float(0.04 * math.sin(a) + (lean * t * 2.0 + wave) * math.sin(a) + curl * math.cos(a) * 0.3)))
+-        p.tube('ws_toad', path, [0.013 * (1 - 0.88 * t) for t in np.linspace(0.0, 1.0, 9)], count=7)
+-    turn = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]) @ p.axes
+-    ellipsoid(f, 'ws_eyeball', p.at(0.04, 0.085, 0.0), (0.03 * scale,) * 3, axes=turn, count=12 if p.hi else 6, rows=8 if p.hi else 4, uv='unit')
