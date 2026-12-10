@@ -329,6 +329,7 @@ with filtered light." The first build is the `gothic` style.
   from each of twelve lamps is a further pass over the nave's tracery per cube face. The lamps are cool and 0.4 of the gothic power, the apse's five 0.55 of that and 2.6 m off the glass (at 0.8 m they burned
   white spots on the wall), and the zone's sky is 0.65.
 - Glass: pale leaf green, silver blue, rose and amber with thin leading (`glass_*_fine`), emitting less than the gothic pictures.
+- The pinnacles are needles with leaves crossed about their upper halves.
 - The great doors keep their size and wicket: dark oak with a silver tree, boughs, hinge straps and border in geometry.
 - Holes, in both styles, found by renders and then by casting rays from fourteen places inside at the faces that look back at them: the aisle's gable at the east end, the space over the stair's ceiling, 0.6 m of
   outer wall at each end of each aisle, the sides of the raised choir floor, and the clerestory window under each tower, which looked into the tower. No ray of 3,500 (gothic) or 2,100 (elvish) gets out.
@@ -407,8 +408,8 @@ Triangles at each level of detail (interior shells have two levels):
 | exterior bay | 3,616, 778, 116 | 21,854, 3,870, 116 |
 | west front | 7,629, 1,733, 117 | 44,243, 12,683, 117 |
 | south tower | 6,355, 2,971, 674 | 51,609, 8,423, 1,022 |
-| apse, outside | 9,363, 4,365, 945 | 61,437, 8,337, 945 |
-| buttress | 374, 150, 24 | 220, 150, 24 |
+| apse, outside | 9,363, 4,365, 945 | 69,637, 8,537, 945 |
+| buttress | 374, 150, 24 | 1,028, 174, 24 |
 | interior bay | 2,904, 1,268 | 73,928, 17,240 |
 | vault bay | 1,560, 596 | 3,560, 1,596 |
 | pier | 880, 424 | 1,920, 904 |
@@ -416,7 +417,7 @@ Triangles at each level of detail (interior shells have two levels):
 | apse dome | 2,610, 1,228 | 2,610, 1,228 |
 
 - The gothic great leaf is 2,742, 102, 12 and the gothic statue of the goddess 3,748, 3,033, 24; the chandelier is 7,776, 3,492, 20.
-- The elvish document has 1,926 nodes and 417 meshes and is 181 MB (75 MB pictures, 105 MB geometry). Building it takes 11 to 16 s.
+- The elvish document has 1,926 nodes and 417 meshes and is 182 MB (75 MB pictures, 106 MB geometry). Building it takes 11 to 16 s.
 
 ### Status and open items
 
@@ -428,7 +429,7 @@ Modules: `heroes.cathedral.arches`, `plan`, `site`, `walls`, `glazing`, `mouldin
 - The apse windows have no mullions and the glass pictures are the only tracery; the clerestory and aisle windows have a mullion and a hood.
 - The gothic statues are lathe and tube figures without carved faces.
 - Frame time is unmeasured on a GPU. An elvish arcade bay is 73,928 triangles at level 0 and the apse's inner wall 112,260; renders were made offscreen on llvmpipe.
-- The elvish document is 181 MB, 105 MB of it geometry. Tangents and vertex colours are 16 bytes a vertex each; a byte colour needs the tint folded into the material, since tints exceed 1.
+- The elvish document is 182 MB, 106 MB of it geometry. Tangents and vertex colours are 16 bytes a vertex each; a byte colour needs the tint folded into the material, since tints exceed 1.
 - Dapples are fixed to the floor and the same at every time of day. A lightmap bake (`OpenGLContext.passes.lightmapcapture`) would give light that follows the tracery.
 - The undersides of the balcony's rails and slabs are near black from below: nothing but the sky's lower half lights a face that looks down.
 - The nunnery and the close are the same human buildings in both styles.
