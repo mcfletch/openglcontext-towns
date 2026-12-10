@@ -10,7 +10,7 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.shop.fireplace import fireplace
 from opengl_towns.heroes.shop.inside import ceiling
-from opengl_towns.heroes.shop.plan import ShopPlan
+from opengl_towns.heroes.shop.plan import Ladder, ShopPlan
 from opengl_towns.heroes.tavern.framing import timbered_face
 from opengl_towns.parts import EYE, Opening, WallFrame, beam
 from opengl_towns.rng import Stream
@@ -18,6 +18,10 @@ from opengl_towns.rng import Stream
 __all__ = ['build_workshop_shell', 'build_attic', 'workshop_faces']
 
 UP = np.array([0.0, 1.0, 0.0])
+#: The section of a ladder's stringer (thick, wide) and of its tread (thick, front to back).
+STRINGER = (0.05, 0.09)
+TREAD = (0.035, 0.13)
+SETBACK = 0.065
 
 
 def workshop_faces(plan: ShopPlan) -> dict[str, tuple[WallFrame, float]]:
@@ -119,21 +123,33 @@ def _stair_rail(frame: Frame, plan: ShopPlan) -> None:
 
 
 def _hatch(frame: Frame, plan: ShopPlan) -> None:
-    """The attic hatch's trimmer in the ceiling and the folding ladder's flap standing open."""
+    """The lining of the attic hatch and the ladder-stair in it: two stringers, a flat step at each rise and a handrail beside the top."""
     x0, x1, z0, z1 = plan.hatches['attic']
     y, top = plan.workshop_floor + plan.workshop_clear, plan.attic_floor
     for p, q in (((x0, z1), (x0, z0)), ((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1))):
         frame.quad('oak_weathered', (p[0], y, p[1]), (q[0], y, q[1]), (q[0], top, q[1]), (p[0], top, p[1]))
     if frame.detail >= 2:
         return
-    # two rails of a ladder going up through the opening, and its rungs
-    for sx in (x0 + 0.1, x1 - 0.1):
-        beam(frame, 'oak_mid', np.array([sx, plan.workshop_floor, z1 + 0.5]), np.array([sx, top + 0.4, z0 + 0.2]), 0.05, 0.05, np.array([1.0, 0.0, 0.0]))
-    for k in range(9 if frame.detail == 0 else 4):
-        t = (k + 0.5) / (9 if frame.detail == 0 else 4)
-        a = np.array([x0 + 0.1, plan.workshop_floor + t * (top + 0.4 - plan.workshop_floor), z1 + 0.5 + t * (z0 + 0.2 - z1 - 0.5)])
-        b = a + np.array([x1 - x0 - 0.2, 0.0, 0.0])
-        beam(frame, 'oak_dark', a, b, 0.035, 0.035, UP)
+    _ladder(frame, plan.ladder)
+
+
+def _ladder(frame: Frame, ladder: Ladder) -> None:
+    """Stringers from floor to floor and a tread at every rise but the last, which is the attic floor.
+
+    The stringers stand ``SETBACK`` behind the line of the treads' front edges, so a body on the ladder rests on the treads alone.
+    """
+    lean = np.array([0.0, ladder.y1 - ladder.y0, ladder.top - ladder.foot])
+    lean /= np.linalg.norm(lean)
+    side = np.array([1.0, 0.0, 0.0])
+    for sx in (-1.0, 1.0):
+        x = ladder.x + sx * (ladder.width / 2.0 - STRINGER[0] / 2.0)
+        foot, top = np.array([x, ladder.y0, ladder.foot + SETBACK]), np.array([x, ladder.y1, ladder.top + SETBACK])
+        beam(frame, 'oak_mid', foot, top - lean * 0.03, STRINGER[1], STRINGER[0], side, both_sides=True)
+    clear = ladder.width - 2 * STRINGER[0]
+    for k in range(1, ladder.steps):
+        y = ladder.y0 + k * ladder.rise
+        z = ladder.z_at(y)
+        frame.box('oak_dark', np.array([ladder.x - clear / 2.0, y - TREAD[0], z - 0.02]), EYE, (clear, TREAD[0], TREAD[1]), long_axis=0)
 
 
 def build_workshop_shell(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
@@ -151,7 +167,7 @@ def build_workshop_shell(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
 
 
 def build_attic(frame: Frame, plan: ShopPlan) -> None:
-    """The attic: floor boards over the workshop's beams with the hatch cut in them, the stack standing through, the gable window's reveal and a few old crates."""
+    """The attic: floor boards over the workshop's beams with the hatch cut in them, a knee wall under each eave, the stack standing through, the gable window's reveal and a few old crates."""
     xl, xr = plan.inner_left, plan.inner_right
     zf, zb = plan.front_inner(2), plan.inner_rear
     y = plan.attic_floor
@@ -162,12 +178,17 @@ def build_attic(frame: Frame, plan: ShopPlan) -> None:
             frame.quad('oak_weathered', (a, y, d), (b, y, d), (b, y, c), (a, y, c), cell=3.0)
     if frame.detail >= 2:
         return
+    # the knee walls, from just under the floor boards up to the rafters; the boards and walls both waver, so each laps the other
+    skirt = y - 0.12
+    for x, a, b in ((xl, zf, zb), (xr, zb, zf)):
+        top = plan.roof_height(x) + 0.08
+        frame.quad('oak_weathered', (x, skirt, a), (x, skirt, b), (x, top, b), (x, top, a), cell=2.0)
     # the front gable's face and the rear's, seen from inside, in plaster; the window's reveal is the exterior's
     tan = float(np.tan(np.radians(plan.pitch)))
     for z, sign in ((zf, 1.0), (zb, -1.0)):
         half = plan.width / 2.0
         base = plan.plate
-        pts = [(-half, base, z), (half, base, z), (0.0, base + half * tan, z)]
+        pts = [(-half, skirt, z), (half, skirt, z), (half, base, z), (0.0, base + half * tan, z), (-half, base, z)]
         frame.polygon('plaster_smoked', pts if sign < 0 else pts[::-1], u_axis=np.array([1.0, 0.0, 0.0]), v_up=UP)
     for sx, z in ((-1.9, -3.0), (1.6, -6.0), (-0.8, -8.5)):
         frame.box('oak_weathered', np.array([sx - 0.3, y, z - 0.2]), EYE, (0.6, 0.4, 0.4), faces='xXyYzZ')

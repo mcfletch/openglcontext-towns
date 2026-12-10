@@ -127,7 +127,6 @@ PARTS: dict[str, dict[str, PartMove]] = {
     'ws_gyroscope': {'outer': PartMove('spin', (0.0, 1.0, 0.0), period=10.0), 'inner': PartMove('spin', (1.0, 0.0, 0.0), period=-5.0)},
     'ws_armillary': {'rings': PartMove('spin', (0.0, 1.0, 0.0), period=30.0)},
     'ws_orrery': {'arm0': PartMove('spin', (0.0, 1.0, 0.0), period=12.0), 'arm1': PartMove('spin', (0.0, 1.0, 0.0), period=20.0), 'arm2': PartMove('spin', (0.0, 1.0, 0.0), period=30.0)},
-    'ws_tesla_coil': {'arc': PartMove('flicker', amount=0.3, channel='scale', rate=(4.0, 8.0))},
     'ws_still_copper': {'bubbles': PartMove('bob', (0.0, 1.0, 0.0), 0.025, 6.0, 'translation')},
     'ws_smoke_globe': {'swirl': PartMove('spin', (0.0, 1.0, 0.0), period=15.0)},
     'ws_crystal_cradle': {'crystals': PartMove('spin', (0.0, 1.0, 0.0), period=-30.0)},
@@ -159,7 +158,7 @@ WATER_TEXTURES = ('pbrMetallicRoughness/baseColorTexture', 'normalTexture', 'occ
 #: Lamps that flicker like flame, with their depth and rate; the rest pulse.
 FLICKERS: dict[str, tuple[float, tuple[float, float]]] = {
     'shop-fire': (0.35, (3.0, 6.0)), 'workshop-fire': (0.35, (3.0, 6.0)), 'door-left': (0.15, (2.0, 4.0)), 'door-right': (0.15, (2.0, 4.0)),
-    'coil-violet': (0.45, (4.0, 8.0)), 'cellar-altar': (0.3, (3.0, 5.0)),
+    'cellar-altar': (0.3, (3.0, 5.0)),
 }
 #: Lamps that pulse, with their depth and period; any other lamp of the shop, the storeroom and the workshop's ceiling pulses by ``LANTERN_PULSE``, a cellar lantern flickers lightly.
 PULSES: dict[str, tuple[float, float]] = {

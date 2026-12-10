@@ -1,4 +1,4 @@
-"""Strange apparatus for the workshop's tables: a copper still with a glass worm, a coil that throws a Jacob's ladder, a globe of captured smoke, a gimbal gyroscope, a crystal in a cradle, a glowing runestone, a pump with a manometer and a rack of flasks over spirit burners.
+"""Strange apparatus for the workshop's tables: a copper still with a glass worm, a globe of captured smoke, a gimbal gyroscope, a crystal in a cradle, a glowing runestone, a pump with a manometer and a rack of flasks over spirit burners.
 
 Glass and liquid are separate surfaces: the glass is translucent, the liquid inside it glows from its own picture or colour, and bubbles are small spheres at different heights in a turned vessel. Pieces that
 belong to one experiment end in a brass nipple or a coupling so a hose or wire (:mod:`~opengl_towns.heroes.furnishings_workshop_spans`) can be run between them.
@@ -10,7 +10,7 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.furnishings_base import bar, box, massing, obox
+from opengl_towns.heroes.furnishings_base import bar, box, obox
 from opengl_towns.heroes.furnishings_workshop_apparatus import flask
 from opengl_towns.heroes.furnishings_workshop_curios import spin_y
 from opengl_towns.heroes.furnishings_workshop_shapes import (
@@ -118,41 +118,6 @@ def still_copper(f: Frame) -> None:
     if f.detail == 0:
         bubbles(f.split('bubbles', (tx, 0.0, 0.0)), 'ws_gem_teal', (tx, 0.0, 0.0), 0.07, 0.06, 0.34, 7, 6)
         tube(f, 'ws_gem_green', [(0.2, 0.025, 0.0), (0.24, 0.026, 0.0), (0.27, 0.04, 0.0)], 0.0045, count=4)
-
-
-@workshop('ws_tesla_coil', (0.34, 0.92, 0.34), 'a coil on a wooden plinth: a tall copper helix round a glass core that glows violet, glass insulators, a brass toroid on top and two brass rods under it with a jagged blue arc climbing between them',
-          kind='apparatus', budget=3600, tags=('apparatus', 'glow', 'coil'))
-def tesla_coil(f: Frame) -> None:
-    if f.detail >= 2:
-        massing(f, ('ws_oak_stained', (-0.15, 0.0, -0.15), (0.15, 0.1, 0.15)), (COPPER, (-0.07, 0.1, -0.07), (0.07, 0.55, 0.07)), (DARK, (-0.11, 0.7, -0.11), (0.11, 0.92, 0.11)))
-        return
-    n = 14 if f.detail == 0 else 8
-    box(f, 'ws_oak_stained', (-0.15, 0.0, -0.15), (0.15, 0.08, 0.15), bevel=0.008, grain=0)
-    box(f, 'oak_dark', (-0.12, 0.08, -0.12), (0.12, 0.1, 0.12), bevel=0.004, grain=0)
-    dial(f, (0.0, 0.045, 0.152), 0.03, needle=1.1)
-    for x in (-0.09, 0.09):
-        lathe(f, 'ws_glass', (x, 0.1, -0.04), [(0.0, 0.0), (0.024, 0.0), (0.016, 0.03), (0.026, 0.05), (0.016, 0.07), (0.01, 0.09), (0.0, 0.09)], count=n)
-    lathe(f, 'ws_glass', (0.0, 0.1, 0.0), [(0.0, 0.0), (0.075, 0.0), (0.07, 0.02), (0.045, 0.05), (0.045, 0.52), (0.0, 0.52)], count=n)
-    tube(f, 'ws_glow_violet', [(0.0, 0.12, 0.0), (0.0, 0.35, 0.0), (0.0, 0.58, 0.0)], 0.013, count=6)
-    turns = 16 if f.detail == 0 else 8
-    helix = spiral((0.0, 0.14, 0.0), 0.052, turns, 0.42, turns * (8 if f.detail == 0 else 4))
-    tube(f, COPPER, [tuple(p) for p in helix], 0.0032, count=4 if f.detail == 0 else 3, ends=False)
-    lathe(f, DARK, (0.0, 0.6, 0.0), [(0.0, 0.0), (0.06, 0.0), (0.064, 0.01), (0.06, 0.02), (0.0, 0.02)], count=n)
-    ring(f, BRASS, (0.0, 0.69, 0.0), 0.1, 0.03, count=18 if f.detail == 0 else 10, sides=8 if f.detail == 0 else 5)
-    tube(f, DARK, [(0.0, 0.62, 0.0), (0.0, 0.66, 0.0)], 0.012, count=6)
-    for s in (-1, 1):
-        bar(f, BRASS, (s * 0.12, 0.66, 0.0), (s * 0.03, 0.9, 0.0), 0.012, 0.012)
-        ellipsoid(f, DARK, (s * 0.12, 0.65, 0.0), (0.02, 0.02, 0.02), count=8, rows=5)
-    if f.detail == 0:
-        rungs = []
-        for k in range(9):
-            y = 0.68 + 0.022 * k
-            gap = 0.11 - 0.09 * (y - 0.66) / 0.24
-            rungs.append((gap * (1.0 if k % 2 else -1.0), y, 0.0))
-        arc = f.split('arc', (0.0, 0.68, 0.0))
-        tube(arc, 'ws_glow_teal', rungs, 0.0035, count=4, ends=False)
-        tube(arc, 'ws_halo_violet', [(0.0, 0.7, 0.0), (0.0, 0.8, 0.0)], 0.03, count=8)
-        ellipsoid(f, DARK, (0.0, 0.94, 0.0), (0.018, 0.018, 0.018), count=6, rows=4)
 
 
 @workshop('ws_smoke_globe', (0.24, 0.42, 0.24), 'a glass sphere on a brass tripod holding captured smoke and light, a violet core with pale curls spiralling round it and a green mote', kind='apparatus', budget=2400,

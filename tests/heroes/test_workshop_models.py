@@ -59,7 +59,7 @@ class TestRegistry:
         for kind in ('bookcase', 'table', 'bed', 'bed-corner', 'dresser', 'apparatus', 'book', 'paper', 'dish', 'cage', 'drape', 'lantern', 'circle', 'ritual', 'mirror', 'chair', 'shelf', 'chart', 'board', 'slate',
                      'notes', 'hose', 'wire', 'dried', 'skeleton', 'creature'):
             assert kinds[kind] >= 1, kind
-        assert kinds['bookcase'] >= 10 and kinds['dish'] >= 8 and kinds['apparatus'] >= 25 and kinds['cage'] >= 8 and kinds['drape'] == 4 and kinds['lantern'] == 4
+        assert kinds['bookcase'] >= 10 and kinds['dish'] >= 8 and kinds['apparatus'] >= 23 and kinds['cage'] >= 8 and kinds['drape'] == 4 and kinds['lantern'] == 4
         assert kinds['book'] >= 24 and kinds['shelf'] >= 20 and kinds['chart'] >= 14 and kinds['paper'] >= 15 and kinds['dried'] == 3
 
     def test_there_is_a_bookcase_bay_for_every_width_the_plan_takes(self):

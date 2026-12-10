@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from opengl_towns.heroes.shop.cellar_plan import CellarPlan
 
-__all__ = ['ShopPlan', 'Room', 'Opening', 'Block', 'Lantern', 'Lane', 'Bookcase', 'Drape', 'Hint', 'StairPlan', 'HINTS', 'LEVEL_NAMES']
+__all__ = ['ShopPlan', 'Room', 'Opening', 'Block', 'Lantern', 'Lane', 'Bookcase', 'Drape', 'Hint', 'StairPlan', 'Ladder', 'HINTS', 'LEVEL_NAMES']
 
 #: What each level holds.
 LEVEL_NAMES = ('ground floor', 'workshop', 'attic')
@@ -259,6 +259,38 @@ class StairPlan:
         return self.tread_top(int((self.foot - z) / self.going) + 1)
 
 
+@dataclass(frozen=True)
+class Ladder:
+    """The ladder-stair to the attic: two stringers and flat steps, climbing toward the street (+z).
+
+    ``x`` is its centre line and ``width`` the span of its stringers' outer faces. The stringers stand on the workshop floor ``y0`` at
+    ``foot`` and meet the attic floor ``y1`` at ``top``. A walker climbs it by walking into it, each of its ``steps`` risers lower than
+    the walker's step height.
+    """
+
+    x: float
+    width: float
+    foot: float
+    top: float
+    y0: float
+    y1: float
+    steps: int
+
+    @property
+    def rise(self) -> float:
+        """The height of one step."""
+        return (self.y1 - self.y0) / self.steps
+
+    @property
+    def angle(self) -> float:
+        """The pitch of the ladder, degrees."""
+        return math.degrees(math.atan2(self.y1 - self.y0, self.top - self.foot))
+
+    def z_at(self, y: float) -> float:
+        """The ``z`` of the line through the steps' edges at the height ``y``."""
+        return self.foot + (self.top - self.foot) * (y - self.y0) / (self.y1 - self.y0)
+
+
 #: Everything that shows the shopkeeper's other work. The first column is the name the document's nodes and the tests use.
 HINTS: tuple[Hint, ...] = (
     Hint('lintel-sigil', 'front, the foliage band of the door lintel', 'a small sigil among the carved leaves, the same ward as on the door, repeated over the storeroom door inside'),
@@ -420,9 +452,16 @@ class ShopPlan:
     def hatches(self) -> dict[str, tuple[float, float, float, float]]:
         """The openings in floors: the attic's, in the workshop's ceiling, and the cellar's, the stairwell in the storeroom's floor, as ``(x0, x1, z0, z1)``.
 
-        The cellar's is 0.9 m wide and 2.4 m long in the aisle between the left wall's shelving and the first island; the stair goes down it toward the rear wall.
+        The attic's is 0.9 m wide and 2.1 m long, long enough for a walker's whole body to pass the ceiling while climbing, and inboard of
+        the right wall to where the roof leaves more than 2 m over the attic floor. The cellar's is 0.9 m wide and 2.4 m long in the aisle between the left wall's shelving and the first island; the stair goes down it toward the rear wall.
         """
-        return {'attic': (1.95, 2.85, -2.4, -1.5), 'cellar': (-2.5, -1.6, -9.5, -7.1)}
+        return {'attic': (1.12, 2.02, -3.75, -1.65), 'cellar': (-2.5, -1.6, -9.5, -7.1)}
+
+    @property
+    def ladder(self) -> Ladder:
+        """The ladder from the workshop to the attic, in the attic's hatch, its foot toward the rear, pitched at 56 degrees."""
+        x0, x1, _z0, z1 = self.hatches['attic']
+        return Ladder((x0 + x1) / 2.0, x1 - x0 - 0.04, z1 - 2.13, z1 - 0.13, self.workshop_floor, self.attic_floor, 12)
 
     @property
     def circle(self) -> tuple[float, float, float]:
@@ -467,8 +506,8 @@ class ShopPlan:
             Opening('storeroom-slit', 'rear', 'slit', 0, 0.4, 0.3, 2.1, 2.7),
             Opening('cellar-hatch', 'floor', 'hatch', 0, (self.hatches['cellar'][0] + self.hatches['cellar'][1]) / 2.0, self.hatches['cellar'][1] - self.hatches['cellar'][0], 0.0, 0.0,
                     z=(self.hatches['cellar'][2] + self.hatches['cellar'][3]) / 2.0),
-            Opening('attic-hatch', 'floor', 'hatch', 1, (self.hatches['attic'][0] + self.hatches['attic'][1]) / 2.0, 0.9, self.attic_floor, self.attic_floor,
-                    z=(self.hatches['attic'][2] + self.hatches['attic'][3]) / 2.0),
+            Opening('attic-hatch', 'floor', 'hatch', 1, (self.hatches['attic'][0] + self.hatches['attic'][1]) / 2.0, self.hatches['attic'][1] - self.hatches['attic'][0],
+                    self.attic_floor, self.attic_floor, z=(self.hatches['attic'][2] + self.hatches['attic'][3]) / 2.0),
             Opening('attic-window', 'front', 'window', 2, 0.0, 0.9, self.attic_floor + 0.8, self.attic_floor + 2.2),
             Opening('rear-window', 'rear', 'window', 1, 0.0, 1.1, w1 + 0.9, w1 + 2.1),
         ]
@@ -583,7 +622,9 @@ class ShopPlan:
             bed = self.rooms()['bed-corner']
             out = [Block('chimney-breast', 1, bx0, bx1, bz0, bz1, self.workshop_floor, self.workshop_floor + self.workshop_clear),
                    Block('stairwell', 1, hx0, hx1, hz0, hz1, self.workshop_floor, self.workshop_floor + 1.0),
-                   Block('bed-corner', 1, bed.x0, bed.x1, bed.z0, bed.z1, self.workshop_floor, self.workshop_floor + 1.0)]
+                   Block('bed-corner', 1, bed.x0, bed.x1, bed.z0, bed.z1, self.workshop_floor, self.workshop_floor + 1.0),
+                   Block('attic-ladder', 1, self.ladder.x - self.ladder.width / 2.0, self.ladder.x + self.ladder.width / 2.0, self.ladder.foot, self.ladder.top,
+                         self.workshop_floor, self.attic_floor)]
             out += [bc.block(1) for bc in self.bookcases()]
             return out
         return []
@@ -610,21 +651,27 @@ class ShopPlan:
         return (stair.x0 - 0.55, (self.inner_rear + stair.top) / 2.0)
 
     def lanes(self) -> list[Lane]:
-        """The ways kept clear in the workshop, each from the stair's exit: furnishing stays off them."""
+        """The ways kept clear in the workshop, each from the stair's exit: furnishing stays off them.
+
+        The spine runs from the stair toward the front windows, bearing left past the attic ladder.
+        """
         ex, ez = self.workshop_exit
         spine = (ex, ez + 0.5)
-        route = ((ex, -9.9), (ex, -0.9))
+        ladder = self.ladder
+        past = self.hatches['attic'][0] - 0.57
+        bend = ladder.foot - 0.77
+        route = ((ex, -9.9), (ex, bend), (past, ladder.foot), (past, -0.9))
         w1 = self.windows(1)
         lanes = [
             Lane('spine', 1, ((ex, ez), spine, *route)),
             Lane('circle', 1, ((ex, -6.3), (self.circle[0] + self.circle[2] - 0.3, -6.0))),
             Lane('bed', 1, ((ex, -9.0), (self.rooms()['bed-corner'].x1 + 0.4, -9.0))),
-            Lane('fire', 1, ((ex, -3.5), (self.breast[1] + 0.5, -3.5))),
-            Lane('attic', 1, ((ex, -1.95), (self.hatches['attic'][0] - 0.3, -1.95))),
+            Lane('fire', 1, ((past, -3.5), (self.breast[1] + 0.5, -3.5))),
+            Lane('attic', 1, ((ex, bend), (ladder.x, ladder.foot - 0.4))),
             Lane('rear-window', 1, ((ex, -10.0), (0.0, -10.0))),
         ]
         front = [self.reach_point(o, 0.8) for o in w1 if o.wall == 'front']
-        lanes.append(Lane('front-windows', 1, ((ex, front[0][1]), *[(x, z) for x, z in sorted(front, reverse=True)])))
+        lanes.append(Lane('front-windows', 1, ((past, front[0][1]), *[(x, z) for x, z in sorted(front, reverse=True)])))
         return lanes
 
     def bookcases(self) -> list[Bookcase]:
@@ -653,8 +700,7 @@ class ShopPlan:
         along('left', bed.z1 + 0.1, bz0 - 0.1, tall, 'left-back')
         along('left', self.breast[3] + 0.1, fr - depth - 0.1, tall, 'left-front')
         hx0, hx1, hz0, hz1 = self.stairwell
-        attic = self.hatches['attic']
-        along('right', hz1 + 0.5, attic[2] - 0.1, tall, 'right')
+        along('right', hz1 + 0.5, self.hatches['attic'][2] + 0.33, tall, 'right')
         rear = self.opening('rear-window')
         along('rear', rear.x1 + 0.15, 1.2, tall, 'rear')
         front = sorted((o for o in self.windows(1) if o.wall == 'front'), key=lambda o: o.centre)
@@ -693,7 +739,7 @@ class ShopPlan:
             Lantern('door-right', 0, 2.25, 2.45, 0.28, green, 4.0, 3.5),
             Lantern('workshop-fire', 1, self.inner_left + 0.8, wh + 0.55, self.fire_z, fire, 10.0, 3.4),
         ]
-        spots = ((-1.9, -1.8, violet), (1.9, -1.8, teal), (-1.9, -5.6, green), (1.9, -5.0, amber), (-1.6, -9.3, teal), (0.4, -8.6, violet))
+        spots = ((-1.9, -1.8, violet), (2.45, -1.2, teal), (-1.9, -5.6, green), (1.9, -5.0, amber), (-1.6, -9.3, teal), (0.4, -8.6, violet))
         for k, (x, z, colour) in enumerate(spots):
             out.append(Lantern('workshop-%d' % (k + 1), 1, x, beam - 0.51, z, colour, 7.0, 4.4, 0.31))
         out.append(Lantern('circle-glow', 1, self.circle[0], wh + 0.15, self.circle[1], violet, 3.0, 2.4))

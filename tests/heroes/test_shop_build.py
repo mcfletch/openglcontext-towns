@@ -231,7 +231,7 @@ class TestTheLights:
         document, _ = written
         plan = ShopPlan()
         glows = len(workshop_lamps(plan)) - sum(lamp.level == 1 for lamp in plan.lanterns())
-        assert glows == 4
+        assert glows == 3
         assert len(document['extensions']['KHR_lights_punctual']['lights']) == len(plan.lanterns()) + len(plan.cellar.lanterns()) + glows
 
     def test_the_lights_inside_are_in_the_zone_and_the_door_lights_are_outside_it(self, written):

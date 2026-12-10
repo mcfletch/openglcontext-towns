@@ -132,13 +132,13 @@ def _bed_corner(plan: ShopPlan, out: list[Placement], namer: Namer, floor: float
 def _tables(out: list[Placement], namer: Namer, floor: float) -> dict[str, Placement]:
     """The six tables with their load of books, papers, apparatus and creatures; returns the long bench and the middle table by name for the hoses and wires laid between pieces."""
     long_ = put(out, namer, 'ws_table_long', -1.3, floor, -2.15)
-    round_ = put(out, namer, 'ws_table_round', 0.55, floor, -2.05)
+    round_ = put(out, namer, 'ws_table_round', 2.5, floor, -2.6)
     mid = put(out, namer, 'ws_table_mid', 0.3, floor, -7.85)
     side_a = put(out, namer, 'ws_table_side', -2.2, floor, -6.5, math.pi / 2)
     side_b = put(out, namer, 'ws_table_side', 2.3, floor, -4.9, math.pi / 2)
     work = put(out, namer, 'ws_table_work', 2.32, floor, -6.65, -math.pi / 2)
-    # the long bench: a still, a coil wired to a crystal and the crystal to a globe along its back; the books, ledgers and papers along its front; scrolls and an ink spill between
-    for name, u, v, yaw in (('ws_still_copper', -0.84, -0.28, 0.0), ('ws_hourglass', -0.4, -0.3, 0.0), ('ws_tesla_coil', -0.18, -0.28, 0.0), ('ws_crystal_cradle', 0.37, -0.28, 0.4),
+    # the long bench: a still, an hourglass and a crystal wired to a globe along its back; the books, ledgers and papers along its front; scrolls and an ink spill between
+    for name, u, v, yaw in (('ws_still_copper', -0.84, -0.28, 0.0), ('ws_hourglass', -0.25, -0.29, 0.0), ('ws_crystal_cradle', 0.37, -0.28, 0.4),
                             ('ws_smoke_globe', 0.85, -0.28, 0.0),
                             ('ws_book_chained', -0.95, 0.25, 0.0), ('ws_papers_pile_b', -0.52, 0.27, 0.0), ('ws_ledger_pair', 0.1, 0.25, 0.05), ('ws_drawing_street', 0.8, 0.23, 0.0),
                             ('ws_inkwell', 1.1, 0.35, 0.0), ('ws_candle_cluster', -0.7, 0.0, 0.0), ('ws_scroll_loose_a', -0.25, 0.0, 0.1), ('ws_candle_stubs', 0.5, 0.0, 0.0)):
@@ -196,7 +196,7 @@ def _circle(plan: ShopPlan, out: list[Placement], namer: Namer, floor: float) ->
 
 def _floor(plan: ShopPlan, out: list[Placement], namer: Namer, floor: float) -> None:
     """What stands on the floor against the walls: a tall clock with bare works, a stand of rolled charts, a bucket of scrolls and a frame of stacked cages."""
-    for name, x, z, yaw in (('ws_clock_bare', 2.42, -3.35, -math.pi / 2), ('ws_chart_stand', 2.35, -2.78, 0.0), ('ws_scroll_bucket', -2.2, -4.9, 0.0), ('ws_cages_stack', plan.inner_left + 0.75, -1.2, 0.0)):
+    for name, x, z, yaw in (('ws_clock_bare', 2.42, -3.35, -math.pi / 2), ('ws_chart_stand', 2.25, -3.95, 0.0), ('ws_scroll_bucket', -2.2, -4.9, 0.0), ('ws_cages_stack', plan.inner_left + 0.75, -1.2, 0.0)):
         put(out, namer, name, x, floor, z, yaw)
 
 
@@ -220,7 +220,7 @@ def _hangings(plan: ShopPlan, out: list[Placement], namer: Namer, floor: float) 
         for state in ('drawn', 'open'):
             out.append(Placement(drape_name(colour, state), d.x, floor, z, yaw, ROOM, 'drape-%s-%s' % (d.window, state), False, '', state == 'open', d.window, state))
     xr = plan.inner_right
-    put(out, namer, 'ws_mirror_tall', xr - 0.24, floor, -1.0, -math.pi / 2)
+    put(out, namer, 'ws_mirror_tall', xr - 0.24, floor, -0.84, -math.pi / 2)
 
 
 def _colour_distance(name: str, rgb: tuple[float, float, float]) -> float:

@@ -27,7 +27,6 @@ WALL_FACING = {'left': math.pi / 2, 'right': -math.pi / 2, 'rear': 0.0, 'front':
 #: The strong glows that add a light of their own: the model, the colour, its intensity in candela, its range in metres and where the light is, as (along, up, across) the model.
 GLOW_LAMPS: tuple[tuple[str, str, tuple[float, float, float], float, float, tuple[float, float, float]], ...] = (
     ('ws_still_copper', 'still-green', (0.4, 1.0, 0.5), 3.5, 2.6, (0.27, 0.2, 0.15)),
-    ('ws_tesla_coil', 'coil-violet', (0.6, 0.3, 1.0), 3.5, 2.8, (0.0, 0.5, 0.1)),
     ('ws_specimen_jar', 'jar-amber', (1.0, 0.7, 0.3), 3.0, 2.4, (-0.14, 0.3, 0.2)),
     ('ws_runestone', 'rune-orange', (1.0, 0.5, 0.15), 3.0, 2.4, (0.0, 0.3, 0.2)),
 )
@@ -83,7 +82,6 @@ CASE_TOPS: dict[str, tuple[tuple[str, float, float], ...]] = {
     'right-1': (('ws_scroll_bundle', 0.2, 0.2), ('ws_ink_spill', -0.15, 0.0)),
     'right-2': (('ws_skull_candles', 0.0, 0.0),),
     'right-3': (('ws_cage_raven', 0.0, 0.3),),
-    'right-4': (('ws_scroll_loose_a', 0.0, 0.0), ('ws_book_stack', 0.25, 0.0)),
     'rear-0': (('ws_candle_stubs', 0.0, 0.0),),
     'front-tall-1': (('ws_owl_stuffed', 0.0, math.pi), ('ws_scroll_bundle', -0.25, math.pi)),
 }
@@ -111,7 +109,7 @@ def wall_pieces(plan: ShopPlan, bays: dict[str, Placement], out: list[Placement]
     # (model, wall, along the wall, height above the floor): along is x on the rear wall and z on the side walls
     pieces = (
         ('ws_board_notes', 'rear', 2.15, 1.15), ('ws_speaking_tube', 'rear', 1.3, 1.05), ('ws_wall_orrery', 'rear', -2.5, 1.4), ('ws_wall_map', 'rear', -1.8, 1.5), ('ws_wall_town', 'rear', -1.05, 1.65),
-        ('ws_wall_machine', 'right', -10.45, 1.3), ('ws_slate_chalk', 'right', -9.2, 1.15), ('ws_wall_sigils', 'right', -7.95, 1.6), ('ws_wall_stars', 'right', -0.7, 1.5),
+        ('ws_wall_machine', 'right', -10.45, 1.3), ('ws_slate_chalk', 'right', -9.2, 1.15), ('ws_wall_sigils', 'right', -7.95, 1.6), ('ws_wall_stars', 'right', -2.55, 1.5),
         ('ws_wall_alchemy', 'left', -10.45, 1.45), ('ws_wall_anatomy', 'left', -9.85, 1.5), ('ws_wall_hand', 'left', -9.2, 1.45),
     )
     for name, wall, along, up in pieces:
@@ -126,7 +124,7 @@ def wall_pieces(plan: ShopPlan, bays: dict[str, Placement], out: list[Placement]
             x, z = xr, along
         put(out, namer, name, x, floor + up, z, yaw, solid=False)
     # notes pinned to the exposed ends of cases: the end of each run that faces into the room, along the wall
-    for name, case_name, toward, up in (('ws_notes_pinned_b', 'left-back-0', (0.0, -1.0), 1.4), ('ws_notes_pinned_a', 'right-4', (0.0, 1.0), 1.4), ('ws_notes_pinned_b', 'right-0', (0.0, -1.0), 1.5)):
+    for name, case_name, toward, up in (('ws_notes_pinned_b', 'left-back-0', (0.0, -1.0), 1.4), ('ws_notes_pinned_a', 'right-3', (0.0, 1.0), 1.4), ('ws_notes_pinned_b', 'right-0', (0.0, -1.0), 1.5)):
         bay = bays[case_name]
         along_x = (math.cos(bay.yaw), -math.sin(bay.yaw))
         sign = 1.0 if along_x[0] * toward[0] + along_x[1] * toward[1] > 0 else -1.0
@@ -136,7 +134,7 @@ def wall_pieces(plan: ShopPlan, bays: dict[str, Placement], out: list[Placement]
 
 #: What hangs from the beams: the model, ``x`` and ``z`` (the joist's), by name.
 HUNG = (
-    ('ws_skeleton_hung', -0.3, -5.96), ('ws_dried_bats', -1.6, -7.08), ('ws_dried_herbs', 1.1, -3.72), ('ws_dried_fish', -1.5, -3.72), ('ws_wire_constellation', 0.9, -9.32),
+    ('ws_skeleton_hung', -0.3, -5.96), ('ws_dried_bats', -1.6, -7.08), ('ws_dried_herbs', 0.5, -3.72), ('ws_dried_fish', -1.5, -3.72), ('ws_wire_constellation', 0.9, -9.32),
     ('ws_beam_charts_a', -1.45, -1.48), ('ws_beam_charts_b', -1.9, -9.32), ('ws_beam_charts_c', 0.1, -1.48), ('ws_dried_herbs', 1.6, -7.08),
     ('ws_beam_charts_c', 1.2, -10.44), ('ws_dried_bats', -0.3, -8.2), ('ws_wire_constellation', -1.9, -4.9),
 )
@@ -156,7 +154,6 @@ def connections(out: list[Placement], namer: Namer, tables: dict[str, Placement]
         put(out, namer, name, x, floor + TABLE_TOPS[table.name], z, table.yaw, solid=False, support=table.node)
 
     long_, mid = tables['long'], tables['mid']
-    lay(long_, wire_name(50), 0.1, -0.28)
     lay(long_, wire_name(35), 0.625, -0.28)
     lay(mid, hose_name(28), 0.14, -0.14)
 

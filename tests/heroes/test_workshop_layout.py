@@ -200,7 +200,7 @@ class TestInTheRoom:
             for lx, lv in ((lo, lz), (hi, lz), (hi, hz), (lo, hz)):
                 assert abs(u0 + lx * c + lv * s) <= (hi_x - lo_x) / 2 + 0.01, p.node
             found['low' if low else 'tall'] += 1
-        assert found['shelf'] == 71 and found['low'] >= 4 and found['tall'] >= 10, found
+        assert found['shelf'] == 66 and found['low'] >= 4 and found['tall'] >= 10, found
         assert len(bays) == len([p for p in placed if WORKSHOP[p.name].kind == 'bookcase'])
 
     def test_everything_on_the_circle_lies_within_its_radius_and_apart(self, plan, placed):
@@ -375,9 +375,14 @@ class TestDrapes:
 
 
 class TestLights:
+    def test_there_is_no_electric_coil_among_the_apparatus_or_its_lights(self, plan, placed):
+        assert not [name for name in WORKSHOP if 'coil' in name]
+        assert not [p.node for p in placed if 'coil' in p.name]
+        assert not [lamp.name for lamp in workshop_lamps(plan) if 'coil' in lamp.name]
+
     def test_the_lamps_are_the_plans_workshop_lights(self, plan):
         lamps = workshop_lamps(plan)
-        assert {lamp.name for lamp in lamps} - {l.name for l in plan.lanterns() if l.level == 1} == {'still-green', 'coil-violet', 'jar-amber', 'rune-orange'}
+        assert {lamp.name for lamp in lamps} - {l.name for l in plan.lanterns() if l.level == 1} == {'still-green', 'jar-amber', 'rune-orange'}
         for lamp in lamps:
             ref = next((l for l in plan.lanterns() if l.name == lamp.name), None)
             if ref is None:
@@ -519,7 +524,7 @@ class TestDressing:
 
     def test_a_hose_or_wire_ends_inside_the_two_pieces_it_joins(self, plan, placed):
         spans = [p for p in placed if WORKSHOP[p.name].kind in CONNECTIONS]
-        assert len(spans) >= 3
+        assert len(spans) >= 2
         by_node = {p.node: p for p in placed}
         for span in spans:
             table = by_node[span.support]
@@ -538,13 +543,13 @@ class TestDressing:
         from opengl_towns.heroes.library_workshop import GLOW_COLOURS
 
         lamps = {lamp.name: lamp for lamp in workshop_lamps(plan)}
-        extra = [lamps[n] for n in ('still-green', 'coil-violet', 'jar-amber', 'rune-orange')]
+        extra = [lamps[n] for n in ('still-green', 'jar-amber', 'rune-orange')]
         for lamp in extra:
             assert room.contains(lamp.x, lamp.z) and plan.workshop_floor < lamp.y < plan.workshop_floor + plan.workshop_clear, lamp.name
             assert 2.0 <= lamp.intensity <= 8.0 and lamp.range <= 5.0, lamp.name
-        for name, colour in (('still-green', 'green'), ('coil-violet', 'violet'), ('jar-amber', 'amber')):
+        for name, colour in (('still-green', 'green'), ('jar-amber', 'amber')):
             assert lamps[name].color == GLOW_COLOURS[colour], name
-        near = {'still-green': 'ws_still_copper', 'coil-violet': 'ws_tesla_coil', 'jar-amber': 'ws_specimen_jar', 'rune-orange': 'ws_runestone'}
+        near = {'still-green': 'ws_still_copper', 'jar-amber': 'ws_specimen_jar', 'rune-orange': 'ws_runestone'}
         for name, model in near.items():
             p = next(p for p in placed if p.name == model)
             assert math.hypot(lamps[name].x - p.x, lamps[name].z - p.z) < 0.5, name
@@ -552,4 +557,4 @@ class TestDressing:
     def test_the_lights_the_glows_add_are_dimmer_than_the_hung_lanterns(self, plan):
         lamps = {lamp.name: lamp for lamp in workshop_lamps(plan)}
         hung = min(lamp.intensity for name, lamp in lamps.items() if name.startswith('workshop-') and name != 'workshop-fire')
-        assert all(lamps[n].intensity < hung for n in ('still-green', 'coil-violet', 'jar-amber', 'rune-orange'))
+        assert all(lamps[n].intensity < hung for n in ('still-green', 'jar-amber', 'rune-orange'))

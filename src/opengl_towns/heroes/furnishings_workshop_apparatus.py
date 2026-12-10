@@ -1,4 +1,4 @@
-"""The workshop's apparatus: stills and flasks with bubbling liquids, an armillary sphere, an orrery, a glowing crystal, a smoking mortar, an hourglass, a scale, a bound skull and a coil."""
+"""The workshop's apparatus: stills and flasks with bubbling liquids, an armillary sphere, an orrery, a glowing crystal, a smoking mortar, an hourglass, a scale and a bound skull."""
 from __future__ import annotations
 
 import math
@@ -6,14 +6,13 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.furnishings_base import bar, box, nail, obox
+from opengl_towns.heroes.furnishings_base import bar, box, obox
 from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y, witch_candle
 from opengl_towns.heroes.furnishings_workshop_shapes import (
     ellipsoid,
     lathe,
     ring,
     rough,
-    spiral,
     tube,
     workshop,
 )
@@ -223,26 +222,3 @@ def skull_candles(f: Frame) -> None:
         tube(f, 'ws_wax_black', [(-0.04, 0.2, 0.03), (-0.05, 0.15, 0.06), (-0.045, 0.1, 0.09)], [0.01, 0.006, 0.004], count=5)
     for x, z, h, colour in ((0.0, 0.0, 0.1, 'violet'), (-0.05, 0.03, 0.07, 'green'), (0.05, -0.03, 0.06, 'violet')):
         witch_candle(f, x, 0.19, z, colour=colour, height=h, radius=0.014)
-
-
-@workshop('ws_coil', (0.22, 0.53, 0.2), 'a brass and glass coil: a tube of copper winding round a violet glowing core between a brass crown and a foot, with two brass balls and a thin blue arc between them',
-          kind='apparatus', budget=2000, tags=('apparatus', 'glow'))
-def coil(f: Frame) -> None:
-    if f.detail >= 2:
-        rough(f, BRASS, (0.12, 0.5, 0.12))
-        return
-    n = 14 if f.detail == 0 else 8
-    lathe(f, DARK_BRASS, (0.0, 0.0, 0.0), [(0.0, 0.0), (0.1, 0.0), (0.105, 0.015), (0.06, 0.04), (0.05, 0.07), (0.0, 0.07)], count=n)
-    lathe(f, 'ws_glass', (0.0, 0.07, 0.0), [(0.045, 0.0), (0.045, 0.34)], count=n)
-    tube(f, 'ws_glow_violet', [(0.0, 0.08, 0.0), (0.0, 0.25, 0.0), (0.0, 0.4, 0.0)], 0.012, count=6)
-    turns = 11 if f.detail == 0 else 6
-    path = spiral((0.0, 0.08, 0.0), 0.052, turns, 0.32, turns * (7 if f.detail == 0 else 4))
-    tube(f, 'copper', list(path), 0.0032, count=4 if f.detail == 0 else 3, ends=False)
-    ring(f, DARK_BRASS, (0.0, 0.43, 0.0), 0.075, 0.016, count=16 if f.detail == 0 else 10, sides=6 if f.detail == 0 else 4)
-    lathe(f, DARK_BRASS, (0.0, 0.41, 0.0), [(0.0, 0.0), (0.05, 0.0), (0.05, 0.02), (0.0, 0.02)], count=n)
-    if f.detail == 0:
-        tube(f, DARK_BRASS, [(0.09, 0.2, 0.0), (0.095, 0.3, 0.0), (0.09, 0.4, 0.0)], 0.006, count=5)
-        ellipsoid(f, BRASS, (0.09, 0.41, 0.0), (0.028, 0.028, 0.028), count=10, rows=6)
-        ellipsoid(f, BRASS, (-0.0, 0.5, 0.0), (0.03, 0.03, 0.03), count=10, rows=6)
-        tube(f, 'ws_gem_teal', [(0.07, 0.43, 0.0), (0.05, 0.46, 0.01), (0.035, 0.475, -0.005), (0.015, 0.49, 0.0)], 0.0025, count=3)
-        nail(f, (0.0, 0.03, 0.1), size=0.02)
