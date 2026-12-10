@@ -18,6 +18,12 @@ from opengl_towns.heroes.artwork_glass import GLASS, _colours, _down, _hash_colo
 __all__ = ['WINDOW_ASPECT', 'WINDOW_PAINTERS', 'GlassCanvas', 'window_goddess', 'window_legend', 'window_boughs', 'window_stars', 'window_clerestory', 'window_rose', 'LEGENDS']
 
 Array = np.ndarray
+
+#: The glass of the fine windows: pale leaf green, silver blue, rose and amber, light enough to filter the day and not to darken it.
+PALE: dict[str, tuple[int, int, int]] = {
+    'ruby': (228, 142, 156), 'cobalt': (150, 176, 232), 'emerald': (132, 206, 160), 'amber': (242, 210, 150), 'violet': (192, 170, 226), 'white': (246, 247, 240), 'sky': (196, 228, 246),
+    'teal': (140, 210, 204), 'rose': (238, 186, 204), 'olive': (196, 210, 140), 'smoke': (208, 204, 210),
+}
 Point = tuple[float, float]
 
 #: Width over height of each window's picture: the apse windows, the lower and upper aisle windows and the clerestory.
@@ -35,8 +41,8 @@ LEGENDS: dict[str, tuple[tuple[str, ...], ...]] = {
 class GlassCanvas:
     """A picture of ``width`` pixels at ``aspect`` (width over height) drawn as numbered pieces at ``ss`` times that size."""
 
-    def __init__(self, width: int, aspect: float, ss: int = 2) -> None:
-        self.width, self.aspect, self.ss = width, aspect, ss
+    def __init__(self, width: int, aspect: float, ss: int = 2, *, fine: bool = False) -> None:
+        self.width, self.aspect, self.ss, self.fine = width, aspect, ss, fine
         self.height = max(2, round(width / aspect))
         self.scale = self.height * ss
         self.ids = Image.new('I', (self.width * ss, self.height * ss), 0)
@@ -87,9 +93,10 @@ class GlassCanvas:
         """The textures of the window: glass in its colours, lead along every boundary, grisaille where marked, light coming through."""
         ids = np.asarray(self.ids, dtype='i4')
         ss = self.ss
-        base = _colours(ids[::ss, ::ss], lambda i: _hash_colour(GLASS[self.keys.get(i, 'cobalt')], i, 0.1))
+        palette = PALE if self.fine else GLASS
+        base = _colours(ids[::ss, ::ss], lambda i: _hash_colour(palette[self.keys.get(i, 'cobalt')], i, 0.06 if self.fine else 0.1))
         paint = _down(np.asarray(self.marks, dtype='f4') / 255.0, ss) * 0.9
-        lead = _down(_lead(ids, max(0.25, 0.5 * self.height / 2364.0) * ss / 2.0), ss)
+        lead = _down(_lead(ids, max(0.25, (0.3 if self.fine else 0.5) * self.height / 2364.0) * ss / 2.0), ss)
         if solid is not None:
             lead = np.maximum(lead, solid)
         h, w = lead.shape
@@ -136,7 +143,8 @@ def lattice(canvas: GlassCanvas, colours: Sequence[str], step: float = 0.018, *,
             x = (i + (j % 2) * 0.5) * step
             y = y0 + j * step * 1.0
             key = colours[(i + j * 2) % len(colours)]
-            canvas.poly([(x, y - step * 0.5), (x + step * 0.5, y), (x, y + step * 0.5), (x - step * 0.5, y)], key)
+            tall = 1.0 if canvas.fine else 0.5
+            canvas.poly([(x, y - step * tall), (x + step * 0.5, y), (x, y + step * tall), (x - step * 0.5, y)], key)
 
 
 def border(canvas: GlassCanvas, colours: Sequence[str], margin: float = 0.012, block: float = 0.03) -> None:
@@ -241,10 +249,10 @@ def _finish(canvas: GlassCanvas, name: str) -> Picture:
 # ------------------------------------------------------------------------------------------------- the windows
 
 
-def window_goddess(size: int) -> Picture:
+def window_goddess(size: int, fine: bool = False) -> Picture:
     """The great window of the apse: the Silver Huntress, tall and slender, her ears long and pointed, her hair loose to the knee, a crescent in her crown, a flowering bough in one hand and a bow in the other, a white deer at her feet among boughs, under a star and a moon."""
     aspect = WINDOW_ASPECT['goddess']
-    c = GlassCanvas(size, aspect)
+    c = GlassCanvas(size, aspect, fine=fine)
     lattice(c, ('cobalt', 'cobalt', 'violet', 'sky'), 0.02)
     border(c, ('ruby', 'amber'), 0.012, 0.035)
     star(c, (0.0, 0.035), 0.02, 'amber', 8)
@@ -286,7 +294,7 @@ def window_goddess(size: int) -> Picture:
     bough(c, [(-0.034, 0.94), (-0.036, 0.9), (-0.032, 0.86), (-0.036, 0.82)], 0.014)
     bough(c, [(0.034, 0.94), (0.036, 0.9), (0.032, 0.86), (0.036, 0.82)], 0.014)
     deer(c, -0.004, 0.88, 0.55)
-    return _finish(c, 'window_goddess')
+    return _finish(c, 'window_goddess' + ('_fine' if fine else ''))
 
 
 def _medallion(canvas: GlassCanvas, centre: Point, radius: float, icons: Sequence[str], k: int) -> None:
@@ -337,10 +345,10 @@ def _medallion(canvas: GlassCanvas, centre: Point, radius: float, icons: Sequenc
             canvas.poly([(x + r * 0.7, y - r * 0.5), (x + r * 0.45, y - r * 0.55), (x + r * 0.62, y - r * 0.3)], 'amber')
 
 
-def window_legend(size: int, name: str) -> Picture:
+def window_legend(size: int, name: str, fine: bool = False) -> Picture:
     """A window of the legend: five roundels, one above another, each a scene told in a few pieces of glass, in a lattice with a border."""
     aspect = WINDOW_ASPECT['legend']
-    c = GlassCanvas(size, aspect)
+    c = GlassCanvas(size, aspect, fine=fine)
     colours = {'moon': ('violet', 'cobalt', 'sky'), 'bough': ('emerald', 'teal', 'olive'), 'deer': ('ruby', 'violet', 'rose'), 'bow': ('amber', 'ruby', 'rose')}[name]
     lattice(c, colours, 0.02)
     border(c, ('ruby', 'amber', 'cobalt'), 0.012, 0.035)
@@ -351,24 +359,24 @@ def window_legend(size: int, name: str) -> Picture:
         _medallion(c, (0.0, cy), radius, icons, k)
         if k < len(scenes) - 1:
             star(c, (0.0, cy + 0.86 / len(scenes) / 2.0 + 0.002), 0.012, 'white', 4)
-    return _finish(c, 'window_legend_' + name)
+    return _finish(c, 'window_legend_' + name + ('_fine' if fine else ''))
 
 
-def window_boughs(size: int) -> Picture:
+def window_boughs(size: int, fine: bool = False) -> Picture:
     """The aisle window of boughs: a flowering bough climbing a pale green field, leaves in emerald and olive, rose blossoms, in a border of amber and green."""
-    c = GlassCanvas(size, WINDOW_ASPECT['boughs'])
+    c = GlassCanvas(size, WINDOW_ASPECT['boughs'], fine=fine)
     lattice(c, ('white', 'white', 'sky', 'olive'), 0.05)
     border(c, ('emerald', 'amber'), 0.03, 0.08)
     path = [(0.0, 0.95), (-0.05, 0.8), (0.04, 0.65), (-0.05, 0.5), (0.04, 0.35), (-0.04, 0.2), (0.0, 0.08)]
     bough(c, path, 0.08, ('emerald', 'olive', 'teal'))
     for k, (x, y) in enumerate(path[1:-1]):
         star(c, (x * 1.9, y - 0.03), 0.028, 'rose' if k % 2 else 'amber', 6)
-    return _finish(c, 'window_boughs')
+    return _finish(c, 'window_boughs' + ('_fine' if fine else ''))
 
 
-def window_stars(size: int) -> Picture:
+def window_stars(size: int, fine: bool = False) -> Picture:
     """The balcony window of stars: a deep blue field of small stars round a crescent in a quatrefoil, with a border of amber and ruby."""
-    c = GlassCanvas(size, WINDOW_ASPECT['stars'])
+    c = GlassCanvas(size, WINDOW_ASPECT['stars'], fine=fine)
     lattice(c, ('cobalt', 'cobalt', 'violet'), 0.045)
     border(c, ('amber', 'ruby'), 0.03, 0.07)
     for cy in (0.28, 0.72):
@@ -382,12 +390,12 @@ def window_stars(size: int) -> Picture:
         star(c, (0.0, y), 0.04, 'amber', 8)
     for k, (x, y) in enumerate(((-0.1, 0.18), (0.1, 0.18), (-0.1, 0.4), (0.1, 0.4), (-0.1, 0.6), (0.1, 0.6), (-0.1, 0.82), (0.1, 0.82))):
         star(c, (x, y), 0.018, 'white' if k % 2 else 'amber', 6)
-    return _finish(c, 'window_stars')
+    return _finish(c, 'window_stars' + ('_fine' if fine else ''))
 
 
-def window_clerestory(size: int) -> Picture:
+def window_clerestory(size: int, fine: bool = False) -> Picture:
     """The clerestory window: clear white and pale blue quarries with a roundel of her crescent at every fifth of its height, so the nave is lit rather than darkened."""
-    c = GlassCanvas(size, WINDOW_ASPECT['clerestory'])
+    c = GlassCanvas(size, WINDOW_ASPECT['clerestory'], fine=fine)
     lattice(c, ('white', 'white', 'white', 'sky'), 0.04)
     border(c, ('amber', 'cobalt', 'ruby'), 0.03, 0.06)
     for k in range(5):
@@ -396,12 +404,12 @@ def window_clerestory(size: int) -> Picture:
         c.ellipse((0.0, cy), 0.082, 0.082, ('cobalt', 'ruby', 'emerald', 'violet', 'cobalt')[k])
         crescent(c, (0.0, cy), 0.06, 'white', 0.3)
         star(c, (0.0, cy), 0.018, 'amber', 8)
-    return _finish(c, 'window_clerestory')
+    return _finish(c, 'window_clerestory' + ('_fine' if fine else ''))
 
 
-def window_rose(size: int) -> Picture:
+def window_rose(size: int, fine: bool = False) -> Picture:
     """The rose over the great doors, square and round: her crescent and star at the heart, eight petals of her colours, a ring of leaves and a ring of small lights of stars and boughs."""
-    c = GlassCanvas(size, 1.0)
+    c = GlassCanvas(size, 1.0, fine=fine)
     # the rose is drawn over the whole square, from -0.5 to 0.5 across and 0 to 1 down
     cx, cy = 0.0, 0.5
     c.ellipse((cx, cy), 0.75, 0.75, 'cobalt')
@@ -429,18 +437,18 @@ def window_rose(size: int) -> Picture:
     star(c, (cx + 0.02, cy), 0.032, 'amber', 8)
     yy, xx = np.mgrid[0:c.height * c.ss, 0:c.width * c.ss].astype('f4')
     outside = np.hypot((xx - c.width * c.ss / 2.0) / c.scale, (yy - c.height * c.ss / 2.0) / c.scale) > 0.5
-    return c.finish(seeded('window_rose'), solid=_down(outside.astype('f4'), c.ss))
+    return c.finish(seeded('window_rose' + ('_fine' if fine else '')), solid=_down(outside.astype('f4'), c.ss))
 
 
-#: The painters, taking the picture's width in pixels.
+#: The painters of the dark windows, taking the picture's width in pixels.
+_BASE: dict[str, Callable[..., Picture]] = {
+    'glass_goddess': window_goddess, 'glass_legend_moon': lambda size, fine=False: window_legend(size, 'moon', fine), 'glass_legend_bough': lambda size, fine=False: window_legend(size, 'bough', fine),
+    'glass_legend_deer': lambda size, fine=False: window_legend(size, 'deer', fine), 'glass_legend_bow': lambda size, fine=False: window_legend(size, 'bow', fine), 'glass_boughs': window_boughs,
+    'glass_stars': window_stars, 'glass_clerestory': window_clerestory, 'glass_rose_goddess': window_rose,
+}
+
+#: Every painter, the fine windows with the suffix ``_fine``.
 WINDOW_PAINTERS: dict[str, Callable[[int], Picture]] = {
-    'glass_goddess': window_goddess,
-    'glass_legend_moon': lambda size: window_legend(size, 'moon'),
-    'glass_legend_bough': lambda size: window_legend(size, 'bough'),
-    'glass_legend_deer': lambda size: window_legend(size, 'deer'),
-    'glass_legend_bow': lambda size: window_legend(size, 'bow'),
-    'glass_boughs': window_boughs,
-    'glass_stars': window_stars,
-    'glass_clerestory': window_clerestory,
-    'glass_rose_goddess': window_rose,
+    **{name + '_fine': (lambda size, painter=painter: painter(size, True)) for name, painter in _BASE.items()},
+    **_BASE,
 }

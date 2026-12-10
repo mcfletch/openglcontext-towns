@@ -25,6 +25,7 @@ from opengl_towns.heroes.artwork_core import (
     smoothstep,
     streaks,
 )
+from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, LACE_SPECS
 from opengl_towns.heroes.artwork_marble import (
     carpet_runner,
     glass_leaded,
@@ -253,6 +254,7 @@ CATHEDRAL_SPECS: dict[str, dict[str, Any]] = {
     'relief_leaves': spec(512, 1.0, tiled=True, colour=(228, 230, 238), roughness=1.0),
     'banner_moon': spec(256, 1.2, tiled=False, colour=(30, 40, 90), roughness=1.0, metallic=1.0, double_sided=True, aspect=BANNER_ASPECT, native=True),
     'glass_goddess': spec(288, 1.44, tiled=False, colour=(40, 60, 130), glows=True, roughness=1.0, aspect=WINDOW_ASPECT['goddess'], native=True),
+    **LACE_SPECS,
     **{'glass_legend_' + name: spec(288, 1.44, tiled=False, colour=(40, 60, 130), glows=True, roughness=1.0, aspect=WINDOW_ASPECT['legend'], native=True) for name in ('moon', 'bough', 'deer', 'bow')},
     'glass_boughs': spec(256, 1.4, tiled=False, colour=(50, 100, 90), glows=True, roughness=1.0, aspect=WINDOW_ASPECT['boughs'], native=True),
     'glass_stars': spec(256, 2.0, tiled=False, colour=(30, 50, 120), glows=True, roughness=1.0, aspect=WINDOW_ASPECT['stars'], native=True),
@@ -260,8 +262,10 @@ CATHEDRAL_SPECS: dict[str, dict[str, Any]] = {
     'glass_rose_goddess': spec(1024, 6.0, tiled=False, colour=(60, 70, 140), glows=True, roughness=1.0),
 }
 
+CATHEDRAL_SPECS.update({name + '_fine': dict(spec_) for name, spec_ in list(CATHEDRAL_SPECS.items()) if name.startswith('glass_') and name != 'glass_leaded'})
+
 #: The function that draws each picture, taking its width in pixels.
 CATHEDRAL_PAINTERS: dict[str, Callable[[int], Picture]] = {
     'marble_white': marble_white, 'marble_floor': marble_floor, 'vault_plaster': vault_plaster, 'glass_leaded': glass_leaded, 'carpet_runner': carpet_runner,
-    'door_silver': door_silver, 'relief_goddess': relief_goddess, 'relief_leaves': relief_leaves, 'banner_moon': banner_moon, **WINDOW_PAINTERS,
+    'door_silver': door_silver, 'relief_goddess': relief_goddess, 'relief_leaves': relief_leaves, 'banner_moon': banner_moon, **WINDOW_PAINTERS, **LACE_PAINTERS,
 }

@@ -75,6 +75,9 @@ class Art:
     aspect: float = 1.0
     #: Whether the picture is drawn at its own proportions, ``size`` pixels wide and ``size / aspect`` high, in place of a square that the surface stretches.
     native: bool = False
+    #: Whether the material draws the picture as a cut-out (openings where its alpha is low), and the constant opacity of a blended one (below 1).
+    mask: bool = False
+    alpha: float = 1.0
 
     def height_for(self, side: int) -> int:
         """The height in pixels of the picture drawn ``side`` pixels wide."""
@@ -214,4 +217,4 @@ def bake_artwork(directory: Path, size: int | None = None) -> None:
 def artwork_materials() -> list[Material]:
     """The materials that draw each picture."""
     return [Material(art.name, texture=art.name, scale=art.scale, roughness=art.roughness, metallic=art.metallic,
-                     double_sided=art.double_sided) for art in ARTWORK.values()]
+                     double_sided=art.double_sided, mask=art.mask, alpha=art.alpha) for art in ARTWORK.values()]

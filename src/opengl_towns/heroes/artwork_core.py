@@ -37,6 +37,8 @@ class Picture:
     emissive: Array | None = None
     #: Whether the picture repeats, so slopes are taken around the edges.
     wrap: bool = True
+    #: ``(size, size)`` opacity 0 to 1 of a picture with openings in it (a cut-out, or a blend), or ``None`` for an opaque one.
+    alpha: Array | None = None
 
 
 #: Draws one picture at ``size`` pixels square.
@@ -246,9 +248,12 @@ def _bytes(field: Array) -> Array:
 
 
 def write_picture(directory: Path, name: str, picture: Picture) -> None:
-    """Write ``<name>_diff.png``, ``_nor_gl.jpg``, ``_arm.jpg`` and, if the picture glows, ``_emi.png``."""
+    """Write ``<name>_diff.png`` (with an alpha channel where the picture has openings), ``_nor_gl.jpg``, ``_arm.jpg`` and, if the picture glows, ``_emi.png``."""
     directory = Path(directory)
-    Image.fromarray(_bytes(picture.colour)).save(directory / ('%s_diff.png' % name))
+    colour = _bytes(picture.colour)
+    if picture.alpha is not None:
+        colour = np.concatenate([colour, _bytes(picture.alpha)[..., None]], axis=2)
+    Image.fromarray(colour).save(directory / ('%s_diff.png' % name))
     size = picture.height.shape
     normal = normal_from_height(picture.height, picture.strength, picture.wrap)
     Image.fromarray(normal).save(directory / ('%s_nor_gl.jpg' % name), quality=92, subsampling=0)
