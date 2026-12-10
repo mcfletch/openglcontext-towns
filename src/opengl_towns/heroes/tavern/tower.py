@@ -139,14 +139,16 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
 
 
 def _plinth(frame: Frame, plan: TavernPlan, r0: float) -> None:
-    """The plinth, a course of dressed stone with a splayed, dripping cap, interrupted where the porch, the annex and the yard door stand."""
+    """The plinth, a course of dressed stone with a splayed, dripping cap, broken at every doorway so that a walker passes."""
     door = math.radians(3.0)
     posterns = [(route.postern - (route.postern_width / 2.0 + 0.3) / plan.r_out, route.postern + (route.postern_width / 2.0 + 0.3) / plan.r_out)
                 for route in plan.secret_routes]
-    for a0, a1 in xt.spans_outside((-math.pi + door, math.pi - door), posterns):
+    doorways = [(angle - width / 2.0 / plan.r_out, angle + width / 2.0 / plan.r_out) for angle, width in ((0.0, plan.door_width), (plan.passage, 1.5))]
+    openings = posterns + doorways
+    for a0, a1 in xt.spans_outside((-math.pi + door, math.pi - door), openings):
         ring_band(frame, 'stone_blocks', r0, r0 + 0.2, -0.3, 0.45, a0=a0, a1=a1, step=math.radians(3.0))
     ends = [(math.pi - door, 1.0), (-math.pi + door, -1.0)]
-    for a0, a1 in posterns:
+    for a0, a1 in openings:
         ends += [(a0, 1.0), (a1, -1.0)]
     for angle, facing in ends:
         wedge(frame, 'stone_blocks', r0, r0 + 0.2, angle, -0.3, 0.45, facing=facing)
