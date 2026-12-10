@@ -72,12 +72,12 @@ def build_cathedral(library: MaterialLibrary, site: SitePlan | None = None, *, s
     return Cathedral(root, church, nunnery, yard, site, missing)
 
 
-def write_cathedral(path: str | Path, library: MaterialLibrary, site: SitePlan | None = None, *, views: tuple[View, ...] = VIEWS, **doors: bool | int) -> Cathedral:
+def write_cathedral(path: str | Path, library: MaterialLibrary, site: SitePlan | None = None, *, views: tuple[View, ...] = VIEWS, **options: bool | int | str) -> Cathedral:
     """Build the site and write it as a GLB at ``path``; the cameras of ``views`` are in the file.
 
-    ``style``, ``seed`` and the ``door_open``, ``wicket_open``, ``cloister_open``, ``nunnery_door_open`` and ``gate_open`` of :func:`build_cathedral` are passed through ``doors``.
+    ``options`` are :func:`build_cathedral`'s: ``style``, ``seed``, ``door_open``, ``wicket_open``, ``cloister_open``, ``nunnery_door_open`` and ``gate_open``.
     """
-    built = build_cathedral(library, site, **doors)  # type: ignore[arg-type]
+    built = build_cathedral(library, site, **options)  # type: ignore[arg-type] # each key is one of build_cathedral's own
     cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]
     write_glb([built.root, *cameras], path=str(path))
     return built

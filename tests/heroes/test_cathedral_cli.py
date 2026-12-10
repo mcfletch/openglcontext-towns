@@ -1,7 +1,10 @@
 """oglc-hero writes the cathedral and the demo offers its cameras and doors."""
+import runpy
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from opengl_towns.heroes.cathedral.build import DOOR_NAMES, VIEWS
 from opengl_towns.heroes.cli import HEROES, main
@@ -18,7 +21,7 @@ class TestTheCommand:
         squeezed = ''.join(done.stdout.split())
         for view in VIEWS:
             assert view.name in squeezed
-        for option in ('--door', '--wicket', '--cloister-door', '--nunnery-door', '--gate', '--fly'):
+        for option in ('--door', '--wicket', '--cloister-door', '--nunnery-door', '--gate', '--fly', '--style'):
             assert option in done.stdout
         assert 'great doors' in done.stdout and 'wicket' in done.stdout
 
@@ -36,3 +39,18 @@ class TestTheCommand:
         data = target.read_bytes()
         assert data[:4] == b'glTF' and len(data) > 1_000_000
         assert b'church-nave' in data and b'great-door-open' in data
+
+    @pytest.mark.parametrize(('arguments', 'dappled'), [([], True), (['--style', 'elvish'], True), (['--style', 'gothic'], False)])
+    def test_the_command_writes_the_style_asked_for_and_elvish_by_default(self, hero_lib, tmp_path, monkeypatch, arguments, dappled):
+        import opengl_towns.heroes.library as library
+
+        monkeypatch.setattr(library, 'hero_library', lambda textures, **kwargs: hero_lib)
+        target = tmp_path / 'cathedral.glb'
+        assert main(['cathedral', str(target), *arguments]) == 0
+        # only the elvish church has pools of dappled light on its floor
+        assert (b'"dapple-1"' in target.read_bytes()) == dappled
+
+    def test_the_demo_keeps_each_style_in_a_file_of_its_own(self):
+        demo = runpy.run_path(str(DEMO))
+        assert demo['default_out']('elvish') != demo['default_out']('gothic')
+        assert demo['default_out']('gothic').name == 'silver-huntress-gothic.glb'

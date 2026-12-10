@@ -2,6 +2,7 @@
 
     python demos/walk_cathedral.py                       # write the site if needed and walk it, starting on the plaza
     python demos/walk_cathedral.py --camera church-nave  # start inside the great doors; PageUp and PageDown step through the cameras
+    python demos/walk_cathedral.py --style gothic        # the human church; the default is the elvish one
     python demos/walk_cathedral.py --door open --wicket open
     python demos/walk_cathedral.py --camera church-balcony --fly
 
@@ -16,12 +17,18 @@ import sys
 from pathlib import Path
 
 
+def default_out(style: str) -> Path:
+    """The file the site of ``style`` is kept in when ``--out`` names none."""
+    return Path('samples/silver-huntress%s.glb' % ('' if style == 'elvish' else '-' + style))
+
+
 def main(argv: list[str] | None = None) -> int:
     from opengl_towns.heroes.cathedral.build import VIEWS
 
     names = ', '.join(view.name for view in VIEWS)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--out', type=Path, default=Path('samples/silver-huntress.glb'), help='where the site is written; made if it is missing')
+    parser.add_argument('--out', type=Path, default=None, help='where the site is written; made if it is missing (default samples/silver-huntress.glb, samples/silver-huntress-gothic.glb)')
+    parser.add_argument('--style', choices=('elvish', 'gothic'), default='elvish', help='the church: elvish tracery or a human gothic church')
     parser.add_argument('--rebuild', action='store_true', help='write the site again')
     parser.add_argument('--door', choices=('closed', 'open'), default='closed', help='the great doors at the start')
     parser.add_argument('--wicket', choices=('closed', 'open'), default='closed', help='the wicket at the start')
@@ -31,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--camera', default='church-west', help='the camera to start at: %s' % names)
     parser.add_argument('--fly', action='store_true', help='fly instead of walking with gravity')
     args = parser.parse_args(argv)
+    args.out = args.out or default_out(args.style)
     from OpenGLContext.viewer import ViewerContext, ViewerOptions
     from OpenGLContext.viewer.sceneviewer import KeyBinding
 
@@ -40,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     from opengl_towns.textures import texture_directory
     if args.rebuild or not args.out.exists():
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        write_cathedral(args.out, hero_library(texture_directory()), door_open=args.door == 'open', wicket_open=args.wicket == 'open', cloister_open=args.cloister_door == 'open',
+        write_cathedral(args.out, hero_library(texture_directory()), style=args.style, door_open=args.door == 'open', wicket_open=args.wicket == 'open', cloister_open=args.cloister_door == 'open',
                         nunnery_door_open=args.nunnery_door == 'open', gate_open=args.gate == 'open')
 
     class CathedralViewer(ViewerContext):  # type: ignore[misc] # the viewer's context class is built per window system

@@ -6,6 +6,7 @@
     oglc-view shop.glb --camera shop
     oglc-hero cathedral cathedral.glb --door open --wicket open
     oglc-view cathedral.glb --camera church-nave
+    oglc-hero cathedral human.glb --style gothic
 
 The building's interior is drawn only to a camera inside it or in front of the open door; ``--door open`` writes the
 front door standing open, and the cameras of the file stand inside, on the gallery and in the yard. The shop's interior is drawn to a camera inside it,
@@ -34,6 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--cellar', choices=('closed', 'open'), default='closed', help='the shop: the trapdoor to the cellar at the start; an application shows cellar-trap-open or cellar-trap-closed')
     parser.add_argument('--sewer-door', choices=('closed', 'open'), default='closed', help="the shop: the cellar's heavy door to the sewer at the start")
     parser.add_argument('--drapes', choices=('drawn', 'open'), default='open', help="the shop: the workshop's velvet drapes at the start, drawn across the windows or gathered at their sides")
+    parser.add_argument('--style', choices=('elvish', 'gothic'), default='elvish',
+                        help='the cathedral: elvish (stone tracery, filtered light, the default) or gothic (a human church of solid walls and saturated glass)')
     parser.add_argument('--wicket', choices=('closed', 'open'), default='closed', help='the cathedral: the small door in the left leaf of the great doors at the start')
     parser.add_argument('--cloister-door', choices=('closed', 'open'), default='closed', help="the cathedral: the pointed door from the church's south aisle to the cloister walk at the start")
     parser.add_argument('--nunnery-door', choices=('closed', 'open'), default='closed', help="the cathedral: the nunnery's north door at the start")
@@ -48,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     library = hero_library(args.textures or texture_directory())
     if args.building == 'cathedral':
         from opengl_towns.heroes.cathedral.build import write_cathedral
-        built = write_cathedral(args.out, library, seed=args.seed, door_open=args.door == 'open', wicket_open=args.wicket == 'open', cloister_open=args.cloister_door == 'open',
+        built = write_cathedral(args.out, library, style=args.style, seed=args.seed, door_open=args.door == 'open', wicket_open=args.wicket == 'open', cloister_open=args.cloister_door == 'open',
                                 nunnery_door_open=args.nunnery_door == 'open', gate_open=args.gate == 'open')
         if built.missing:
             print('not built (no model): %s' % ', '.join(built.missing), file=sys.stderr)
