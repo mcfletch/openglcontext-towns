@@ -69,7 +69,8 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
     A gap may reach across the angle 0 (its ``a0`` below 0 or its ``a1`` above a full turn).
 
     With ``relief`` the face is cut into the relief's cells and its stones stand out of it, fading to the plain face at
-    its edges and at the rim of each gap. ``relief_between`` keeps the relief to those heights, the rest of the face
+    its edges and at the rim of each gap. The plain parts of such a face are cut at the same angles as its relief, so the
+    two share every edge. ``relief_between`` keeps the relief to those heights, the rest of the face
     staying plain, for a wall whose foot is panelled or whose top is out of reach. A full circle in relief has a whole
     number of texture tiles round it, so the picture and its relief close on themselves.
     """
@@ -91,10 +92,14 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
     def radius(y: float) -> float:
         return r0 + rise * (y - y0)
 
+    def cuts(left: float, right: float) -> int:
+        """The cells across the piece of the face between the angles ``left`` and ``right``."""
+        return 1 if relief is None else relief.steps((right - left) * mean)
+
     def raised(chosen: str, left: float, right: float, low: float, high_left: float, high_right: float, high: float) -> None:
         """One piece of the face in relief."""
         assert relief is not None
-        around = left + (right - left) * np.linspace(0.0, 1.0, relief.steps((right - left) * mean) + 1)
+        around = left + (right - left) * np.linspace(0.0, 1.0, cuts(left, right) + 1)
         if not outward:
             around = around[::-1]
         upper = high_left + (high_right - high_left) * (around - left) / (right - left)
@@ -120,6 +125,25 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
         points = world + relief.offsets(uv, np.maximum(edge, 0.0))[..., None] * world_normal
         frame.mesh.surface(chosen, points, world_normal, uv)
 
+    def flat_piece(chosen: str, left: float, right: float, low: float, high_left: float, high_right: float, high: float) -> None:
+        """One flat quad of the face."""
+        p00, p10 = polar(radius(low), left, low), polar(radius(low), right, low)
+        p11, p01 = polar(radius(high), right, high_right), polar(radius(high), left, high_left)
+        if not outward:
+            p00, p10, p11, p01 = p10, p00, p01, p11
+            u_axis = p10 - p00
+            start = right
+            direction = -1.0
+        else:
+            u_axis = p10 - p00
+            start = left
+            direction = 1.0
+        axis = u_axis / max(float(np.linalg.norm(u_axis)), 1e-9)
+        scale = frame.mesh.materials[chosen].scale
+        offset = ((start * texture_radius(scale) * direction) - float(np.dot(frame.point(p00), frame.direction(axis)))) / scale
+        frame.quad(chosen, p00, p10, p11, p01, u_axis=frame.direction(axis), v_up=frame.direction((0.0, 1.0, 0.0)),
+                   offset=(offset, 0.0))
+
     for left, right in zip(angle_breaks, angle_breaks[1:]):
         centre_angle = (left + right) / 2.0
         for low, high in zip(height_breaks, height_breaks[1:]):
@@ -137,22 +161,11 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
             if relief is not None and foot < middle < head:
                 raised(chosen, left, right, low, high_left, high_right, high)
                 continue
-            p00, p10 = polar(radius(low), left, low), polar(radius(low), right, low)
-            p11, p01 = polar(radius(high), right, high_right), polar(radius(high), left, high_left)
-            if not outward:
-                p00, p10, p11, p01 = p10, p00, p01, p11
-                u_axis = p10 - p00
-                start = right
-                direction = -1.0
-            else:
-                u_axis = p10 - p00
-                start = left
-                direction = 1.0
-            axis = u_axis / max(float(np.linalg.norm(u_axis)), 1e-9)
-            scale = frame.mesh.materials[chosen].scale
-            offset = ((start * texture_radius(scale) * direction) - float(np.dot(frame.point(p00), frame.direction(axis)))) / scale
-            frame.quad(chosen, p00, p10, p11, p01, u_axis=frame.direction(axis), v_up=frame.direction((0.0, 1.0, 0.0)),
-                       offset=(offset, 0.0))
+            count = cuts(left, right)
+            for k in range(count):
+                s, t = k / count, (k + 1) / count
+                flat_piece(chosen, left + (right - left) * s, left + (right - left) * t, low,
+                           high_left + (high_right - high_left) * s, high_left + (high_right - high_left) * t, high)
 
 
 def reveal(frame: Frame, material: str, outer: Gap, r_outer: float, inner: Gap, r_inner: float, *, relief: Relief | None = None) -> None:
