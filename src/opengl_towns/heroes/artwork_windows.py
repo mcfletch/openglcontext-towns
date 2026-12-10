@@ -110,7 +110,9 @@ class GlassCanvas:
         glass = glass * (1.0 - 0.7 * paint[..., None])
         came = np.array([0.075, 0.075, 0.085], dtype='f4') + 0.05 * fbm((h, w), rng, 8, 120, 0.6)[..., None]
         colour = glass * (1.0 - lead[..., None]) + came * lead[..., None]
-        emissive = glass * 0.6 * (1.0 - lead[..., None])
+        # pale glass glows less and keeps its colour: a pale pane lit as strongly as a deep one reads as white
+        glow = 0.34 * glass ** 1.8 if self.fine else 0.6 * glass
+        emissive = glow * (1.0 - lead[..., None])
         height = blur(lead, 1.4, False) + 0.06 * (0.12 * fbm((h, w), rng, 3, 30, 1.2)) * (1.0 - lead)
         return Picture(np.clip(colour, 0, 1), height, strength=1.2, ao=1.0 - 0.25 * lead, roughness=0.1 * (1.0 - lead) + 0.6 * lead,
                        metallic=0.8 * lead, emissive=np.clip(emissive, 0, 1), wrap=False)

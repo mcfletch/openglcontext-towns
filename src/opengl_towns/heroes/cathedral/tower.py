@@ -62,7 +62,7 @@ def build_tower(f: Frame, plan: CathedralPlan) -> None:
         lining(f, MARBLE, faces['W'], west_holes[0], 0.0, -plan.west_wall)
         glazing.glaze(f, faces['W'], west_holes[0], window.glass, -plan.west_wall / 2.0)
         if plan.look.lace:
-            lace.overlay(f, faces['W'], west_holes[0], -plan.west_wall / 2.0 + 0.04)
+            lace.window(f, faces['W'], window, window.centre, -plan.west_wall / 2.0 + 0.08)
         skin(f, PLINTH, faces['O'], (0.0, 2.2), (0.0, PLINTH_HEIGHT), [])
         skin(f, plan.look.wall, faces['O'], (0.0, 2.2), (PLINTH_HEIGHT, eaves), [], cell=3.0)
         skin(f, plan.look.wall, faces['O'], (0.0, depth), (eaves, STAGE), [], cell=3.0)

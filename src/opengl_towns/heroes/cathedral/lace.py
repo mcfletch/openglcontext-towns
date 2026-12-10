@@ -1,58 +1,73 @@
-"""Lace as geometry: the net of pierced stone that stands before a window and the fringe of cusped leaves that hangs in the head of an arch.
+"""Where the elvish church has its lace: the tracery across a window or a round window, the screen hanging in the head of an arch, and the tracery bent round the apse.
 
-Both are cut-out pictures on quads (``lace_net`` and ``lace_fringe``): the openings are real, so the glass or the far side shows through, and the net tiles by position so it fits any outline.
+Close to, the lace is bars of stone (:mod:`~opengl_towns.heroes.cathedral.tracery`). At the furthest level of detail a window's is a cut-out picture
+(``lace_net``) on quads over its outline.
 """
 from __future__ import annotations
 
-import math
-from collections.abc import Callable, Sequence
-
-import numpy as np
-
 from opengl_towns.frame import Frame
+from opengl_towns.heroes.cathedral import tracery
+from opengl_towns.heroes.cathedral.apse_geometry import facet_angles, facet_frame, facet_length, ray_to_chord
+from opengl_towns.heroes.cathedral.arches import Arch
 from opengl_towns.heroes.cathedral.glazing import hole_quads
+from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import Outline
 from opengl_towns.parts import WallFrame
 
-__all__ = ['overlay', 'fringe', 'NET', 'FRINGE', 'FRINGE_DEPTH']
+__all__ = ['overlay', 'window', 'screen', 'wheel', 'apse', 'apse_strokes', 'NET']
 
-NET, FRINGE = 'lace_net', 'lace_fringe'
-#: How far the fringe hangs inward from the curve of its arch, and the width of a repeat of the fringe's picture.
-FRINGE_DEPTH = 0.75
-REPEAT = 1.2
+NET = 'lace_net'
 
 
-def overlay(frame: Frame, wall: WallFrame, outline: Outline, depth: float, *, material: str = NET, u_of: Callable[[float], float] | None = None) -> None:
-    """Fill ``outline`` on ``wall`` with a net of lace ``depth`` metres along the wall's normal: one double-sided sheet, the net's picture laid by position.
-
-    ``u_of`` is unused by the net, which tiles by position; it is accepted so a window that spans several faces is drawn by the same call.
-    """
-    del u_of
+def overlay(frame: Frame, wall: WallFrame, outline: Outline, depth: float, *, material: str = NET) -> None:
+    """Fill ``outline`` on ``wall`` with a net of lace ``depth`` metres along the wall's normal: one double-sided sheet, the net's picture laid by position."""
     for (a, b, c, d) in hole_quads(outline):
         frame.quad(material, wall.at(*a, depth), wall.at(*b, depth), wall.at(*c, depth), wall.at(*d, depth), u_axis=wall.right, v_up=wall.up)
 
 
-def fringe(frame: Frame, wall: WallFrame, arch: Sequence[tuple[float, float]], depth: float, *, t_min: float = 0.0, hang: float = FRINGE_DEPTH) -> None:
-    """Hang the fringe of cusped leaves from the curve ``arch`` (points ``(s, t)`` left to right, concave down) toward its inside, ``depth`` metres along the wall's normal.
+def window(frame: Frame, wall: WallFrame, opening: Opening, at: float, depth: float) -> None:
+    """The tracery of ``opening``, its middle at ``at`` along ``wall`` and its bars ``depth`` along the wall's normal, before the glass."""
+    move = at - opening.centre
+    if frame.detail < 2:
+        tracery.dress(frame, wall, tracery.shifted(tracery.window_lace(opening.arch, opening.sill), move), depth, back=False)
+    else:
+        overlay(frame, wall, [(s + move, t) for s, t in opening.outline(10)], depth)
 
-    Parts of the curve lower than ``t_min`` are left bare, so a walker's head clears it.
-    """
-    pts = [np.array(p, dtype='f8') for p in arch]
-    run = 0.0
-    for k in range(len(pts) - 1):
-        p, q = pts[k], pts[k + 1]
-        length = float(np.linalg.norm(q - p))
-        if length < 1e-9:
-            continue
-        u0, u1 = run / REPEAT, (run + length) / REPEAT
-        run += length
-        if min(p[1], q[1]) < t_min:
-            continue
-        tangent = (q - p) / length
-        inward = np.array([tangent[1], -tangent[0]])
-        # the fringe hangs down: its inward direction has a negative height component
-        if inward[1] > 0.0:
-            inward = -inward
-        scale = hang * (0.65 + 0.35 * math.sin(math.pi * (k + 0.5) / (len(pts) - 1)))
-        p2, q2 = p + inward * scale, q + inward * scale
-        frame.quad(FRINGE, wall.at(p2[0], p2[1], depth), wall.at(q2[0], q2[1], depth), wall.at(q[0], q[1], depth), wall.at(p[0], p[1], depth), uv=[(u0, 1.0), (u1, 1.0), (u1, 0.0), (u0, 0.0)])
+
+def screen(frame: Frame, wall: WallFrame, arch: Arch, at: float, depth: float) -> None:
+    """A screen of lace hanging in the head of ``arch``, from its springing up, its middle at ``at`` along ``wall``; it is seen from both sides."""
+    tracery.dress(frame, wall, tracery.shifted(tracery.head_lace(arch, arch.spring), at - arch.centre), depth, thickness=0.09)
+
+
+def wheel(frame: Frame, wall: WallFrame, centre: tuple[float, float], radius: float, depth: float) -> None:
+    """The tracery of a round window."""
+    if frame.detail < 2:
+        tracery.dress(frame, wall, tracery.wheel_lace(centre, radius), depth)
+    else:
+        from opengl_towns.heroes.cathedral.glazing import oculus
+
+        oculus(frame, tracery.BAR, wall, centre, radius * 0.72, depth, sides=24, bar=0.09)
+
+
+def apse_strokes(plan: CathedralPlan, index: int, radius: float) -> list[tracery.Stroke]:
+    """The tracery of the apse window ``index`` on the wall of radius ``radius``, as strokes whose ``s`` is the angle round the apse."""
+    opening = plan.apse_window(index)
+    wide = Opening(opening.name, 0.0, opening.width * radius, opening.sill, opening.spring, opening.rise, sharp=opening.sharp)
+    return [tracery.Stroke(s.points * [1.0 / radius, 1.0] + [opening.centre, 0.0], s.width, s.rank) for s in tracery.window_lace(wide.arch, wide.sill)]
+
+
+def apse(frame: Frame, plan: CathedralPlan, radius: float, *, inward: bool) -> None:
+    """Tracery across every apse window at ``radius``, each bar bent round the facets, seen from inside with ``inward``."""
+    if frame.detail >= 2:
+        return
+    strokes = [s for index in range(plan.apse_windows) for s in apse_strokes(plan, index, radius)]
+    length = facet_length(plan, radius)
+    for k, facet in enumerate(facet_angles(plan)):
+        flat = []
+        for stroke in tracery.between(strokes, facet[0], facet[1]):
+            points = stroke.points.copy()
+            points[:, 0] = [ray_to_chord(theta, facet, radius)[0] for theta in stroke.points[:, 0]]
+            if inward:
+                points[:, 0] = length - points[:, 0]
+            flat.append(tracery.Stroke(points, stroke.width, stroke.rank))
+        tracery.dress(frame, facet_frame(plan, k, radius, inward=inward), flat, 0.0, back=False)

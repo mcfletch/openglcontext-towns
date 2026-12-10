@@ -11,14 +11,14 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, lace, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings, tracery
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import Outline, draw_ring, lining, skin, wall_frame
 from opengl_towns.heroes.furnishings_base import face, revolve
 from opengl_towns.heroes.tavern.exterior_trim import carved_quad
 from opengl_towns.parts import WallFrame
 
-__all__ = ['build_west_front', 'portal_outline', 'front_wall', 'RING_STEP', 'GABLE_APEX']
+__all__ = ['build_west_front', 'portal_outline', 'front_wall', 'RING_STEP', 'GABLE_APEX', 'portal_reach']
 
 MARBLE, PLINTH, CARVED = 'marble_white', 'marble_plinth', 'marble_carved'
 #: The depth of each step of the portal, in metres.
@@ -60,6 +60,9 @@ def build_west_front(f: Frame, plan: CathedralPlan) -> None:
     skin(f, PLINTH, wall, (0.0, width), (0.0, PLINTH_HEIGHT), [outer])
     skin(f, plan.look.wall, wall, (0.0, width), (PLINTH_HEIGHT, plan.cornice), [outer, rose], cell=3.0)
     _portal(f, plan, wall)
+    if plan.look.lace:
+        around = tracery.portal_lace(p.outer.offset(0.1), PLINTH_HEIGHT, portal_reach(plan))
+        tracery.dress(f, wall, tracery.shifted(around, plan.nave_half), 0.09, thickness=0.14, back=False)
     _rose(f, plan, wall, rose)
     _gable(f, plan, wall)
     reach = p.outer.span / 2.0 + 0.05
@@ -141,16 +144,19 @@ def _rose(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None
     thickness = plan.west_wall
     lining(f, MARBLE, wall, rose, 0.0, -thickness)
     glazing.glaze(f, wall, rose, plan.rose.glass, -thickness / 2.0)
-    if plan.look.lace:
-        lace.overlay(f, wall, rose, -thickness / 2.0 + 0.04)
-    if f.detail >= 1:
-        return
     centre = (plan.nave_half, plan.rose.spring)
     r = plan.rose.width / 2.0
-    for radius in (r * 0.97, r * 0.62, r * 0.22) if not plan.look.lace else (r * 0.97, r * 0.8, r * 0.6, r * 0.4, r * 0.2):
-        glazing.oculus(f, CARVED, wall, centre, radius, -thickness / 2.0, sides=24, bar=0.09 if not plan.look.lace else 0.05)
+    if plan.look.lace:
+        lace.wheel(f, wall, centre, r - 0.03, -thickness / 2.0 + 0.1)
+        if f.detail < 1:
+            _rose_surround(f, wall, rose)
+        return
+    if f.detail >= 1:
+        return
+    for radius in (r * 0.97, r * 0.62, r * 0.22):
+        glazing.oculus(f, CARVED, wall, centre, radius, -thickness / 2.0, sides=24, bar=0.09)
     axes = np.stack([wall.right, wall.up, wall.normal])
-    spokes = 24 if plan.look.lace else 12
+    spokes = 12
     for k in range(spokes):
         a = 2.0 * math.pi * k / spokes
         p0 = np.array([centre[0] + r * 0.22 * math.cos(a), centre[1] + r * 0.22 * math.sin(a)])
@@ -161,8 +167,26 @@ def _rose(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None
         mid = (p0 + p1) / 2.0
         origin = wall.at(mid[0], mid[1], -thickness / 2.0) - local[0] * length / 2.0 - local[1] * 0.04 - local[2] * 0.14
         f.box(CARVED, origin, local, (length, 0.08, 0.28), long_axis=0)
+    _rose_surround(f, wall, rose)
+
+
+def _rose_surround(f: Frame, wall: WallFrame, rose: Outline) -> None:
     mouldings.around(f, CARVED, wall, rose, mouldings.ARCHIVOLT, closed=True)
     mouldings.around(f, CARVED, wall, rose, mouldings.HOOD, closed=True, grow=0.26)
+
+
+def portal_reach(plan: CathedralPlan) -> float:
+    """How far the elvish portal's lace spreads beyond the outermost order, in the room the front leaves it."""
+    return min(1.3, plan.nave_half - plan.portal.outer.span / 2.0 - 0.1)
+
+
+def _gable_lace(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
+    """A wheel of tracery in the gable, as large as its triangle holds, and a row of leaves up each slope."""
+    half, rise = plan.nave_half, GABLE_APEX - plan.cornice
+    radius = half * rise / (half + math.hypot(half, rise))
+    tracery.dress(f, wall, tracery.wheel_lace((half, plan.cornice + radius), radius * 0.86, petals=8), 0.07, thickness=0.1, back=False)
+    for start, end in (((0.0, plan.cornice), (half, GABLE_APEX)), ((half, GABLE_APEX), (2.0 * half, plan.cornice))):
+        tracery.dress(f, wall, tracery.crest_lace(start, end), 0.0, thickness=0.1)
 
 
 def _gable(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
@@ -171,6 +195,8 @@ def _gable(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
     face(f, MARBLE, [left, right, mid], wall.normal, u_axis=wall.right, v_up=wall.up)
     if f.detail >= 2:
         return
+    if plan.look.lace:
+        _gable_lace(f, plan, wall)
     for a, b in ((left, mid), (mid, right)):
         mouldings.curve(f, CARVED, [a, b], wall.normal * 0.0 + np.array([0.0, 0.0, 1.0]), mouldings.COPING)
     f.box('gilt', mid + np.array([-0.07, 0.0, -0.07]), np.eye(3), (0.14, 0.5, 0.14))

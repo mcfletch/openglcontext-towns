@@ -105,8 +105,6 @@ def _glass_and_linings(f: Frame, plan: CathedralPlan, r_in: float, r_mid: float,
             mapped = [(ray_to_chord(theta, facet, r_mid)[0], t) for theta, t in piece]
             glazing.glaze(f, mid_frame, mapped, window.glass, 0.0, u_of=_u_of(facet, r_mid, lo, span),
                           t_range=(window.sill, window.head))
-            if plan.look.lace:
-                lace.overlay(f, mid_frame, mapped, 0.04)
         # the lining: radial faces from the inner skin to the outer one along every edge of the outline
         edges = [a for a, _ in facets][1:]
         for i, p in enumerate(outline):
@@ -122,6 +120,8 @@ def _glass_and_linings(f: Frame, plan: CathedralPlan, r_in: float, r_mid: float,
                 face(f, MARBLE, corners, centre - (corners[0] + corners[2]) / 2.0)
         if f.detail == 0:
             _hood(f, plan, w, r_out)
+    if plan.look.lace:
+        lace.apse(f, plan, r_mid + 0.1, inward=False)
 
 
 def _hood(f: Frame, plan: CathedralPlan, index: int, radius: float) -> None:
@@ -245,7 +245,7 @@ def build_aisle_ends(f: Frame, plan: CathedralPlan) -> None:
         lining(f, MARBLE, wall, hole, 0.0, -plan.wall)
         glazing.glaze(f, wall, hole, o.glass, -plan.wall / 2.0)
         if plan.look.lace:
-            lace.overlay(f, wall, hole, -plan.wall / 2.0 + 0.04)
+            lace.window(f, wall, o, width / 2.0 + o.centre, -plan.wall / 2.0 + 0.08)
         if f.detail == 0:
             mouldings.around(f, CARVED, wall, hole, mouldings.HOOD)
     x_e, y_e = eave_edge(plan)

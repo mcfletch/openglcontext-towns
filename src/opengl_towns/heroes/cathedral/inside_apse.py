@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import mouldings
+from opengl_towns.heroes.cathedral import lace, mouldings
 from opengl_towns.heroes.cathedral.apse_geometry import facet_frame, facet_holes, facet_length
 from opengl_towns.heroes.cathedral.exterior_bay import shifted
 from opengl_towns.heroes.cathedral.inside_bay import roof_underside
@@ -26,6 +26,8 @@ def build_apse_in(f: Frame, plan: CathedralPlan) -> None:
         skin(f, plan.look.wall, wall, (0.0, length), (0.0, plan.apse_drum), holes, cell=3.0)
         if f.detail < 2:
             mouldings.along_wall(f, CARVED, wall, 0.0, length, plan.apse_sill - 0.2, mouldings.STRING, caps=False)
+    if plan.look.lace:
+        lace.apse(f, plan, (plan.apse_radius + plan.apse_outer) / 2.0 - 0.12, inward=True)
 
 
 def build_east_in(f: Frame, plan: CathedralPlan) -> None:

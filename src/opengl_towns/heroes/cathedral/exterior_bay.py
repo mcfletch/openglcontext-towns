@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, lace, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings, tracery
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import Outline, lining, skin, wall_frame
 from opengl_towns.heroes.tavern.exterior_trim import carved_quad
@@ -65,6 +65,9 @@ def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tow
         if not tower:
             _opening(frame, plan, high, clerestory, clear_holes[0], plan.pier, detail=frame.detail)
         _courses(frame, plan, wall, high, tower=tower)
+        if plan.look.lace and not tower:
+            # a crest of lace along the foot of the nave's roof
+            tracery.dress(frame, high, tracery.parapet_lace(0.0, plan.bay, plan.cornice + 0.08, plan.cornice + 1.0), 0.14, thickness=0.1)
     else:
         skin(frame, plan.look.wall, wall, (0.0, plan.bay), (0.0, plan.eaves), [], cell=5.0)
         if not tower:
@@ -88,7 +91,7 @@ def _opening(frame: Frame, plan: CathedralPlan, wall: WallFrame, o: Opening, hol
         return
     glazing.glaze(frame, wall, hole, o.glass, -thickness / 2.0)
     if plan.look.lace:
-        lace.overlay(frame, wall, hole, -thickness / 2.0 + 0.04)
+        lace.window(frame, wall, o, plan.bay / 2.0 + o.centre, -thickness / 2.0 + 0.08)
     if detail >= 1:
         return
     shifted_window = Opening(o.name, o.centre + plan.bay / 2.0, o.width, o.sill, o.spring, o.rise, o.glass)

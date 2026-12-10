@@ -122,7 +122,8 @@ def footprint(placement: Placement) -> tuple[float, float, float, float]:
 
 def church_lamps(plan: CathedralPlan) -> list[Lamp]:
     """The lights: a candle glow under each chandelier, the altar's, the sanctuary lamp's, the coloured light the apse glass lets in and the rose's."""
-    warm = (1.0, 0.72, 0.42)
+    look = plan.look
+    warm = look.candle
     out = [Lamp('chandelier-%d' % k, 0.0, 12.0, plan.bay_z(k), warm, 140.0, 13.0) for k in (1, 3, 5, 7)]
     out.append(Lamp('altar', 0.0, plan.altar_floor + 1.8, plan.altar_z + 0.5, warm, 30.0, 7.0))
     out.append(Lamp('sanctuary-lamp', 0.0, plan.crown - 17.9, plan.pier_z(plan.bays - 1) + 0.6, (1.0, 0.18, 0.12), 8.0, 5.0))
@@ -134,7 +135,12 @@ def church_lamps(plan: CathedralPlan) -> list[Lamp]:
         out.append(Lamp('glass-%d' % index, cx + r * math.cos(window.centre), 8.5, cz - r * math.sin(window.centre), colour, 110.0, 11.0))
     out.append(Lamp('glass-goddess', cx, 8.5, cz - (plan.apse_radius - 0.8), (0.75, 0.85, 1.0), 120.0, 12.0))
     out.append(Lamp('rose', 0.0, plan.rose.spring - 1.0, -plan.west_wall - 1.2, (0.9, 0.7, 1.0), 90.0, 12.0))
-    return out
+
+    def washed(colour: tuple[float, float, float]) -> tuple[float, float, float]:
+        r, g, b = (c + (1.0 - c) * look.lamp_wash for c in colour)
+        return (r, g, b)
+
+    return [Lamp(lamp.name, lamp.x, lamp.y, lamp.z, washed(lamp.colour), lamp.intensity * look.lamp_power, lamp.range) for lamp in out]
 
 
 def window_markers(plan: CathedralPlan) -> list[Marker]:

@@ -1,7 +1,7 @@
 """The church's doors: the two leaves of the great doors, the wicket in the left one and the pointed door from the south aisle to the cloister walk.
 
 Each leaf is built once with its origin at the foot of its hinge edge and its outer face toward +z; shut it stands in its opening and open it is turned about
-its hinge. The great doors are two storeys high, planks of dark oak bound with silvery straps and studs. The left leaf (as seen from the plaza) has the wicket
+its hinge. The great doors are two storeys high, planks of dark oak bound with silvery straps and studs, or in the elvish style carrying a tree of silver. The left leaf (as seen from the plaza) has the wicket
 cut in it; ``solid`` leaves it filled with the wicket's own door, shut, for the leaf as it is carried round when the great doors stand open.
 """
 from __future__ import annotations
@@ -11,9 +11,10 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.heroes.cathedral import tracery
 from opengl_towns.heroes.cathedral.glazing import hole_quads
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
-from opengl_towns.heroes.cathedral.walls import wall_quads
+from opengl_towns.heroes.cathedral.walls import wall_frame, wall_quads
 from opengl_towns.heroes.furnishings_base import revolve
 
 __all__ = ['build_great_leaf', 'build_wicket', 'build_cloister_leaf', 'wicket_hole', 'STRAP_ROWS', 'OPEN_ANGLE', 'WICKET_FROM_HINGE']
@@ -47,11 +48,17 @@ def build_great_leaf(f: Frame, plan: CathedralPlan, *, side: float, wicket: bool
     p = plan.portal
     w, h, t = p.leaf_width, p.leaf_height, p.leaf_thickness
     hole = wicket_hole(plan) if wicket and not solid else None
-    picture = 'door_silver'
+    # the gothic leaf is one picture of planks and straps; the elvish one is plain oak under a tree of silver
+    elvish = plan.look.lace
+    picture = 'door_oak' if elvish else 'door_silver'
 
     def uv(u: float, y: float, back: bool) -> tuple[float, float]:
         pu = (1.0 - u / w) if side > 0 else (u / w)
-        return ((1.0 - pu) if back else pu, 1.0 - y / h)
+        along = (1.0 - pu) if back else pu
+        if elvish:
+            scale = f.mesh.materials[picture].scale
+            return (along * w / scale, -y / scale)
+        return (along, 1.0 - y / h)
 
     for (a, b, c, d) in wall_quads((0.0, w), (0.0, h), [hole] if hole else []):
         corners = [(_leaf_x(side, u), y) for u, y in (a, b, c, d)]
@@ -76,6 +83,13 @@ def build_great_leaf(f: Frame, plan: CathedralPlan, *, side: float, wicket: bool
         f.box('door_oak', np.array([x0, 0.0, -t]), EYE, (x1 - x0, hole[2][1], t), faces='xXY', long_axis=1)
     if f.detail >= 2:
         return
+    if elvish:
+        _silver_tree(f, plan, side, hole)
+        if f.detail == 0:
+            _hinge_straps(f, side, hinge_x)
+        if solid and wicket:
+            _wicket_filling(f, plan, side)
+        return
     # the straps stand a little proud of the planks, and the studs on them
     for y in STRAP_ROWS:
         for lo_u, hi_u in ((0.0, w),) if not hole or y > hole[2][1] + 0.1 else ((0.0, hole[0][0]), (hole[1][0], w)):
@@ -88,13 +102,42 @@ def build_great_leaf(f: Frame, plan: CathedralPlan, *, side: float, wicket: bool
             for k in range(8):
                 u = 0.22 + k * (w - 0.44) / 7.0
                 revolve(f, 'silver', (_leaf_x(side, u), y, 0.02), [(0.0, 0.0), (0.04, 0.0), (0.04, 0.01), (0.025, 0.035), (0.0, 0.04)], 6, axis=(0.0, 0.0, 1.0))
-        # the hinge straps reach out over the jamb
-        for y in STRAP_ROWS[1::2]:
-            x = _leaf_x(side, -0.25)
-            lo_x, hi_x = sorted((x, hinge_x))
-            f.box('silver', np.array([lo_x, y - 0.07, 0.0]), EYE, (hi_x - lo_x, 0.14, 0.03))
+        _hinge_straps(f, side, hinge_x)
     if solid and wicket:
         _wicket_filling(f, plan, side)
+
+
+def _hinge_straps(f: Frame, side: float, hinge_x: float) -> None:
+    """The hinge straps, which reach out over the jamb."""
+    for y in STRAP_ROWS[1::2]:
+        lo_x, hi_x = sorted((_leaf_x(side, -0.25), hinge_x))
+        f.box('silver', np.array([lo_x, y - 0.07, 0.0]), EYE, (hi_x - lo_x, 0.14, 0.03))
+
+
+def _border(s0: float, s1: float, t0: float, t1: float, bar: float) -> list[tracery.Stroke]:
+    return [tracery.Stroke(np.array([[s0, t0], [s1, t0], [s1, t1], [s0, t1], [s0, t0]]), bar)]
+
+
+def _silver_tree(f: Frame, plan: CathedralPlan, side: float, hole: list[tuple[float, float]] | None) -> None:
+    """A tree of silver in a border on both faces of a great leaf, parted round the wicket's opening where the leaf has one."""
+    p = plan.portal
+    w, h, t = p.leaf_width, p.leaf_height, p.leaf_thickness
+    lo, hi = sorted((0.0, _leaf_x(side, w)))
+    strokes = [*tracery.tree_lace(0.2, w - 0.2, 0.2, h - 0.25, bar=0.085), *_border(0.08, w - 0.08, 0.08, h - 0.08, 0.1), *_border(0.18, w - 0.18, 0.18, h - 0.18, 0.03)]
+    if hole:
+        s0, s1 = sorted((_leaf_x(side, hole[0][0]) - lo, _leaf_x(side, hole[1][0]) - lo))
+        top = hole[2][1]
+        strokes = tracery.outside(strokes, s0 - 0.1, s1 + 0.1, -1.0, top + 0.1)
+        strokes.append(tracery.Stroke(np.array([[s0 - 0.07, 0.0], [s0 - 0.07, top + 0.07], [s1 + 0.07, top + 0.07], [s1 + 0.07, 0.0]]), 0.06))
+    tracery.dress(f, wall_frame((lo, 0.0, 0.0), (1.0, 0.0, 0.0)), strokes, 0.018, material='silver', thickness=0.036, back=False)
+    mirrored = [tracery.Stroke(s.points * [-1.0, 1.0] + [w, 0.0], s.width, s.rank) for s in strokes]
+    tracery.dress(f, wall_frame((hi, 0.0, -t), (-1.0, 0.0, 0.0)), mirrored, 0.018, material='silver', thickness=0.036, back=False)
+
+
+def _sapling(f: Frame, x0: float, width: float, height: float, depth: float) -> None:
+    """The wicket's own small tree and border, from ``x0``, its face at ``depth``."""
+    strokes = [*tracery.tree_lace(0.1, width - 0.1, 0.1, height - 0.12, bar=0.03), *_border(0.04, width - 0.04, 0.04, height - 0.04, 0.045)]
+    tracery.dress(f, wall_frame((x0, 0.0, 0.0), (1.0, 0.0, 0.0)), strokes, depth, material='silver', thickness=0.024, back=False)
 
 
 def _wicket_filling(f: Frame, plan: CathedralPlan, side: float) -> None:
@@ -104,8 +147,11 @@ def _wicket_filling(f: Frame, plan: CathedralPlan, side: float) -> None:
     t = p.leaf_thickness
     x0, x1 = sorted((_leaf_x(side, hole[0][0]), _leaf_x(side, hole[1][0])))
     f.box('door_oak', np.array([x0 + 0.01, 0.0, -t + 0.02]), EYE, (x1 - x0 - 0.02, hole[2][1] - 0.02, t - 0.04), faces='xXyYzZ', long_axis=1)
-    for y in (0.4, 1.0, 1.7):
-        f.box('silver', np.array([x0 + 0.01, y - 0.05, 0.0]), EYE, (x1 - x0 - 0.02, 0.1, 0.02))
+    if plan.look.lace:
+        _sapling(f, x0 + 0.01, x1 - x0 - 0.02, hole[2][1] - 0.02, -0.005)
+    else:
+        for y in (0.4, 1.0, 1.7):
+            f.box('silver', np.array([x0 + 0.01, y - 0.05, 0.0]), EYE, (x1 - x0 - 0.02, 0.1, 0.02))
     f.box('silver', np.array([(x0 + x1) / 2.0 - 0.06, 1.05, 0.0]), EYE, (0.12, 0.12, 0.05))
 
 
@@ -114,8 +160,12 @@ def build_wicket(f: Frame, plan: CathedralPlan) -> None:
     p = plan.portal
     w, h, t = p.wicket_width - 0.04, p.wicket_height - 0.02, p.leaf_thickness - 0.06
     f.box('door_oak', np.array([0.0, 0.0, -t]), EYE, (w, h, t), long_axis=1)
-    for y in (0.4, 1.0, 1.7):
-        f.box('silver', np.array([0.0, y - 0.05, 0.0]), EYE, (w, 0.1, 0.02), faces='xXyYZ')
+    elvish = plan.look.lace
+    if elvish:
+        _sapling(f, 0.0, w, h, 0.012)
+    else:
+        for y in (0.4, 1.0, 1.7):
+            f.box('silver', np.array([0.0, y - 0.05, 0.0]), EYE, (w, 0.1, 0.02), faces='xXyYZ')
     if f.detail >= 2:
         return
     # the strap hinges reach back over the leaf, a ring hangs from a plate at the free edge
@@ -124,7 +174,7 @@ def build_wicket(f: Frame, plan: CathedralPlan) -> None:
         for k in range(10):
             a = 2.0 * math.pi * k / 10.0
             f.box('silver', np.array([w - 0.1 + 0.07 * math.cos(a) - 0.01, 0.98 + 0.07 * math.sin(a) - 0.01, 0.04]), EYE, (0.02, 0.02, 0.025))
-        for y in (0.4, 1.0, 1.7):
+        for y in (0.4, 1.0, 1.7) if not elvish else ():
             for k in range(4):
                 f.box('silver', np.array([0.12 + k * 0.2 - 0.02, y - 0.02, 0.02]), EYE, (0.04, 0.04, 0.02))
 

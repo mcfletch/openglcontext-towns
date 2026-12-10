@@ -7,12 +7,11 @@ import numpy as np
 import pytest
 from OpenGLContext.loaders.gltf.writer import write_glb
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, leaf_net
-from opengl_towns.heroes.cathedral import lace
+from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, carved_lattice, leaf_net
+from opengl_towns.heroes.cathedral import church_doors, lace
 from opengl_towns.heroes.cathedral.build import build_cathedral
 from opengl_towns.heroes.cathedral.glazing import hole_quads
-from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, window_markers
+from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, church_lamps, window_markers
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.style import ELVISH, GOTHIC, STYLES, style_named
 from opengl_towns.heroes.cathedral.walls import outline_area, wall_frame
@@ -82,18 +81,20 @@ class TestTheLace:
         assert 0.25 < stone.mean() < 0.75
         assert np.allclose(leaf_net(256, 4, 4, 0.05)[:, :64], stone[:, :64])
 
-    def test_the_cutout_pictures_have_openings_and_bars(self):
-        for name in ('lace_net', 'lace_fringe'):
-            picture = LACE_PAINTERS[name](128)
-            assert picture.alpha is not None and 0.05 < picture.alpha.mean() < 0.95
+    def test_the_cutout_picture_has_openings_and_bars(self):
+        picture = LACE_PAINTERS['lace_net'](128)
+        assert picture.alpha is not None and 0.05 < picture.alpha.mean() < 0.95
 
     def test_the_dapple_is_blended_and_glows(self):
         picture = LACE_PAINTERS['lace_dapple'](64)
         assert picture.alpha is not None and picture.emissive is not None and float(picture.alpha.max()) <= 0.6
 
-    def test_the_lace_stone_is_opaque_marble_with_dark_openings(self):
-        picture = LACE_PAINTERS['lace_stone'](128)
-        assert picture.alpha is None and float(picture.colour.min()) < 0.65 * float(picture.colour.max())
+    def test_the_carved_wall_is_pale_stone_with_its_pattern_in_relief(self):
+        picture = LACE_PAINTERS['lace_stone'](256)
+        assert picture.alpha is None and float(picture.colour.mean()) > 0.7
+        assert float(np.ptp(picture.height)) > 0.5
+        raised = carved_lattice(256)
+        assert 0.1 < float(raised.mean()) < 0.45
 
     def test_an_overlay_covers_exactly_the_outline(self, hero_lib):
         e = CathedralPlan(style='elvish')
@@ -103,18 +104,6 @@ class TestTheLace:
         quads = hole_quads(outline)
         assert sum(abs(outline_area(list(q))) for q in quads) == pytest.approx(abs(outline_area(outline)))
         assert model.triangles(0) == 2 * len(quads)
-
-    def test_a_fringe_leaves_the_low_part_of_an_arch_bare(self, hero_lib):
-        arch = CathedralPlan(style='elvish').lower_arch
-        wall = wall_frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))
-        points = [(s, t) for s, t in arch.points(16)]
-
-        def built(t_min: float) -> int:
-            def draw(f: Frame) -> None:
-                lace.fringe(f, wall, points, 0.0, t_min=t_min)
-            return build_model(hero_lib, 'fringe', draw, levels=(0,), cell=50.0).triangles(0)
-
-        assert built(0.0) > built(arch.spring + 1.0) > 0
 
 
 @pytest.fixture(scope='module')
@@ -144,11 +133,17 @@ class TestTheElvishChurchBuilt:
         b = {str(n.get('name')) for n in names(gothic)['nodes']}
         assert a == b
 
-    def test_the_lace_is_in_the_exterior_and_the_arcade_and_not_in_the_gothic_church(self, elvish, gothic):
+    def test_the_lace_is_in_the_windows_and_the_arcades_and_not_in_the_gothic_church(self, elvish, gothic):
         def used(site, model):
             return {p.extras['material'] for level in site.church.models[model].levels for p in level.primitives}
-        assert {'lace_net', 'lace_stone'} <= used(elvish, 'exterior-bay') and 'lace_fringe' in used(elvish, 'bay-in')
-        assert not {'lace_net', 'lace_stone', 'lace_fringe'} & (used(gothic, 'exterior-bay') | used(gothic, 'bay-in'))
+        assert 'lace_stone' in used(elvish, 'exterior-bay') and 'lace_stone' not in used(gothic, 'exterior-bay')
+        # the bars of tracery are most of what an elvish bay is made of
+        for name in ('exterior-bay', 'bay-in', 'west-front', 'apse-exterior', 'apse-in'):
+            assert elvish.triangles(name) > gothic.triangles(name) + 3000, name
+
+    def test_the_bars_are_gone_from_the_furthest_level(self, elvish, gothic):
+        for name in ('exterior-bay', 'west-front', 'apse-exterior'):
+            assert elvish.triangles(name, 2) < 2 * gothic.triangles(name, 2) + 400, name
 
     def test_the_vault_carries_a_lattice_of_ribs_and_the_pier_a_fan_of_shafts(self, elvish, gothic):
         assert elvish.triangles('vault-bay') > 1.5 * gothic.triangles('vault-bay')
@@ -173,3 +168,41 @@ class TestTheElvishChurchBuilt:
         zone = next(n for n in document['nodes'] if n.get('name') == 'church-inside')['extensions']['OGLC_zone']
         assert len(zone['extensions']['KHR_lights_punctual']['nodes']) <= LIGHT_BUDGET
         assert zone['environment']['intensity'] == ELVISH.indoor_sky
+
+
+class TestTheElvishDoorsAndCrests:
+    def _leaf(self, hero_lib, plan, **options):
+        return build_model(hero_lib, 'leaf', lambda f: church_doors.build_great_leaf(f, plan, **options), levels=(0,), cell=50.0)
+
+    def _of(self, model, material):
+        return [np.asarray(p.positions) for p in model.levels[0].primitives if p.extras['material'] == material]
+
+    def test_the_elvish_leaf_carries_a_tree_of_silver_in_place_of_the_straps(self, hero_lib):
+        elf, human = (self._leaf(hero_lib, CathedralPlan(style=s), side=1.0) for s in ('elvish', 'gothic'))
+        assert not self._of(elf, 'door_silver') and self._of(human, 'door_silver')
+        assert sum(len(p) for p in self._of(elf, 'silver')) > 2000
+        assert np.allclose(elf.bounds()[0][1], human.bounds()[0][1], atol=0.05) and elf.bounds()[1][1] == pytest.approx(human.bounds()[1][1], abs=0.05)
+
+    def test_no_silver_hangs_in_the_wicket_s_opening(self, hero_lib):
+        plan = CathedralPlan(style='elvish')
+        leaf = self._leaf(hero_lib, plan, side=-1.0, wicket=True)
+        (u0, _), (u1, _), (_, top), _ = church_doors.wicket_hole(plan)
+        silver = np.concatenate(self._of(leaf, 'silver'))
+        inside = (silver[:, 0] > u0 + 0.08) & (silver[:, 0] < u1 - 0.08) & (silver[:, 1] < top - 0.08)
+        assert not inside.any()
+
+    def test_the_elvish_roof_line_is_crested_with_lace(self, elvish, gothic):
+        crown = CathedralPlan(style='elvish').cornice
+        def above(site):
+            return max(float(np.asarray(p.positions)[:, 1].max()) for p in site.church.models['exterior-bay'].levels[0].primitives if p.extras['material'] == 'marble_carved')
+        assert above(elvish) > crown + 0.7 > above(gothic)
+
+
+class TestTheElvishLight:
+    def test_the_lamps_are_cooler_paler_and_softer_than_the_gothic_ones(self):
+        gothic, elf = (church_lamps(CathedralPlan(style=s)) for s in ('gothic', 'elvish'))
+        assert [lamp.name for lamp in gothic] == [lamp.name for lamp in elf]
+        chandelier = next(lamp for lamp in elf if lamp.name.startswith('chandelier'))
+        assert chandelier.colour[2] >= chandelier.colour[0]
+        for a, b in zip(gothic, elf):
+            assert b.intensity < a.intensity and min(b.colour) >= min(a.colour)

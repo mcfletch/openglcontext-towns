@@ -21,7 +21,7 @@ FLOOR = {'velvet_red': 0.02, 'velvet_green': 0.02, 'velvet_blue': 0.02, 'plaster
          'glass_serpent': 0.15, 'glass_wolf': 0.15, 'glass_basilisk': 0.15, 'glass_griffin': 0.15, 'glass_rose': 0.15,
          'velvet_wine': 0.02, 'velvet_midnight': 0.02, 'ws_feather': 0.02, 'ws_tabletop': 0.03, 'ws_wool_grey': 0.03, 'ws_wool_red': 0.02, 'sewer_water': 0.015,
          'marble_white': 0.02, 'marble_floor': 0.03, 'relief_goddess': 0.02, 'relief_leaves': 0.02, 'glass_leaded': 0.02,
-         'lace_net': 0.01, 'lace_fringe': 0.01, 'lace_dapple': 0.01}
+         'lace_net': 0.01, 'lace_dapple': 0.01}
 DEFAULT_FLOOR = 0.05
 
 

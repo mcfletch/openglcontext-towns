@@ -1,10 +1,10 @@
 """The cathedral's architectural styles as data: the numbers and names the builders read to draw one church in two manners.
 
 ``gothic`` is a human church: heavy clustered piers, solid walls with windows cut in them, saturated glass, a stout spire, flyers that carry the vault. ``elvish`` is
-grown and spun: sharper, ogee-sweeping arches, slender fans of shafts that branch into a lattice of ribs, walls of carved tracery in place of plain ashlar, a net of pierced
-stone before every window, a fringe of cusped leaves hanging in every arch, pale glass that filters the light, needle spires over open lanterns and slender bough-shaped flyers. Its statues are the
-generated figures of :mod:`~opengl_towns.heroes.cathedral.statuary`.
-The builders are shared: a style changes their profile, materials and ornament, and the elvish pieces that have no gothic counterpart are builders of their own.
+grown and spun: sharper arches, slender fans of shafts that branch into a lattice of ribs, walls carved in relief, tracery across every window, hanging in the head of
+every arch, round the great door and as the balcony's parapet, pale glass that filters the light, needle spires over open lanterns and slender bough-shaped flyers. Its
+statues are the generated figures of :mod:`~opengl_towns.heroes.cathedral.statuary`. The builders are shared: a style changes their profile, materials and ornament, and
+the elvish parts that have no gothic counterpart are builders of their own.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class Style:
     spire_cover: str
     #: The suffix a window's picture name takes (``glass_goddess`` or ``glass_goddess_fine``).
     glass_suffix: str
-    #: Whether a net of pierced stone stands before every window, and a fringe of leaves hangs in each arch.
+    #: Whether the church has its tracery: across every window, in the head of each arch, round the great door and as its balcony's parapet.
     lace: bool
     #: The height of the spires, the half-width of a flyer's section and whether the vault carries a lattice of extra ribs.
     spire_height: float
@@ -46,12 +46,18 @@ class Style:
     attendants: tuple[str, ...]
     #: The piece that stands beside the great statue, or None where the great statue carries its own deer.
     beast: str | None
+    #: The colour of the candle light; the share of the gothic lamps' power each lamp gives; and how far the coloured lamps are washed toward white.
+    candle: tuple[float, float, float]
+    lamp_power: float
+    lamp_wash: float
 
 
 GOTHIC = Style('gothic', 1.5, 'marble_white', 3, 0.13, 'roof_pale_slate', 'roof_pale_slate_ridge', 'roof_verdigris', '', False, 49.0, 0.28, False, 0.45, False,
-               'cath_statue_goddess_high', 'statue_goddess_small', ('cath_statue_attendant',), None)
-ELVISH = Style('elvish', 1.18, 'lace_stone', 7, 0.065, 'roof_copper_pale', 'roof_copper_pale_ridge', 'roof_copper_pale', '_fine', True, 62.0, 0.12, True, 0.7, True,
-               'elf_statue_goddess_high', 'elf_statue_goddess_small', ('elf_statue_priestess', 'elf_statue_acolyte'), 'elf_statue_stag')
+               'cath_statue_goddess_high', 'statue_goddess_small', ('cath_statue_attendant',), None,
+               (1.0, 0.72, 0.42), 1.0, 0.0)
+ELVISH = Style('elvish', 1.18, 'lace_stone', 7, 0.065, 'roof_copper_pale', 'roof_copper_pale_ridge', 'roof_copper_pale', '_fine', True, 62.0, 0.12, True, 0.5, True,
+               'elf_statue_goddess_high', 'elf_statue_goddess_small', ('elf_statue_priestess', 'elf_statue_acolyte'), 'elf_statue_stag',
+               (0.88, 0.94, 1.0), 0.4, 0.4)
 
 #: Every style by name.
 STYLES: dict[str, Style] = {s.name: s for s in (GOTHIC, ELVISH)}
