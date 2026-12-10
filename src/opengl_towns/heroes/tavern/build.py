@@ -273,7 +273,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     hidden_ways = secret_nodes(library, cache, plan, interior=interior_group, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
     models.update(hidden_ways.models)
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
-                                   'door-closed': door_closed_group, 'door-open': door_open_group, **{n.name: n for n in hidden_ways.nodes if n.zone is None}}
+                                   'door-closed': door_closed_group, 'door-open': door_open_group, **{n.name: n for n in hidden_ways.nodes if n.name and n.zone is None}}
     children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
                                  *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, light_zone, *hidden_ways.nodes]
     for name, x, z, yaw in YARD:
