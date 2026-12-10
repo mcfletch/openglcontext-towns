@@ -50,7 +50,7 @@ def build_hearth(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     corbels = ((hx - 0.1, hz - 0.1, 2.4, 3.0), (hx - 0.3, hz - 0.2, 3.0, 3.5))
     for sx, sz, y0, y1 in corbels:
         frame.box('fieldstone_sooted', np.array([-sx, y0, -sz]), EYE, (2 * sx, y1 - y0, 2 * sz), cell=1.0)
-    prism(frame, 'fieldstone_sooted', (0.0, 3.5, 0.0), 1.5, 11.0, sides=8, cap=False)
+    prism(frame, 'fieldstone_sooted', (0.0, 3.5, 0.0), 1.5, plan.eaves + 0.2, sides=8, cap=False)
     # a collar of timbers round the stack where the radial timbers meet it
     sides = 8
     for k in range(sides):

@@ -17,7 +17,7 @@ from opengl_towns.heroes.tavern.exterior_trim import (
     spans_outside,
 )
 from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.heroes.tavern.tower import ROOF, _dormer, build_exterior
+from opengl_towns.heroes.tavern.tower import _dormer, build_exterior, roof_profile
 from opengl_towns.heroes.trim import STRING_COURSE
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
@@ -78,7 +78,7 @@ class TestStringCourse:
         for level in range(3):
             corners = triangles(frames[level], 'stone_warm').reshape(-1, 3)
             radius = np.hypot(corners[:, 0], corners[:, 2])
-            on = (radius > r + 0.05) & (radius < r + 0.3) & (corners[:, 1] > 6.2 - 1e-6) & (corners[:, 1] < 6.5 + 1e-6)
+            on = (radius > r + 0.05) & (radius < r + 0.3) & (corners[:, 1] > PLAN.stone_top - 1e-6) & (corners[:, 1] < PLAN.stone_top + 0.3 + 1e-6)
             angles = np.degrees(np.arctan2(corners[on, 0], corners[on, 2]))
             sectors = {int((a % 360.0) // 15.0) for a in angles}
             assert len(sectors) == 24, (level, sorted(sectors))
@@ -87,14 +87,14 @@ class TestStringCourse:
         r = PLAN.outer_radius(PLAN.stone_top)
         corners = triangles(frames[0], 'stone_warm').reshape(-1, 3)
         radius = np.hypot(corners[:, 0], corners[:, 2])
-        band = (corners[:, 1] > 6.2 - 1e-6) & (corners[:, 1] < 6.5 + 1e-6)
+        band = (corners[:, 1] > PLAN.stone_top - 1e-6) & (corners[:, 1] < PLAN.stone_top + 0.3 + 1e-6)
         assert radius[band].max() >= r + STRING_COURSE[3][0] - 0.01
 
     def test_a_drip_course_runs_under_each_broken_top(self, frames):
         r = PLAN.outer_radius(PLAN.stone_top)
         corners = triangles(frames[0], 'stone_warm').reshape(-1, 3)
         radius = np.hypot(corners[:, 0], corners[:, 2])
-        drip = (corners[:, 1] > 8.29) & (corners[:, 1] < 8.4) & (radius > r + 0.05)
+        drip = (corners[:, 1] > PLAN.stone_top + 2.09) & (corners[:, 1] < PLAN.stone_top + 2.2) & (radius > r + 0.05)
         angles = np.degrees(np.arctan2(corners[drip, 0], corners[drip, 2]))
         for a0, a1 in PLAN.survivors:
             middle = math.degrees((a0 + a1) / 2)
@@ -103,34 +103,34 @@ class TestStringCourse:
 
 class TestEaves:
     def test_the_roof_edge_has_a_fascia(self, frames):
-        r_edge = ROOF[0][0]
+        r_edge = roof_profile(PLAN)[0][0]
         for level in range(3):
             corners = triangles(frames[level], 'oak_dark').reshape(-1, 3)
             radius = np.hypot(corners[:, 0], corners[:, 2])
-            on = (radius > r_edge + 0.01) & (corners[:, 1] > 10.3) & (corners[:, 1] < 10.9)
+            on = (radius > r_edge + 0.01) & (corners[:, 1] > PLAN.eaves - 0.5) & (corners[:, 1] < PLAN.eaves + 0.1)
             angles = {int((a % 360.0) // 30.0) for a in np.degrees(np.arctan2(corners[on, 0], corners[on, 2]))}
             assert len(angles) == 12, level
 
     def test_the_fascia_stands_at_the_edge_of_the_slates(self, frames):
         corners = triangles(frames[0], 'oak_dark').reshape(-1, 3)
         radius = np.hypot(corners[:, 0], corners[:, 2])
-        fascia = (corners[:, 1] > 10.4) & (corners[:, 1] < 10.9) & (radius > ROOF[0][0] - 0.1)
-        assert radius[fascia].max() == pytest.approx(ROOF[0][0] + 0.03, abs=0.03)
+        fascia = (corners[:, 1] > PLAN.eaves - 0.4) & (corners[:, 1] < PLAN.eaves + 0.1) & (radius > roof_profile(PLAN)[0][0] - 0.1)
+        assert radius[fascia].max() == pytest.approx(roof_profile(PLAN)[0][0] + 0.03, abs=0.03)
 
     def test_rafter_ends_ring_the_soffit(self, frames):
         corners = triangles(frames[0], 'oak_dark').reshape(-1, 3)
         radius = np.hypot(corners[:, 0], corners[:, 2])
-        tails = (radius > 11.7) & (radius < 12.9) & (corners[:, 1] > 10.49) & (corners[:, 1] < 10.63)
+        tails = (radius > 11.7) & (radius < 12.9) & (corners[:, 1] > PLAN.eaves - 0.31) & (corners[:, 1] < PLAN.eaves - 0.17)
         sectors = {int((a % 360.0) // 3.0) for a in np.degrees(np.arctan2(corners[tails, 0], corners[tails, 2]))}
         assert len(sectors) == 120
 
     def test_the_gutter_is_lead_outside_the_fascia(self, frames):
         corners = triangles(frames[0], 'lead').reshape(-1, 3)
         radius = np.hypot(corners[:, 0], corners[:, 2])
-        assert np.sum((radius > ROOF[0][0] + 0.05) & (corners[:, 1] > 10.4) & (corners[:, 1] < 10.8)) > 500
+        assert np.sum((radius > roof_profile(PLAN)[0][0] + 0.05) & (corners[:, 1] > PLAN.eaves - 0.4) & (corners[:, 1] < PLAN.eaves)) > 500
 
     def test_the_finest_level_has_pots_and_the_coarser_ones_do_not(self, frames):
-        in_stack = [np.sum(triangles(f, 'clay_pot').reshape(-1, 3)[:, 1] > 20.0) for f in frames]
+        in_stack = [np.sum(triangles(f, 'clay_pot').reshape(-1, 3)[:, 1] > PLAN.eaves + 9.2) for f in frames]
         assert in_stack[0] > 0 and in_stack[1] == 0 and in_stack[2] == 0
 
 
@@ -223,7 +223,7 @@ class TestMouldings:
 class TestDormers:
     def test_each_cheek_wall_is_drawn_from_outside_and_from_the_roof_space(self, hero_lib):
         frame = make_frame(hero_lib, 0)
-        _dormer(frame, 0.0)
+        _dormer(frame, PLAN, 0.0)
         corners = triangles(frame, 'plaster_cream')
         normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
         normals /= np.linalg.norm(normals, axis=1)[:, None]

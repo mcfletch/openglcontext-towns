@@ -9,7 +9,7 @@ import pytest
 
 from opengl_towns.heroes.furnishings import FURNISHINGS
 from opengl_towns.heroes.tavern.layout import layout
-from opengl_towns.heroes.tavern.plan import ROOM_ROLES, UPPER_SLIT, TavernPlan, separation
+from opengl_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan, separation
 from opengl_towns.heroes.tavern.rooms import partition_offset, room_span
 from opengl_towns.heroes.tavern.secret import LEAF_WIDTH, leaf_pose
 
@@ -27,6 +27,10 @@ def placed(plan):
     return [p for p in layout(plan) if p.room == 'upstairs']
 
 
+FLOOR = TavernPlan().upper_floor
+SLIT_SILL = TavernPlan().upper_slit[0]
+
+
 def footprint(item):
     """The four corners of ``item``'s footprint as ``(x, z)``."""
     w, _, d = FURNISHINGS[item.name].size
@@ -39,7 +43,7 @@ def footprint(item):
 def on_floor(item):
     """Whether the piece stands on the floor and not on a surface, and is more than a rug."""
     size = FURNISHINGS[item.name].size
-    return item.y - 5.35 < 0.3 and size[1] > 0.1
+    return item.y - FLOOR < 0.3 and size[1] > 0.1
 
 
 def room_of(plan, item):
@@ -108,7 +112,7 @@ class TestEachPieceStandsInItsRoom:
 
     def test_what_stands_on_a_surface_stands_over_a_piece_that_has_one(self, plan, placed):
         for item in placed:
-            if item.y - 5.35 > 0.3:
+            if item.y - FLOOR > 0.3:
                 assert any(overlap(footprint(item), footprint(other)) for other in placed if other is not item and on_floor(other)), item
 
     def test_the_family_has_a_cluttered_room(self, plan, placed):
@@ -133,7 +137,7 @@ class TestNothingTallHidesASlit:
     def test_no_piece_over_a_metre_and_a_half_stands_in_front_of_an_upper_slit(self, plan, placed):
         splay = math.radians(3.6)
         for item in placed:
-            if FURNISHINGS[item.name].size[1] + (item.y - 5.35) < UPPER_SLIT[0] - 5.35:
+            if FURNISHINGS[item.name].size[1] + (item.y - FLOOR) < SLIT_SILL - FLOOR:
                 continue
             for x, z in footprint(item):
                 if math.hypot(x, z) < plan.r_in - 1.2:

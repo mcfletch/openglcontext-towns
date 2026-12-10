@@ -126,10 +126,10 @@ class TestThePosterns:
 
 
 class TestTheStair:
-    def test_it_descends_the_whole_height_in_thirty_two_steps_of_the_usual_rise(self, plan, routes):
+    def test_it_descends_the_whole_height_in_forty_two_steps_of_the_usual_rise(self, plan, routes):
         for route in routes:
             treads = route.treads()
-            assert len(treads) == STEP_COUNT == 32
+            assert len(treads) == STEP_COUNT == 42
             assert treads[-1].top == pytest.approx(plan.upper_floor)
             assert route.rise == pytest.approx(plan.upper_floor / STEP_COUNT)
             assert abs(route.rise - 0.17) < 0.01
@@ -163,10 +163,10 @@ class TestTheStair:
             assert route.turn * (landing.end - landing.start) == pytest.approx(route.landing[1] - route.landing[0])
             assert route.turn * (treads[1].start - treads[0].start) == pytest.approx(route.step_angle)
 
-    def test_the_stair_makes_two_turns_and_a_part_between_the_postern_and_the_landing(self, routes):
+    def test_the_stair_makes_three_turns_and_a_part_between_the_postern_and_the_landing(self, routes):
         for route in routes:
             first, last = route.treads()[0], route.treads()[-1]
-            assert route.turn * (last.start - first.start) == pytest.approx(route.landing[0] - route.foot_half_angle + 4 * math.pi)
+            assert route.turn * (last.start - first.start) == pytest.approx(route.landing[0] - route.foot_half_angle + 6 * math.pi)
             assert wrap(last.start - route.turn * route.landing[0]) == pytest.approx(0.0, abs=1e-9)
 
     def test_the_first_tread_begins_where_the_postern_opening_ends(self, routes):
@@ -247,21 +247,16 @@ class TestTheUpperSlits:
             assert min(a - a0, a1 - a) >= math.radians(6.0)
 
     def test_the_wall_stands_above_every_slit(self, plan):
-        from opengl_towns.heroes.tavern.plan import UPPER_SLIT
         from opengl_towns.heroes.tavern.tower import broken_top
         for a in plan.upper_slits():
-            assert min(broken_top(plan, a + d) for d in (-0.035, 0.0, 0.035)) >= UPPER_SLIT[1] + 0.3
+            assert min(broken_top(plan, a + d) for d in (-0.035, 0.0, 0.035)) >= plan.upper_slit[1] + 0.3
 
     def test_slits_stand_apart(self, plan):
         angles = plan.upper_slits()
         assert min(separation(a, b) for i, a in enumerate(angles) for b in angles[i + 1:]) > math.radians(14.0)
 
-    def test_the_slit_is_narrow_outside_and_splayed_inside_at_a_height_above_the_furniture(self):
-        from opengl_towns.heroes.tavern.plan import (
-            UPPER_SLIT,
-            UPPER_SLIT_WIDTH,
-            UPPER_SPLAY,
-            UPPER_SPLAY_WIDTH,
-        )
-        assert UPPER_SLIT_WIDTH < UPPER_SPLAY_WIDTH and UPPER_SPLAY[0] < UPPER_SLIT[0] and UPPER_SPLAY[1] > UPPER_SLIT[1]
-        assert UPPER_SLIT[0] - 5.35 >= 1.6
+    def test_the_slit_is_narrow_outside_and_splayed_inside_at_a_height_above_the_furniture(self, plan):
+        from opengl_towns.heroes.tavern.plan import UPPER_SLIT_WIDTH, UPPER_SPLAY_WIDTH
+        slit, splay = plan.upper_slit, plan.upper_splay
+        assert UPPER_SLIT_WIDTH < UPPER_SPLAY_WIDTH and splay[0] < slit[0] and splay[1] > slit[1]
+        assert slit[0] - plan.upper_floor >= 1.6

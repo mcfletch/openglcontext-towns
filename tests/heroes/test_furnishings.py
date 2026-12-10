@@ -149,9 +149,9 @@ class TestShapes:
         stew_y = np.concatenate([np.asarray(prim.positions)[:, 1] for prim in stew])
         assert stew_y.min() > 0.6 and stew_y.max() < 1.07 and p[:, 0].max() >= 1.55
 
-    def test_the_pot_rack_hangs_from_its_bar_and_chains_reach_3_2(self, hero_lib):
+    def test_the_pot_rack_hangs_from_its_bar_and_chains_reach_5_1(self, hero_lib):
         p = points(built(hero_lib, 'pot_rack'))
-        assert p[:, 1].max() == pytest.approx(3.2, abs=0.02)
+        assert p[:, 1].max() == pytest.approx(5.1, abs=0.02)
         assert np.any(np.isclose(p[:, 1], 2.5, atol=0.03))
 
     def test_the_keg_tap_projects_toward_the_front(self, hero_lib):

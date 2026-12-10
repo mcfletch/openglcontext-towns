@@ -22,7 +22,10 @@ from opengl_towns.heroes.furnishings_base import (
 from opengl_towns.heroes.furnishings_casks import cask
 from opengl_towns.heroes.furnishings_vessels import bowl, onion
 
-__all__ = ['copper_pot', 'ladle']
+__all__ = ['copper_pot', 'ladle', 'POT_RACK_CHAIN_TOP']
+
+#: The height of the top of the pot rack's chains above its origin.
+POT_RACK_CHAIN_TOP = 5.1
 
 
 def copper_pot(f: Frame, x: float, y: float, z: float, radius: float, height: float, *, material: str = 'copper', lugs: bool = True,
@@ -147,11 +150,11 @@ def prep_table(f: Frame) -> None:
         onion(f, 0.25 + 0.03 * k, 0.9 + 0.025, -0.2 + 0.02 * k, 0.03)
 
 
-@furnishing('pot_rack', (1.6, 1.25, 0.4), 'an iron rack hung by two chains from y = 3.2 with copper pots, pans and ladles; the bar is at y = 2.5')
+@furnishing('pot_rack', (1.6, 3.15, 0.4), 'an iron rack hung by two chains from y = 5.1 with copper pots, pans and ladles; the bar is at y = 2.5')
 def pot_rack(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('iron', (-0.8, 2.46, -0.2), (0.8, 2.52, 0.2)), ('copper', (-0.55, 2.0, -0.2), (0.6, 2.46, 0.2)),
-                ('iron', (-0.72, 2.52, -0.02), (-0.68, 3.2, 0.02)), ('iron', (0.68, 2.52, -0.02), (0.72, 3.2, 0.02)))
+                ('iron', (-0.72, 2.52, -0.02), (-0.68, POT_RACK_CHAIN_TOP, 0.02)), ('iron', (0.68, 2.52, -0.02), (0.72, POT_RACK_CHAIN_TOP, 0.02)))
         return
     bar_y = 2.5
     for z in (-0.07, 0.07):
@@ -159,7 +162,7 @@ def pot_rack(f: Frame) -> None:
     for x in (-0.78, 0.0, 0.78):
         bar(f, 'iron', (x, bar_y, -0.07), (x, bar_y, 0.07), 0.034, 0.034, bevel=0.005)
     for x in (-0.7, 0.7):
-        chain(f, (x, bar_y + 0.015, 0.0), (x * 0.55, 3.2, 0.0), link=0.05)
+        chain(f, (x, bar_y + 0.015, 0.0), (x * 0.55, POT_RACK_CHAIN_TOP, 0.0), link=0.05)
     items = (
         (-0.62, 0.07, 'pot', 0.12, 0.22), (-0.4, -0.07, 'ladle', 0, 0), (-0.2, 0.07, 'pan', 0.11, 0), (0.0, -0.07, 'pot', 0.13, 0.25),
         (0.22, 0.07, 'ladle', 0, 0), (0.42, -0.07, 'pan', 0.11, 0), (0.58, 0.07, 'pot', 0.11, 0.18), (0.7, -0.07, 'ladle', 0, 0),

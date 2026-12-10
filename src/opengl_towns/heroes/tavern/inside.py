@@ -178,7 +178,7 @@ def build_mural_stair(frame: Frame, plan: TavernPlan) -> None:
     r_a, r_b = plan.r_in + 0.3, plan.r_in + 1.5
     half = math.asin(0.575 / plan.r_in)
     a_start = start - half
-    count = 14
+    count = plan.mural_steps
     height = plan.upper_floor - plan.gallery
     span = (end - a_start)
     stair_arc(frame, 'stone_step', 'stone_step', 'stone_step', r_a, r_b, a_start, end, plan.gallery, plan.upper_floor, count)

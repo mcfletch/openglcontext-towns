@@ -9,6 +9,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from opengl_towns.heroes.furnishings_fixtures import CHANDELIER_CHAIN_TOP
+from opengl_towns.heroes.furnishings_kitchen import POT_RACK_CHAIN_TOP
 from opengl_towns.heroes.tavern.annex import Annex
 from opengl_towns.heroes.tavern.hearth import COUNTER
 from opengl_towns.heroes.tavern.inside import wall_gaps
@@ -115,12 +117,12 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
             Placement('bowls_stack', 3.2, COUNTER, -4.0, math.pi)]
     # the kitchen ring
     out += [Placement('stew_crane', -0.72, 0.12, 0.62, 0.0, 'kitchen'), Placement('spit_rack', 0.0, 0.12, -0.7, math.pi, 'kitchen'),
-            Placement('prep_table', 2.5, 0.12, 0.0, math.pi / 2, 'kitchen'), Placement('pot_rack', -2.55, plan.beams - CHAIN_TOP + 0.12, 0.0, -math.pi / 2, 'kitchen'),
+            Placement('prep_table', 2.5, 0.12, 0.0, math.pi / 2, 'kitchen'), Placement('pot_rack', -2.55, plan.beams - POT_RACK_CHAIN_TOP - 0.08, 0.0, -math.pi / 2, 'kitchen'),
             Placement('bellows_and_tools', 1.35, 0.12, 1.65, 0.3, 'kitchen'), Placement('bucket', -2.9, 0.12, 1.6, 0.0, 'kitchen'),
             Placement('kindling_basket', 2.8, 0.12, -1.8, 0.4, 'kitchen'), Placement('tripod_pot', -1.5, 0.12, -1.9, 0.0, 'kitchen'),
             Placement('barrel_big', -4.0, 0.0, -2.9, 0.0, 'kitchen'), Placement('barrel_big', -3.1, 0.0, -3.35, 0.0, 'kitchen'),
-            Placement('chandelier_wheel', 3.6, plan.beams - CHAIN_TOP, 0.0), Placement('chandelier_wheel', -3.6, plan.beams - CHAIN_TOP, 0.0),
-            Placement('chandelier_wheel', 0.0, plan.beams - CHAIN_TOP, 5.6), Placement('chandelier_wheel', 0.0, plan.beams - CHAIN_TOP, -5.6)]
+            Placement('chandelier_wheel', 3.6, plan.beams - CHANDELIER_CHAIN_TOP, 0.0), Placement('chandelier_wheel', -3.6, plan.beams - CHANDELIER_CHAIN_TOP, 0.0),
+            Placement('chandelier_wheel', 0.0, plan.beams - CHANDELIER_CHAIN_TOP, 5.6), Placement('chandelier_wheel', 0.0, plan.beams - CHANDELIER_CHAIN_TOP, -5.6)]
     out += [Placement('log_stack', -2.85, 0.12, -1.25, 0.2, 'kitchen'), Placement('log_stack', 2.9, 0.12, 1.3, -0.3, 'kitchen')]
     for angle in (math.radians(14.0), math.radians(-17.0)):
         x, z = _at(plan.r_in - 0.05, angle)
@@ -244,7 +246,7 @@ def lamps(plan: TavernPlan) -> list[Lamp]:
     """Every light of the building: the two fires, the chandeliers, the candles of the alcoves and the lamps of the rooms above."""
     out = [Lamp('hearth-south', 0.0, 1.1, 1.5, FIRE, 60.0, 12.0), Lamp('hearth-north', 0.0, 1.1, -1.5, FIRE, 60.0, 12.0)]
     for k, (x, z) in enumerate(((3.6, 0.0), (-3.6, 0.0), (0.0, 5.6), (0.0, -5.6))):
-        out.append(Lamp('chandelier-%d' % k, x, plan.beams - CHAIN_TOP + 2.5, z, CANDLE, 28.0, 9.0))
+        out.append(Lamp('chandelier-%d' % k, x, plan.beams - CHANDELIER_CHAIN_TOP + 2.5, z, CANDLE, 28.0, 9.0))
     for k, a in enumerate(plan.alcoves()):
         x, z = _at(plan.r_in + 0.5, a.angle)
         out.append(Lamp('alcove-%d' % k, x, 1.3, z, CANDLE, 3.0, 3.2, 'alcove'))

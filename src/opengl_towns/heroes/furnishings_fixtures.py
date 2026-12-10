@@ -41,6 +41,10 @@ def _paper(f: Frame, material: str, cx: float, cy: float, w: float, h: float, z:
     sheet(f, material, grid, (0.0, 0.0, 1.0, 1.0), facing=(0.0, 0.0, 1.0))
 
 
+#: The height of the top of the chandelier's chains above its origin.
+CHANDELIER_CHAIN_TOP = 4.7
+
+
 @furnishing('jobs_board', (1.8, 1.9, 0.15), 'a timber board on two posts with a carved lintel and a small roof, covered in pinned notices, scrolls and a coin purse')
 def jobs_board(f: Frame) -> None:
     if f.detail >= 2:
@@ -116,10 +120,10 @@ def lantern_hanging(f: Frame) -> None:
     revolve(f, 'iron', (0.0, 3.385, 0.0), [(0.0, 0.0), (0.03, 0.0), (0.03, 0.015), (0.0, 0.015)], 8)
 
 
-@furnishing('chandelier_wheel', (1.26, 1.15, 1.26), 'a cartwheel iron ring 1.2 m across with ten candles, on three chains to y = 3.4; the ring is at y = 2.3')
+@furnishing('chandelier_wheel', (1.26, 2.45, 1.26), 'a cartwheel iron ring 1.2 m across with ten candles, on three chains to y = 4.7; the ring is at y = 2.3')
 def chandelier_wheel(f: Frame) -> None:
     if f.detail >= 2:
-        massing(f, ('iron', (-0.63, 2.3, -0.06), (0.63, 2.5, 0.06)), ('iron', (-0.06, 2.3, -0.63), (0.06, 2.5, 0.63)), ('iron', (-0.02, 2.5, -0.02), (0.02, 3.4, 0.02)))
+        massing(f, ('iron', (-0.63, 2.3, -0.06), (0.63, 2.5, 0.06)), ('iron', (-0.06, 2.3, -0.63), (0.06, 2.5, 0.63)), ('iron', (-0.02, 2.5, -0.02), (0.02, CHANDELIER_CHAIN_TOP, 0.02)))
         return
     y = 2.3
     n = 20 if f.detail == 0 else 12
@@ -140,8 +144,8 @@ def chandelier_wheel(f: Frame) -> None:
             box(f, 'candle', (x * 1.05 - 0.005, y - 0.04, z * 1.05 - 0.005), (x * 1.05 + 0.005, y + 0.02, z * 1.05 + 0.005), bevel=0.002)
     for k in range(3):
         a = 2 * math.pi * k / 3 + math.pi / 2
-        chain(f, (0.6 * math.cos(a), y + 0.036, 0.6 * math.sin(a)), (0.0, 3.38, 0.0), link=0.05)
-    revolve(f, 'iron', (0.0, 3.38, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.04, 0.03), (0.0, 0.03)], 8)
+        chain(f, (0.6 * math.cos(a), y + 0.036, 0.6 * math.sin(a)), (0.0, CHANDELIER_CHAIN_TOP - 0.02, 0.0), link=0.085)
+    revolve(f, 'iron', (0.0, CHANDELIER_CHAIN_TOP - 0.02, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.04, 0.03), (0.0, 0.03)], 8)
 
 
 @furnishing('sconce', (0.11, 0.27, 0.2), 'a wall bracket with a candle and a drip plate; the origin is at the wall, +z away from it')

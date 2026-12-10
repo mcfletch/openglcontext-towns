@@ -13,31 +13,33 @@ import numpy as np
 
 from opengl_towns.rng import Stream
 
-__all__ = ['TavernPlan', 'Table', 'Alcove', 'Window', 'RISE', 'SecretRoute', 'Tread', 'ROOM_ROLES', 'STEP_COUNT', 'SHAFT_RADIUS', 'NEWEL_RADIUS', 'HEADROOM']
+__all__ = ['TavernPlan', 'Table', 'Alcove', 'Window', 'RISE', 'SecretRoute', 'Tread', 'ROOM_ROLES', 'STEP_COUNT', 'SHAFT_RADIUS', 'NEWEL_RADIUS', 'HEADROOM',
+           'RING_BEAM_DROP', 'TIMBER_DROP', 'GALLERY_DEPTH']
 
 TAU = 2.0 * math.pi
 
 #: The rise of one step of the stair along the wall.
 RISE = 0.17
+#: How far below ``TavernPlan.beams`` lie the undersides of the ring beam on the columns and of the radial timbers across it.
+RING_BEAM_DROP = 0.4
+TIMBER_DROP = 0.22
+#: The thickness of the gallery's floor.
+GALLERY_DEPTH = 0.26
 
 #: What each room of the upper floor is for, in the order of the sorted partitions.
 ROOM_ROLES = ('family', 'guest', 'guest', 'guest', 'landing')
 
 #: The steps of a stair in the wall from the upper floor to the ground, the radius of its round shaft and of the newel the steps wind round.
-STEP_COUNT = 32
+STEP_COUNT = 42
 SHAFT_RADIUS = 0.95
 NEWEL_RADIUS = 0.18
 #: The least clear height over a step.
 HEADROOM = 2.0
-#: The upper stage's arrow slits: the sill and head outside, and in the room; the width outside and in the room; the angle kept from the ends of an arc, and from a partition or a door;
-#: the height of the broken top an arc must reach where a slit stands.
-UPPER_SLIT = (7.0, 8.2)
-UPPER_SPLAY = (6.9, 8.3)
+#: The upper stage's arrow slits: the width outside and in the room, and the angle kept from the ends of an arc, and from a partition or a door.
 UPPER_SLIT_WIDTH = 0.22
 UPPER_SPLAY_WIDTH = 0.9
 UPPER_SLIT_EDGE = math.radians(6.0)
 UPPER_SLIT_CLEAR = math.radians(8.0)
-UPPER_SLIT_TOP = 8.6
 
 
 def wrap(angle: float) -> float:
@@ -108,7 +110,7 @@ class SecretRoute:
     r_in: float = 9.5
     r_out: float = 12.0
     axis_radius: float = 10.65
-    upper_floor: float = 5.35
+    upper_floor: float = 7.25
     door_width: float = 0.9
     door_height: float = 2.05
     postern_width: float = 0.8
@@ -194,8 +196,8 @@ class SecretRoute:
 
     @property
     def step_angle(self) -> float:
-        """The angle one winding step turns through: the stair makes two turns and as far again as takes it from the foot's opening to the landing."""
-        return (self.landing[0] + 4.0 * math.pi - self.foot_half_angle) / (STEP_COUNT - 1)
+        """The angle one winding step turns through: the stair makes three turns and as far again as takes it from the foot's opening to the landing."""
+        return (self.landing[0] + 6.0 * math.pi - self.foot_half_angle) / (STEP_COUNT - 1)
 
     @property
     def headroom(self) -> float:
@@ -269,14 +271,14 @@ class TavernPlan:
     #: Inside radius of the tower, and its outside radius at the foot, and how much the face leans in a metre of height.
     r_in: float = 9.5
     r_out: float = 12.0
-    batter: float = 0.04
+    batter: float = 0.03
     #: The height of the common room's ceiling boards, the underside of the radial timbers, and the top of the upper floor.
-    ceiling: float = 5.2
-    beams: float = 4.8
-    upper_floor: float = 5.35
+    ceiling: float = 7.1
+    beams: float = 6.7
+    upper_floor: float = 7.25
     #: Where the original stone stops being a full wall on the outside and the timber stage begins, and the eaves.
-    stone_top: float = 6.2
-    eaves: float = 10.8
+    stone_top: float = 8.1
+    eaves: float = 12.7
     #: The hearth block: half its length along x and half its width along z.
     hearth_x: float = 1.7
     hearth_z: float = 1.1
@@ -323,7 +325,22 @@ class TavernPlan:
     @property
     def mural_stair(self) -> tuple[float, float]:
         """The angle of the gallery door of the stair in the wall and of its door at the upper floor."""
-        return (math.radians(-150.0), math.radians(-125.0))
+        return (math.radians(-155.0), math.radians(-125.0))
+
+    @property
+    def mural_steps(self) -> int:
+        """The steps of the stair in the wall."""
+        return math.ceil((self.upper_floor - self.gallery) / 0.19)
+
+    @property
+    def upper_slit(self) -> tuple[float, float]:
+        """The sill and head of an arrow slit of the upper stage, at the outside face."""
+        return (self.upper_floor + 1.65, self.upper_floor + 2.85)
+
+    @property
+    def upper_splay(self) -> tuple[float, float]:
+        """The sill and head of the same slit in the room."""
+        return (self.upper_floor + 1.55, self.upper_floor + 2.95)
 
     @property
     def passage(self) -> float:
@@ -375,7 +392,7 @@ class TavernPlan:
             steps = int((a1 - a0 - 2.0 * UPPER_SLIT_EDGE) / math.radians(2.0))
             candidates = [a0 + UPPER_SLIT_EDGE + k * math.radians(2.0) for k in range(steps + 1)]
             usable = [c for c in candidates if all(separation(c, k) > UPPER_SLIT_CLEAR for k in keep)
-                      and min(broken_top(self, c + d) for d in (-math.radians(2.0), 0.0, math.radians(2.0))) >= UPPER_SLIT_TOP]
+                      and min(broken_top(self, c + d) for d in (-math.radians(2.0), 0.0, math.radians(2.0))) >= self.stone_top + 2.4]
             wanted = 2 if a1 - a0 > math.radians(45.0) else 1
             for k in range(wanted):
                 target = a0 + (a1 - a0) * (k + 1) / (wanted + 1)

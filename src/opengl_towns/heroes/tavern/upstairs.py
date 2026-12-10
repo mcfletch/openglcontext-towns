@@ -14,8 +14,8 @@ from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, ring_face, ring_floor
 from opengl_towns.heroes.tavern.exterior_trim import spans_outside
 from opengl_towns.heroes.tavern.framing import timbered_face
-from opengl_towns.heroes.tavern.plan import UPPER_SPLAY, UPPER_SPLAY_WIDTH, TavernPlan, wrap
-from opengl_towns.heroes.tavern.tower import BRESSUMER, PLATE, _arcs_between, bay_window, broken_top
+from opengl_towns.heroes.tavern.plan import UPPER_SPLAY_WIDTH, TavernPlan, wrap
+from opengl_towns.heroes.tavern.tower import _arcs_between, bay_window, bressumer, broken_top, plate
 from opengl_towns.heroes.trim import CROWN, NOSING, PLINTH, SKIRTING, loop, ring
 from opengl_towns.parts import EYE, Opening, WallFrame, beam
 from opengl_towns.rng import Stream
@@ -47,12 +47,12 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     survivors = plan.survivors
     gap = arc_gap(plan.mural_stair[1], 1.15, r, y0, y0 + 2.1)
     doorways = [arc_gap(route.door, route.door_width, r, y0, y0 + route.door_height) for route in plan.secret_routes]
-    splays = [arc_gap(angle, UPPER_SPLAY_WIDTH, r, *UPPER_SPLAY) for angle in plan.upper_slits()]
+    splays = [arc_gap(angle, UPPER_SPLAY_WIDTH, r, *plan.upper_splay) for angle in plan.upper_slits()]
     # the inside of the old wall: stone to its broken top where it survives, a window seat where it does not
     for a0, a1 in survivors:
-        ring_face(frame, 'fieldstone_sooted', r, r, y0, 9.0, [gap, *doorways, *splays], outward=False, a0=a0, a1=a1, step=step,
+        ring_face(frame, 'fieldstone_sooted', r, r, y0, plan.stone_top + 2.8, [gap, *doorways, *splays], outward=False, a0=a0, a1=a1, step=step,
                   top=lambda a: min(broken_top(plan, a), top))
-        ring_face(frame, 'plaster_cream', r, r, 8.3, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
+        ring_face(frame, 'plaster_cream', r, r, plan.stone_top + 2.1, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
         _survivor_trim(frame, plan, a0, a1, y0, top, doorways)
     seat = plan.stone_top
     for b0, b1 in _arcs_between(survivors):
@@ -76,6 +76,7 @@ def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: fl
     radius = ledge - 0.2
     count = max(1, round((b1 - b0) * ledge / 2.0))
     base = plan.stone_top
+    sill, head = bressumer(plan)[1], plate(plan)[0]
     for k in range(count):
         left = b0 + (b1 - b0) * k / count
         right = b0 + (b1 - b0) * (k + 1) / count
@@ -83,16 +84,16 @@ def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: fl
         along = polar(radius, left, base) - origin
         wall = WallFrame(origin, along)
         width = float(np.linalg.norm(along))
-        outer_origin = polar(ledge, left, BRESSUMER[1])
-        outer_along = polar(ledge, right, BRESSUMER[1]) - outer_origin
+        outer_origin = polar(ledge, left, sill)
+        outer_along = polar(ledge, right, sill) - outer_origin
         outer = WallFrame(outer_origin, outer_along)
         outer_width = float(np.linalg.norm(outer_along))
-        source = bay_window(outer_width, PLATE[0] - BRESSUMER[1])
+        source = bay_window(outer_width, head - sill)
         openings = []
         if source is not None:
             # the room side runs the other way along the arc, from the bay's right edge, and starts lower
             scale = width / outer_width
-            rise = BRESSUMER[1] - base
+            rise = sill - base
             window = Opening((outer_width - source.s1) * scale, source.t0 + rise, (outer_width - source.s0) * scale, source.t1 + rise, 'window')
             openings.append(window)
             _reveal(frame, wall, window, outer, source)

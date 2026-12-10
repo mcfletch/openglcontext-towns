@@ -7,8 +7,8 @@ import pytest
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, Gap
 from opengl_towns.heroes.tavern.framing import _runs, timbered_face
-from opengl_towns.heroes.tavern.inside import wall_gaps
-from opengl_towns.heroes.tavern.inside_trim import inner_wall, trim_shell, wall_arcs
+from opengl_towns.heroes.tavern.inside import _ceiling, _gallery, wall_gaps
+from opengl_towns.heroes.tavern.inside_trim import column_braces, inner_wall, trim_shell, wall_arcs
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.parts import Opening, WallFrame
@@ -23,6 +23,37 @@ def frame(hero_lib):
 def count(frame, material):
     batch = frame.mesh.chunks.get(material)
     return 0 if batch is None else sum(len(i) for i in batch.indices) // 3
+
+
+def surfaces_over(frame, x, z):
+    """The heights at which the drawn triangles cross the vertical line through ``(x, z)``."""
+    heights = []
+    for batch in frame.mesh.chunks.values():
+        corners = np.concatenate(batch.positions)[np.concatenate(batch.indices).reshape(-1, 3)]
+        a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
+        ab, ac = (b - a)[:, [0, 2]], (c - a)[:, [0, 2]]
+        det = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
+        flat = np.abs(det) > 1e-9
+        d = np.array([x, z]) - a[flat][:, [0, 2]]
+        u = (d[:, 0] * ac[flat, 1] - d[:, 1] * ac[flat, 0]) / det[flat]
+        v = (ab[flat, 0] * d[:, 1] - ab[flat, 1] * d[:, 0]) / det[flat]
+        inside = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
+        heights.extend(a[flat, 1][inside] + u[inside] * (b - a)[flat, 1][inside] + v[inside] * (c - a)[flat, 1][inside])
+    return np.array(heights)
+
+
+class TestBraces:
+    def test_every_brace_reaches_the_timber_it_carries(self, frame):
+        plan = TavernPlan()
+        _ceiling(frame, plan, Stream(7, 'ceiling'))
+        _gallery(frame, plan, Stream(7, 'gallery'))
+        short = []
+        for brace in column_braces(plan):
+            x, y, z = brace.head
+            gap = float(np.min(np.abs(surfaces_over(frame, x, z) - y)))
+            if gap > 0.02:
+                short.append((round(float(math.hypot(x, z)), 2), round(float(y), 2), round(gap, 2)))
+        assert not short
 
 
 class TestRuns:

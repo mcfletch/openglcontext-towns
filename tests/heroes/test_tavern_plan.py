@@ -3,6 +3,8 @@ import math
 
 import pytest
 
+from opengl_towns.heroes.furnishings_fixtures import CHANDELIER_CHAIN_TOP
+from opengl_towns.heroes.furnishings_kitchen import POT_RACK_CHAIN_TOP
 from opengl_towns.heroes.tavern.layout import lamps, layout, tapestry_angles
 from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, separation, wrap
 
@@ -38,6 +40,26 @@ class TestTheRings:
 
     def test_no_column_stands_in_the_doorway(self, plan):
         assert all(separation(a, 0.0) > math.radians(8.0) for a in plan.column_angles)
+
+
+class TestTheMezzanine:
+    def test_a_walker_passes_well_under_the_beam_on_the_columns(self, plan):
+        beam_foot = plan.beams - 0.4
+        assert beam_foot - plan.gallery >= 3.3
+
+    def test_the_upper_rooms_lie_over_the_ceiling_and_under_the_top_of_the_stone(self, plan):
+        assert plan.ceiling < plan.upper_floor < plan.stone_top < plan.eaves
+
+    def test_the_stair_in_the_wall_has_steps_a_walker_can_climb(self, plan):
+        start, end = plan.mural_stair
+        run = (end - start + math.asin(0.575 / plan.r_in)) * (plan.r_in + 0.9)
+        assert (plan.upper_floor - plan.gallery) / plan.mural_steps <= 0.2
+        assert run / plan.mural_steps >= 0.25
+
+    @pytest.mark.parametrize('name, chain_top', [('chandelier_wheel', CHANDELIER_CHAIN_TOP), ('pot_rack', POT_RACK_CHAIN_TOP)])
+    def test_what_hangs_from_the_ceiling_reaches_the_timbers(self, plan, name, chain_top):
+        hung = [item for item in layout(plan) if item.name == name]
+        assert hung and all(item.y + chain_top == pytest.approx(plan.beams, abs=0.1) for item in hung)
 
 
 class TestTheWall:

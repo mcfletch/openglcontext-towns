@@ -76,12 +76,12 @@ VIEWS = (
     View('hearth', (-3.0, 1.65, 6.5), (0.0, 1.2, 0.0), 65.0),
     View('bar', (5.5, 1.65, 6.0), (-2.0, 1.3, 3.5), 65.0),
     View('alcoves', (0.0, 1.6, 2.5), (-6.5, 1.3, -5.5), 70.0),
-    View('gallery', (-3.0, 3.6, 7.0), (2.0, 1.4, -1.5), 70.0),
-    View('upstairs', (-1.5, 6.9, -2.0), (-6.5, 6.0, 5.0), 70.0),
+    View('gallery', (-3.0, 4.55, 7.0), (2.0, 3.4, -1.5), 70.0),
+    View('upstairs', (-1.5, 8.8, -2.0), (-6.5, 7.9, 5.0), 70.0),
     View('annex', (14.5, 1.65, 0.0), (20.0, 1.4, 3.0), 70.0),
     View('stable', (-12.0, 1.7, -3.0), (-17.0, 1.2, -11.0), 65.0),
     View('garden', (6.0, 2.5, -18.0), (-4.0, 0.5, -36.0), 60.0),
-    View('aerial', (34.0, 26.0, 42.0), (0.0, 7.0, -6.0), 55.0),
+    View('aerial', (36.0, 28.0, 44.0), (0.0, 8.0, -6.0), 55.0),
 )
 
 
@@ -256,17 +256,17 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
                     zone=ZoneNode('door-far', zone_box((34.0, 12.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
     door_open_group = SceneNode(name='door-open', visible=door_open, children=[*door_swung, near, near_hide, far])
 
-    cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': plan.r_in + 0.3, 'radiusBottom': plan.r_in + 0.3, 'height': 13.0}}
-    inside_view = SceneNode(name='inside-view', translation=(0.0, 6.5, 0.0),
+    cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': plan.r_in + 0.3, 'radiusBottom': plan.r_in + 0.3, 'height': 15.0}}
+    inside_view = SceneNode(name='inside-view', translation=(0.0, 7.5, 0.0),
                             zone=ZoneNode('inside-view', cylinder, priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, shows=(interior_group,)))
-    inside_hide = SceneNode(name='inside-hide', translation=(0.0, 6.5, 0.0),
+    inside_hide = SceneNode(name='inside-hide', translation=(0.0, 7.5, 0.0),
                             zone=ZoneNode('inside-hide', cylinder, priority=5, hides=(standin_node, upper_node)))
     a = annex.Annex
     annex_view = SceneNode(name='annex-view', translation=((a.x0 + a.x1) / 2.0, 2.9, 0.0),
                            zone=ZoneNode('annex-view', zone_box((a.x1 - a.x0 - 0.8, 5.8, a.z1 - a.z0 - 1.0)), priority=5, environment={'intensity': INDOOR_SKY},
                                          shows=(interior_group,)))
-    light_zone = SceneNode(name='inside-lights', translation=(8.0, 6.0, 0.0),
-                           zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 14.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
+    light_zone = SceneNode(name='inside-lights', translation=(8.0, 7.0, 0.0),
+                           zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 16.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
 
     hidden_ways = secret_nodes(library, cache, plan, interior=interior_group, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
     models.update(hidden_ways.models)

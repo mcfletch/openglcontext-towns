@@ -8,12 +8,13 @@ moulding, and a stair meets its landing at a newel post.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, Gap, polar, ring_face
-from opengl_towns.heroes.tavern.plan import RISE, TavernPlan
+from opengl_towns.heroes.tavern.plan import GALLERY_DEPTH, RING_BEAM_DROP, RISE, TIMBER_DROP, TavernPlan
 from opengl_towns.heroes.trim import (
     ARCHITRAVE,
     BEAD,
@@ -137,21 +138,48 @@ def _columns(frame: Frame, plan: TavernPlan) -> None:
         radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
         tangent = np.array([math.cos(angle), 0.0, -math.sin(angle)])
         p = polar(plan.column_ring, angle, 0.0)
-        top = plan.beams - 0.4
+        top = plan.beams - RING_BEAM_DROP
         if fine:
             for y in (0.9, plan.gallery - 0.55, top - 0.7):
                 prism(frame, 'oak_dark', (p[0], y, p[2]), 0.29, 0.07, sides=10, radius_top=0.27)
             axes = np.stack([tangent, np.array([0.0, 1.0, 0.0]), radial])
             frame.box('oak_dark', p - tangent * 0.34 - radial * 0.34 + np.array([0.0, top - 0.22, 0.0]), axes, (0.68, 0.22, 0.68))
             frame.box('relief_band', p - tangent * 0.345 - radial * 0.345 + np.array([0.0, top - 0.15, 0.0]), axes, (0.69, 0.09, 0.69), faces='xXzZ')
-        # braces: along the ring beam each way and toward the hearth, and from the column up under the gallery's joists
+    for brace in column_braces(plan):
+        if fine or not brace.fine_only:
+            knee_brace(frame, 'oak_dark', brace.foot, brace.head, brace.width, brace.depth, brace.up)
+
+
+@dataclass(frozen=True)
+class Brace:
+    """A knee brace of a column: where it leaves the column, where it meets the timber it carries, its section, and the axis it is turned about."""
+
+    foot: np.ndarray
+    head: np.ndarray
+    width: float
+    depth: float
+    up: np.ndarray
+    fine_only: bool = False
+
+
+def column_braces(plan: TavernPlan) -> list[Brace]:
+    """The braces of every column: two up to the ring beam either side, one inward to the radial timber over the column, and one under the gallery."""
+    out = []
+    for angle in plan.column_angles:
+        radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
+        tangent = np.array([math.cos(angle), 0.0, -math.sin(angle)])
+        p = polar(plan.column_ring, angle, 0.0)
+        top = plan.beams - RING_BEAM_DROP
+        low = p + np.array([0.0, top - 0.7, 0.0])
         for sign in (-1, 1):
-            knee_brace(frame, 'oak_dark', p + np.array([0.0, top - 0.7, 0.0]) + tangent * sign * 0.28, p + np.array([0.0, top, 0.0]) + tangent * sign * 1.0, 0.16, 0.18,
-                       radial)
-        knee_brace(frame, 'oak_dark', p + np.array([0.0, top - 0.7, 0.0]) - radial * 0.28, p + np.array([0.0, top, 0.0]) - radial * 1.0, 0.18, 0.2, tangent)
-        if fine:
-            knee_brace(frame, 'oak_dark', p + np.array([0.0, plan.gallery - 0.75, 0.0]) - radial * 0.28, p + np.array([0.0, plan.gallery - 0.3, 0.0]) - radial * 0.8, 0.14, 0.16,
-                       tangent)
+            out.append(Brace(low + tangent * sign * 0.28, p + np.array([0.0, top, 0.0]) + tangent * sign * 1.0, 0.16, 0.18, radial))
+        out.append(Brace(low - radial * 0.28, p + np.array([0.0, plan.beams - TIMBER_DROP, 0.0]) - radial * 1.0, 0.18, 0.2, tangent))
+        # over the stair the gallery's floor is open, and there is nothing under it to brace
+        if not plan.stair[0] - 0.05 < angle < plan.stair[1] + 0.05:
+            under = plan.gallery - GALLERY_DEPTH
+            out.append(Brace(p + np.array([0.0, under - 0.49, 0.0]) - radial * 0.28, p + np.array([0.0, under, 0.0]) - radial * 0.8,
+                             0.14, 0.16, tangent, fine_only=True))
+    return out
 
 
 def _beams(frame: Frame, plan: TavernPlan) -> None:
