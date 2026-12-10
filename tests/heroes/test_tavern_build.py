@@ -1,14 +1,16 @@
 """The Wyvern's Nest as a document: the levels, the zones that show the interior, the door that opens, the lights."""
 import json
+import math
 import struct
 
+import numpy as np
 import pytest
 from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
 from opengl_towns.heroes.tavern.build import build_tavern, coverage
-from opengl_towns.heroes.tavern.door import LEAF_WIDTH
+from opengl_towns.heroes.tavern.door import LEAF_DEPTH, LEAF_WIDTH
 from opengl_towns.heroes.tavern.layout import lamps
 from opengl_towns.heroes.tavern.plan import TavernPlan
 
@@ -140,6 +142,14 @@ class TestTheInteriorIsShownByZones:
 
 
 
+def placed_at(node, points):
+    """``points`` of a model as the node, turned about +y and moved, places them."""
+    y, w = node.get('rotation', [0.0, 0.0, 0.0, 1.0])[1::2]
+    yaw = 2.0 * math.atan2(y, w)
+    turn = np.array([[math.cos(yaw), 0.0, math.sin(yaw)], [0.0, 1.0, 0.0], [-math.sin(yaw), 0.0, math.cos(yaw)]])
+    return points @ turn.T + np.array(node['translation'])
+
+
 class TestTheDoor:
     def test_it_starts_shut_or_open_as_asked(self, hero_lib):
         for opened in (False, True):
@@ -160,10 +170,20 @@ class TestTheDoor:
         assert left['rotation'][1] > 0.0 > right['rotation'][1]
         assert left['translation'][0] == pytest.approx(-right['translation'][0])
 
-    def test_the_swung_leaf_stands_at_the_hinge_of_the_shut_one(self, written):
+    def test_a_leaf_swings_about_the_hinge_on_its_inside_face(self, written):
         document, _ = written
-        shut, swung = by_name(document, 'door-closed-leaf'), by_name(document, 'door-open-leaf')
-        assert shut['translation'] == swung['translation'] and shut['rotation'] != swung['rotation']
+        for suffix in ('', '-right'):
+            poses = [by_name(document, name + suffix) for name in ('door-closed-leaf', 'door-open-leaf')]
+            shut, swung = [placed_at(pose, np.array([[0.0, 0.0, -LEAF_DEPTH]]))[0] for pose in poses]
+            assert np.allclose(shut, swung, atol=1e-6)
+
+    @pytest.mark.parametrize('suffix, model', [('', 'door-leaf'), ('-right', 'door-leaf-right')])
+    def test_a_swung_leaf_stands_clear_of_the_stone_of_the_passage(self, hero_lib, suffix, model):
+        tavern = build_tavern(hero_lib, ground=False, door_open=True)
+        document, _ = document_of(tavern)
+        points = np.concatenate([np.asarray(p.positions) for p in tavern.models[model].levels[0].primitives])
+        swung = placed_at(by_name(document, 'door-open-leaf' + suffix), points)
+        assert np.abs(swung[:, 0]).max() <= TavernPlan().door_width / 2 + 0.005
 
 
 class TestTheLights:

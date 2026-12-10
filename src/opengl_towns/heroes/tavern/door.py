@@ -1,7 +1,8 @@
 """The front door: two heavy oak leaves bound with iron and cut with ward glyphs, built once each and placed shut or standing open.
 
 Each model's origin is the foot of its hinge edge, its outside face toward +z: the left leaf runs along +x from the hinge, the right
-leaf along -x. Shut, the leaves stand at their jambs; open, each is turned about its hinge until it lies along the wall of the passage.
+leaf along -x. Shut, the leaves stand at their jambs; open, each is turned about the hinge on its inside face until it lies along the wall
+of the passage, in front of the stone.
 """
 from __future__ import annotations
 
@@ -12,11 +13,19 @@ import numpy as np
 from opengl_towns.frame import Frame
 from opengl_towns.parts import EYE
 
-__all__ = ['build_door_leaf', 'LEAF_WIDTH', 'LEAF_HEIGHT', 'LEAF_THICKNESS']
+__all__ = ['build_door_leaf', 'swung_origin', 'LEAF_WIDTH', 'LEAF_HEIGHT', 'LEAF_THICKNESS', 'LEAF_DEPTH']
 
 LEAF_WIDTH = 1.09
 LEAF_HEIGHT = 2.66
 LEAF_THICKNESS = 0.13
+#: From the outside face back to the farthest of the battens on the inside, where the hinge pin stands.
+LEAF_DEPTH = LEAF_THICKNESS + 0.05
+
+
+def swung_origin(shut: tuple[float, float, float], yaw: float) -> tuple[float, float, float]:
+    """Where the origin of a leaf hung at ``shut`` goes when it is turned ``yaw`` radians about the hinge on its inside face."""
+    x, y, z = shut
+    return (x + LEAF_DEPTH * math.sin(yaw), y, z - LEAF_DEPTH * (1.0 - math.cos(yaw)))
 
 
 def build_door_leaf(frame: Frame, *, hand: int = 1) -> None:

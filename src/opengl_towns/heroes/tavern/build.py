@@ -43,7 +43,7 @@ from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
 from opengl_towns.heroes.tavern import annex, annex_inside, hearth, hearth_trim, inside, secret, upstairs
-from opengl_towns.heroes.tavern.door import build_door_leaf
+from opengl_towns.heroes.tavern.door import build_door_leaf, swung_origin
 from opengl_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.secret_nodes import secret_nodes
@@ -242,8 +242,9 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     door_closed = [placed(models['door-leaf'], cache, (-hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', extras=shut_extras),
                    placed(models['door-leaf-right'], cache, (hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf-right', extras=shut_extras)]
     door_closed_group = SceneNode(name='door-closed', visible=not door_open, children=door_closed)
-    door_swung = [placed(models['door-leaf'], cache, (-hinge_x, 0.0, door_z), math.radians(88.0), name='door-open-leaf', extras=swung_extras),
-                  placed(models['door-leaf-right'], cache, (hinge_x, 0.0, door_z), math.radians(-88.0), name='door-open-leaf-right', extras=swung_extras)]
+    swing = math.radians(88.0)
+    door_swung = [placed(models['door-leaf'], cache, swung_origin((-hinge_x, 0.0, door_z), swing), swing, name='door-open-leaf', extras=swung_extras),
+                  placed(models['door-leaf-right'], cache, swung_origin((hinge_x, 0.0, door_z), -swing), -swing, name='door-open-leaf-right', extras=swung_extras)]
     # the zones overlap by two metres so that no camera is in neither: where both hold, the near zone hides the stand-in the far one shows
     near_z0, near_z1 = door_z - 2.2, door_z + NEAR
     far_z0, far_z1 = door_z + NEAR - 2.0, door_z + FAR
