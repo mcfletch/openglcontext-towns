@@ -7,10 +7,11 @@ the doors) with a face front and back and two sides. A level of detail further o
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import ArrayLike
 from opengl_extrusions import Primitive
 
 from opengl_towns.frame import Frame
@@ -44,7 +45,7 @@ def shifted(strokes: Sequence[Stroke], ds: float, dt: float = 0.0) -> list[Strok
     return [Stroke(s.points + [ds, dt], s.width, s.rank) for s in strokes]
 
 
-def _runs(stroke: Stroke, keep) -> list[Stroke]:
+def _runs(stroke: Stroke, keep: Callable[[np.ndarray, np.ndarray], list[tuple[np.ndarray, np.ndarray]]]) -> list[Stroke]:
     """The stretches of ``stroke`` for which ``keep(a, b)`` returns a piece of each segment ``a`` to ``b`` (or None), joined where they meet."""
     out: list[Stroke] = []
     run: list[np.ndarray] = []
@@ -98,13 +99,13 @@ def outside(strokes: Sequence[Stroke], s0: float, s1: float, t0: float, t1: floa
 
 # ---- curves ----------------------------------------------------------------------------------------------------------------------------
 
-def _bezier(p0, p1, p2, p3, count: int = 12) -> np.ndarray:
+def _bezier(p0: ArrayLike, p1: ArrayLike, p2: ArrayLike, p3: ArrayLike, count: int = 12) -> np.ndarray:
     t = np.linspace(0.0, 1.0, count + 1)[:, None]
-    p0, p1, p2, p3 = (np.asarray(p, dtype='f8') for p in (p0, p1, p2, p3))
-    return (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
+    a, b, c, d = (np.asarray(p, dtype='f8') for p in (p0, p1, p2, p3))
+    return (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d
 
 
-def _circle(centre, radius: float, count: int = 24, start: float = 0.0, sweep: float = 2.0 * math.pi) -> np.ndarray:
+def _circle(centre: ArrayLike, radius: float, count: int = 24, start: float = 0.0, sweep: float = 2.0 * math.pi) -> np.ndarray:
     a = start + np.linspace(0.0, sweep, count + 1)
     return np.asarray(centre, dtype='f8') + radius * np.stack([np.cos(a), np.sin(a)], axis=1)
 
@@ -113,17 +114,17 @@ def _arch_line(arch: Arch, count: int = 20) -> np.ndarray:
     return np.asarray(arch.points(count), dtype='f8')
 
 
-def _leaf(base, tip, belly: float, width: float, rank: int = 1) -> list[Stroke]:
+def _leaf(base: ArrayLike, tip: ArrayLike, belly: float, width: float, rank: int = 1) -> list[Stroke]:
     """A pointed leaf from ``base`` to ``tip``, ``belly`` wide on each side, with its midrib."""
-    base, tip = np.asarray(base, dtype='f8'), np.asarray(tip, dtype='f8')
-    along = tip - base
+    foot, point = np.asarray(base, dtype='f8'), np.asarray(tip, dtype='f8')
+    along = point - foot
     across = np.array([-along[1], along[0]]) / max(float(np.linalg.norm(along)), 1e-9) * belly
-    sides = [Stroke(_bezier(base, base + along * 0.2 + across * 1.3, base + along * 0.7 + across, tip, 8), width, rank),
-             Stroke(_bezier(base, base + along * 0.2 - across * 1.3, base + along * 0.7 - across, tip, 8), width, rank)]
-    return [*sides, Stroke(_bezier(base, base + along * 0.35, base + along * 0.6, base + along * 0.85, 4), width * 0.6, 2)]
+    sides = [Stroke(_bezier(foot, foot + along * 0.2 + across * 1.3, foot + along * 0.7 + across, point, 8), width, rank),
+             Stroke(_bezier(foot, foot + along * 0.2 - across * 1.3, foot + along * 0.7 - across, point, 8), width, rank)]
+    return [*sides, Stroke(_bezier(foot, foot + along * 0.35, foot + along * 0.6, foot + along * 0.85, 4), width * 0.6, 2)]
 
 
-def _cusps(line: np.ndarray, inward_to, size: float, depth: float, width: float, rank: int = 2) -> list[Stroke]:
+def _cusps(line: np.ndarray, inward_to: ArrayLike, size: float, depth: float, width: float, rank: int = 2) -> list[Stroke]:
     """A scalloped edge hanging from ``line`` toward the point ``inward_to``: arcs ``size`` long that reach ``depth`` in."""
     steps = np.linalg.norm(np.diff(line, axis=0), axis=1)
     run = np.concatenate([[0.0], np.cumsum(steps)])
@@ -142,7 +143,7 @@ def _cusps(line: np.ndarray, inward_to, size: float, depth: float, width: float,
     return out
 
 
-def _flower(centre, radius: float, petals: int, width: float) -> list[Stroke]:
+def _flower(centre: ArrayLike, radius: float, petals: int, width: float) -> list[Stroke]:
     """A ring holding pointed petals about a small eye."""
     centre = np.asarray(centre, dtype='f8')
     out = [Stroke(_circle(centre, radius, 32), width * 1.4, 0), Stroke(_circle(centre, radius * 0.2, 12), width * 0.8, 1)]
@@ -203,15 +204,15 @@ def head_lace(arch: Arch, bottom: float, *, bar: float = 0.085) -> list[Stroke]:
     shoulder = foot + (arch.crown - foot) * 0.78
     edge = c - inner.half_width(shoulder) + 0.04
     tip = foot + (arch.crown - foot) * 0.9
-    side = [Stroke(_bezier((c - reach / 2.0, foot + daughter_rise), (c - reach * 0.62, foot + daughter_rise * 1.35), (c - radius * 1.5, height - radius * 0.2), (edge, shoulder), 14), bar * 0.6, 0),
-            Stroke(_bezier((c - radius, height), (c - radius * 1.5, height + radius * 0.8), (c - radius * 0.3, tip - 0.05), (c, arch.crown - bar * 1.6), 12), bar * 0.5, 1)]
+    boughs = [Stroke(_bezier((c - reach / 2.0, foot + daughter_rise), (c - reach * 0.62, foot + daughter_rise * 1.35), (c - radius * 1.5, height - radius * 0.2), (edge, shoulder), 14), bar * 0.6, 0),
+              Stroke(_bezier((c - radius, height), (c - radius * 1.5, height + radius * 0.8), (c - radius * 0.3, tip - 0.05), (c, arch.crown - bar * 1.6), 12), bar * 0.5, 1)]
     mid = np.array([(c - reach * 0.5 + c - radius) / 2.0 - radius * 0.35, (foot + daughter_rise + height) / 2.0 + radius * 0.15])
     leaf_tip = mid + [-radius * 0.5, radius * 0.75]
     # the leaf's tip and belly stay inside the rim
     leaf_tip[0] = max(leaf_tip[0], c - inner.half_width(leaf_tip[1]) + radius * 0.45)
-    side += _leaf(mid, leaf_tip, radius * 0.2, bar * 0.4)
-    side += _leaf((c - radius * 0.35, foot + daughter_rise * 1.06), (c - radius * 0.15, height - radius * 1.03), radius * 0.2, bar * 0.4, 2)
-    out += side + _mirror(side, c)
+    boughs += _leaf(mid, leaf_tip, radius * 0.2, bar * 0.4)
+    boughs += _leaf((c - radius * 0.35, foot + daughter_rise * 1.06), (c - radius * 0.15, height - radius * 1.03), radius * 0.2, bar * 0.4, 2)
+    out += boughs + _mirror(boughs, c)
     out.append(Stroke(np.array([[c, foot + daughter_rise * 0.62], [c, height - radius]]), bar * 0.6, 1))
     # the drop where the two daughters share a foot
     out += _leaf((c, foot + 0.05), (c, foot - PENDANT * 0.95), 0.09, bar * 0.55)

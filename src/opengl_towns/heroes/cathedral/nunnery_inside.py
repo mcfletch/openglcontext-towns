@@ -79,7 +79,7 @@ def _face(frame: Frame, plan: NunneryPlan, face: Face, openings: list[PlanOpenin
         return
     for a, b in _runs(face.length, cut, 0.0, 0.08):
         if b - a > 0.05:
-            line(frame, 'oak_dark', face.wall.at(a, 0.0, 0.0), face.wall.at(b, 0.0, 0.0), SKIRTING, n)
+            line(frame, 'oak_dark', face.wall.at(a, 0.0, 0.0).tolist(), face.wall.at(b, 0.0, 0.0).tolist(), SKIRTING, n.tolist())
     for plan_opening, o in zip(openings, cut, strict=True):
         if plan_opening.kind == 'hearth':
             continue

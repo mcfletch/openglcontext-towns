@@ -449,8 +449,12 @@ _BASE: dict[str, Callable[..., Picture]] = {
     'glass_stars': window_stars, 'glass_clerestory': window_clerestory, 'glass_rose_goddess': window_rose,
 }
 
+def _fine(painter: Callable[..., Picture]) -> Callable[[int], Picture]:
+    return lambda size: painter(size, True)
+
+
 #: Every painter, the fine windows with the suffix ``_fine``.
 WINDOW_PAINTERS: dict[str, Callable[[int], Picture]] = {
-    **{name + '_fine': (lambda size, painter=painter: painter(size, True)) for name, painter in _BASE.items()},
+    **{name + '_fine': _fine(painter) for name, painter in _BASE.items()},
     **_BASE,
 }

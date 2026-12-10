@@ -78,7 +78,7 @@ def carve(f: Frame, surface: Surface, *, height: float, base: float) -> None:
     """``surface`` scaled to ``height`` metres and stood at the height ``base`` of the frame's model."""
     scale = height / float(surface.positions[:, 1].max() - surface.positions[:, 1].min())
     local = surface.positions.astype('f8') * scale
-    local[:, 1] += base - local[:, 1].min()
+    local[:, 1] += base - float(np.min(local[:, 1]))
     positions = local @ f.rotation.T + f.origin
     normals = surface.normals().astype('f8') @ f.rotation.T
     attributes = {'POSITION': positions.astype('f4'), 'NORMAL': normals.astype('f4'), 'TEXCOORD_0': np.zeros((len(local), 2), dtype='f4'),
