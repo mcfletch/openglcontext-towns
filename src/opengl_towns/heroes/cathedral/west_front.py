@@ -3,6 +3,7 @@
 The portal is a pointed opening that steps in through four orders to the leaves, each order a flat ring face joined by a reveal to the next, with a roll
 moulding on the edge of every ring. The door opening is square-headed under a lintel; over it the tympanum is carved with the goddess. The frame is the
 church's: the west face is the plane ``z = 0``, the middle section spans ``x`` from the north tower's inner face to the south tower's.
+:func:`build_west_openings` draws the part of the front that is seen from inside the church.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from opengl_towns.heroes.furnishings_base import face, revolve
 from opengl_towns.heroes.tavern.exterior_trim import carved_quad
 from opengl_towns.parts import WallFrame
 
-__all__ = ['build_west_front', 'portal_outline', 'front_wall', 'RING_STEP', 'GABLE_APEX', 'portal_reach']
+__all__ = ['build_west_front', 'build_west_openings', 'portal_outline', 'front_wall', 'RING_STEP', 'GABLE_APEX', 'portal_reach']
 
 MARBLE, PLINTH, CARVED = 'marble_white', 'marble_plinth', 'marble_carved'
 #: The depth of each step of the portal, in metres.
@@ -75,6 +76,13 @@ def build_west_front(f: Frame, plan: CathedralPlan) -> None:
     carved_quad(f, wall.at(0.0, plan.cornice - 0.55, 0.0), wall.at(width, plan.cornice - 0.55, 0.0), wall.up, 0.2, material='relief_leaves', tile=1.0, normal=wall.normal, lift=0.125)
 
 
+def build_west_openings(f: Frame, plan: CathedralPlan) -> None:
+    """What the church sees of the west front from inside: the passage behind the great doors and the rose window."""
+    wall = front_wall(plan)
+    _passage(f, plan, wall)
+    _rose_light(f, plan, wall, _shifted(plan.rose.outline(), plan.nave_half))
+
+
 def _portal(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
     """The stepped orders, the lintel, the tympanum and the passage to the inside."""
     p = plan.portal
@@ -85,18 +93,15 @@ def _portal(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
         draw_ring(f, MARBLE, wall, outer, inner, -RING_STEP * j)
         if f.detail == 0:
             mouldings.around(f, CARVED, wall, inner, mouldings.ARCHIVOLT, depth=-RING_STEP * j, grow=0.02)
-    door = [(plan.nave_half - p.width / 2.0, 0.0), (plan.nave_half + p.width / 2.0, 0.0), (plan.nave_half + p.width / 2.0, p.leaf_height), (plan.nave_half - p.width / 2.0, p.leaf_height)]
     inner_depth = -RING_STEP * p.orders
     lining(f, MARBLE, wall, outlines[0], inner_depth, p.leaf_z - 0.02, skip_sill=True)
-    lining(f, MARBLE, wall, door, p.leaf_z, -plan.west_wall, skip_sill=True)
+    _passage(f, plan, wall)
     axes = np.stack([wall.right, wall.up, wall.normal])
     left = plan.nave_half - p.width / 2.0
     # the lintel and the carved tympanum over it
     lintel = 0.36
     f.box(CARVED, wall.at(left - 0.02, p.leaf_height, p.leaf_z - 0.02), axes, (p.width + 0.04, lintel, 0.4), faces='xXyYZ', long_axis=0)
     _tympanum(f, plan, wall, inner_depth + 0.04, lintel)
-    # the threshold and the worn step before it
-    f.box(PLINTH, wall.at(left - 0.1, 0.0, -plan.west_wall), axes, (p.width + 0.2, 0.05, plan.west_wall + 0.6), faces='xXyYzZ')
     if f.detail >= 1:
         return
     _jamb_niches(f, plan)
@@ -106,6 +111,15 @@ def _portal(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
             x = plan.nave_half + side * (p.width / 2.0 + p.order_width * k - 0.02)
             z = -RING_STEP * (p.orders + 1 - k) + 0.07
             revolve(f, CARVED, (x - plan.nave_half, 0.0, z), [(0.0, 0.0), (0.09, 0.0), (0.09, 0.25), (0.06, 0.3), (0.06, p.leaf_height - 0.25), (0.09, p.leaf_height - 0.2), (0.11, p.leaf_height), (0.0, p.leaf_height)], 8)
+
+
+def _passage(f: Frame, plan: CathedralPlan, wall: WallFrame) -> None:
+    """The way through the wall behind the leaves, seen from inside: its lining, and the threshold with the worn step before the doors."""
+    p = plan.portal
+    left, right = plan.nave_half - p.width / 2.0, plan.nave_half + p.width / 2.0
+    lining(f, MARBLE, wall, [(left, 0.0), (right, 0.0), (right, p.leaf_height), (left, p.leaf_height)], p.leaf_z, -plan.west_wall, skip_sill=True)
+    axes = np.stack([wall.right, wall.up, wall.normal])
+    f.box(PLINTH, wall.at(left - 0.1, 0.0, -plan.west_wall), axes, (p.width + 0.2, 0.05, plan.west_wall + 0.6), faces='xXyYzZ')
 
 
 def _jamb_niches(f: Frame, plan: CathedralPlan) -> None:
@@ -149,17 +163,21 @@ def _tympanum(f: Frame, plan: CathedralPlan, wall: WallFrame, depth: float, lint
 
 def _rose(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None:
     """The rose window: lining, glass, ring and spokes of tracery, and a roll moulding round it."""
+    _rose_light(f, plan, wall, rose)
+    if plan.look.lace:
+        lace.wheel(f, wall, (plan.nave_half, plan.rose.spring), plan.rose.width / 2.0 - 0.03, -plan.west_wall / 2.0 + 0.1)
+    if f.detail < 1:
+        _rose_surround(f, wall, rose)
+
+
+def _rose_light(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None:
+    """The rose as both sides of the wall see it: its lining, its glass and, in the gothic church, the stone rings and spokes that cross the glass."""
     thickness = plan.west_wall
     lining(f, MARBLE, wall, rose, 0.0, -thickness)
     glazing.glaze(f, wall, rose, plan.rose.glass, -thickness / 2.0)
     centre = (plan.nave_half, plan.rose.spring)
     r = plan.rose.width / 2.0
-    if plan.look.lace:
-        lace.wheel(f, wall, centre, r - 0.03, -thickness / 2.0 + 0.1)
-        if f.detail < 1:
-            _rose_surround(f, wall, rose)
-        return
-    if f.detail >= 1:
+    if plan.look.lace or f.detail >= 1:
         return
     for radius in (r * 0.97, r * 0.62, r * 0.22):
         glazing.oculus(f, CARVED, wall, centre, radius, -thickness / 2.0, sides=24, bar=0.09)
@@ -175,7 +193,6 @@ def _rose(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None
         mid = (p0 + p1) / 2.0
         origin = wall.at(mid[0], mid[1], -thickness / 2.0) - local[0] * length / 2.0 - local[1] * 0.04 - local[2] * 0.14
         f.box(CARVED, origin, local, (length, 0.08, 0.28), long_axis=0)
-    _rose_surround(f, wall, rose)
 
 
 def _rose_surround(f: Frame, wall: WallFrame, rose: Outline) -> None:

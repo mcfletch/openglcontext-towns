@@ -40,6 +40,22 @@ class TestRegistry:
             piece(name, (1.0, 1.0, 1.0), 'again', kind='x')(lambda f: None)
 
 
+class TestTheGalleryBench:
+    def test_the_carved_leaves_stand_proud_of_the_wood_of_each_end(self, hero_lib):
+        """In one plane with the wood, which of the two is drawn varies from pixel to pixel."""
+        primitives = {p.extras['material']: np.asarray(p.positions) for p in built(hero_lib, 'cath_bench_gallery').levels[0].primitives}
+        wood = np.abs(primitives['oak_dark'][:, 0]).max()
+        leaves = np.abs(primitives['relief_leaves'][:, 0])
+        assert leaves.min() > wood + 0.001
+
+
+class TestTheNunsCot:
+    @pytest.mark.parametrize('level', [0, 1])
+    def test_the_blanket_hangs_proud_of_the_foot_rail(self, hero_lib, level):
+        primitives = {p.extras['material']: np.asarray(p.positions) for p in built(hero_lib, 'nun_cot').levels[level].primitives}
+        assert primitives['ws_wool_grey'][:, 2].max() > primitives['oak_dark'][:, 2].max() + 0.001
+
+
 @pytest.mark.parametrize('name', sorted(CATHEDRAL_PIECES))
 class TestEachPiece:
     def test_it_builds_at_three_levels_that_get_smaller(self, hero_lib, name):

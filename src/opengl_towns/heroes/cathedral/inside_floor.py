@@ -14,6 +14,8 @@ __all__ = ['build_floor', 'RUNNER_HALF', 'runner_segments']
 
 FLOOR, CARVED, CARPET = 'marble_floor', 'marble_carved', 'carpet_runner'
 EYE = np.eye(3)
+#: How far the sides of the raised floor stand out from the faces of the arcade, so the two are not drawn in one plane.
+SIDE_PROUD = 0.003
 #: Half the width of the runner down the processional.
 RUNNER_HALF = 1.1
 UP = np.array([0.0, 1.0, 0.0])
@@ -45,7 +47,7 @@ def build_floor(f: Frame, plan: CathedralPlan) -> None:
     for sign in (-1.0, 1.0):
         x0, x1 = sorted((sign * plan.arcade_x, sign * whole))
         _tread(f, FLOOR, x0, x1, first, plan.aisle_end, 0.0)
-    half = plan.arcade_x
+    half = plan.arcade_x + SIDE_PROUD
     previous = 0.0
     for k, step in enumerate(steps):
         east = steps[k + 1].z if k + 1 < len(steps) else plan.apse_centre[1]

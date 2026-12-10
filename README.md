@@ -178,6 +178,8 @@ how to make them again.
   a poultry yard with a hen house, a well, a woodpile and a washing line, inside a wall with a gate and a postern.
 - The exterior of each part is three levels of detail (`MSFT_lod`), the interior shells two; a bay, a pier or a bench is one mesh shared by every node that places it. The interiors are drawn to a camera inside,
   before an open door within 14 m, and (for the church) at the cloister door; a stand-in of the nave shows through the open great doors from there to 140 m.
+- A camera inside the church draws nothing outside it but what an open door looks out on; the windows and the shadow of the walls stay (`opengl_towns.heroes.cathedral.sight`). A camera on one floor of the
+  nunnery draws that floor, and at the stair both.
 - The doors are pairs of nodes, `great-door`, `wicket`, `cloister-door`, `nunnery-door`, `yard-gate` and `yard-postern`, each `<door>-closed` and `<door>-open`; the demo's keys `o`, `w`, `c`, `n`, `g` and `p`
   drive them with `DoorControl`. `--door`, `--wicket`, `--cloister-door`, `--nunnery-door` and `--gate` write them open.
 - Every node a game reads carries `extras`: seats have `seat` and `reserved`, statues `statue` and `deity`, the `window-*` markers say what each apse window and the rose show.

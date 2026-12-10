@@ -19,6 +19,7 @@ from opengl_towns.heroes.cathedral import (
     inside_floor,
     inside_west,
     lace,
+    stair,
     tower,
     west_front,
 )
@@ -345,10 +346,10 @@ class TestNoSkyShowsFromInside:
 
     def test_the_space_over_the_stair_s_ceiling_is_closed_toward_the_balcony(self, hero_lib, style):
         plan = CathedralPlan(style=style)
-        model = shell(hero_lib, lambda f: inside_bay.build_bay_in(f, plan, stair=True))
+        model = shell(hero_lib, lambda f: stair.build_stair(f, plan))
         low, high = inside_bay.roof_underside(plan)
         for x, y in ((plan.arcade_x + 0.3, plan.stair_ceiling + 0.5), (plan.aisle_x - 0.3, low - 0.3), (plan.arcade_x + 0.2, high - 0.4)):
-            assert covered(model, 2, -plan.bay / 2.0, (x, y), -1), (x, y)
+            assert covered(model, 2, plan.pier_z(plan.stair_bays), (x, y), -1), (x, y)
 
     def test_the_clerestory_window_under_the_tower_is_glazed(self, hero_lib, style):
         plan = CathedralPlan(style=style)

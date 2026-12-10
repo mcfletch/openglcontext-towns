@@ -3,6 +3,7 @@
 Only the south tower is built. The north tower is its mirror (:func:`~opengl_towns.heroes.cathedral.modelops.mirror_model`). In the church's frame the
 tower stands on ``x`` from the nave's inner pier face to the aisle's outer face and on ``z`` from the west face to the pier line of the second bay. Its lower
 stage's flank beyond the west wall is the aisle wall of the first bay, which :func:`~opengl_towns.heroes.cathedral.exterior_bay.build_bay_side` draws.
+:func:`build_tower_openings` draws the part of the tower that is seen from inside the church.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from opengl_towns.heroes.cathedral.walls import lining, skin, wall_frame
 from opengl_towns.heroes.furnishings_base import face, revolve
 from opengl_towns.parts import WallFrame
 
-__all__ = ['build_tower', 'tower_faces', 'BELFRY_INSET', 'SPIRE_BASE']
+__all__ = ['build_tower', 'build_tower_openings', 'tower_faces', 'BELFRY_INSET', 'SPIRE_BASE']
 
 MARBLE, PLINTH, CARVED = 'marble_white', 'marble_plinth', 'marble_carved'
 EYE = np.eye(3)
@@ -46,6 +47,14 @@ def _slit(centre: float) -> Opening:
     return Opening('tower-slit', centre, 0.9, 17.5, 22.0, 2.4, glass='glass_boughs')
 
 
+def build_tower_openings(f: Frame, plan: CathedralPlan) -> None:
+    """The tower's west lancet as both sides of the wall see it, the one window of the tower that lights the church: its lining and glass."""
+    wall = tower_faces(plan)['W']
+    outline = plan.tower_window.outline(14)
+    lining(f, MARBLE, wall, outline, 0.0, -plan.west_wall)
+    glazing.glaze(f, wall, outline, plan.tower_window.glass, -plan.west_wall / 2.0)
+
+
 def build_tower(f: Frame, plan: CathedralPlan) -> None:
     """The south tower at the detail ``f.detail``."""
     t = plan.towers[1]
@@ -60,8 +69,7 @@ def build_tower(f: Frame, plan: CathedralPlan) -> None:
     if fine:
         skin(f, PLINTH, faces['W'], (0.0, width), (0.0, PLINTH_HEIGHT), [])
         skin(f, plan.look.wall, faces['W'], (0.0, width), (PLINTH_HEIGHT, STAGE), west_holes, cell=3.0)
-        lining(f, MARBLE, faces['W'], west_holes[0], 0.0, -plan.west_wall)
-        glazing.glaze(f, faces['W'], west_holes[0], window.glass, -plan.west_wall / 2.0)
+        build_tower_openings(f, plan)
         if plan.look.lace:
             lace.window(f, faces['W'], window, window.centre, -plan.west_wall / 2.0 + 0.08, afar=True)
         skin(f, PLINTH, faces['O'], (0.0, 2.2), (0.0, PLINTH_HEIGHT), [])

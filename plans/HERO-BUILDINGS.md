@@ -388,6 +388,13 @@ garth, the kitchen garden, the poultry yard, the gate at x = 18 and the path to 
   map) and is drawn on the inside of the glass only; the outside is one shared dark leaded picture.
 - Lights follow the shop's budget: 12 point lights for the church (four chandeliers, the altar, the sanctuary lamp, five coloured by the apse glass, one by the rose) in a zone, and two lanterns at the portal; the nunnery has 14.
 - Collision: the shown state of each door pair collides and the hidden one writes `OGLC_collides: false`; the stand-in, the chandeliers, banners, the bell and the sanctuary lamp do not collide.
+- A camera inside the church draws the outside by sector (`sight`). The church's glass is opaque, so the outside shows only through an open door. `beyond`, which no door looks out on, is hidden from anywhere inside; `west`,
+  before the great doors, while they and the wicket are shut; `cloister`, what the cloister door looks out on, while it is shut. The zones are the nave, the aisles and the apse, within the walls, so a camera in a
+  doorway draws everything. The zones of a door's sector are children of its shut node.
+- A hidden wall casts no shadow and takes its windows with it, so each sector has a stand-in shown by the same zones: the windows and doorways, and whatever of a wall reaches into the church (the apse's end piers,
+  the towers' corner shafts), as one mesh for each material; and the walls and roofs at their coarsest level (the buttresses at their middle one), with the windows as they are drawn, as a shadow-only mesh. The stand-ins add 3.9 MB to the document.
+- Nothing is hidden from outdoors that was not already: the interiors have their own zones, and the nunnery's windows are clear, so a nunnery room draws the close. A camera on one nunnery floor hides the other floor,
+  except in the study hall by the foot of the stair and at its head, where both are drawn.
 
 ### History
 
@@ -398,6 +405,9 @@ garth, the kitchen garden, the poultry yard, the gate at x = 18 and the path to 
   apse and stair; the statues, the furnishings, the layout and the lights; the doors and the document.
 - Defects found in renders: the vault webs and the floor faced up so the nave showed the sky and the plaza; the stained glass had its outside sheet double-sided and fought with the picture; the marble's normal
   map was pebbled because the strength scales to the 95th percentile of a nearly flat picture; the roof and the carpet were too dark.
+- Defects found by rendering from inside with the outside undrawn, where a gap shows the sky: the wicket was narrower than its opening and the opening's lining faced outward; the apse's windows had no sills; the
+  arcade wall stopped short of the apse at the end of each aisle and had no face toward the aisle at either end; the wall over the north stair's ceiling stood at the wrong end of its bay; the east gable crossed the
+  inside of the apse. The sides of the raised floor and the ends of the balcony benches were drawn in one plane with what lay against them.
 
 ### Numbers
 
@@ -408,7 +418,7 @@ Triangles at each level of detail (interior shells have two levels):
 | exterior bay | 3,616, 778, 116 | 21,854, 3,870, 116 |
 | west front | 7,629, 1,733, 117 | 44,243, 12,683, 117 |
 | south tower | 6,355, 2,971, 674 | 51,609, 8,423, 1,022 |
-| apse, outside | 9,363, 4,365, 945 | 69,637, 8,537, 945 |
+| apse, outside | 9,606, 4,538, 1,014 | 69,880, 8,710, 1,014 |
 | buttress | 374, 150, 24 | 1,028, 174, 24 |
 | interior bay | 2,904, 1,268 | 73,928, 17,240 |
 | vault bay | 1,560, 596 | 3,560, 1,596 |
@@ -417,19 +427,19 @@ Triangles at each level of detail (interior shells have two levels):
 | apse dome | 2,610, 1,228 | 2,610, 1,228 |
 
 - The gothic great leaf is 2,742, 102, 12 and the gothic statue of the goddess 3,748, 3,033, 24; the chandelier is 7,776, 3,492, 20.
-- The elvish document has 1,926 nodes and 417 meshes and is 182 MB (75 MB pictures, 106 MB geometry). Building it takes 11 to 16 s.
+- The elvish document has 1,956 nodes and 423 meshes and is 186 MB (75 MB pictures, 111 MB geometry). Building it takes 11 to 16 s.
 
 ### Status and open items
 
 Modules: `heroes.cathedral.arches`, `plan`, `site`, `walls`, `glazing`, `mouldings`, `exterior_bay`, `buttress`, `nave_roof`, `west_front`, `tower`, `apse_geometry`, `apse_exterior`, `inside_bay`, `inside_pier`, `vault`, `inside_floor`,
-`inside_west`, `inside_apse`, `stair`, `church_doors`, `church_standin`, `layout`, `church_walk`, `church_build`, `build`, `furnishings_cathedral`, `furnishings_statues`, and the nunnery's and the yard's modules;
-`heroes.artwork_marble`, `artwork_windows`, `artwork_cathedral`, `library_cathedral`. Tests: `test_cathedral_arches`, `plan`, `walls`, `apse_geometry`, `modelops`, `site`, `layout`, `walk`, `build`, `cli`, `pieces`, `nunnery*`, `yard*`.
+`inside_west`, `inside_apse`, `stair`, `church_doors`, `church_standin`, `layout`, `church_walk`, `church_build`, `build`, `sight`, `furnishings_cathedral`, `furnishings_statues`, and the nunnery's and the yard's modules;
+`heroes.artwork_marble`, `artwork_windows`, `artwork_cathedral`, `library_cathedral`. Tests: `test_cathedral_arches`, `plan`, `walls`, `apse_geometry`, `modelops`, `site`, `layout`, `walk`, `build`, `sight`, `cli`, `pieces`, `nunnery*`, `yard*`.
 
 - The wicket and the cloister door toggle their pictures and zones at run time and not their colliders.
 - The apse windows have no mullions and the glass pictures are the only tracery; the clerestory and aisle windows have a mullion and a hood.
 - The gothic statues are lathe and tube figures without carved faces.
 - Frame time is unmeasured on a GPU. An elvish arcade bay is 73,928 triangles at level 0 and the apse's inner wall 112,260; renders were made offscreen on llvmpipe.
-- The elvish document is 182 MB, 106 MB of it geometry. Tangents and vertex colours are 16 bytes a vertex each; a byte colour needs the tint folded into the material, since tints exceed 1.
+- The elvish document is 186 MB, 111 MB of it geometry. Tangents and vertex colours are 16 bytes a vertex each; a byte colour needs the tint folded into the material, since tints exceed 1.
 - Dapples are fixed to the floor and the same at every time of day. A lightmap bake (`OpenGLContext.passes.lightmapcapture`) would give light that follows the tracery.
 - The undersides of the balcony's rails and slabs are near black from below: nothing but the sky's lower half lights a face that looks down.
 - The nunnery and the close are the same human buildings in both styles.

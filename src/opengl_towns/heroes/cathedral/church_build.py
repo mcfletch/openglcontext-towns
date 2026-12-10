@@ -13,6 +13,9 @@ The part's nodes, in the church's frame:
   builds once from every node is the one of the doors' state when the file is written;
 - the ``window-*`` markers, nodes with no mesh whose ``extras`` say what each apse window and the rose show, and ``light-*`` nodes.
 
+A camera inside the church draws the outside only where a doorway looks out on it: :mod:`~opengl_towns.heroes.cathedral.sight` gathers
+``church-exterior`` by doorway and adds the zones, once the whole site is built.
+
 Zones: ``church-inside`` shows the interior to a camera in the church and lights it, ``great-door-near`` and ``wicket-near`` the interior to a camera before an open door,
 ``great-door-far`` the stand-in beyond that.
 """
@@ -44,7 +47,7 @@ from opengl_towns.heroes.cathedral import (
     vault,
     west_front,
 )
-from opengl_towns.heroes.cathedral.assembly import SitePart
+from opengl_towns.heroes.cathedral.assembly import Shell, SitePart
 from opengl_towns.heroes.cathedral.doors import Leaf, door_pair
 from opengl_towns.heroes.cathedral.layout import Lamp, church_lamps, church_layout, window_markers
 from opengl_towns.heroes.cathedral.modelops import mirror_model
@@ -130,8 +133,27 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     ends = lay('aisle-end-south', lambda f: apse_exterior.build_aisle_ends(f, plan))
     models['aisle-end-north'] = mirror_model(ends, 'aisle-end-north')
 
-    def at(model: Model, x: float, y: float, z: float, yaw: float, name: str, reach: tuple[float, float], extras: dict[str, object] | None = None) -> SceneNode:
-        return placed(model, cache, (x, y, z), yaw, name=name, coverage=_model_coverage(model, *reach), extras=extras)
+    # what the nave sees of those: the windows and doorways alone, for a camera that is not drawing the walls
+    def openings(name: str, builder: Callable[[Frame], None]) -> Model:
+        return lay(name + '-openings', builder, levels=(0,))
+
+    in_openings = {
+        'exterior-bay': openings('exterior-bay', lambda f: exterior_bay.build_bay_openings(f, plan)),
+        'exterior-bay-tower': openings('exterior-bay-tower', lambda f: exterior_bay.build_bay_openings(f, plan, tower=True)),
+        'exterior-bay-door': openings('exterior-bay-door', lambda f: exterior_bay.build_bay_openings(f, plan, door=True)),
+        'west-front': openings('west-front', lambda f: west_front.build_west_openings(f, plan)),
+        'tower-south': openings('tower-south', lambda f: tower.build_tower_openings(f, plan)),
+        'apse-exterior': openings('apse-exterior', lambda f: apse_exterior.build_apse_openings(f, plan)),
+        'aisle-end-south': openings('aisle-end-south', lambda f: apse_exterior.build_aisle_end_openings(f, plan)),
+    }
+    in_openings['tower-north'] = mirror_model(in_openings['tower-south'], 'tower-north-openings')
+    in_openings['aisle-end-north'] = mirror_model(in_openings['aisle-end-south'], 'aisle-end-north-openings')
+    shells_outside: list[Shell] = []
+
+    def at(model: Model, x: float, y: float, z: float, yaw: float, name: str, reach: tuple[float, float], casts: int = -1) -> SceneNode:
+        node = placed(model, cache, (x, y, z), yaw, name=name, coverage=_model_coverage(model, *reach))
+        shells_outside.append(Shell(node, model, (x, y, z), yaw, in_openings.get(model.name), casts))
+        return node
 
     exterior: list[SceneNode] = []
     big = (70.0, 200.0)
@@ -150,7 +172,8 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     for k in range(1, plan.bays + 1):
         z = plan.pier_z(k)
         for side, yaw in (('south', 0.0), ('north', math.pi)):
-            exterior.append(at(but, 0.0, 0.0, z, yaw, 'buttress-%s-%d' % (side, k), (45.0, 130.0)))
+            # at the end of an aisle a buttress alone keeps the sun out of the corner, and its coarsest shape lets some by
+            exterior.append(at(but, 0.0, 0.0, z, yaw, 'buttress-%s-%d' % (side, k), (45.0, 130.0), casts=1))
     exterior_group = SceneNode(name='church-exterior', children=exterior)
 
     # ---------------------------------------------------------------- the interior
@@ -273,5 +296,5 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     named = {'church-exterior': exterior_group, 'church-interior': interior_group, 'church-standin': standin, 'great-door-closed': great_closed, 'great-door-open': great_open,
              'wicket-closed': wicket_closed, 'wicket-open': wicket_swung, 'cloister-door-closed': cloister_closed, 'cloister-door-open': cloister_open_node}
     nodes: list[SceneNode] = [plaza, exterior_group, interior_group, standin, great_closed, great_open, cloister_closed, cloister_open_node, inside_zone, inside_hide, *lights, *markers, *lanterns]
-    return SitePart(nodes=nodes, named=named, models=models, placements=placements, missing=missing)
+    return SitePart(nodes=nodes, named=named, models=models, placements=placements, missing=missing, shells=shells_outside)
 

@@ -118,7 +118,8 @@ def bench_gallery(f: Frame) -> None:
     for sx in (-1.0, 1.0):
         box(f, body, (sx * 1.78 - 0.04, 0.0, -0.3), (sx * 1.78 + 0.04, 1.05, 0.3), bevel=0.01, grain=1)
         if f.detail == 0:
-            ends = [(sx * 1.82, 0.2, -0.2), (sx * 1.82, 0.2, 0.2), (sx * 1.82, 0.9, 0.2), (sx * 1.82, 0.9, -0.2)]
+            # a few millimetres out from the end's face, so the two do not share a plane
+            ends = [(sx * 1.823, 0.2, -0.2), (sx * 1.823, 0.2, 0.2), (sx * 1.823, 0.9, 0.2), (sx * 1.823, 0.9, -0.2)]
             f.quad('relief_leaves', *(ends if sx < 0 else [ends[1], ends[0], ends[3], ends[2]]), uv=[(0.0, 1.0), (0.4, 1.0), (0.4, 0.0), (0.0, 0.0)])
     box(f, body, (-1.78, 0.4, -0.3), (1.78, 0.45, 0.3), grain=0)
     box(f, body, (-1.78, 0.45, -0.3), (1.78, 1.0, -0.24), grain=0)

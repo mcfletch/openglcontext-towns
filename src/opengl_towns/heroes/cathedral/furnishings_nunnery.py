@@ -35,7 +35,8 @@ def cot(f: Frame) -> None:
     box(f, 'hay', (-0.37, 0.28, -0.89), (0.37, 0.38, 0.89), bevel=0.04, grain=2)
     box(f, 'ws_linen_old', (-0.38, 0.375, -0.88), (0.38, 0.395, 0.0), bevel=0.01, grain=2)
     cloth(f, 'ws_wool_grey', -0.4, 0.4, -0.05, 0.91, 0.43, 0.012, grid=4)
-    box(f, 'ws_wool_grey', (-0.4, 0.3, 0.88), (0.4, 0.43, 0.93), bevel=0.01, grain=0)
+    # 3 mm proud of the foot rail: in one plane, which of the two is drawn varies from pixel to pixel
+    box(f, 'ws_wool_grey', (-0.4, 0.3, 0.88), (0.4, 0.43, 0.933), bevel=0.01, grain=0)
     revolve(f, 'ws_linen_old', (-0.3, 0.405, -0.74), [(0.0, 0.0), (0.075, 0.0), (0.085, 0.03), (0.075, 0.06), (0.0, 0.065)], sides(f, 10), axis=(1.0, 0.0, 0.0))
     if f.detail == 0:
         box(f, 'ws_wool_grey', (-0.4, 0.28, 0.2), (-0.37, 0.43, 0.91), grain=2)

@@ -24,7 +24,6 @@ from opengl_towns.heroes.cathedral.walls import (
     skin_region,
     wall_frame,
 )
-from opengl_towns.heroes.furnishings_base import face
 from opengl_towns.parts import WallFrame
 
 __all__ = ['build_bay_in', 'nave_face', 'aisle_face', 'outer_face', 'blind_lancets', 'balustrade_circles', 'roof_underside', 'BALUSTRADE_PANEL']
@@ -177,9 +176,6 @@ def _ceilings(f: Frame, plan: CathedralPlan, stair: bool) -> None:
         y = plan.stair_ceiling
         f.quad('vault_plaster', (x0, y, -half), (x1, y, -half), (x1, y, half), (x0, y, half), u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
         f.quad(MARBLE, (x1, y, half), (x1, low, half), (x1, low, -half), (x1, y, -half))
-        # the roof's space over the flat ceiling is walled off from the balcony to the east of it
-        over = [np.array([x0, y, -half]), np.array([x1, y, -half]), np.array([x1, low, -half]), np.array([x0, high, -half])]
-        face(f, plan.look.wall, over, np.array([0.0, 0.0, -1.0]), u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 1.0, 0.0]))
         for k in (-1, 1):
             f.box(CARVED, np.array([x0, y - 0.28, k * half - 0.18]), EYE, (x1 - x0, 0.28, 0.36), long_axis=0)
         return

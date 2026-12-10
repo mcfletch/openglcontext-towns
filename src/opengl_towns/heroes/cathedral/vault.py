@@ -17,7 +17,7 @@ from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.furnishings_base import face, revolve
 from opengl_towns.heroes.tavern.exterior_trim import moulding
 
-__all__ = ['build_vault_bay', 'build_transverse_rib', 'build_apse_dome', 'web_grid', 'DOME_RING']
+__all__ = ['build_vault_bay', 'build_transverse_rib', 'build_apse_dome', 'apse_dome_arch', 'web_grid', 'DOME_RING']
 
 WEB, RIBS, GILT = 'vault_plaster', 'marble_carved', 'gilt'
 #: The width of the flat ring of stone at the foot of the apse dome, between the dome's springing and the apse wall.
@@ -115,10 +115,15 @@ def build_transverse_rib(f: Frame, plan: CathedralPlan) -> None:
     moulding(f, RIBS, points, [np.array([0.0, 0.0, 1.0])] * len(points), along, rib)
 
 
+def apse_dome_arch(plan: CathedralPlan) -> Arch:
+    """The profile of the apse's half dome: its height at each distance from the centre of the apse."""
+    return Arch(0.0, 2.0 * plan.nave_half, plan.apse_drum, plan.crown - plan.apse_drum)
+
+
 def build_apse_dome(f: Frame, plan: CathedralPlan) -> None:
     """The half dome over the apse: webs between nine ribs that meet at a boss, over a ring of carved stone at the foot of the apse wall."""
     cz = plan.apse_centre[1]
-    dome = Arch(0.0, 2.0 * plan.nave_half, plan.apse_drum, plan.crown - plan.apse_drum)
+    dome = apse_dome_arch(plan)
     r_dome = plan.nave_half
     rings = 12 if f.detail == 0 else 6
     sectors = 36 if f.detail == 0 else 18

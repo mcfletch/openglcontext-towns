@@ -10,8 +10,10 @@ The part's nodes, in the site's frame:
   open door are children of ``nunnery-door-open``. The leaves of the other doors stand open against the outside of the wall;
 - the lights, at most :data:`~opengl_towns.heroes.cathedral.nunnery_plan.LIGHT_BUDGET`, lit for a camera inside the range's zone.
 
-Zones: ``nunnery-ground-view``, ``nunnery-upper-view``, ``nunnery-hall-view`` and ``nunnery-landing-view`` show the rooms to a camera in them (the hall and the landing
-show both floors, so the stair can be seen up and down); ``nunnery-near`` and ``nunnery-far`` the rooms or the stand-in by the distance to the range.
+Zones: ``nunnery-ground-view`` and ``nunnery-upper-view`` show a floor to a camera on it, and ``nunnery-ground-hide`` and ``nunnery-upper-hide`` leave the other floor
+and the stand-in undrawn. Both floors are shown where the stairwell is in sight: in the hall (``nunnery-hall-view``), on the landing (``nunnery-landing-view``), in the study
+hall before the door to the hall (``nunnery-stairfoot-view``) and in the north end of the corridor and the cells west of it (``nunnery-stairhead-view``).
+``nunnery-near`` and ``nunnery-far`` show the rooms or the stand-in to a camera outside, by the distance to the range.
 """
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ from opengl_towns.heroes.cathedral import nunnery_cloister, nunnery_door, nunner
 from opengl_towns.heroes.cathedral.assembly import SitePart
 from opengl_towns.heroes.cathedral.doors import Leaf, door_pair
 from opengl_towns.heroes.cathedral.nunnery_layout import nunnery_layout
-from opengl_towns.heroes.cathedral.nunnery_plan import UPPER, NunneryPlan
+from opengl_towns.heroes.cathedral.nunnery_plan import GROUND, UPPER, NunneryPlan
 from opengl_towns.heroes.cathedral.pieces import any_model, known_piece
 from opengl_towns.heroes.cathedral.site import SitePlan
 from opengl_towns.heroes.model import Model, build_model, placed
@@ -166,13 +168,19 @@ def _zones(plan: NunneryPlan, at: Callable[[float, float, float], tuple[float, f
         out.append(SceneNode(name=name, translation=at(*centre), zone=ZoneNode(name, zone_box(size), priority=priority, blend=0.3 if indoors else 0.0, environment=environment, shows=shows, hides=hides)))
 
     zone('nunnery-ground-view', (0.0, up / 2.0, 0.0), (2 * x, up, 2 * z), priority=5, shows=(ground,), indoors=True)
-    zone('nunnery-ground-hide', (0.0, up / 2.0, 0.0), (2 * x, up, 2 * z), priority=5, hides=(standin,))
+    zone('nunnery-ground-hide', (0.0, up / 2.0, 0.0), (2 * x, up, 2 * z), priority=5, hides=(standin, upper))
     zone('nunnery-upper-view', (0.0, (up + top) / 2.0, 0.0), (2 * x, top - up, 2 * z), priority=5, shows=(upper,), indoors=True)
-    zone('nunnery-upper-hide', (0.0, (up + top) / 2.0, 0.0), (2 * x, top - up, 2 * z), priority=5, hides=(standin,))
+    zone('nunnery-upper-hide', (0.0, (up + top) / 2.0, 0.0), (2 * x, top - up, 2 * z), priority=5, hides=(standin, ground))
     hall = rooms['hall']
     zone('nunnery-hall-view', (0.0, up / 2.0, (hall.z0 + hall.z1) / 2.0), (2 * x, up, hall.z1 - hall.z0 + 0.2), priority=6, shows=(ground, upper), indoors=True)
     landing = rooms['landing']
     zone('nunnery-landing-view', (0.0, (up + top) / 2.0, (landing.z0 + landing.z1) / 2.0), (2 * x, top - up, landing.z1 - landing.z0 + 0.2), priority=6, shows=(upper, ground), indoors=True)
+    # the stairwell is also seen up through the hall's inner door from close beside it, and down from the corridor and from the cells on its west side
+    door = next(o for wall in plan.walls(GROUND) for o in plan.openings_in(wall.name, GROUND) if o.name == 'door-study-hall')
+    east, south = door.centre + door.width / 2.0 + 0.1, rooms['study-hall'].z1 - 2.1
+    zone('nunnery-stairfoot-view', ((east - x) / 2.0, up / 2.0, (south + hall.z0) / 2.0), (east + x, up, hall.z0 - south), priority=6, shows=(ground, upper))
+    east, south = rooms['corridor'].x1 + 0.1, rooms['cell-w2'].z0 - 0.1
+    zone('nunnery-stairhead-view', ((east - x) / 2.0, (up + top) / 2.0, (south + landing.z0) / 2.0), (east + x, top - up, landing.z0 - south), priority=6, shows=(ground, upper))
     near = (plan.width + 2 * NEAR, plan.plate + 3.0, plan.length + 2 * NEAR)
     zone('nunnery-near', (0.0, (plan.plate + 3.0) / 2.0, 0.0), near, priority=3, shows=(ground, upper))
     zone('nunnery-near-hide', (0.0, (plan.plate + 3.0) / 2.0, 0.0), near, priority=4, hides=(standin,))

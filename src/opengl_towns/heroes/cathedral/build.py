@@ -1,7 +1,8 @@
 """The cathedral of the Silver Huntress assembled as one glTF document: the church, its nunnery and its close, with every camera of the three parts.
 
 :func:`build_cathedral` builds each part (:func:`~opengl_towns.heroes.cathedral.church_build.build_church`, :func:`~opengl_towns.heroes.cathedral.nunnery_build.build_nunnery`,
-:func:`~opengl_towns.heroes.cathedral.yard_build.build_yard`) and gathers their nodes under one root; :func:`write_cathedral` writes it as a GLB with the cameras of the views.
+:func:`~opengl_towns.heroes.cathedral.yard_build.build_yard`) and gathers their nodes under one root, arranged so that a camera inside the church draws only the outside
+a doorway looks out on (:mod:`~opengl_towns.heroes.cathedral.sight`); :func:`write_cathedral` writes it as a GLB with the cameras of the views.
 The doors are node pairs named ``<door>-closed`` and ``<door>-open``: ``great-door``, ``wicket``, ``cloister-door``, ``nunnery-door``, ``yard-gate`` and ``yard-postern``.
 """
 from __future__ import annotations
@@ -13,7 +14,7 @@ from pathlib import Path
 from OpenGLContext.loaders.gltf.writer import SceneNode, camera_node, write_glb
 
 from opengl_towns.engine import MaterialCache
-from opengl_towns.heroes.cathedral import church_build, nunnery_build, yard_build
+from opengl_towns.heroes.cathedral import church_build, nunnery_build, sight, yard_build
 from opengl_towns.heroes.cathedral.assembly import SitePart
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.site import SitePlan
@@ -67,7 +68,7 @@ def build_cathedral(library: MaterialLibrary, site: SitePlan | None = None, *, s
     church = church_build.build_church(library, cache, site.church, seed=seed, door_open=door_open, wicket_open=wicket_open, cloister_open=cloister_open)
     nunnery = nunnery_build.build_nunnery(library, cache, site, seed=seed, door_open=nunnery_door_open)
     yard = yard_build.build_yard(library, cache, site, seed=seed, gate_open=gate_open)
-    root = SceneNode(name='silver-huntress', children=[*church.nodes, *nunnery.nodes, *yard.nodes], extras={'title': 'The Cathedral of the Silver Huntress', 'kind': 'cathedral'})
+    root = SceneNode(name='silver-huntress', children=sight.hide_from_inside(site, cache, church, nunnery, yard), extras={'title': 'The Cathedral of the Silver Huntress', 'kind': 'cathedral'})
     missing = [*church.missing, *nunnery.missing, *yard.missing]
     return Cathedral(root, church, nunnery, yard, site, missing)
 

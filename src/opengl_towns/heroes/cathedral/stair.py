@@ -1,4 +1,4 @@
-"""The stair that climbs the aisle's outer wall to the balcony, with its parapet and landing.
+"""The stair that climbs the aisle's outer wall to the balcony, with its parapet and landing and the wall that closes the roof over it.
 
 It is the +x stair; the -x stair is the same model mirrored. Each tread is a block of marble from the floor, so the stair is solid beneath, and the open side
 toward the aisle has a parapet from the fourth step on and round the landing.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from opengl_towns.frame import Frame
+from opengl_towns.heroes.cathedral.inside_bay import roof_underside
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.furnishings_base import face
 
@@ -19,8 +20,17 @@ PARAPET = 0.95
 PARAPET_FROM = 4
 
 
+def _roof_wall(f: Frame, plan: CathedralPlan) -> None:
+    """The wall across the roof's space at the east end of the flat ceiling over the stair, facing the balcony beyond."""
+    x0, x1, y, z = plan.arcade_x, plan.aisle_x, plan.stair_ceiling, plan.pier_z(plan.stair_bays)
+    low, high = roof_underside(plan)
+    corners = [np.array([x0, y, z]), np.array([x1, y, z]), np.array([x1, low, z]), np.array([x0, high, z])]
+    face(f, plan.look.wall, corners, np.array([0.0, 0.0, -1.0]), u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 1.0, 0.0]))
+
+
 def build_stair(f: Frame, plan: CathedralPlan) -> None:
-    """The treads, the landing and the parapet."""
+    """The treads, the landing, the parapet and the wall over the stair's ceiling."""
+    _roof_wall(f, plan)
     stair = plan.stair
     x0, x1 = stair.x0, stair.x1
     for n in range(1, stair.treads + 1):

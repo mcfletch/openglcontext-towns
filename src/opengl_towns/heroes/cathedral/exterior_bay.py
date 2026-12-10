@@ -2,7 +2,7 @@
 
 The bay is drawn for the +x side in its own frame: the origin on the centre line of the church at ground level, ``z = 0`` the middle of the bay. The -x
 side is the same model turned half a circle about the vertical axis, which the bay's symmetry along z allows. Buttresses stand on the lines between bays and are
-a model of their own (:mod:`opengl_towns.heroes.cathedral.buttress`).
+a model of their own (:mod:`opengl_towns.heroes.cathedral.buttress`). :func:`build_bay_openings` draws the part of the bay that is seen from inside the church.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from opengl_towns.heroes.cathedral.walls import Outline, lining, skin, wall_fram
 from opengl_towns.heroes.tavern.exterior_trim import carved_quad
 from opengl_towns.parts import WallFrame
 
-__all__ = ['build_bay_side', 'outer_wall', 'clerestory_wall', 'shifted', 'eave_edge', 'PLINTH_HEIGHT']
+__all__ = ['build_bay_side', 'build_bay_openings', 'outer_wall', 'clerestory_wall', 'shifted', 'eave_edge', 'PLINTH_HEIGHT']
 
 #: The height of the darker marble course at the foot of every wall.
 PLINTH_HEIGHT = 0.9
@@ -49,9 +49,7 @@ def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tow
     glazes the clerestory window the nave sees, which gives into the tower.
     """
     half = plan.bay / 2.0
-    lower = plan.cloister_door() if door else plan.aisle_window()
-    upper = plan.gallery_window()
-    clerestory = plan.clerestory_window()
+    lower, upper, clerestory = _openings(plan, door=door)
     aisle_holes = [shifted(o.outline(14), half) for o in (lower, upper)]
     wall, high = outer_wall(plan), clerestory_wall(plan)
     clear_holes = [shifted(clerestory.outline(14), half)]
@@ -64,8 +62,7 @@ def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tow
         for o, hole in zip((lower, upper), aisle_holes, strict=True):
             _opening(frame, plan, wall, o, hole, plan.wall, door=door and o is lower, detail=frame.detail)
         if tower:
-            lining(frame, MARBLE, high, clear_holes[0], 0.0, -plan.pier)
-            glazing.glaze(frame, high, clear_holes[0], clerestory.glass, -plan.pier / 2.0)
+            _reveal(frame, plan, high, clerestory, clear_holes[0], plan.pier, mullions=False)
         else:
             _opening(frame, plan, high, clerestory, clear_holes[0], plan.pier, detail=frame.detail)
         _courses(frame, plan, wall, high, tower=tower)
@@ -84,26 +81,56 @@ def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tow
         _roof(frame, plan)
 
 
-def _opening(frame: Frame, plan: CathedralPlan, wall: WallFrame, o: Opening, hole: Outline, thickness: float, *, door: bool = False, detail: int = 0) -> None:
-    """The lining, the glass, the tracery and the hood of one opening of the outer face."""
+def build_bay_openings(frame: Frame, plan: CathedralPlan, *, door: bool = False, tower: bool = False) -> None:
+    """What the church sees of the bay from inside: the lining of each of its three openings, the glass and mullions of the windows and the threshold of the door.
+
+    The triangles are those :func:`build_bay_side` draws at detail 0 for the same ``door`` and ``tower``.
+    """
+    half = plan.bay / 2.0
+    lower, upper, clerestory = _openings(plan, door=door)
+    for o in (lower, upper):
+        _reveal(frame, plan, outer_wall(plan), o, shifted(o.outline(14), half), plan.wall, door=door and o is lower)
+    _reveal(frame, plan, clerestory_wall(plan), clerestory, shifted(clerestory.outline(14), half), plan.pier, mullions=not tower)
+
+
+def _openings(plan: CathedralPlan, *, door: bool) -> tuple[Opening, Opening, Opening]:
+    """The bay's openings: the aisle window or the cloister door, the gallery window above it and the clerestory window."""
+    return (plan.cloister_door() if door else plan.aisle_window(), plan.gallery_window(), plan.clerestory_window())
+
+
+def _along(plan: CathedralPlan, o: Opening) -> Opening:
+    """``o`` measured from the bay's west edge, as its walls measure ``s``."""
+    return Opening(o.name, o.centre + plan.bay / 2.0, o.width, o.sill, o.spring, o.rise, o.glass)
+
+
+def _reveal(frame: Frame, plan: CathedralPlan, wall: WallFrame, o: Opening, hole: Outline, thickness: float, *, door: bool = False, mullions: bool = True) -> None:
+    """The part of an opening seen from both sides of the wall: its lining, and the door's threshold or the glass with its mullions (left out beyond detail 0)."""
     lining(frame, MARBLE, wall, hole, 0.0, -thickness, skip_sill=door)
     if door:
         axes = np.stack([wall.right, wall.up, wall.normal])
         left, right = o.left + plan.bay / 2.0, o.right + plan.bay / 2.0
         frame.box(PLINTH, wall.at(left, 0.0, -thickness), axes, (right - left, 0.04, thickness + 0.2), faces='yYzZxX')
-        mouldings.around(frame, CARVED, wall, hole, mouldings.HOOD, grow=0.0)
         return
     glazing.glaze(frame, wall, hole, o.glass, -thickness / 2.0)
+    if mullions and frame.detail < 1:
+        glazing.bars(frame, CARVED, wall, _along(plan, o), -thickness / 2.0, lights=2 if o.width > 1.8 else 1)
+
+
+def _opening(frame: Frame, plan: CathedralPlan, wall: WallFrame, o: Opening, hole: Outline, thickness: float, *, door: bool = False, detail: int = 0) -> None:
+    """The lining, the glass, the tracery and the hood of one opening of the outer face."""
+    _reveal(frame, plan, wall, o, hole, thickness, door=door)
+    if door:
+        mouldings.around(frame, CARVED, wall, hole, mouldings.HOOD, grow=0.0)
+        return
     if plan.look.lace:
         lace.window(frame, wall, o, plan.bay / 2.0 + o.centre, -thickness / 2.0 + 0.08, afar=True)
     if detail >= 1:
         return
-    shifted_window = Opening(o.name, o.centre + plan.bay / 2.0, o.width, o.sill, o.spring, o.rise, o.glass)
-    glazing.bars(frame, CARVED, wall, shifted_window, -thickness / 2.0, lights=2 if o.width > 1.8 else 1)
     mouldings.around(frame, CARVED, wall, hole, mouldings.HOOD)
     mouldings.around(frame, CARVED, wall, hole, mouldings.ARCHIVOLT, grow=0.16)
     axes = np.stack([wall.right, wall.up, wall.normal])
-    frame.box(CARVED, wall.at(shifted_window.left - 0.18, shifted_window.sill - 0.1, 0.0), axes, (o.width + 0.36, 0.1, 0.18), faces='xXyYZ')
+    window = _along(plan, o)
+    frame.box(CARVED, wall.at(window.left - 0.18, window.sill - 0.1, 0.0), axes, (o.width + 0.36, 0.1, 0.18), faces='xXyYZ')
 
 
 def _courses(frame: Frame, plan: CathedralPlan, wall: WallFrame, high: WallFrame, *, tower: bool = False) -> None:

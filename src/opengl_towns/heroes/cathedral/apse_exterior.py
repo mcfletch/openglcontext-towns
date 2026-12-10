@@ -2,7 +2,8 @@
 
 The windows are angular: each opens over the same angles on the inner and the outer skin, so its lining runs along radial lines and the glass stands in
 the middle of the wall. Where a window spans two facets its pieces on each are cut to the facet and the picture runs on across them.
-:func:`build_aisle_ends` draws the walls that close the two aisles on each side of the apse's start.
+:func:`build_aisle_ends` draws the walls that close the two aisles on each side of the apse's start. :func:`build_apse_openings` and
+:func:`build_aisle_end_openings` draw the part of each that is seen from inside the church.
 """
 from __future__ import annotations
 
@@ -26,18 +27,22 @@ from opengl_towns.heroes.cathedral.apse_geometry import (
 )
 from opengl_towns.heroes.cathedral.buttress import leaf_spike
 from opengl_towns.heroes.cathedral.exterior_bay import PLINTH_HEIGHT, eave_edge
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.cathedral.walls import lining, shifted_outline, skin, wall_frame
+from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
+from opengl_towns.heroes.cathedral.vault import apse_dome_arch
+from opengl_towns.heroes.cathedral.walls import Outline, lining, shifted_outline, skin, wall_frame
 from opengl_towns.heroes.furnishings_base import face
 from opengl_towns.heroes.tavern.exterior_trim import moulding
+from opengl_towns.parts import WallFrame
 
-__all__ = ['build_apse_exterior', 'build_aisle_ends', 'APSE_ROOF_APEX', 'PIER_PROJECTION', 'window_edge_points']
+__all__ = ['build_apse_exterior', 'build_aisle_ends', 'build_apse_openings', 'build_aisle_end_openings', 'APSE_ROOF_APEX', 'PIER_PROJECTION', 'window_edge_points']
 
 MARBLE, PLINTH, CARVED = 'marble_white', 'marble_plinth', 'marble_carved'
 EYE = np.eye(3)
 #: How far the buttress piers between the windows stand out of the wall, and the height of the apex of the cone.
 PIER_PROJECTION = 0.9
 APSE_ROOF_APEX = 27.6
+#: The room left between the apse's dome and the foot of the gable over it.
+GABLE_CLEAR = 0.2
 
 
 def _radial(theta: float) -> np.ndarray:
@@ -74,7 +79,12 @@ def build_apse_exterior(f: Frame, plan: CathedralPlan) -> None:
         else:
             skin(f, plan.look.wall, wall, (0.0, length), (0.0, top), [], cell=6.0)
     if fine:
-        _glass_and_linings(f, plan, r_in, r_mid, r_out)
+        build_apse_openings(f, plan)
+        if f.detail == 0:
+            for w in range(plan.apse_windows):
+                _hood(f, plan, w, r_out)
+        if plan.look.lace:
+            lace.apse(f, plan, r_mid + 0.1, inward=False)
         _courses(f, plan)
     else:
         _flat_glass(f, plan, r_out)
@@ -90,7 +100,10 @@ def _u_of(facet: tuple[float, float], radius: float, low: float, span: float) ->
     return u
 
 
-def _glass_and_linings(f: Frame, plan: CathedralPlan, r_in: float, r_mid: float, r_out: float) -> None:
+def build_apse_openings(f: Frame, plan: CathedralPlan) -> None:
+    """The apse's windows as both sides of the wall see them: the glass in the middle of the wall and the lining from the inner skin to the outer."""
+    r_out, r_in = plan.apse_outer, plan.apse_radius
+    r_mid = (r_in + r_out) / 2.0
     facets = facet_angles(plan)
     for w in range(plan.apse_windows):
         window = plan.apse_window(w)
@@ -106,23 +119,18 @@ def _glass_and_linings(f: Frame, plan: CathedralPlan, r_in: float, r_mid: float,
             mapped = [(ray_to_chord(theta, facet, r_mid)[0], t) for theta, t in piece]
             glazing.glaze(f, mid_frame, mapped, window.glass, 0.0, u_of=_u_of(facet, r_mid, lo, span),
                           t_range=(window.sill, window.head))
-        # the lining: radial faces from the inner skin to the outer one along every edge of the outline
+        # the lining: radial faces from the inner skin to the outer one along every edge of the outline, the sill among them
+        middle = (window.sill + window.head) / 2.0
         edges = [a for a, _ in facets][1:]
         for i, p in enumerate(outline):
             q = outline[(i + 1) % len(outline)]
             points = split_edge(p, q, edges)
             for (ta, ya), (tb, yb) in zip(points, points[1:], strict=False):
-                if abs(ya - yb) < 1e-9 and ya <= window.sill + 1e-9:
-                    continue
                 facet = next(fa for fa in facets if fa[0] - 1e-9 <= (ta + tb) / 2.0 <= fa[1] + 1e-9)
                 quad = [polar_point(plan, ray_to_chord(theta, facet, r)[1], theta, y) for r in (r_out, r_in) for theta, y in ((ta, ya), (tb, yb))]
                 corners = [quad[0], quad[1], quad[3], quad[2]]
-                centre = polar_point(plan, r_mid, centre_theta, (ya + yb) / 2.0)
+                centre = polar_point(plan, r_mid, centre_theta, middle)
                 face(f, MARBLE, corners, centre - (corners[0] + corners[2]) / 2.0)
-        if f.detail == 0:
-            _hood(f, plan, w, r_out)
-    if plan.look.lace:
-        lace.apse(f, plan, r_mid + 0.1, inward=False)
 
 
 def _hood(f: Frame, plan: CathedralPlan, index: int, radius: float) -> None:
@@ -221,13 +229,26 @@ def _roof(f: Frame, plan: CathedralPlan) -> None:
 
 
 def _east_gable(f: Frame, plan: CathedralPlan) -> None:
-    """The nave's east gable above the apse roof, with its coping and a gilt star."""
+    """The nave's east gable above the apse roof, with its coping and a gilt star. Its foot arches over the apse's dome, hidden under the apse roof."""
     z = plan.arcade_end
     x = plan.clerestory_x + 0.5
     y0, y1 = plan.apse_drum + 0.2, plan.cornice + 0.12
     ridge = plan.ridge
+    dome = apse_dome_arch(plan)
+
+    def foot(s: float) -> float:
+        return max(y0, dome.height(max(abs(s) - GABLE_CLEAR, 0.0)) + GABLE_CLEAR) if abs(s) < plan.nave_half else y0
+
+    def head(s: float) -> float:
+        return float(ridge - (ridge - y1) * abs(s) / x)
+
+    # closer together toward the dome's springing, where its profile is steepest
+    over = plan.nave_half * np.sin(np.linspace(-math.pi / 2.0, math.pi / 2.0, 33))
+    cuts = [-x, *(float(s) for s in over), x]
+    for left, right in zip(cuts, cuts[1:], strict=False):
+        strip = [np.array([left, foot(left), z]), np.array([right, foot(right), z]), np.array([right, head(right), z]), np.array([left, head(left), z])]
+        face(f, MARBLE, strip, np.array([0.0, 0.0, -1.0]), u_axis=(-1.0, 0.0, 0.0), v_up=(0.0, 1.0, 0.0))
     pts = [np.array([-x, y0, z]), np.array([x, y0, z]), np.array([x, y1, z]), np.array([0.0, ridge, z]), np.array([-x, y1, z])]
-    face(f, MARBLE, pts, np.array([0.0, 0.0, -1.0]), u_axis=(-1.0, 0.0, 0.0), v_up=(0.0, 1.0, 0.0))
     if f.detail >= 2:
         return
     for a, b in ((pts[2], pts[3]), (pts[3], pts[4])):
@@ -235,19 +256,31 @@ def _east_gable(f: Frame, plan: CathedralPlan) -> None:
     f.box('gilt', np.array([-0.07, ridge, z - 0.14]), EYE, (0.14, 0.5, 0.14))
 
 
+def _end_wall(plan: CathedralPlan) -> tuple[WallFrame, float, list[tuple[Opening, Outline]]]:
+    """The outer face of the south aisle's east wall, its width, and its two windows with the holes they cut."""
+    x0, x1 = plan.apse_outer - 0.1, plan.outer_x
+    width = x1 - x0
+    wall = wall_frame((x1, 0.0, plan.aisle_end - plan.wall), (-1.0, 0.0, 0.0))
+    return wall, width, [(o, shifted_outline(o.outline(14), width / 2.0)) for o in (plan.aisle_window(), plan.gallery_window())]
+
+
+def build_aisle_end_openings(f: Frame, plan: CathedralPlan) -> None:
+    """The south aisle end's windows as both sides of the wall see them: their linings and glass."""
+    wall, _width, windows = _end_wall(plan)
+    for o, hole in windows:
+        lining(f, MARBLE, wall, hole, 0.0, -plan.wall)
+        glazing.glaze(f, wall, hole, o.glass, -plan.wall / 2.0)
+
+
 def build_aisle_ends(f: Frame, plan: CathedralPlan) -> None:
     """The wall that closes the south aisle's east end, with its two windows, its roof extension and its corner buttress; the north end is the mirror."""
     z_out = plan.aisle_end - plan.wall
-    x0, x1 = plan.apse_outer - 0.1, plan.outer_x
-    width = x1 - x0
-    wall = wall_frame((x1, 0.0, z_out), (-1.0, 0.0, 0.0))
-    lower, upper = plan.aisle_window(), plan.gallery_window()
-    holes = [shifted_outline(o.outline(14), width / 2.0) for o in (lower, upper)]
+    x1 = plan.outer_x
+    wall, width, windows = _end_wall(plan)
     skin(f, PLINTH, wall, (0.0, width), (0.0, PLINTH_HEIGHT), [])
-    skin(f, plan.look.wall, wall, (0.0, width), (PLINTH_HEIGHT, plan.eaves), holes, cell=3.0)
-    for o, hole in zip((lower, upper), holes, strict=True):
-        lining(f, MARBLE, wall, hole, 0.0, -plan.wall)
-        glazing.glaze(f, wall, hole, o.glass, -plan.wall / 2.0)
+    skin(f, plan.look.wall, wall, (0.0, width), (PLINTH_HEIGHT, plan.eaves), [hole for _, hole in windows], cell=3.0)
+    build_aisle_end_openings(f, plan)
+    for o, hole in windows:
         if plan.look.lace:
             lace.window(f, wall, o, width / 2.0 + o.centre, -plan.wall / 2.0 + 0.08, afar=True)
         if f.detail == 0:

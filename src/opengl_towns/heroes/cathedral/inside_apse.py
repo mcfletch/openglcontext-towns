@@ -8,6 +8,7 @@ from opengl_towns.heroes.cathedral import lace, mouldings
 from opengl_towns.heroes.cathedral.apse_geometry import facet_frame, facet_holes, facet_length
 from opengl_towns.heroes.cathedral.exterior_bay import shifted
 from opengl_towns.heroes.cathedral.inside_bay import roof_underside
+from opengl_towns.heroes.cathedral.inside_west import BEHIND_PIER
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.walls import mirrored, skin, wall_frame
 from opengl_towns.heroes.furnishings_base import face
@@ -46,6 +47,12 @@ def build_east_in(f: Frame, plan: CathedralPlan) -> None:
     skin(f, plan.look.wall, wall, (0.0, width), (0.0, low), holes, cell=3.0)
     gable = [np.array([x0, low, z_end]), np.array([x1, low, z_end]), np.array([x0, high, z_end])]
     face(f, plan.look.wall, gable, np.array([0.0, 0.0, 1.0]), u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 1.0, 0.0]))
+    # on to the apse's wall, behind the end of the arcade
+    beside = plan.nave_half + 0.45
+    skin(f, plan.look.wall, wall_frame((beside, 0.0, z_end), (1.0, 0.0, 0.0)), (0.0, x0 - beside), (0.0, high), [], cell=6.0)
+    # the arcade wall's face toward the aisle, from the last pier to the end, set just behind the pier's own
+    toward = wall_frame((x0 - BEHIND_PIER, 0.0, z_pier), (0.0, 0.0, -1.0))
+    skin(f, plan.look.wall, toward, (0.0, z_pier - z_end), (0.0, high), [], cell=6.0)
     # the floors and ceilings of the strip between the last pier line and the wall
     for y, material in ((plan.balcony, FLOOR), (plan.balcony - 0.3, MARBLE)):
         if y == plan.balcony:
@@ -59,5 +66,5 @@ def build_east_in(f: Frame, plan: CathedralPlan) -> None:
     # the pier's nave face and end face beside the apse
     strip = wall_frame((plan.nave_half, 0.0, z_end), (0.0, 0.0, 1.0))
     skin(f, plan.look.wall, strip, (0.0, z_pier - z_end), (0.0, plan.vault_spring), [], cell=6.0)
-    end = wall_frame((plan.nave_half + 0.45, 0.0, z_end), (-1.0, 0.0, 0.0))
+    end = wall_frame((beside, 0.0, z_end), (-1.0, 0.0, 0.0))
     skin(f, plan.look.wall, end, (0.0, 0.45), (0.0, plan.vault_spring), [], cell=6.0)

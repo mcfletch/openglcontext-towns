@@ -170,9 +170,9 @@ class TestTheZones:
         assert ground == {'nodes': [index_of(document, 'nunnery-ground')], 'visible': True}
         upper = zone_of(document, 'nunnery-upper-view')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
         assert upper == {'nodes': [index_of(document, 'nunnery-upper')], 'visible': True}
-        for name in ('nunnery-ground-hide', 'nunnery-upper-hide'):
+        for name, other in (('nunnery-ground-hide', 'nunnery-upper'), ('nunnery-upper-hide', 'nunnery-ground')):
             hide = zone_of(document, name)['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
-            assert hide == {'nodes': [index_of(document, 'nunnery-standin')], 'visible': False}
+            assert hide == {'nodes': [index_of(document, 'nunnery-standin'), index_of(document, other)], 'visible': False}
 
     def test_the_hall_and_the_landing_show_both_floors_so_the_stair_can_be_seen_up_and_down(self, document):
         for name in ('nunnery-hall-view', 'nunnery-landing-view'):

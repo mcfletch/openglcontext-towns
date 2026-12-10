@@ -14,7 +14,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.heroes.cathedral import tracery
 from opengl_towns.heroes.cathedral.glazing import hole_quads
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
-from opengl_towns.heroes.cathedral.walls import wall_frame, wall_quads
+from opengl_towns.heroes.cathedral.walls import lining, wall_frame, wall_quads
 from opengl_towns.heroes.furnishings_base import revolve
 
 __all__ = ['build_great_leaf', 'build_wicket', 'build_cloister_leaf', 'wicket_hole', 'STRAP_ROWS', 'OPEN_ANGLE', 'WICKET_FROM_HINGE']
@@ -80,7 +80,8 @@ def build_great_leaf(f: Frame, plan: CathedralPlan, *, side: float, wicket: bool
     f.box('door_oak', np.array([lo, 0.0, -t]), EYE, (hi - lo, h, t), faces='xXYy', long_axis=1)
     if hole:
         x0, x1 = sorted((_leaf_x(side, hole[0][0]), _leaf_x(side, hole[1][0])))
-        f.box('door_oak', np.array([x0, 0.0, -t]), EYE, (x1 - x0, hole[2][1], t), faces='xXY', long_axis=1)
+        top = hole[2][1]
+        lining(f, 'door_oak', wall_frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)), [(x0, 0.0), (x1, 0.0), (x1, top), (x0, top)], 0.0, -t, skip_sill=True)
     if f.detail >= 2:
         return
     if elvish:
@@ -158,7 +159,7 @@ def _wicket_filling(f: Frame, plan: CathedralPlan, side: float) -> None:
 def build_wicket(f: Frame, plan: CathedralPlan) -> None:
     """The wicket door: oak planks with three silver straps and an iron ring, hinged at its left edge seen from the plaza, so its origin is at the foot of its hinge edge and it runs along +x."""
     p = plan.portal
-    w, h, t = p.wicket_width - 0.04, p.wicket_height - 0.02, p.leaf_thickness - 0.06
+    w, h, t = p.wicket_width, p.wicket_height, p.leaf_thickness - 0.06
     f.box('door_oak', np.array([0.0, 0.0, -t]), EYE, (w, h, t), long_axis=1)
     elvish = plan.look.lace
     if elvish:

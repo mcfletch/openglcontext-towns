@@ -112,6 +112,21 @@ def _floor(frame: Frame, material: str, x0: float, x1: float, z0: float, z1: flo
     frame.quad(material, (x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0), cell=3.0, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
 
 
+def _thresholds(frame: Frame, plan: NunneryPlan, level: int) -> None:
+    """The board in each doorway of a partition of ``level``, which floors the thickness of the wall between the two rooms."""
+    y = GROUND_FLOOR if level == GROUND else plan.floor_height(level)
+    for wall in plan.walls(level):
+        if wall.level != level:
+            continue
+        for o in plan.openings_in(wall.name, level):
+            if o.kind != 'door':
+                continue
+            along = (o.centre - o.width / 2.0, o.centre + o.width / 2.0)
+            across = (wall.pos - wall.thickness / 2.0, wall.pos + wall.thickness / 2.0)
+            (x0, x1), (z0, z1) = (along, across) if wall.axis == 'x' else (across, along)
+            _floor(frame, 'oak_weathered', x0, x1, z0, z1, y)
+
+
 def _ceiling(frame: Frame, plan: NunneryPlan, level: int, x0: float, x1: float, z0: float, z1: float, *, hole: tuple[float, float, float, float] | None = None, spacing: float = 1.5) -> None:
     """Limewashed boards seen from below with a row of oak beams across the room (along x) and, in a wide room, a summer beam down the middle (along z); ``hole`` is left open."""
     y = plan.floor_height(level) + plan.clear(level)
@@ -235,6 +250,7 @@ def build_ground_shell(frame: Frame, plan: NunneryPlan) -> None:
         _floor(frame, 'nun_flags' if flags else 'nun_planks', room.x0, room.x1, room.z0, room.z1, GROUND_FLOOR)
         hole = plan.stairwell if room.name == 'hall' else None
         _ceiling(frame, plan, GROUND, room.x0, room.x1, room.z0, room.z1, hole=hole, spacing=1.4)
+    _thresholds(frame, plan, GROUND)
     if frame.detail == 0:
         _worn(frame, 'nun_planks_worn', plan, GROUND)
     _hearth(frame, plan)
@@ -252,6 +268,7 @@ def build_upper_shell(frame: Frame, plan: NunneryPlan) -> None:
         for a, b, c, d in cut_rect(room.x0, room.x1, room.z0, room.z1, [] if hole_here is None else [hole_here]):
             _floor(frame, 'nun_planks', a, b, c, d, up)
         _ceiling(frame, plan, UPPER, room.x0, room.x1, room.z0, room.z1, spacing=1.45)
+    _thresholds(frame, plan, UPPER)
     if frame.detail == 0:
         _worn(frame, 'nun_planks_worn', plan, UPPER)
     _stairwell_edges(frame, plan)
