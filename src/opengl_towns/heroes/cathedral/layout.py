@@ -142,8 +142,9 @@ def window_markers(plan: CathedralPlan) -> list[Marker]:
     out = []
     for index in range(plan.apse_windows):
         window = plan.apse_window(index)
+        base = window.glass.removesuffix(plan.look.glass_suffix)
         r = plan.apse_radius
         out.append(Marker('window-apse-%d' % index, cx + r * math.cos(window.centre), (window.sill + window.head) / 2.0, cz - r * math.sin(window.centre),
-                          (('window', 'apse-%d' % index), ('subject', subjects[window.glass]), ('picture', window.glass), ('deity', window.glass == 'glass_goddess'))))
+                          (('window', 'apse-%d' % index), ('subject', subjects[base]), ('picture', window.glass), ('deity', base == 'glass_goddess'))))
     out.append(Marker('window-rose', 0.0, plan.rose.spring, -plan.west_wall, (('window', 'rose'), ('subject', 'her emblem: the crescent and the star'), ('picture', plan.rose.glass))))
     return out

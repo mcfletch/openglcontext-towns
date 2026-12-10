@@ -1,0 +1,56 @@
+"""The cathedral's architectural styles as data: the numbers and names the builders read to draw one church in two manners.
+
+``gothic`` is a human church: heavy clustered piers, solid walls with windows cut in them, saturated glass, a stout spire, flyers that carry the vault. ``elvish`` is
+grown and spun: sharper, ogee-sweeping arches, slender fans of shafts that branch into a lattice of ribs, walls of carved tracery in place of plain ashlar, a net of pierced
+stone before every window, a fringe of cusped leaves hanging in every arch, pale glass that filters the light, needle spires over open lanterns and slender bough-shaped flyers.
+The builders are shared: a style changes their profile, materials and ornament, and the elvish pieces that have no gothic counterpart are builders of their own.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+__all__ = ['Style', 'STYLES', 'style_named', 'GOTHIC', 'ELVISH']
+
+
+@dataclass(frozen=True)
+class Style:
+    """The data of one style."""
+
+    name: str
+    #: How pointed the arches are: 1 is the lancet, 2 the semi-ellipse (see :class:`~opengl_towns.heroes.cathedral.arches.Arch`).
+    sharp: float
+    #: The material of the plain faces of the walls.
+    wall: str
+    #: The shafts in the cluster at each pier, and a shaft's radius in metres.
+    shafts: int
+    shaft_radius: float
+    #: The roof's slates, their ridge, and the spires' covering.
+    roof: str
+    roof_ridge: str
+    spire_cover: str
+    #: The suffix a window's picture name takes (``glass_goddess`` or ``glass_goddess_fine``).
+    glass_suffix: str
+    #: Whether a net of pierced stone stands before every window, and a fringe of leaves hangs in each arch.
+    lace: bool
+    #: The height of the spires, the half-width of a flyer's section and whether the vault carries a lattice of extra ribs.
+    spire_height: float
+    flyer_half: float
+    lattice_ribs: bool
+    #: How much of the sky's light reaches the nave, and whether pools of dappled light lie on the floor.
+    indoor_sky: float
+    dapples: bool
+
+
+GOTHIC = Style('gothic', 1.5, 'marble_white', 3, 0.13, 'roof_pale_slate', 'roof_pale_slate_ridge', 'roof_verdigris', '', False, 49.0, 0.28, False, 0.45, False)
+ELVISH = Style('elvish', 1.18, 'lace_stone', 7, 0.065, 'roof_copper_pale', 'roof_copper_pale_ridge', 'roof_copper_pale', '_fine', True, 62.0, 0.12, True, 0.7, True)
+
+#: Every style by name.
+STYLES: dict[str, Style] = {s.name: s for s in (GOTHIC, ELVISH)}
+
+
+def style_named(name: str) -> Style:
+    """The style called ``name``; a name no style has raises ``KeyError`` listing the ones there are."""
+    try:
+        return STYLES[name]
+    except KeyError:
+        raise KeyError('no style %r: the styles are %s' % (name, ', '.join(sorted(STYLES)))) from None

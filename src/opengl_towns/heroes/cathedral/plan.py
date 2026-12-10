@@ -17,7 +17,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from opengl_towns.heroes.cathedral.arches import Arch, Vault, half_circle_angles
+from opengl_towns.heroes.cathedral.arches import SHARP, Arch, Vault, half_circle_angles
+from opengl_towns.heroes.cathedral.style import Style, style_named
 
 __all__ = ['CathedralPlan', 'Opening', 'Stair', 'Portal', 'Step', 'Tower', 'ROSE_SIDES', 'SEATS_PER_BENCH']
 
@@ -43,11 +44,12 @@ class Opening:
     rise: float
     glass: str = ''
     kind: str = 'lancet'
+    sharp: float = SHARP
 
     @property
     def arch(self) -> Arch:
         """The arch over the opening."""
-        return Arch(self.centre, self.width, self.spring, self.rise)
+        return Arch(self.centre, self.width, self.spring, self.rise, self.sharp)
 
     @property
     def head(self) -> float:
@@ -233,6 +235,17 @@ class CathedralPlan:
     step_rise: float = 0.18
     walker: float = 0.6
     portal: Portal = Portal()
+    #: The name of the architectural style, which :attr:`look` reads (see :mod:`~opengl_towns.heroes.cathedral.style`).
+    style: str = 'gothic'
+
+    @property
+    def look(self) -> Style:
+        """The data of the plan's style."""
+        return style_named(self.style)
+
+    def picture(self, name: str) -> str:
+        """The picture of the window ``name`` in this style."""
+        return name + self.look.glass_suffix
 
     # ------------------------------------------------------------------ across
 
@@ -311,17 +324,17 @@ class CathedralPlan:
     @property
     def lower_arch(self) -> Arch:
         """The lower arcade's arch, in bay coordinates (``s = 0`` at the middle of the bay)."""
-        return Arch(0.0, self.bay - self.pier_depth, self.lower_spring, self.lower_rise)
+        return Arch(0.0, self.bay - self.pier_depth, self.lower_spring, self.lower_rise, self.look.sharp)
 
     @property
     def upper_arch(self) -> Arch:
         """The upper arcade's arch over the balcony."""
-        return Arch(0.0, self.bay - self.pier_depth, self.balcony + self.balustrade, self.upper_rise)
+        return Arch(0.0, self.bay - self.pier_depth, self.balcony + self.balustrade, self.upper_rise, self.look.sharp)
 
     @property
     def vault(self) -> Vault:
         """The vault over one bay of the nave."""
-        return Vault(2.0 * self.nave_half, self.bay, self.vault_spring, self.vault_rise)
+        return Vault(2.0 * self.nave_half, self.bay, self.vault_spring, self.vault_rise, self.look.sharp)
 
     @property
     def crown(self) -> float:
@@ -342,15 +355,15 @@ class CathedralPlan:
 
     def clerestory_window(self) -> Opening:
         """The tall window in the clerestory wall of every bay."""
-        return Opening('clerestory', 0.0, 2.4, 15.8, 19.2, 2.8, glass='glass_clerestory')
+        return Opening('clerestory', 0.0, 2.4, 15.8, 19.2, 2.8, glass=self.picture('glass_clerestory'), sharp=self.look.sharp)
 
     def aisle_window(self) -> Opening:
         """The window in the aisle's outer wall at the lower level."""
-        return Opening('aisle-lower', 0.0, 1.4, 1.9, 3.6, 2.0, glass='glass_boughs')
+        return Opening('aisle-lower', 0.0, 1.4, 1.9, 3.6, 2.0, glass=self.picture('glass_boughs'), sharp=self.look.sharp)
 
     def gallery_window(self) -> Opening:
         """The window in the aisle's outer wall at the balcony's level."""
-        return Opening('aisle-upper', 0.0, 2.0, 7.6, 10.2, 2.1, glass='glass_stars')
+        return Opening('aisle-upper', 0.0, 2.0, 7.6, 10.2, 2.1, glass=self.picture('glass_stars'), sharp=self.look.sharp)
 
     def bay_openings(self, k: int) -> list[Opening]:
         """The openings of the outer aisle wall of bay ``k``: a lower window and a balcony window, with a door in the south wall of the bay that meets the cloister."""
@@ -365,7 +378,7 @@ class CathedralPlan:
 
     def cloister_door(self) -> Opening:
         """The door from the south aisle to the cloister walk, a small pointed door in the middle of its bay."""
-        return Opening('cloister-door', 0.0, 1.6, 0.0, 2.7, 1.1, kind='door')
+        return Opening('cloister-door', 0.0, 1.6, 0.0, 2.7, 1.1, kind='door', sharp=self.look.sharp)
 
     # ------------------------------------------------------------------ the apse
 
@@ -385,24 +398,24 @@ class CathedralPlan:
         a, b = self.apse_window_angles()[index]
         centre = (a + b) / 2.0
         names = self.apse_glass()
-        return Opening('apse-%d' % index, centre, b - a, self.apse_sill, self.apse_spring, self.apse_rise, glass=names[index])
+        return Opening('apse-%d' % index, centre, b - a, self.apse_sill, self.apse_spring, self.apse_rise, glass=names[index], sharp=self.look.sharp)
 
     def apse_glass(self) -> list[str]:
         """The picture of each apse window: the goddess in the middle and four panels of her legend on either side."""
         legend = ['glass_legend_moon', 'glass_legend_bough', 'glass_legend_deer', 'glass_legend_bow']
-        return [*legend, 'glass_goddess', *reversed(legend)]
+        return [self.picture(n) for n in (*legend, 'glass_goddess', *reversed(legend))]
 
     @property
     def apse_dome(self) -> Arch:
         """The arch the half dome over the apse is cut from, across its diameter."""
-        return Arch(0.0, 2.0 * self.apse_radius, self.apse_drum, self.vault_spring + self.vault_rise - self.apse_drum)
+        return Arch(0.0, 2.0 * self.apse_radius, self.apse_drum, self.vault_spring + self.vault_rise - self.apse_drum, self.look.sharp)
 
     # ------------------------------------------------------------------ the west front
 
     @property
     def rose(self) -> Opening:
         """The round window over the great doors."""
-        return Opening('rose', 0.0, 6.0, 0.0, 19.0, 3.0, glass='glass_rose_goddess', kind='round')
+        return Opening('rose', 0.0, 6.0, 0.0, 19.0, 3.0, glass=self.picture('glass_rose_goddess'), kind='round')
 
     def door_opening(self) -> Opening:
         """The rectangular opening of the doorway in the west wall; the portal's arches are on the outside only."""
@@ -420,7 +433,7 @@ class CathedralPlan:
     @property
     def tower_window(self) -> Opening:
         """The lancet in the west face of each tower's lower stage, beside the portal; ``centre`` is the distance from the tower's inner face."""
-        return Opening('tower-west', 2.4, 1.6, 5.0, 9.4, 2.4, glass='glass_boughs')
+        return Opening('tower-west', 2.4, 1.6, 5.0, 9.4, 2.4, glass=self.picture('glass_boughs'), sharp=self.look.sharp)
 
     @property
     def belfry_opening(self) -> Opening:
