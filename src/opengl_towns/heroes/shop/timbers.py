@@ -86,7 +86,7 @@ def ceiling_timbers(x0: float, x1: float, z0: float, z1: float, *, spacing: floa
                 start, kind = header_x[1], 'tail'
         out.append(Timber(kind, (start, z), (end, z), *JOIST))
     if stack is not None:
-        for lo, hi in (trim_lo, trim_hi):
+        for lo, _hi in (trim_lo, trim_hi):
             for member in range(2):
                 z = lo + TRIMMER[0] * (member + 0.5)
                 out.append(Timber('trimmer', (x0, z), (x1, z), *TRIMMER))

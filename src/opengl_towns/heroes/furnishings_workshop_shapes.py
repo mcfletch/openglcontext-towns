@@ -190,7 +190,7 @@ def frames_along(path: Array) -> tuple[Array, Array, Array]:
     return tangents, np.array(normals), np.array(binormals)
 
 
-def tube(f: Frame, material: str, path: Sequence[Point], radii: float | Sequence[float], *, count: int = 8, squash: float = 1.0,
+def tube(f: Frame, material: str, path: Sequence[Point] | np.ndarray, radii: float | Sequence[float], *, count: int = 8, squash: float = 1.0,
          uv: str | tuple[float, float] = 'metric', ends: bool = True) -> None:
     """A smooth tube along ``path`` (a polyline, resampled smoothly if it has fewer than 8 points) of radius ``radii`` (one number or one for each point).
 

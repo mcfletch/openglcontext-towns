@@ -276,21 +276,21 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     interior_group = SceneNode(name='interior', children=[shell_node, *furnishings])
     workshop_placements = workshop_layout(plan)
     workshop_nodes: list[SceneNode] = []
-    for p in workshop_placements:
-        if p.name not in WORKSHOP_PIECES:
-            if p.name not in missing:
-                missing.append(p.name)
+    for made in workshop_placements:
+        if made.name not in WORKSHOP_PIECES:
+            if made.name not in missing:
+                missing.append(made.name)
             continue
-        if p.name not in models:
-            models[p.name] = workshop_model(library, p.name)
-        model = models[p.name]
+        if made.name not in models:
+            models[made.name] = workshop_model(library, made.name)
+        model = models[made.name]
         size = float(np.linalg.norm(model.bounds()[1] - model.bounds()[0]))
         near, far = (3.0, 9.0) if size < 0.6 else (8.0, 22.0)
-        node = placed(model, cache, (p.x, p.y, p.z), p.yaw, name=p.node if not p.window else p.node + '-cloth', extras=p.extras(), coverage=_model_coverage(model, near, far))
-        if p.window:
+        node = placed(model, cache, (made.x, made.y, made.z), made.yaw, name=made.node if not made.window else made.node + '-cloth', extras=made.extras(), coverage=_model_coverage(model, near, far))
+        if made.window:
             # a drape is a wrapper that the application shows or hides, named for its window and state
-            shown = (p.state == 'drawn') == (drapes == 'drawn')
-            node = SceneNode(name=p.node, visible=shown, children=[node])
+            shown = (made.state == 'drawn') == (drapes == 'drawn')
+            node = SceneNode(name=made.node, visible=shown, children=[node])
         workshop_nodes.append(node)
     # the workshop's fire burns in the same firebox as the shop's, one storey up
     if 'shop_fire' not in models:

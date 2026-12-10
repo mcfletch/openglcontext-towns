@@ -23,6 +23,8 @@ from opengl_towns.parts import WallFrame
 __all__ = ['Profile', 'sweep', 'line', 'ring', 'loop', 'opening', 'corbel', 'knee_brace', 'cove', 'SKIRTING', 'CORNICE', 'DADO_RAIL', 'ARCHITRAVE',
            'BEAD', 'TORUS', 'RAIL_CAP', 'NOSING', 'PLINTH', 'STRING_COURSE', 'FASCIA', 'CROWN']
 
+#: A point or a direction, as three numbers.
+Vector = Sequence[float] | np.ndarray
 #: ``(out, along)`` points from the surface, out and back to it.
 Profile = Sequence[tuple[float, float]]
 
@@ -112,7 +114,7 @@ def sweep(frame: Frame, material: str, points: Sequence[np.ndarray], normals: Se
                 frame.quad(material, p00, p10, p11, p01, uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
 
 
-def line(frame: Frame, material: str, a: Sequence[float], b: Sequence[float], profile: Profile, toward: Sequence[float], up: Sequence[float] = (0.0, 1.0, 0.0)) -> None:
+def line(frame: Frame, material: str, a: Vector, b: Vector, profile: Profile, toward: Vector, up: Vector = (0.0, 1.0, 0.0)) -> None:
     """Sweep ``profile`` along the straight run from ``a`` to ``b`` on a wall that faces ``toward``; ``along`` is ``up``."""
     n, m = _unit(np.asarray(toward, dtype='f8')), _unit(np.asarray(up, dtype='f8'))
     sweep(frame, material, [np.asarray(a, dtype='f8'), np.asarray(b, dtype='f8')], [n, n], [m, m], profile)
@@ -173,7 +175,7 @@ def opening(frame: Frame, material: str, wall: WallFrame, s0: float, t0: float, 
         sweep(frame, material, [points[0], points[3], points[2], points[1]], normals, [-wall.right, along[3], along[2], wall.right], profile)
 
 
-def corbel(frame: Frame, material: str, origin: Sequence[float], toward: Sequence[float], width: float, drop: float, reach: float, *, steps: int = 3,
+def corbel(frame: Frame, material: str, origin: Vector, toward: Vector, width: float, drop: float, reach: float, *, steps: int = 3,
           carved: str | None = None) -> None:
     """A stepped bracket on a wall: its top at ``origin`` and ``reach`` out along ``toward``, narrowing to the foot ``drop`` below in ``steps`` courses.
 
@@ -194,7 +196,7 @@ def corbel(frame: Frame, material: str, origin: Sequence[float], toward: Sequenc
         frame.box(carved, base, axes, (width * 0.8, min(drop / steps, 0.12), 0.01), faces='Z')
 
 
-def knee_brace(frame: Frame, material: str, post: Sequence[float], beam: Sequence[float], width: float, depth: float, up: Sequence[float] = (0.0, 1.0, 0.0)) -> None:
+def knee_brace(frame: Frame, material: str, post: Vector, beam: Vector, width: float, depth: float, up: Vector = (0.0, 1.0, 0.0)) -> None:
     """A diagonal brace from a post (below) up to the beam it carries (above), with a small foot block at each end."""
     a, b = np.asarray(post, dtype='f8'), np.asarray(beam, dtype='f8')
     along = _unit(b - a)

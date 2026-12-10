@@ -50,7 +50,7 @@ def hearth_irons(f: Frame) -> None:
     bar(f, 'iron', (0.0, 0.03, 0.0), (0.0, 0.62, 0.0), 0.016, 0.016)
     revolve(f, 'brass', (0.0, 0.62, 0.0), [(0.0, 0.0), (0.016, 0.0), (0.022, 0.02), (0.0, 0.04)], 8)
     bar(f, 'iron', (-0.07, 0.56, 0.0), (0.07, 0.56, 0.0), 0.012, 0.012)
-    for k, (dx, length, kind) in enumerate(((-0.065, 0.5, 'poker'), (-0.022, 0.48, 'tongs'), (0.022, 0.46, 'shovel'), (0.065, 0.44, 'brush'))):
+    for dx, length, kind in ((-0.065, 0.5, 'poker'), (-0.022, 0.48, 'tongs'), (0.022, 0.46, 'shovel'), (0.065, 0.44, 'brush')):
         x, top = dx, 0.56
         bar(f, 'iron', (x, top - length, 0.0), (x, top, 0.0), 0.007, 0.007)
         if f.detail > 0:

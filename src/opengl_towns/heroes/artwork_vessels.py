@@ -54,8 +54,13 @@ VESSEL_SPECS: dict[str, dict[str, Any]] = {
     'liquid_murk': {'size': 128, 'scale': 0.1, 'tiled': True, 'colour': (150, 150, 140), 'roughness': 0.2},
 }
 
+def _potion_painter(name: str) -> Callable[[int], Picture]:
+    """The function that draws the potion ``name`` at a side in pixels."""
+    return lambda size: _potion(size, name)
+
+
 #: The function that draws each picture, taking its side in pixels.
 VESSEL_PAINTERS: dict[str, Callable[[int], Picture]] = {
-    **{'potion_' + name: (lambda size, name=name: _potion(size, name)) for name in POTIONS},
+    **{'potion_' + name: _potion_painter(name) for name in POTIONS},
     'liquid_murk': murk,
 }
