@@ -145,15 +145,33 @@ the first time a building is written.
 
     oglc-hero cathedral cathedral.glb --door open --wicket open
     oglc-view cathedral.glb --camera church-nave
-    python demos/walk_cathedral.py --camera church-balcony
+    oglc-hero cathedral human.glb --style gothic
+    python demos/walk_cathedral.py --camera church-balcony --style elvish
 
-`oglc-hero cathedral` writes a marble church, the nunnery beside it and the walled close they stand in, to one glTF file. The church is 52 m long and 22 m across its buttresses, white marble with
-fine blue veins fitted in slabs 1.5 m by 0.75 m, under a pale blue slate roof, with two towers whose spires are verdigris and a bell in the south one. The west front has a portal of four stepped orders, a
-tympanum carved with the goddess, jamb figures, a rose window and great doors 8.6 m high, two leaves of dark oak bound with silvery straps and studs, with a wicket in the left leaf. The nave is 10 m wide and
-23 m to the crown of its ribbed vault; its parabolic, loosely Gothic arcades open on aisles below and on a balcony above each aisle, with a pierced marble balustrade and benches for 96 of the rich,
-reached by a stair along each aisle's outer wall. The main floor has no seat: a runner leads down the processional to a communion rail, three steps to the choir and two more to the altar, which stands
-in a half-circle apse of nine tall lancets of stained glass (the goddess in the middle and four windows of her legend on either side), before a statue 3.5 m high. Statues of the Silver Huntress and her
-attendants stand on the piers and in the portal; wheel chandeliers, candelabra, votive stands, banners and a font furnish the rest.
+`oglc-hero cathedral` writes a marble church, the nunnery beside it and the walled close they stand in, to one glTF file. `--style elvish` (the default) builds the church of the elves and `--style gothic` a human
+church for a setting without them. Both have the same plan, nunnery, close, doors, balconies and cameras.
+
+The church is 52 m long and 22 m across its buttresses, white marble with fine blue veins, with two towers and a bell in the south one. The great doors are 8.6 m high, two leaves of dark oak with a wicket in the
+left leaf. The nave is 10 m wide and 23 m to the crown of its vault; its parabolic arcades open on aisles below and on a balcony above each aisle, with benches for 96 of the rich, reached by a stair along
+each aisle's outer wall. The main floor has no seat: a runner leads down the processional to a communion rail, three steps to the choir and two more to the altar, which stands in a half-circle apse of nine tall
+lancets of stained glass (the goddess in the middle and four windows of her legend on either side), before her statue. Statues stand on the piers and in the portal; wheel chandeliers, candelabra, votive stands,
+banners and a font furnish the rest.
+
+| | `elvish` | `gothic` |
+| --- | --- | --- |
+| Arches | sharper, with screens of cusped tracery hanging in their heads | blunt, open |
+| Piers and vault | seven slender shafts that fan into a lattice of ribs | three stout shafts, crossed ribs |
+| Walls | carved in a lattice of boughs and flowers | plain fitted slabs |
+| Windows | stone tracery over pale glass, the rose a wheel of twelve petals | a mullion and saturated glass |
+| Balcony and communion rail | pierced screens of crossing boughs | pierced panels and turned balusters |
+| Great doors | a silver tree on each leaf, under a tympanum of silver tracery | silver straps and studs, under a carved tympanum |
+| Towers and roof | needle spires 62 m high over open lanterns, pale blue-green copper, a crest of leaves | verdigris spires 49 m high, blue slate |
+| Light | cool lamps and pools of dappled light on the floor | candle-warm lamps |
+| Statues | a goddess 3.8 m high with a white stag, veiled priestesses and acolytes | carved figures of the goddess and her attendants |
+
+The elvish tracery is geometry at the two nearer levels of detail and a cut-out picture (`alphaMode` MASK) over the windows at the farthest. The dappled light is a blended, glowing decal on the floor; it does not
+move with the sun. The elvish statues are meshes made from pictures by an image-to-mesh service and packed in `opengl_towns/heroes/cathedral/statuary/`; [tools/statues/README.md](tools/statues/README.md) says
+how to make them again.
 
 - The nunnery is a plain range of limewash and grey slate with a covered walk down its front and a second walk from the church's south door: a study hall, a larger library, a refectory, a small kitchen
   and larder on the ground floor; two rows of bare cells, the abbess's room, a washroom and an oratory above. The close holds a cloister garth with a fountain and an apple tree, a kitchen garden,

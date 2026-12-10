@@ -306,7 +306,43 @@ Open items:
 ## The cathedral
 
 A marble cathedral of an elvish goddess, with a nunnery and a walled close beside it. Branch `hero-cathedral`, built on `hero-magic-shop`. The package is `opengl_towns.heroes.cathedral`; `oglc-hero cathedral`
-writes it and `demos/walk_cathedral.py` walks it.
+writes it and `demos/walk_cathedral.py` walks it. It has two styles: `elvish`, the default, and `gothic`.
+
+### Styles
+
+The user's verdict on the first build: "The Cathedral is too human looking. Keep that for a non Fantasy setting. For the elvish Cathedral we want parabolic arches looking like intricate tracery. Lace in stone
+with filtered light." The first build is the `gothic` style.
+
+- A style is data (`style.Style`): the arch's exponent, the wall material, the shafts of a pier, the roof and spire materials, the glass, the lamps, the statue pieces, the rail. One set of builders reads it. A part
+  with no gothic counterpart is a builder of its own, behind `look.lace`: `tracery`, `lace`, `dapple`, the door's silver tree, the lantern, `furnishings_elvish`, `furnishings_statuary`.
+- The plan, the nunnery, the close, the doors, the balconies, the collision and the cameras are the same in both.
+
+### The elvish pass
+
+- Tracery is strokes (`tracery.Stroke`: a line on a wall with a width and a rank) drawn as stone ribbons. Figures: the head of an arch, a window, a wheel, a parapet, a tree, the portal's orders, a crest of leaves.
+  Rank 0 carries the figure, 1 fills it, 2 is the cusps and veins. Level 0 draws all three, level 1 the first two in longer pieces, level 2 none; the windows then carry a cut-out net (`lace_net`, `alphaMode` MASK).
+  Tracery seen only from outside (outer windows, the lanterns) uses pieces twice as long, which took the document from 200 MB to 181 MB.
+- Geometry rather than a cut-out picture at close range: a picture of lace on a quad has no thickness and its edges alias. The first attempt, a pierced picture tiled over the walls, read as perforated sheet. The walls
+  carry a carved relief picture (`lace_stone`) and the openings carry geometry. Arch soffits are plain marble; the relief showed its seams there.
+- The gallery's screens hang from 1.75 m over the balcony floor, so someone standing on the balcony looks under them.
+- Light: the dapples are baked decals, an emissive blended net on the floor of five bays (`dapple`). The engine casts shadows from point lights (`castShadows`) and bakes lightmaps; neither is used here. A shadow
+  from each of twelve lamps is a further pass over the nave's tracery per cube face. The lamps are cool and 0.4 of the gothic power, the apse's five 0.55 of that and 2.6 m off the glass (at 0.8 m they burned
+  white spots on the wall), and the zone's sky is 0.65.
+- Glass: pale leaf green, silver blue, rose and amber with thin leading (`glass_*_fine`), emitting less than the gothic pictures.
+- The great doors keep their size and wicket: dark oak with a silver tree, boughs, hinge straps and border in geometry.
+- Holes, in both styles, found by renders and then by casting rays from fourteen places inside at the faces that look back at them: the aisle's gable at the east end, the space over the stair's ceiling, 0.6 m of
+  outer wall at each end of each aisle, the sides of the raised choir floor, and the clerestory window under each tower, which looked into the tower. No ray of 3,500 (gothic) or 2,100 (elvish) gets out.
+
+### The statues
+
+The first elvish statues were built by lathe and tube with a hand-modelled head. The user: "trash quality. Why aren't you using the text-to-model service rather than manually constructing the model?" Figures and
+animals now come from the workspace's flux-server: a FLUX picture, then TripoSG geometry, then `opengl_decimate`. `tools/statues/make.py` does it, with the pictures it started from in `tools/statues/pictures/`.
+
+- A whole-body mesh from TripoSG has no face. The head is generated again from a close-up and joined as a blend of distance fields: the whole head for the goddess, the face alone for the hooded attendants.
+- The meshes are `statuary/*.npz`, positions and triangles, in the wheel's package data (1.1 MB for four). The marble's veins are vertex colours made when the piece is built, so the meshes need no texture coordinates.
+- Pieces and their triangles at the three levels, plinth included: the goddess 50,598, 10,299, 1,656; her small image 10,599, 1,900, 656; the priestess 12,599, 3,300, 656; the acolyte 12,599, 3,299, 656; the white stag
+  12,600, 3,300, 656. Every placement of a piece shares one mesh per level (`MSFT_lod`).
+- The gothic statues are unchanged.
 
 ### The goddess
 
@@ -364,9 +400,23 @@ garth, the kitchen garden, the poultry yard, the gate at x = 18 and the path to 
 
 ### Numbers
 
-- Triangles at levels 0, 1 and 2: exterior bay 3,616, 778, 116; west front 7,629, 1,733, 117; south tower 6,355, 2,971, 674; apse 9,363, 4,365, 945; buttress 374, 150, 24; interior bay 2,904 and 1,268 (two levels);
-  vault bay 1,560 and 596; pier 880 and 424; apse dome 2,610 and 1,228; great leaf 2,742, 102, 12; statue of the goddess 3,748, 3,033, 24; chandelier 7,776, 3,492, 20.
-- The document has 1,870 nodes and 409 meshes for the whole site and is 111.5 MB, nearly all pictures; building it takes 17 s. The church's own models are 48.
+Triangles at each level of detail (interior shells have two levels):
+
+| Model | gothic | elvish |
+| --- | --- | --- |
+| exterior bay | 3,616, 778, 116 | 21,854, 3,870, 116 |
+| west front | 7,629, 1,733, 117 | 44,243, 12,683, 117 |
+| south tower | 6,355, 2,971, 674 | 51,609, 8,423, 1,022 |
+| apse, outside | 9,363, 4,365, 945 | 61,437, 8,337, 945 |
+| buttress | 374, 150, 24 | 220, 150, 24 |
+| interior bay | 2,904, 1,268 | 73,928, 17,240 |
+| vault bay | 1,560, 596 | 3,560, 1,596 |
+| pier | 880, 424 | 1,920, 904 |
+| apse, inside | 936, 936 | 112,260, 27,186 |
+| apse dome | 2,610, 1,228 | 2,610, 1,228 |
+
+- The gothic great leaf is 2,742, 102, 12 and the gothic statue of the goddess 3,748, 3,033, 24; the chandelier is 7,776, 3,492, 20.
+- The elvish document has 1,926 nodes and 417 meshes and is 181 MB (75 MB pictures, 105 MB geometry). Building it takes 11 to 16 s.
 
 ### Status and open items
 
@@ -376,6 +426,11 @@ Modules: `heroes.cathedral.arches`, `plan`, `site`, `walls`, `glazing`, `mouldin
 
 - The wicket and the cloister door toggle their pictures and zones at run time and not their colliders.
 - The apse windows have no mullions and the glass pictures are the only tracery; the clerestory and aisle windows have a mullion and a hood.
-- The statues are lathe and tube figures without carved faces; the deer is small.
+- The gothic statues are lathe and tube figures without carved faces.
+- Frame time is unmeasured on a GPU. An elvish arcade bay is 73,928 triangles at level 0 and the apse's inner wall 112,260; renders were made offscreen on llvmpipe.
+- The elvish document is 181 MB, 105 MB of it geometry. Tangents and vertex colours are 16 bytes a vertex each; a byte colour needs the tint folded into the material, since tints exceed 1.
+- Dapples are fixed to the floor and the same at every time of day. A lightmap bake (`OpenGLContext.passes.lightmapcapture`) would give light that follows the tracery.
+- The undersides of the balcony's rails and slabs are near black from below: nothing but the sky's lower half lights a face that looks down.
+- The nunnery and the close are the same human buildings in both styles.
 - The balcony ceiling is the underside of the roof and is plain; the stair has no stringer decoration beyond its parapet.
 - The bell has no sound; `extras.prop` is `bell`.
