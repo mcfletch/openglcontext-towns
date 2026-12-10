@@ -10,6 +10,8 @@ from OpenGLContext.loaders.gltf.writer import write_glb
 
 from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, carved_lattice, leaf_net
 from opengl_towns.heroes.cathedral import (
+    apse_exterior,
+    buttress,
     church_doors,
     exterior_bay,
     inside_apse,
@@ -353,3 +355,23 @@ class TestNoSkyShowsFromInside:
         model = shell(hero_lib, lambda f: exterior_bay.build_bay_side(f, plan, tower=True))
         window = plan.clerestory_window()
         assert covered(model, 0, plan.clerestory_x - plan.pier / 2.0, (window.sill + 1.0, -window.centre + 0.3), -1)
+
+
+class TestTheElvishPinnacles:
+    def _spike(self, hero_lib, style, builder):
+        plan = CathedralPlan(style=style)
+        return plan, np.concatenate([np.asarray(p.positions) for p in shell(hero_lib, lambda f: builder(f, plan)).levels[0].primitives])
+
+    def test_a_buttress_ends_in_a_thin_spike_with_leaves(self, hero_lib):
+        tips, waists = {}, {}
+        for style in ('gothic', 'elvish'):
+            plan, points = self._spike(hero_lib, style, buttress.build_buttress)
+            above = points[(np.abs(points[:, 0] - (plan.buttress_x - 0.85)) < 0.6) & (points[:, 1] > buttress.PIER_TOP + 0.15)]
+            tips[style] = above[:, 1].max()
+            waists[style] = float(np.abs(above[above[:, 1] < buttress.PIER_TOP + 1.5][:, 2]).max())
+        assert tips['elvish'] > tips['gothic'] + 0.3
+        assert waists['elvish'] < 0.15 < waists['gothic']
+
+    def test_the_apse_s_piers_carry_the_same_spikes(self, hero_lib):
+        tops = {style: self._spike(hero_lib, style, lambda f, plan: apse_exterior._piers(f, plan))[1][:, 1].max() for style in ('gothic', 'elvish')}
+        assert tops['elvish'] > tops['gothic'] + 0.3

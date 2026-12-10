@@ -10,12 +10,13 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import mouldings
+from opengl_towns.heroes.cathedral import mouldings, tracery
 from opengl_towns.heroes.cathedral.exterior_bay import PLINTH_HEIGHT
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.furnishings_base import face
+from opengl_towns.heroes.cathedral.walls import wall_frame
+from opengl_towns.heroes.furnishings_base import face, revolve
 
-__all__ = ['build_buttress', 'flyer_points', 'PIER_TOP', 'PINNACLE_TOP']
+__all__ = ['build_buttress', 'leaf_spike', 'flyer_points', 'PIER_TOP', 'PINNACLE_TOP']
 
 MARBLE, PLINTH, CARVED = 'marble_white', 'marble_plinth', 'marble_carved'
 EYE = np.eye(3)
@@ -52,6 +53,16 @@ def _weathering(f: Frame, x0: float, x1: float, y: float, rise: float, z: float)
         pts = [np.array([x0, y, 0.0]), np.array([x0, y, sign * z]), np.array([x1, y + rise, sign * (z - 0.1)]), np.array([x1, y + rise, 0.0])]
         face(f, MARBLE, pts, np.array([1.0, 1.0, 0.0]))
     face(f, MARBLE, [np.array([x0, y, -z]), np.array([x0, y, z]), np.array([x1, y + rise, z - 0.1]), np.array([x1, y + rise, -z + 0.1])], np.array([1.0, 1.0, 0.0]))
+
+
+def leaf_spike(f: Frame, base: np.ndarray, height: float) -> None:
+    """The elvish pinnacle standing at ``base``: a thin needle ``height`` high, with leaves crossed about its upper half."""
+    x, y, z = (float(v) for v in base)
+    revolve(f, CARVED, (x, y, z), [(0.0, 0.0), (0.18, 0.0), (0.11, 0.25), (0.06, height * 0.85), (0.0, height)], 6)
+    leaves = tracery.shifted(tracery.finial_lace(height), 0.0, y)
+    for along in ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)):
+        wall = wall_frame((x, 0.0, z), along)
+        tracery.dress(f, wall, leaves, 0.0, thickness=0.04, afar=True)
 
 
 def _pinnacle(f: Frame, x: float, y: float, half: float) -> None:
@@ -92,7 +103,10 @@ def build_buttress(f: Frame, plan: CathedralPlan) -> None:
     xp0, xp1 = bx - 1.2, bx - 0.5
     _box(f, MARBLE, xp0, xp1, eaves - 0.05, PIER_TOP, -0.4 * slim, 0.4 * slim)
     mouldings.curve(f, CARVED, [np.array([xp1 + 0.04, PIER_TOP - 0.3, -0.47]), np.array([xp1 + 0.04, PIER_TOP - 0.3, 0.47])], np.array([1.0, 0.0, 0.0]), mouldings.STRING, caps=True)
-    _pinnacle(f, (xp0 + xp1) / 2.0, PIER_TOP, 0.3 * slim)
+    if plan.look.lace:
+        leaf_spike(f, np.array([(xp0 + xp1) / 2.0, PIER_TOP, 0.0]), PINNACLE_TOP - PIER_TOP + 0.8)
+    else:
+        _pinnacle(f, (xp0 + xp1) / 2.0, PIER_TOP, 0.3 * slim)
     points = flyer_points(plan, 12 if f.detail == 0 else 5)
     half = plan.look.flyer_half
     mouldings.curve(f, MARBLE, points, np.array([0.0, 0.0, 1.0]), [(-half, -half * 0.9), (half, -half * 0.9), (half, half * 0.9), (-half, half * 0.9)], caps=True)

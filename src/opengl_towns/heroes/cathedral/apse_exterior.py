@@ -24,6 +24,7 @@ from opengl_towns.heroes.cathedral.apse_geometry import (
     ray_to_chord,
     split_edge,
 )
+from opengl_towns.heroes.cathedral.buttress import leaf_spike
 from opengl_towns.heroes.cathedral.exterior_bay import PLINTH_HEIGHT, eave_edge
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.walls import lining, shifted_outline, skin, wall_frame
@@ -187,6 +188,9 @@ def _piers(f: Frame, plan: CathedralPlan) -> None:
             f.box(MARBLE, origin, axes, (width, y1 - y0, depth + 0.1), long_axis=1)
         if f.detail < 2:
             cap = base + radial * (PIER_PROJECTION - 0.45) + np.array([0.0, plan.apse_drum + 0.2, 0.0])
+            if plan.look.lace:
+                leaf_spike(f, cap, 3.0)
+                continue
             f.box(CARVED, cap - tangent * 0.28 - radial * 0.28, axes, (0.56, 1.0, 0.56), long_axis=1)
             apex = cap + np.array([0.0, 2.1, 0.0])
             corners = [cap + tangent * sx * 0.32 + radial * sz * 0.32 + np.array([0.0, 1.0, 0.0]) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]

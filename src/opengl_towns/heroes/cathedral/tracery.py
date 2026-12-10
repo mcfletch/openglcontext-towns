@@ -18,7 +18,7 @@ from opengl_towns.frame import Frame
 from opengl_towns.heroes.cathedral.arches import Arch
 from opengl_towns.parts import WallFrame
 
-__all__ = ['Stroke', 'head_lace', 'window_lace', 'wheel_lace', 'parapet_lace', 'tree_lace', 'portal_lace', 'crest_lace', 'of_rank', 'shifted', 'between', 'outside', 'ribbons', 'dress', 'PENDANT', 'BAR']
+__all__ = ['Stroke', 'head_lace', 'window_lace', 'wheel_lace', 'parapet_lace', 'tree_lace', 'portal_lace', 'crest_lace', 'finial_lace', 'of_rank', 'shifted', 'between', 'outside', 'ribbons', 'dress', 'PENDANT', 'BAR']
 
 #: How far a pendant drop hangs below the line a hanging screen starts at.
 PENDANT = 0.45
@@ -345,6 +345,15 @@ def crest_lace(start: tuple[float, float], end: tuple[float, float], *, spacing:
         foot = a + (b - a) * (k + 0.5) / count
         height = size if k % 2 == 0 else size * 0.65
         out += _leaf(foot, foot + [0.0, height], height * 0.17, bar, 0)
+    return out
+
+
+def finial_lace(height: float, *, bar: float = 0.05) -> list[Stroke]:
+    """The leaves of a spike ``height`` high about ``s = 0``: a long leaf at its tip and two pairs sweeping out and up below it."""
+    out = _leaf((0.0, height * 0.7), (0.0, height), height * 0.07, bar)
+    for low, reach in ((0.42, 0.13), (0.56, 0.09)):
+        for side in (-1.0, 1.0):
+            out += _leaf((0.0, height * low), (side * height * reach, height * (low + 0.17)), height * 0.032, bar * 0.8)
     return out
 
 
