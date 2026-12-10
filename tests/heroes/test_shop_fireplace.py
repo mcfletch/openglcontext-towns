@@ -64,7 +64,7 @@ class TestTheStack:
         assert high[1] == pytest.approx(plan.ground_clear, abs=0.01)
 
     def test_the_mantel_is_above_the_lintel(self, plan):
-        assert MANTEL_HEIGHT >= plan.firebox[2] + 0.22 + 0.05
+        assert plan.firebox[2] + 0.22 + 0.05 <= MANTEL_HEIGHT
 
     def test_a_shorter_stack_for_the_workshop_stands_on_its_floor(self, hero_lib, plan):
         up = build_model(hero_lib, 'upstairs', lambda f: fireplace(f, plan, y0=plan.workshop_floor, height=plan.workshop_clear), levels=(0,))

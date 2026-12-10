@@ -140,6 +140,7 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
     def plain(painter: Painter) -> Callable[[Art, int], Picture]:
         return lambda art, size: painter(size)
 
+    painter: Painter
     for name, painter in (('fieldstone', fieldstone), ('fieldstone_sooted', fieldstone_sooted), ('floor_worn', floor_worn),
                           ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
                           ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),

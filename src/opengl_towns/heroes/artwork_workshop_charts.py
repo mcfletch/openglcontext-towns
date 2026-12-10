@@ -50,7 +50,7 @@ def _marks(ink: Ink, w: int, h: int) -> None:
     ink.draw.line([(0, h * 0.5 + rng.uniform(-8, 8)), (w, h * 0.5 + rng.uniform(-8, 8))], fill=(154, 134, 100), width=max(2, round(ink.unit)))
     blot(ink, w * rng.uniform(0.1, 0.9), h * rng.uniform(0.82, 0.95), h * rng.uniform(0.012, 0.025))
     if rng.random() < 0.6:
-        scorch(ink, w * rng.choice([rng.uniform(0.05, 0.2), rng.uniform(0.8, 0.95)]), h * rng.uniform(0.05, 0.95), h * 0.03)
+        scorch(ink, w * float(rng.choice([rng.uniform(0.05, 0.2), rng.uniform(0.8, 0.95)])), h * rng.uniform(0.05, 0.95), h * 0.03)
 
 
 def _chart(size: int, name: str, draw_chart: Callable[[Ink, int, int], None], tone: tuple[float, float, float] = (0.80, 0.70, 0.50)) -> Picture:

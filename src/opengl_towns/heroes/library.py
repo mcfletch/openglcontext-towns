@@ -55,6 +55,12 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     return library
 
 
+def _dimmed(colour: tuple[float, float, float], share: float) -> tuple[float, float, float]:
+    """``colour`` at ``share`` of its strength."""
+    red, green, blue = colour
+    return (red * share, green * share, blue * share)
+
+
 def _add_shop_materials(library: MaterialLibrary) -> None:
     """The magic shop's own materials: bottle glass, blackened glass, the glowing things, the red tile's ridge and the black of crows and soot."""
     library.add(Material('ashlar_pale', texture='ashlar', scale=1.4, tint=(1.25, 1.18, 1.05)))
@@ -67,12 +73,12 @@ def _add_shop_materials(library: MaterialLibrary) -> None:
     library.add(Material('violet_seep', tint=(0.5, 0.15, 1.0), emissive=(0.55, 0.12, 1.0), plain_roughness=0.6, double_sided=True))
     library.add(Material('glow_green', tint=(0.3, 1.0, 0.5), emissive=(0.25, 1.0, 0.45), plain_roughness=0.5, double_sided=True))
     for name, colour in (('teal', (0.2, 0.9, 0.8)), ('violet', (0.6, 0.3, 1.0)), ('amber', (1.0, 0.7, 0.3)), ('green', (0.4, 1.0, 0.5))):
-        library.add(Material('glint_' + name, tint=colour, emissive=tuple(c * 0.55 for c in colour), plain_roughness=0.25, plain_metallic=0.0))
+        library.add(Material('glint_' + name, tint=colour, emissive=_dimmed(colour, 0.55), plain_roughness=0.25, plain_metallic=0.0))
     library.add(Material('tile_red_ridge', texture='tile_red', scale=0.7, tint=(0.78, 0.72, 0.7)))
     library.add(Material('pot_scorched', tint=(0.12, 0.08, 0.06), plain_roughness=0.95))
     library.add(Material('crow', tint=(0.03, 0.03, 0.04), plain_roughness=0.55))
     for name, colour in (('teal', (0.1, 0.75, 0.7)), ('violet', (0.5, 0.2, 0.9)), ('amber', (0.95, 0.6, 0.15)), ('green', (0.3, 0.85, 0.3)), ('red', (0.7, 0.08, 0.1))):
-        library.add(Material('liquid_' + name, tint=colour, emissive=tuple(c * 0.25 for c in colour), plain_roughness=0.2))
+        library.add(Material('liquid_' + name, tint=colour, emissive=_dimmed(colour, 0.25), plain_roughness=0.2))
     library.add(Material('skin_pale', tint=(0.72, 0.6, 0.5), plain_roughness=0.7))
     library.add(Material('scorch', tint=(0.03, 0.025, 0.02), plain_roughness=1.0))
     library.add(Material('eyeball', tint=(0.86, 0.82, 0.74), plain_roughness=0.25))

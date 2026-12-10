@@ -97,7 +97,7 @@ def sphere(f: Frame, material: str, centre: Sequence[float], radius: float, coun
 @item('eye_jar', (0.1, 0.13, 0.1), 'Jar of preserved eyes', 45, ('component', 'eye', 'preserved'), 'glass_clear', 'a squat jar of murky green brine, corked and tied, with three eyes looking out')
 def eye_jar(f: Frame) -> None:
     v = vessel(f, 0.0, 0.0, 0.0, shape='squat', radius=0.05, height=0.12, glass='vessel_glass_clear', liquid='murk_green', fill=0.86, closure='cork', label='label_neat', twine=True)
-    for k, (dx, dy, dz) in enumerate(((0.0, 0.04, 0.0), (0.02, 0.066, 0.014), (-0.02, 0.088, -0.01))):
+    for (dx, dy, dz) in ((0.0, 0.04, 0.0), (0.02, 0.066, 0.014), (-0.02, 0.088, -0.01)):
         r = 0.017
         ellipsoid(f, 'ws_eyeball', (dx, dy, dz), (r, r, r), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
     assert v.fill_y > 0.1
@@ -188,7 +188,7 @@ def dried_frogs(f: Frame) -> None:
 def newt_jar(f: Frame) -> None:
     vessel(f, 0.0, 0.0, 0.0, shape='round', radius=0.045, height=0.11, glass='vessel_glass_green', liquid='murk_amber', fill=0.82, closure='cork', label='label_neat', twine=True)
     path = spiral((0.0, 0.026, 0.0), 0.02, 1.4, 0.035, 10 if f.detail == 0 else 6)
-    tube(f, 'newt', path, [0.0, 0.006, 0.008, 0.008, 0.007, 0.007, 0.006, 0.005, 0.004, 0.0][:len(path)] if len(path) == 10 else 0.006, count=6 if f.detail == 0 else 4)
+    tube(f, 'newt', list(path), [0.0, 0.006, 0.008, 0.008, 0.007, 0.007, 0.006, 0.005, 0.004, 0.0][:len(path)] if len(path) == 10 else 0.006, count=6 if f.detail == 0 else 4)
     ellipsoid(f, 'newt', (float(path[-1][0]), float(path[-1][1]), float(path[-1][2])), (0.009, 0.006, 0.007), count=6, rows=4)
 
 
@@ -202,7 +202,7 @@ def spider_bundle(f: Frame) -> None:
     for sz in (-1.0, 1.0):
         box(f, 'oak_dark', (-w / 2, 0.03, sz * d / 2 - (0.006 if sz > 0 else 0.0)), (w / 2, h + 0.012, sz * d / 2 + (0.0 if sz > 0 else 0.006)), bevel=0.002, grain=0)
     if f.detail == 0:
-        for k, (px, pz, a) in enumerate(((-0.04, -0.015, 0.3), (0.02, 0.02, 1.2), (0.05, -0.02, 2.4), (-0.015, 0.025, 4.0))):
+        for (px, pz, a) in ((-0.04, -0.015, 0.3), (0.02, 0.02, 1.2), (0.05, -0.02, 2.4), (-0.015, 0.025, 4.0)):
             ellipsoid(f, 'crow', (px, 0.04, pz), (0.011, 0.007, 0.012), count=8, rows=5)
             for leg in range(8):
                 side = -1.0 if leg < 4 else 1.0

@@ -152,7 +152,7 @@ class TestTheDoor:
         plan = TavernPlan()
         left, right = by_name(document, 'door-closed-leaf'), by_name(document, 'door-closed-leaf-right')
         assert left['translation'][0] == pytest.approx(-plan.door_width / 2) and right['translation'][0] == pytest.approx(plan.door_width / 2)
-        assert LEAF_WIDTH * 2 == pytest.approx(plan.door_width, abs=0.05)
+        assert pytest.approx(plan.door_width, abs=0.05) == LEAF_WIDTH * 2
 
     def test_each_swung_leaf_turns_into_the_passage_about_its_own_hinge(self, written):
         document, _ = written

@@ -121,7 +121,7 @@ def _fit(f: Frame, x: float, y: float, z: float, closure: str, seal: str, mouth:
     if closure == 'wax':
         dome = [(0.0, top + 0.014), (mouth * 0.8, top + 0.012), (mouth * 1.1, top + 0.004), (mouth * 1.22, top - 0.006), (mouth * 1.12, top - 0.014), (mouth * 1.02, top - 0.012)]
         lathe(f, seal, c, [(r, yy) for r, yy in dome], count=12)
-        for k, (a, drop) in enumerate(((0.5, 0.032), (2.3, 0.022), (4.1, 0.04), (5.3, 0.018))):
+        for (a, drop) in ((0.5, 0.032), (2.3, 0.022), (4.1, 0.04), (5.3, 0.018)):
             a += yaw
             r = mouth * 1.1
             lathe(f, seal, (x + r * math.sin(a), y + top - 0.006, z + r * math.cos(a)), [(0.0042, 0.0), (0.0032, -drop * 0.7), (0.0036, -drop * 0.9), (0.0, -drop)], count=6)

@@ -2,7 +2,15 @@
 import pytest
 
 from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.timbers import COLLAR, HEADER, JOIST, PLATE, TRIMMER, ceiling_timbers, wall_plates
+from opengl_towns.heroes.shop.timbers import (
+    COLLAR,
+    HEADER,
+    JOIST,
+    PLATE,
+    TRIMMER,
+    ceiling_timbers,
+    wall_plates,
+)
 
 
 @pytest.fixture(scope='module')

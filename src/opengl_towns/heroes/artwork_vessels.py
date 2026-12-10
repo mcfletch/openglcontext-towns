@@ -7,6 +7,7 @@ colour, the body between them stays dim, so a potion lit by a lantern reads as l
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -56,6 +57,6 @@ VESSEL_SPECS: dict[str, dict[str, Any]] = {
 
 #: The function that draws each picture, taking its side in pixels.
 VESSEL_PAINTERS: dict[str, Callable[[int], Picture]] = {
-    **{'potion_' + name: (lambda size, name=name: _potion(size, name)) for name in POTIONS},
+    **{'potion_' + name: partial(_potion, name=name) for name in POTIONS},
     'liquid_murk': murk,
 }

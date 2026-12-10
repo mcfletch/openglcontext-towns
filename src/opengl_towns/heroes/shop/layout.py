@@ -171,8 +171,8 @@ def shop_layout(plan: ShopPlan, seed: int = 7, namer: _Namer | None = None) -> l
     beam_y = plan.ground_clear - 0.21
     z0, z1 = plan.shop_back, -plan.front_stone
     joists = sorted((t for t in ceiling_timbers(plan.inner_left, plan.inner_right, z0, z1, stack=breast, summer=False) if t.kind in ('joist', 'tail')), key=lambda t: t.a[1])
-    for k, (bx, row) in enumerate(((0.9, 0), (0.4, 1), (-0.4, 2), (1.4, 2), (2.5, 1), (1.6, 0))):
-        joist = joists[row % len(joists)]
+    for k, (bx, which) in enumerate(((0.9, 0), (0.4, 1), (-0.4, 2), (1.4, 2), (2.5, 1), (1.6, 0))):
+        joist = joists[which % len(joists)]
         _put(out, namer, 'herb_bundle', bx, beam_y - 0.35, joist.a[1], stream.child('herb', k).uniform(0.0, 6.0))
     for lamp in (lamp for lamp in plan.lanterns() if lamp.level == 0 and lamp.name.startswith('shop-') and lamp.name != 'shop-fire'):
         _put(out, namer, 'lantern_' + _lantern_colour(lamp.name), lamp.x, lamp.y - 0.11, lamp.z, 0.0, solid=False)
