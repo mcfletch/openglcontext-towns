@@ -1,0 +1,174 @@
+"""The two styles of the cathedral: gothic and elvish are data read by one set of builders."""
+import json
+import re
+import struct
+
+import numpy as np
+import pytest
+from OpenGLContext.loaders.gltf.writer import write_glb
+
+from opengl_towns.frame import Frame
+from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, leaf_net
+from opengl_towns.heroes.cathedral import lace
+from opengl_towns.heroes.cathedral.build import build_cathedral
+from opengl_towns.heroes.cathedral.glazing import hole_quads
+from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, window_markers
+from opengl_towns.heroes.cathedral.plan import CathedralPlan
+from opengl_towns.heroes.cathedral.style import ELVISH, GOTHIC, STYLES, style_named
+from opengl_towns.heroes.cathedral.walls import outline_area, wall_frame
+from opengl_towns.heroes.model import build_model
+
+
+class TestTheStyles:
+    def test_there_are_two_and_the_plan_is_gothic_until_told_otherwise(self):
+        assert set(STYLES) == {'gothic', 'elvish'}
+        assert CathedralPlan().style == 'gothic' and CathedralPlan().look is GOTHIC
+        assert CathedralPlan(style='elvish').look is ELVISH
+
+    def test_an_unknown_style_names_the_ones_there_are(self):
+        with pytest.raises(KeyError, match='elvish'):
+            style_named('baroque')
+
+    def test_the_elvish_arch_is_sharper_and_its_piers_more_slender(self):
+        assert ELVISH.sharp < GOTHIC.sharp
+        assert ELVISH.shafts > GOTHIC.shafts and ELVISH.shaft_radius < GOTHIC.shaft_radius
+        assert ELVISH.flyer_half < GOTHIC.flyer_half and ELVISH.spire_height > GOTHIC.spire_height
+
+    def test_only_the_elvish_church_has_lace_a_lattice_of_ribs_and_dapples(self):
+        assert (GOTHIC.lace, GOTHIC.lattice_ribs, GOTHIC.dapples) == (False, False, False)
+        assert (ELVISH.lace, ELVISH.lattice_ribs, ELVISH.dapples) == (True, True, True)
+        assert ELVISH.indoor_sky > GOTHIC.indoor_sky
+
+
+class TestOnePlanTwoManners:
+    def test_the_dimensions_are_shared(self):
+        g, e = CathedralPlan(), CathedralPlan(style='elvish')
+        for name in ('length', 'crown', 'buttress_x', 'balcony_seats'):
+            value = getattr(g, name)
+            assert (value() if callable(value) else value) == (getattr(e, name)() if callable(getattr(e, name)) else getattr(e, name))
+
+    def test_the_elvish_arcade_arch_has_the_same_springing_and_rise_but_a_sharper_head(self):
+        g, e = CathedralPlan(), CathedralPlan(style='elvish')
+        assert (e.lower_arch.spring, e.lower_arch.rise, e.lower_arch.span) == (g.lower_arch.spring, g.lower_arch.rise, g.lower_arch.span)
+        assert e.lower_arch.height(1.0) < g.lower_arch.height(1.0)
+
+    def test_the_vault_and_the_clerestory_window_follow_the_style(self):
+        g, e = CathedralPlan(), CathedralPlan(style='elvish')
+        assert e.vault.sharp == ELVISH.sharp and g.vault.sharp == GOTHIC.sharp
+        assert e.clerestory_window().arch.sharp == ELVISH.sharp
+        assert e.crown == g.crown
+
+    def test_a_window_takes_the_fine_picture_of_the_style(self):
+        e = CathedralPlan(style='elvish')
+        assert e.clerestory_window().glass == 'glass_clerestory_fine' and e.rose.glass == 'glass_rose_goddess_fine'
+        assert CathedralPlan().clerestory_window().glass == 'glass_clerestory'
+        assert e.apse_glass()[4] == 'glass_goddess_fine' and len(set(e.apse_glass())) == 5
+
+    def test_the_markers_name_the_subject_of_a_fine_window_too(self):
+        markers = window_markers(CathedralPlan(style='elvish'))
+        centre = next(m for m in markers if m.name == 'window-apse-4')
+        assert dict(centre.extras)['subject'] == 'the Silver Huntress'
+
+    def test_the_elvish_clerestory_still_clears_the_vault_ribs(self):
+        e = CathedralPlan(style='elvish')
+        window = e.clerestory_window()
+        for s, t in window.arch.points(20):
+            assert t < e.vault.wall.height(s) - 0.2
+
+
+class TestTheLace:
+    def test_the_net_is_mostly_open_and_repeats(self):
+        stone = leaf_net(256, 4, 4, 0.05)
+        assert 0.25 < stone.mean() < 0.75
+        assert np.allclose(leaf_net(256, 4, 4, 0.05)[:, :64], stone[:, :64])
+
+    def test_the_cutout_pictures_have_openings_and_bars(self):
+        for name in ('lace_net', 'lace_fringe'):
+            picture = LACE_PAINTERS[name](128)
+            assert picture.alpha is not None and 0.05 < picture.alpha.mean() < 0.95
+
+    def test_the_dapple_is_blended_and_glows(self):
+        picture = LACE_PAINTERS['lace_dapple'](64)
+        assert picture.alpha is not None and picture.emissive is not None and float(picture.alpha.max()) <= 0.6
+
+    def test_the_lace_stone_is_opaque_marble_with_dark_openings(self):
+        picture = LACE_PAINTERS['lace_stone'](128)
+        assert picture.alpha is None and float(picture.colour.min()) < 0.65 * float(picture.colour.max())
+
+    def test_an_overlay_covers_exactly_the_outline(self, hero_lib):
+        e = CathedralPlan(style='elvish')
+        outline = e.clerestory_window().outline(14)
+        wall = wall_frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))
+        model = build_model(hero_lib, 'overlay', lambda f: lace.overlay(f, wall, outline, 0.0), levels=(0,), cell=50.0)
+        quads = hole_quads(outline)
+        assert sum(abs(outline_area(list(q))) for q in quads) == pytest.approx(abs(outline_area(outline)))
+        assert model.triangles(0) == 2 * len(quads)
+
+    def test_a_fringe_leaves_the_low_part_of_an_arch_bare(self, hero_lib):
+        arch = CathedralPlan(style='elvish').lower_arch
+        wall = wall_frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))
+        points = [(s, t) for s, t in arch.points(16)]
+
+        def built(t_min: float) -> int:
+            def draw(f: Frame) -> None:
+                lace.fringe(f, wall, points, 0.0, t_min=t_min)
+            return build_model(hero_lib, 'fringe', draw, levels=(0,), cell=50.0).triangles(0)
+
+        assert built(0.0) > built(arch.spring + 1.0) > 0
+
+
+@pytest.fixture(scope='module')
+def elvish(hero_lib):
+    return build_cathedral(hero_lib, style='elvish')
+
+
+@pytest.fixture(scope='module')
+def gothic(hero_lib):
+    return build_cathedral(hero_lib, style='gothic')
+
+
+def names(site):
+    data = write_glb([site.root])
+    length = struct.unpack('<I', data[12:16])[0]
+    return json.loads(data[20:20 + length])
+
+
+class TestTheElvishChurchBuilt:
+    def test_it_is_the_default_and_nothing_is_missing(self, hero_lib, elvish):
+        assert build_cathedral(hero_lib).church.models['exterior-bay'].triangles(0) == elvish.church.models['exterior-bay'].triangles(0)
+        assert elvish.missing == []
+
+    def test_the_documents_have_the_same_nodes_and_doors_in_both_styles(self, elvish, gothic):
+        a = {n.get('name') for n in names(elvish)['nodes'] if not str(n.get('name', '')).startswith('dapple')}
+        b = {n.get('name') for n in names(gothic)['nodes']}
+        assert a == b
+
+    def test_the_lace_is_in_the_exterior_and_the_arcade_and_not_in_the_gothic_church(self, elvish, gothic):
+        def used(site, model):
+            return {p.extras['material'] for level in site.church.models[model].levels for p in level.primitives}
+        assert {'lace_net', 'lace_stone'} <= used(elvish, 'exterior-bay') and 'lace_fringe' in used(elvish, 'bay-in')
+        assert not {'lace_net', 'lace_stone', 'lace_fringe'} & (used(gothic, 'exterior-bay') | used(gothic, 'bay-in'))
+
+    def test_the_vault_carries_a_lattice_of_ribs_and_the_pier_a_fan_of_shafts(self, elvish, gothic):
+        assert elvish.triangles('vault-bay') > 1.5 * gothic.triangles('vault-bay')
+        assert elvish.triangles('pier-in') > gothic.triangles('pier-in')
+
+    def test_the_spire_is_a_needle_over_an_open_lantern(self, elvish, gothic):
+        assert elvish.church.models['tower-south'].bounds()[1][1] > gothic.church.models['tower-south'].bounds()[1][1] + 8.0
+
+    def test_the_floor_is_dappled_in_the_bays_before_the_choir(self, elvish, gothic):
+        document = names(elvish)
+        dapples = [n for n in document['nodes'] if re.fullmatch(r'dapple-\d', str(n.get('name', '')))]
+        assert len(dapples) == 5 and not any(str(n.get('name', '')).startswith('dapple') for n in names(gothic)['nodes'])
+        assert all(n['extras']['OGLC_collides'] is False for n in dapples)
+
+    def test_the_lace_levels_get_simpler(self, elvish):
+        for name in ('exterior-bay', 'west-front', 'tower-south', 'apse-exterior'):
+            counts = [elvish.triangles(name, k) for k in range(3)]
+            assert counts[0] > counts[1] > counts[2] > 0, (name, counts)
+
+    def test_the_lights_stay_within_the_budget_and_the_nave_is_brighter(self, elvish):
+        document = names(elvish)
+        zone = next(n for n in document['nodes'] if n.get('name') == 'church-inside')['extensions']['OGLC_zone']
+        assert len(zone['extensions']['KHR_lights_punctual']['nodes']) <= LIGHT_BUDGET
+        assert zone['environment']['intensity'] == ELVISH.indoor_sky

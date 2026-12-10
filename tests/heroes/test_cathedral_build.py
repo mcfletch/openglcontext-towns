@@ -15,7 +15,7 @@ from opengl_towns.heroes.cathedral.plan import CathedralPlan
 
 @pytest.fixture(scope='module')
 def site(hero_lib):
-    return build_cathedral(hero_lib)
+    return build_cathedral(hero_lib, style='gothic')
 
 
 def document_of(root):
@@ -108,7 +108,7 @@ class TestTheDoors:
             assert by_name(document, name)['extras']['OGLC_collides'] is False
 
     def test_opening_the_doors_swaps_the_collision(self, hero_lib):
-        built = build_cathedral(hero_lib, door_open=True, wicket_open=True, cloister_open=True)
+        built = build_cathedral(hero_lib, style='gothic', door_open=True, wicket_open=True, cloister_open=True)
         document = document_of(built.root)
         assert visible(by_name(document, 'great-door-open')) and not visible(by_name(document, 'great-door-closed'))
         assert by_name(document, 'great-door-closed-right')['extras']['OGLC_collides'] is False

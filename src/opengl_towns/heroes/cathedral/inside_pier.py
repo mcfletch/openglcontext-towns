@@ -41,7 +41,10 @@ def build_pier_in(f: Frame, plan: CathedralPlan) -> None:
             face(f, CARVED, [a, b, apex], (a + b) / 2.0 - np.array([x - 0.3, 3.2, 0.0]) + np.array([0.0, 0.4, 0.0]))
     # the corbel from which the shafts rise
     f.box(CARVED, np.array([x - 0.42, SHAFT_FOOT - 0.34, -0.5]), EYE, (0.42, 0.34, 1.0), long_axis=1)
-    for z, r in ((0.0, 0.17), (-0.4, 0.1), (0.4, 0.1)):
+    look = plan.look
+    count = look.shafts
+    shafts = [(0.0, 0.17), (-0.4, 0.1), (0.4, 0.1)] if count == 3 else [((k - (count - 1) / 2.0) * 1.0 / (count - 1) * 1.1, look.shaft_radius * (1.5 if k == count // 2 else 1.0)) for k in range(count)]
+    for z, r in shafts:
         profile = [(0.0, 0.0), (r * 1.5, 0.0), (r * 1.5, 0.05), (r * 1.15, 0.1), (r, 0.16), (r, top - SHAFT_FOOT - 0.5), (r * 1.2, top - SHAFT_FOOT - 0.35), (r * 1.7, top - SHAFT_FOOT - 0.18),
                    (r * 1.8, top - SHAFT_FOOT - 0.02), (0.0, top - SHAFT_FOOT - 0.02)]
         revolve(f, CARVED, (x - 0.08, SHAFT_FOOT, z), profile, sides)

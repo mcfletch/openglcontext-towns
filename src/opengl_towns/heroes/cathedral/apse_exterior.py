@@ -12,7 +12,7 @@ from collections.abc import Callable
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings
 from opengl_towns.heroes.cathedral.apse_geometry import (
     angle_of_s,
     clip_outline,
@@ -69,9 +69,9 @@ def build_apse_exterior(f: Frame, plan: CathedralPlan) -> None:
         holes = facet_holes(plan, k, r_out) if fine else []
         if fine:
             skin(f, PLINTH, wall, (0.0, length), (0.0, PLINTH_HEIGHT), [])
-            skin(f, MARBLE, wall, (0.0, length), (PLINTH_HEIGHT, top), holes, cell=3.0)
+            skin(f, plan.look.wall, wall, (0.0, length), (PLINTH_HEIGHT, top), holes, cell=3.0)
         else:
-            skin(f, MARBLE, wall, (0.0, length), (0.0, top), [], cell=6.0)
+            skin(f, plan.look.wall, wall, (0.0, length), (0.0, top), [], cell=6.0)
     if fine:
         _glass_and_linings(f, plan, r_in, r_mid, r_out)
         _courses(f, plan)
@@ -105,6 +105,8 @@ def _glass_and_linings(f: Frame, plan: CathedralPlan, r_in: float, r_mid: float,
             mapped = [(ray_to_chord(theta, facet, r_mid)[0], t) for theta, t in piece]
             glazing.glaze(f, mid_frame, mapped, window.glass, 0.0, u_of=_u_of(facet, r_mid, lo, span),
                           t_range=(window.sill, window.head))
+            if plan.look.lace:
+                lace.overlay(f, mid_frame, mapped, 0.04)
         # the lining: radial faces from the inner skin to the outer one along every edge of the outline
         edges = [a for a, _ in facets][1:]
         for i, p in enumerate(outline):
@@ -202,7 +204,7 @@ def _roof(f: Frame, plan: CathedralPlan) -> None:
     ring = [polar_point(plan, r / math.cos(math.pi / plan.apse_facets / 2.0), a, y) for a in angles]
     for a, b in zip(ring, ring[1:], strict=False):
         outward = (a + b) / 2.0 - np.array([centre[0], y, centre[2]])
-        face(f, 'roof_pale_slate', [a, b, centre], outward + np.array([0.0, 4.0, 0.0]))
+        face(f, plan.look.roof, [a, b, centre], outward + np.array([0.0, 4.0, 0.0]))
     # the roof's open back is closed by the east gable of the nave; its underside shows nothing
     if f.detail >= 2:
         return
@@ -238,16 +240,18 @@ def build_aisle_ends(f: Frame, plan: CathedralPlan) -> None:
     lower, upper = plan.aisle_window(), plan.gallery_window()
     holes = [shifted_outline(o.outline(14), width / 2.0) for o in (lower, upper)]
     skin(f, PLINTH, wall, (0.0, width), (0.0, PLINTH_HEIGHT), [])
-    skin(f, MARBLE, wall, (0.0, width), (PLINTH_HEIGHT, plan.eaves), holes, cell=3.0)
+    skin(f, plan.look.wall, wall, (0.0, width), (PLINTH_HEIGHT, plan.eaves), holes, cell=3.0)
     for o, hole in zip((lower, upper), holes, strict=True):
         lining(f, MARBLE, wall, hole, 0.0, -plan.wall)
         glazing.glaze(f, wall, hole, o.glass, -plan.wall / 2.0)
+        if plan.look.lace:
+            lace.overlay(f, wall, hole, -plan.wall / 2.0 + 0.04)
         if f.detail == 0:
             mouldings.around(f, CARVED, wall, hole, mouldings.HOOD)
     x_e, y_e = eave_edge(plan)
     x_c, y_c = plan.clerestory_x, plan.aisle_ridge
     z_end = plan.arcade_end
-    f.quad('roof_pale_slate', (x_e, y_e, z_end), (x_e, y_e, z_out - 0.3), (x_c, y_c, z_out - 0.3), (x_c, y_c, z_end), u_axis=(0.0, 0.0, -1.0), v_up=(-0.8, 0.5, 0.0))
+    f.quad(plan.look.roof, (x_e, y_e, z_end), (x_e, y_e, z_out - 0.3), (x_c, y_c, z_out - 0.3), (x_c, y_c, z_end), u_axis=(0.0, 0.0, -1.0), v_up=(-0.8, 0.5, 0.0))
     # the triangle of wall above the eaves where the roof's slope ends against the wall
     top = np.array([x_c, y_c, z_out]), np.array([x1, plan.eaves, z_out]), np.array([x_c, plan.eaves, z_out])
     face(f, MARBLE, list(top), np.array([0.0, 0.0, -1.0]), u_axis=(-1.0, 0.0, 0.0), v_up=(0.0, 1.0, 0.0))

@@ -60,6 +60,8 @@ def build_vault_bay(f: Frame, plan: CathedralPlan) -> None:
                 side = np.cross(tangent, np.array([0.0, -1.0, 0.0]))
                 aways.append(side / max(float(np.linalg.norm(side)), 1e-9))
             moulding(f, RIBS, points, down, aways, rib, caps=False)
+    if plan.look.lattice_ribs:
+        _lattice(f, plan)
     # the wall ribs on the clerestory walls, in the planes of the arcade wall's nave face
     wall_arch: Arch = vault.wall
     for sx in (-1.0, 1.0):
@@ -70,6 +72,27 @@ def build_vault_bay(f: Frame, plan: CathedralPlan) -> None:
     revolve(f, RIBS, (0.0, plan.crown - 0.2, 0.0), [(0.0, -0.32), (0.22, -0.24), (0.34, -0.08), (0.36, 0.2), (0.0, 0.2)], 12 if f.detail == 0 else 6)
     if f.detail == 0:
         revolve(f, GILT, (0.0, plan.crown - 0.52, 0.0), [(0.0, 0.0), (0.12, 0.06), (0.09, 0.18), (0.0, 0.2)], 8)
+
+
+def _lattice(f: Frame, plan: CathedralPlan) -> None:
+    """The palm of ribs of the elvish vault: from each corner of the bay a fan of slender ribs lying on the web, running to points of the ridge and the crown line, so that they cross and meet in a lattice."""
+    vault = plan.vault
+    half_z = plan.bay / 2.0
+    fine = [(0.0, -0.06), (0.05, -0.06), (0.07, -0.02), (0.07, 0.02), (0.05, 0.06), (0.0, 0.06)]
+    steps = 10 if f.detail == 0 else 5
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            start = np.array([sx * plan.nave_half, sz * half_z])
+            targets = [(0.0, sz * half_z * t) for t in (0.0, 0.35, 0.7)] + [(sx * plan.nave_half * t, 0.0) for t in (0.3, 0.65)]
+            for tx, tz in targets:
+                points = []
+                for k in range(steps + 1):
+                    u = k / steps
+                    x, z = start[0] + (tx - start[0]) * u, start[1] + (tz - start[1]) * u
+                    points.append(np.array([x, vault.height(float(x), float(z)) - 0.01, z]))
+                tangent = points[-1] - points[0]
+                side = np.cross(tangent / np.linalg.norm(tangent), np.array([0.0, -1.0, 0.0]))
+                moulding(f, RIBS, points, [np.array([0.0, -1.0, 0.0])] * len(points), [side / max(float(np.linalg.norm(side)), 1e-9)] * len(points), fine, caps=False)
 
 
 def _curve_normal(points: list[np.ndarray], k: int, inward: np.ndarray) -> np.ndarray:

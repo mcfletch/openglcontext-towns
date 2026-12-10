@@ -15,6 +15,7 @@ from OpenGLContext.loaders.gltf.writer import SceneNode, camera_node, write_glb
 from opengl_towns.engine import MaterialCache
 from opengl_towns.heroes.cathedral import church_build, nunnery_build, yard_build
 from opengl_towns.heroes.cathedral.assembly import SitePart
+from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.site import SitePlan
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.views import View
@@ -58,10 +59,10 @@ class Cathedral:
         raise KeyError(name)
 
 
-def build_cathedral(library: MaterialLibrary, site: SitePlan | None = None, *, seed: int = 7, door_open: bool = False, wicket_open: bool = False, cloister_open: bool = False,
+def build_cathedral(library: MaterialLibrary, site: SitePlan | None = None, *, style: str = 'elvish', seed: int = 7, door_open: bool = False, wicket_open: bool = False, cloister_open: bool = False,
                     nunnery_door_open: bool = False, gate_open: bool = False) -> Cathedral:
-    """Build the church, the nunnery and the close and gather their nodes under one root; each door starts shut unless its argument says it stands open."""
-    site = site or SitePlan()
+    """Build the church in ``style`` (``'elvish'`` or ``'gothic'``, see :mod:`~opengl_towns.heroes.cathedral.style`), the nunnery and the close and gather their nodes under one root; each door starts shut unless its argument says it stands open."""
+    site = site or SitePlan(church=CathedralPlan(style=style))
     cache = MaterialCache(library)
     church = church_build.build_church(library, cache, site.church, seed=seed, door_open=door_open, wicket_open=wicket_open, cloister_open=cloister_open)
     nunnery = nunnery_build.build_nunnery(library, cache, site, seed=seed, door_open=nunnery_door_open)
@@ -74,7 +75,7 @@ def build_cathedral(library: MaterialLibrary, site: SitePlan | None = None, *, s
 def write_cathedral(path: str | Path, library: MaterialLibrary, site: SitePlan | None = None, *, views: tuple[View, ...] = VIEWS, **doors: bool | int) -> Cathedral:
     """Build the site and write it as a GLB at ``path``; the cameras of ``views`` are in the file.
 
-    ``seed`` and the ``door_open``, ``wicket_open``, ``cloister_open``, ``nunnery_door_open`` and ``gate_open`` of :func:`build_cathedral` are passed through ``doors``.
+    ``style``, ``seed`` and the ``door_open``, ``wicket_open``, ``cloister_open``, ``nunnery_door_open`` and ``gate_open`` of :func:`build_cathedral` are passed through ``doors``.
     """
     built = build_cathedral(library, site, **doors)  # type: ignore[arg-type]
     cameras = [camera_node(v.name, v.eye, v.target, yfov=math.radians(v.fov_degrees)) for v in views]

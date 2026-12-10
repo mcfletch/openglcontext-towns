@@ -33,7 +33,7 @@ def build_roof_bay(f: Frame, plan: CathedralPlan) -> None:
         corners = [(sign * x_e, y_e, half), (sign * x_e, y_e, -half), (0.0, ridge, -half), (0.0, ridge, half)]
         if sign < 0:
             corners = [corners[1], corners[0], corners[3], corners[2]]
-        f.quad('roof_pale_slate', *corners, u_axis=(0.0, 0.0, 1.0), v_up=tuple(slope), cell=4.0)
+        f.quad(plan.look.roof, *corners, u_axis=(0.0, 0.0, 1.0), v_up=tuple(slope), cell=4.0)
     if f.detail >= 2:
         return
     f.box('lead', np.array([-0.16, ridge - 0.08, -half]), np.eye(3), (0.32, 0.22, plan.bay))

@@ -31,6 +31,7 @@ from opengl_towns.heroes.cathedral import (
     buttress,
     church_doors,
     church_standin,
+    dapple,
     exterior_bay,
     inside_apse,
     inside_bay,
@@ -215,6 +216,11 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     exterior_group.children = exterior
     interior_group = SceneNode(name='church-interior', children=[*interior, *furnishings])
 
+    if plan.look.dapples:
+        patch = shell('dapple-bay', lambda f: dapple.build_dapple_bay(f, plan))
+        for k in dapple.dapple_bays(plan):
+            interior.append(placed(patch, cache, (0.0, 0.0, plan.bay_z(k)), 0.0, name='dapple-%d' % k, extras=NO_COLLISION, coverage=[0.3, 0.0]))
+    interior_group.children = [*interior, *furnishings]
     standin_model = lay('church-standin', lambda f: church_standin.build_standin(f, plan), levels=(0,), weather=False)
     standin = placed(standin_model, cache, (0.0, 0.0, 0.0), 0.0, name='church-standin', extras=NO_COLLISION)
     plaza_model = lay('plaza', lambda f: church_standin.build_plaza(f, plan), levels=(0,), cell=20.0, weather=False)
@@ -257,7 +263,7 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
     length = plan.length
     zone_size = (2.0 * plan.aisle_x + 0.6, plan.crown + 2.0, length - plan.west_wall + 0.4)
     centre = (0.0, zone_size[1] / 2.0 - 0.2, -(length + plan.west_wall) / 2.0 + 0.2)
-    inside_zone = SceneNode(name='church-inside', translation=centre, zone=ZoneNode('church-inside', zone_box(zone_size), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, shows=(interior_group,),
+    inside_zone = SceneNode(name='church-inside', translation=centre, zone=ZoneNode('church-inside', zone_box(zone_size), priority=5, blend=0.3, environment={'intensity': plan.look.indoor_sky}, shows=(interior_group,),
                                                                                     lights=tuple(lights)))
     inside_hide = SceneNode(name='church-inside-hide', translation=centre, zone=ZoneNode('church-inside-hide', zone_box(zone_size), priority=5, hides=(standin,)))
     markers = [SceneNode(name=m.name, translation=(m.x, m.y, m.z), extras=dict(m.extras)) for m in window_markers(plan)]

@@ -27,14 +27,14 @@ def build_west_in(f: Frame, plan: CathedralPlan) -> None:
     rose = shifted_outline(plan.rose.outline(), shift)
     arch = plan.vault.transverse
     nave = [(shift - plan.nave_half, 0.0), (shift + plan.nave_half, 0.0), *[(shift + s, t) for s, t in reversed(arch.points(16))]]
-    skin_region(f, MARBLE, wall, nave, [door, rose], cell=3.0)
+    skin_region(f, plan.look.wall, wall, nave, [door, rose], cell=3.0)
     window = plan.tower_window
     side = plan.aisle_x - plan.nave_half
     south = shifted_outline(window.outline(14), side - 2.0 * window.centre)
     north = shifted_outline(window.outline(14), 2.0 * shift - side)
     ceiling = plan.stair_ceiling
-    skin(f, MARBLE, wall, (0.0, side), (0.0, ceiling), [south], cell=3.0)
-    skin(f, MARBLE, wall, (2.0 * shift - side, 2.0 * shift), (0.0, ceiling), [north], cell=3.0)
+    skin(f, plan.look.wall, wall, (0.0, side), (0.0, ceiling), [south], cell=3.0)
+    skin(f, plan.look.wall, wall, (2.0 * shift - side, 2.0 * shift), (0.0, ceiling), [north], cell=3.0)
     if f.detail < 2:
         mouldings.along_wall(f, CARVED, wall, 0.0, 2.0 * shift, 8.9, mouldings.STRING, caps=False)
         mouldings.around(f, CARVED, wall, door, mouldings.HOOD)
@@ -55,4 +55,4 @@ def build_end_strip(f: Frame, plan: CathedralPlan) -> None:
     """The 0.6 m of the nave face of the first pier between the west wall and the first bay, on the +x side, from the floor to the springing of the vault."""
     width = plan.pier_depth / 2.0
     wall = wall_frame((plan.nave_half, 0.0, -plan.west_wall - width), (0.0, 0.0, 1.0))
-    skin(f, MARBLE, wall, (0.0, width), (0.0, plan.vault_spring), [], cell=6.0)
+    skin(f, plan.look.wall, wall, (0.0, width), (0.0, plan.vault_spring), [], cell=6.0)

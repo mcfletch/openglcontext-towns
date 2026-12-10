@@ -11,7 +11,7 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import Outline, draw_ring, lining, skin, wall_frame
 from opengl_towns.heroes.furnishings_base import face, revolve
@@ -52,13 +52,13 @@ def build_west_front(f: Frame, plan: CathedralPlan) -> None:
     outer = portal_outline(plan, p.orders)
     rose = _shifted(plan.rose.outline(), plan.nave_half)
     if f.detail >= 2:
-        skin(f, MARBLE, wall, (0.0, width), (0.0, plan.cornice), [], cell=6.0)
+        skin(f, plan.look.wall, wall, (0.0, width), (0.0, plan.cornice), [], cell=6.0)
         _gable(f, plan, wall)
         glazing.glaze(f, wall, rose, 'glass_leaded', 0.02, outside='glass_leaded')
         f.quad('stair_dark', wall.at(plan.nave_half - 2.0, 0.0, 0.03), wall.at(plan.nave_half + 2.0, 0.0, 0.03), wall.at(plan.nave_half + 2.0, 8.6, 0.03), wall.at(plan.nave_half - 2.0, 8.6, 0.03))
         return
     skin(f, PLINTH, wall, (0.0, width), (0.0, PLINTH_HEIGHT), [outer])
-    skin(f, MARBLE, wall, (0.0, width), (PLINTH_HEIGHT, plan.cornice), [outer, rose], cell=3.0)
+    skin(f, plan.look.wall, wall, (0.0, width), (PLINTH_HEIGHT, plan.cornice), [outer, rose], cell=3.0)
     _portal(f, plan, wall)
     _rose(f, plan, wall, rose)
     _gable(f, plan, wall)
@@ -141,15 +141,18 @@ def _rose(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None
     thickness = plan.west_wall
     lining(f, MARBLE, wall, rose, 0.0, -thickness)
     glazing.glaze(f, wall, rose, plan.rose.glass, -thickness / 2.0)
+    if plan.look.lace:
+        lace.overlay(f, wall, rose, -thickness / 2.0 + 0.04)
     if f.detail >= 1:
         return
     centre = (plan.nave_half, plan.rose.spring)
     r = plan.rose.width / 2.0
-    for radius in (r * 0.97, r * 0.62, r * 0.22):
-        glazing.oculus(f, CARVED, wall, centre, radius, -thickness / 2.0, sides=24, bar=0.09)
+    for radius in (r * 0.97, r * 0.62, r * 0.22) if not plan.look.lace else (r * 0.97, r * 0.8, r * 0.6, r * 0.4, r * 0.2):
+        glazing.oculus(f, CARVED, wall, centre, radius, -thickness / 2.0, sides=24, bar=0.09 if not plan.look.lace else 0.05)
     axes = np.stack([wall.right, wall.up, wall.normal])
-    for k in range(12):
-        a = 2.0 * math.pi * k / 12
+    spokes = 24 if plan.look.lace else 12
+    for k in range(spokes):
+        a = 2.0 * math.pi * k / spokes
         p0 = np.array([centre[0] + r * 0.22 * math.cos(a), centre[1] + r * 0.22 * math.sin(a)])
         p1 = np.array([centre[0] + r * 0.97 * math.cos(a), centre[1] + r * 0.97 * math.sin(a)])
         length = float(np.linalg.norm(p1 - p0))

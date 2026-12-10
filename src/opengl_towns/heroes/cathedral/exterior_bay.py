@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import Outline, lining, skin, wall_frame
 from opengl_towns.heroes.tavern.exterior_trim import carved_quad
@@ -57,18 +57,18 @@ def build_bay_side(frame: Frame, plan: CathedralPlan, *, door: bool = False, tow
     fine = frame.detail < 2
     if fine:
         skin(frame, PLINTH, wall, (0.0, plan.bay), (0.0, PLINTH_HEIGHT), [h for h, o in zip(aisle_holes, (lower, upper), strict=True) if o.sill < PLINTH_HEIGHT])
-        skin(frame, MARBLE, wall, (0.0, plan.bay), (PLINTH_HEIGHT, plan.eaves), aisle_holes, cell=2.5)
+        skin(frame, plan.look.wall, wall, (0.0, plan.bay), (PLINTH_HEIGHT, plan.eaves), aisle_holes, cell=2.5)
         if not tower:
-            skin(frame, MARBLE, high, (0.0, plan.bay), (plan.eaves - 0.2, plan.cornice), clear_holes, cell=2.5)
+            skin(frame, plan.look.wall, high, (0.0, plan.bay), (plan.eaves - 0.2, plan.cornice), clear_holes, cell=2.5)
         for o, hole in zip((lower, upper), aisle_holes, strict=True):
             _opening(frame, plan, wall, o, hole, plan.wall, door=door and o is lower, detail=frame.detail)
         if not tower:
             _opening(frame, plan, high, clerestory, clear_holes[0], plan.pier, detail=frame.detail)
         _courses(frame, plan, wall, high, tower=tower)
     else:
-        skin(frame, MARBLE, wall, (0.0, plan.bay), (0.0, plan.eaves), [], cell=5.0)
+        skin(frame, plan.look.wall, wall, (0.0, plan.bay), (0.0, plan.eaves), [], cell=5.0)
         if not tower:
-            skin(frame, MARBLE, high, (0.0, plan.bay), (plan.eaves - 0.2, plan.cornice), [], cell=5.0)
+            skin(frame, plan.look.wall, high, (0.0, plan.bay), (plan.eaves - 0.2, plan.cornice), [], cell=5.0)
         for o, plane in ((lower, wall), (upper, wall), (clerestory, high)):
             if tower and plane is high:
                 continue
@@ -87,6 +87,8 @@ def _opening(frame: Frame, plan: CathedralPlan, wall: WallFrame, o: Opening, hol
         mouldings.around(frame, CARVED, wall, hole, mouldings.HOOD, grow=0.0)
         return
     glazing.glaze(frame, wall, hole, o.glass, -thickness / 2.0)
+    if plan.look.lace:
+        lace.overlay(frame, wall, hole, -thickness / 2.0 + 0.04)
     if detail >= 1:
         return
     shifted_window = Opening(o.name, o.centre + plan.bay / 2.0, o.width, o.sill, o.spring, o.rise, o.glass)
@@ -122,7 +124,7 @@ def _roof(frame: Frame, plan: CathedralPlan) -> None:
     z0, z1 = plan.bay / 2.0, -plan.bay / 2.0
     up = np.array([x_c - x_e, y_c - y_e, 0.0])
     up = up / np.linalg.norm(up)
-    frame.quad('roof_pale_slate', (x_e, y_e, z0), (x_e, y_e, z1), (x_c, y_c, z1), (x_c, y_c, z0), u_axis=(0.0, 0.0, -1.0), v_up=tuple(-up), cell=3.0)
+    frame.quad(plan.look.roof, (x_e, y_e, z0), (x_e, y_e, z1), (x_c, y_c, z1), (x_c, y_c, z0), u_axis=(0.0, 0.0, -1.0), v_up=tuple(-up), cell=3.0)
     if frame.detail >= 2:
         return
     frame.box('lead', np.array([x_e - 0.04, y_e - 0.03, z1]), np.eye(3), (0.1, 0.06, plan.bay), faces='xXyYzZ')

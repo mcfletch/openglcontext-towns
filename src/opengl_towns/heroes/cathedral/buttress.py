@@ -32,7 +32,7 @@ def flyer_points(plan: CathedralPlan, count: int = 12) -> list[np.ndarray]:
     """The centre line of the flyer from the pier to the clerestory wall: ``(x, y, 0)`` points along a shallow arc that rises toward the wall."""
     x0, y0 = plan.buttress_x - 1.1, 15.8
     x1, y1 = plan.clerestory_x + 0.25, 19.3
-    sag = 0.55
+    sag = 0.55 if plan.look.flyer_half > 0.2 else 1.1
     points = []
     for k in range(count + 1):
         t = k / count
@@ -75,7 +75,8 @@ def build_buttress(f: Frame, plan: CathedralPlan) -> None:
     """The buttress, its pinnacle and its flyer, at the detail ``f.detail``."""
     ox, bx = plan.outer_x, plan.buttress_x
     balcony, eaves = plan.balcony, plan.eaves
-    h1, h2 = 0.6, 0.5
+    slim = 1.0 if not plan.look.lace else 0.55
+    h1, h2 = 0.6 * slim, 0.5 * slim
     if f.detail >= 2:
         _box(f, MARBLE, ox, bx - 0.5, 0.0, eaves, -h1, h1, 'xXyYzZ')
         _box(f, MARBLE, bx - 1.0, bx - 0.5, eaves, PIER_TOP + 0.5, -0.4, 0.4)
@@ -89,12 +90,14 @@ def build_buttress(f: Frame, plan: CathedralPlan) -> None:
     _box(f, MARBLE, ox, bx - 0.6, 10.9, eaves, -h2 + 0.05, h2 - 0.05, 'xXyYzZ')
     # above the eave the pier stands clear of the wall, beside the roof's edge, and carries the flyer and the pinnacle
     xp0, xp1 = bx - 1.2, bx - 0.5
-    _box(f, MARBLE, xp0, xp1, eaves - 0.05, PIER_TOP, -0.4, 0.4)
+    _box(f, MARBLE, xp0, xp1, eaves - 0.05, PIER_TOP, -0.4 * slim, 0.4 * slim)
     mouldings.curve(f, CARVED, [np.array([xp1 + 0.04, PIER_TOP - 0.3, -0.47]), np.array([xp1 + 0.04, PIER_TOP - 0.3, 0.47])], np.array([1.0, 0.0, 0.0]), mouldings.STRING, caps=True)
-    _pinnacle(f, (xp0 + xp1) / 2.0, PIER_TOP, 0.3)
+    _pinnacle(f, (xp0 + xp1) / 2.0, PIER_TOP, 0.3 * slim)
     points = flyer_points(plan, 12 if f.detail == 0 else 5)
-    mouldings.curve(f, MARBLE, points, np.array([0.0, 0.0, 1.0]), FLYER, caps=True)
+    half = plan.look.flyer_half
+    mouldings.curve(f, MARBLE, points, np.array([0.0, 0.0, 1.0]), [(-half, -half * 0.9), (half, -half * 0.9), (half, half * 0.9), (-half, half * 0.9)], caps=True)
     # a half-round tracery of three small piers on the flyer is left to the coping: a roll along the top
     if f.detail == 0:
         top = [p + np.array([0.0, 0.34, 0.0]) for p in points]
-        mouldings.curve(f, CARVED, top, np.array([0.0, 0.0, 1.0]), mouldings.COPING, caps=True)
+        if not plan.look.lace:
+            mouldings.curve(f, CARVED, top, np.array([0.0, 0.0, 1.0]), mouldings.COPING, caps=True)

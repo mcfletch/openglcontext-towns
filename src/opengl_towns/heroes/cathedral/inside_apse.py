@@ -23,7 +23,7 @@ def build_apse_in(f: Frame, plan: CathedralPlan) -> None:
     for k in range(plan.apse_facets):
         wall = facet_frame(plan, k, plan.apse_radius, inward=True)
         holes = [mirrored(h, length) for h in facet_holes(plan, k, plan.apse_radius)] if f.detail < 2 else []
-        skin(f, MARBLE, wall, (0.0, length), (0.0, plan.apse_drum), holes, cell=3.0)
+        skin(f, plan.look.wall, wall, (0.0, length), (0.0, plan.apse_drum), holes, cell=3.0)
         if f.detail < 2:
             mouldings.along_wall(f, CARVED, wall, 0.0, length, plan.apse_sill - 0.2, mouldings.STRING, caps=False)
 
@@ -40,7 +40,7 @@ def build_east_in(f: Frame, plan: CathedralPlan) -> None:
     lower, upper = plan.aisle_window(), plan.gallery_window()
     centre = (plan.outer_x - (plan.outer_x - (plan.apse_outer - 0.1)) / 2.0) - x0
     holes = [shifted(o.outline(14), centre) for o in (lower, upper)]
-    skin(f, MARBLE, wall, (0.0, width), (0.0, low), holes, cell=3.0)
+    skin(f, plan.look.wall, wall, (0.0, width), (0.0, low), holes, cell=3.0)
     # the floors and ceilings of the strip between the last pier line and the wall
     for y, material in ((plan.balcony, FLOOR), (plan.balcony - 0.3, MARBLE)):
         if y == plan.balcony:
@@ -50,6 +50,6 @@ def build_east_in(f: Frame, plan: CathedralPlan) -> None:
     f.quad(WEB, (x1, low, z_pier), (x0, plan.aisle_ridge, z_pier), (x0, plan.aisle_ridge, z_end), (x1, low, z_end), u_axis=(0.0, 0.0, -1.0), v_up=(-1.0, 0.0, 0.0))
     # the pier's nave face and end face beside the apse
     strip = wall_frame((plan.nave_half, 0.0, z_end), (0.0, 0.0, 1.0))
-    skin(f, MARBLE, strip, (0.0, z_pier - z_end), (0.0, plan.vault_spring), [], cell=6.0)
+    skin(f, plan.look.wall, strip, (0.0, z_pier - z_end), (0.0, plan.vault_spring), [], cell=6.0)
     end = wall_frame((plan.nave_half + 0.45, 0.0, z_end), (-1.0, 0.0, 0.0))
-    skin(f, MARBLE, end, (0.0, 0.45), (0.0, plan.vault_spring), [], cell=6.0)
+    skin(f, plan.look.wall, end, (0.0, 0.45), (0.0, plan.vault_spring), [], cell=6.0)

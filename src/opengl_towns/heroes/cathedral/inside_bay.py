@@ -11,7 +11,7 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import mouldings
+from opengl_towns.heroes.cathedral import lace, mouldings
 from opengl_towns.heroes.cathedral.exterior_bay import shifted
 from opengl_towns.heroes.cathedral.glazing import hole_quads
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
@@ -90,11 +90,15 @@ def build_bay_in(f: Frame, plan: CathedralPlan, *, stair: bool = False, door: bo
     clerestory = shifted(plan.clerestory_window().outline(14), half)
     blind = [shifted(o.outline(10), half) for o in blind_lancets(plan)]
     openings = [lower_hole] if stair else [lower_hole, upper_hole]
-    skin_region(f, MARBLE, nave, _region(plan), [*openings, clerestory, *blind], cell=3.0)
+    skin_region(f, plan.look.wall, nave, _region(plan), [*openings, clerestory, *blind], cell=3.0)
     top_aisle = plan.aisle_ridge
-    skin(f, MARBLE, aisle, (0.0, plan.bay), (0.0, top_aisle), openings, cell=3.0)
+    skin(f, plan.look.wall, aisle, (0.0, plan.bay), (0.0, top_aisle), openings, cell=3.0)
     for hole in openings:
-        lining(f, MARBLE, nave, hole, 0.0, -plan.pier, skip_sill=True)
+        lining(f, plan.look.wall, nave, hole, 0.0, -plan.pier, skip_sill=True)
+    if plan.look.lace:
+        lace.fringe(f, nave, shifted(plan.lower_arch.points(16), half), -plan.pier / 2.0, t_min=plan.lower_spring + 0.4, hang=1.1)
+        if not stair:
+            lace.fringe(f, nave, shifted(plan.upper_arch.points(16), half), -plan.pier / 2.0, hang=0.9)
     if stair:
         _blind_arch(f, plan, nave, upper_hole)
     if f.detail < 2:
@@ -132,7 +136,7 @@ def _outer_wall(f: Frame, plan: CathedralPlan, outer: WallFrame, door: bool) -> 
     low, _high = roof_underside(plan)
     lower = plan.cloister_door() if door else plan.aisle_window()
     holes = [shifted(lower.outline(14), half), shifted(plan.gallery_window().outline(14), half)]
-    skin(f, MARBLE, outer, (0.0, plan.bay), (0.0, low), holes, cell=3.0)
+    skin(f, plan.look.wall, outer, (0.0, plan.bay), (0.0, low), holes, cell=3.0)
     if f.detail < 2:
         mouldings.along_wall(f, CARVED, outer, 0.0, plan.bay, plan.balcony, mouldings.STRING, caps=False)
         if f.detail < 1:
@@ -171,12 +175,12 @@ def _balcony(f: Frame, plan: CathedralPlan, nave: WallFrame, fine: bool) -> None
     depth = -0.1
     circles = [_circle(half + c, t, r) for c, t, r in balustrade_circles(plan)] if f.detail < 2 else []
     region = [(half - span / 2.0, bottom), (half + span / 2.0, bottom), (half + span / 2.0, top - 0.1), (half - span / 2.0, top - 0.1)]
-    skin_region(f, MARBLE, nave, region, circles, depth=depth)
+    skin_region(f, plan.look.wall, nave, region, circles, depth=depth)
     for hole in circles:
         lining(f, MARBLE, nave, hole, depth, depth - BALUSTRADE_PANEL)
     # the face of the panel toward the balcony: the same panel seen from behind
     behind = wall_frame((plan.nave_half + 0.1 + BALUSTRADE_PANEL, 0.0, half), (0.0, 0.0, -1.0))
-    skin_region(f, MARBLE, behind, mirrored(region, plan.bay), [mirrored(c, plan.bay) for c in circles])
+    skin_region(f, plan.look.wall, behind, mirrored(region, plan.bay), [mirrored(c, plan.bay) for c in circles])
     axes = np.stack([nave.right, nave.up, nave.normal])
     f.box(CARVED, nave.at(half - span / 2.0 - 0.05, top - 0.1, 0.12), axes, (span + 0.1, 0.1, 0.34), long_axis=0)
     f.box(CARVED, nave.at(half - span / 2.0 - 0.05, bottom, 0.1), axes, (span + 0.1, 0.12, 0.3), long_axis=0)

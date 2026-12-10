@@ -11,7 +11,7 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings
 from opengl_towns.heroes.cathedral.exterior_bay import PLINTH_HEIGHT
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import lining, skin, wall_frame
@@ -58,19 +58,21 @@ def build_tower(f: Frame, plan: CathedralPlan) -> None:
     west_holes = [[(s + 0.0, tt) for s, tt in window.outline(14)]]
     if fine:
         skin(f, PLINTH, faces['W'], (0.0, width), (0.0, PLINTH_HEIGHT), [])
-        skin(f, MARBLE, faces['W'], (0.0, width), (PLINTH_HEIGHT, STAGE), west_holes, cell=3.0)
+        skin(f, plan.look.wall, faces['W'], (0.0, width), (PLINTH_HEIGHT, STAGE), west_holes, cell=3.0)
         lining(f, MARBLE, faces['W'], west_holes[0], 0.0, -plan.west_wall)
         glazing.glaze(f, faces['W'], west_holes[0], window.glass, -plan.west_wall / 2.0)
+        if plan.look.lace:
+            lace.overlay(f, faces['W'], west_holes[0], -plan.west_wall / 2.0 + 0.04)
         skin(f, PLINTH, faces['O'], (0.0, 2.2), (0.0, PLINTH_HEIGHT), [])
-        skin(f, MARBLE, faces['O'], (0.0, 2.2), (PLINTH_HEIGHT, eaves), [], cell=3.0)
-        skin(f, MARBLE, faces['O'], (0.0, depth), (eaves, STAGE), [], cell=3.0)
-        skin(f, MARBLE, faces['S'], (0.0, width), (eaves + 2.2, STAGE), [], cell=3.0)
-        skin(f, MARBLE, faces['I'], (0.0, depth), (plan.cornice, STAGE), [], cell=3.0)
+        skin(f, plan.look.wall, faces['O'], (0.0, 2.2), (PLINTH_HEIGHT, eaves), [], cell=3.0)
+        skin(f, plan.look.wall, faces['O'], (0.0, depth), (eaves, STAGE), [], cell=3.0)
+        skin(f, plan.look.wall, faces['S'], (0.0, width), (eaves + 2.2, STAGE), [], cell=3.0)
+        skin(f, plan.look.wall, faces['I'], (0.0, depth), (plan.cornice, STAGE), [], cell=3.0)
         for name in ('W', 'O', 'S'):
             _blind(f, faces[name], _slit(width / 2.0 if name != 'O' else depth / 2.0).outline(10))
     else:
         for name, w, t0 in (('W', width, 0.0), ('O', depth, 0.0), ('S', width, eaves + 2.2), ('I', depth, plan.cornice)):
-            skin(f, MARBLE, faces[name], (0.0, w), (t0, STAGE), [], cell=8.0)
+            skin(f, plan.look.wall, faces[name], (0.0, w), (t0, STAGE), [], cell=8.0)
     # the string courses, the parapet of the stage and the belfry
     if f.detail < 2:
         _courses(f, plan, faces, width, depth)
@@ -119,7 +121,7 @@ def _belfry(f: Frame, plan: CathedralPlan) -> None:
     side = x1 - x0
     outline = [(s + side / 2.0 - belfry.centre, t_) for s, t_ in belfry.outline(12)]
     for _name, wall in faces.items():
-        skin(f, MARBLE, wall, (0.0, side), (STAGE, top), [outline], cell=4.0)
+        skin(f, plan.look.wall, wall, (0.0, side), (STAGE, top), [outline], cell=4.0)
         lining(f, MARBLE, wall, outline, 0.0, -0.5)
         # the dark inside of the belfry, closing the opening behind the louvres
         back = [wall.at(s, t_, -0.5) for s, t_ in outline]
@@ -152,24 +154,46 @@ def _belfry(f: Frame, plan: CathedralPlan) -> None:
         revolve(f, CARVED, (x + sx * 0.15, STAGE, z - sz * 0.15), [(0.0, 0.0), (0.17, 0.0), (0.17, high + 0.4), (0.12, high + 0.45), (0.0, high + 1.3)], 8)
 
 
+#: The height of the open lantern between the belfry and the needle of an elvish spire.
+LANTERN = 5.5
+
+
+def _lantern(f: Frame, plan: CathedralPlan, cx: float, cz: float, radius: float, y0: float, y1: float) -> None:
+    """Eight slender shafts in a ring with a net of lace between them, a floor and a cornice: the open lantern under the needle."""
+    corners = [(cx + radius * math.cos(math.pi / 8.0 + k * math.pi / 4.0), cz + radius * math.sin(math.pi / 8.0 + k * math.pi / 4.0)) for k in range(8)]
+    f.polygon('marble_carved', [(x, y0 + 0.02, z) for x, z in corners], u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
+    sides = 8 if f.detail == 0 else 5
+    for x, z in corners:
+        revolve(f, CARVED, (x, y0, z), [(0.0, 0.0), (0.13, 0.0), (0.07, 0.3), (0.05, y1 - y0 - 0.3), (0.12, y1 - y0 - 0.05), (0.0, y1 - y0)], sides)
+    for (xa, za), (xb, zb) in zip(corners, [*corners[1:], corners[0]], strict=True):
+        if f.detail < 2:
+            f.quad(lace.NET, (xa, y0 + 0.3, za), (xb, y0 + 0.3, zb), (xb, y1 - 0.3, zb), (xa, y1 - 0.3, za), u_axis=(xb - xa, 0.0, zb - za), v_up=(0.0, 1.0, 0.0))
+    ring = [(x, y1, z) for x, z in corners]
+    f.polygon('marble_carved', ring[::-1], u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
+
+
 def _spire(f: Frame, plan: CathedralPlan) -> None:
     """An eight-sided spire of verdigris slates from the belfry's cornice to a gilt finial."""
     t = plan.towers[1]
     cx, cz = (t.x0 + t.x1) / 2.0, (t.z0 + t.upper_z1) / 2.0
     apothem = (t.x1 - t.x0) / 2.0 - BELFRY_INSET + 0.1
     r = apothem / math.cos(math.pi / 8.0)
-    base_y, apex_y = SPIRE_BASE, t.spire
+    base_y, apex_y = SPIRE_BASE, plan.look.spire_height
+    if plan.look.lace:
+        _lantern(f, plan, cx, cz, r * 0.86, base_y, base_y + LANTERN)
+        base_y += LANTERN
+        r = 1.1 / math.cos(math.pi / 8.0)
     apex = np.array([cx, apex_y, cz])
     corners = [np.array([cx + r * math.cos(math.pi / 8.0 + k * math.pi / 4.0), base_y, cz + r * math.sin(math.pi / 8.0 + k * math.pi / 4.0)]) for k in range(8)]
     for k in range(8):
         a, b = corners[k], corners[(k + 1) % 8]
         outward = (a + b) / 2.0 - np.array([cx, base_y, cz])
-        face(f, 'roof_verdigris', [a, b, apex], outward + np.array([0.0, 2.0, 0.0]))
+        face(f, plan.look.spire_cover, [a, b, apex], outward + np.array([0.0, 2.0, 0.0]))
     f.polygon('marble_carved', [tuple(c - np.array([0.0, 0.05, 0.0])) for c in reversed(corners)], u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
     if f.detail >= 1:
         return
     for k in range(8):
         a, b = corners[k], corners[k + 1 - 8]
         ridge = [a + (apex - a) * s for s in np.linspace(0.0, 0.98, 6)]
-        mouldings.curve(f, 'roof_verdigris_ridge', ridge, np.cross(apex - a, np.array([0.0, 1.0, 0.0])), [(-0.07, -0.05), (0.07, -0.05), (0.07, 0.05), (-0.07, 0.05)], caps=False)
+        mouldings.curve(f, plan.look.roof_ridge, ridge, np.cross(apex - a, np.array([0.0, 1.0, 0.0])), [(-0.07, -0.05), (0.07, -0.05), (0.07, 0.05), (-0.07, 0.05)], caps=False)
     f.box('gilt', apex - np.array([0.06, 0.1, 0.06]), EYE, (0.12, 0.7, 0.12))
