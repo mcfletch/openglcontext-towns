@@ -257,15 +257,20 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
                     zone=ZoneNode('door-far', zone_box((34.0, 12.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
     door_open_group = SceneNode(name='door-open', visible=door_open, children=[*door_swung, near, near_hide, far])
 
-    cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': plan.r_in + 0.3, 'radiusBottom': plan.r_in + 0.3, 'height': 15.0}}
+    # indoors reaches into the thickness of the wall, to just behind the shut front door, so that it holds the recess of every doorway and the window bays
+    indoors = door_z - 0.15
+    cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': indoors, 'radiusBottom': indoors, 'height': 15.0}}
     inside_view = SceneNode(name='inside-view', translation=(0.0, 7.5, 0.0),
                             zone=ZoneNode('inside-view', cylinder, priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, shows=(interior_group,)))
     inside_hide = SceneNode(name='inside-hide', translation=(0.0, 7.5, 0.0),
                             zone=ZoneNode('inside-hide', cylinder, priority=5, hides=(standin_node, upper_node)))
     a = annex.Annex
-    annex_view = SceneNode(name='annex-view', translation=((a.x0 + a.x1) / 2.0, 2.9, 0.0),
-                           zone=ZoneNode('annex-view', zone_box((a.x1 - a.x0 - 0.8, 5.8, a.z1 - a.z0 - 1.0)), priority=5, environment={'intensity': INDOOR_SKY},
-                                         shows=(interior_group,)))
+    annex_centre = ((a.x0 + a.x1) / 2.0, 2.9, 0.0)
+    annex_box = zone_box((a.x1 - a.x0 - 0.8, 5.8, a.z1 - a.z0 - 1.0))
+    annex_view = SceneNode(name='annex-view', translation=annex_centre,
+                           zone=ZoneNode('annex-view', annex_box, priority=5, environment={'intensity': INDOOR_SKY}, shows=(interior_group,)))
+    annex_hide = SceneNode(name='annex-hide', translation=annex_centre,
+                           zone=ZoneNode('annex-hide', annex_box, priority=5, hides=(standin_node, upper_node)))
     light_zone = SceneNode(name='inside-lights', translation=(8.0, 7.0, 0.0),
                            zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 16.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
 
@@ -274,7 +279,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
                                    'door-closed': door_closed_group, 'door-open': door_open_group, **{n.name: n for n in hidden_ways.nodes if n.zone is None}}
     children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
-                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, light_zone, *hidden_ways.nodes]
+                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone, *hidden_ways.nodes]
     for name, x, z, yaw in YARD:
         if name not in GROUNDS:
             missing.append(name)

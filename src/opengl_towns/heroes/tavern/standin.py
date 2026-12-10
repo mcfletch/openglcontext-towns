@@ -12,7 +12,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import loop_wall, polar, ring_face, ring_floor
-from opengl_towns.heroes.tavern.hearth import COUNTER, bar_loops
+from opengl_towns.heroes.tavern.hearth import COUNTER, _flap, bar_loops
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.parts import EYE, prism
 
@@ -37,7 +37,7 @@ def build_standin(frame: Frame, plan: TavernPlan) -> None:
         left, right = (-0.78, 0.78) if sign > 0 else (0.78, -0.78)
         frame.quad('tavern_ember', np.array([left, 0.15, z]), np.array([right, 0.15, z]), np.array([right, 1.2, z]), np.array([left, 1.2, z]))
     outer, _inner = bar_loops(plan)
-    loop_wall(frame, 'oak_dark', outer, 0.0, COUNTER)
+    loop_wall(frame, 'oak_dark', outer, 0.0, COUNTER, skip=_flap)
     for angle in plan.column_angles:
         p = polar(plan.column_ring, angle, 0.0)
         prism(frame, 'oak_dark', (p[0], 0.0, p[2]), 0.26, plan.beams, sides=5, cap=False)

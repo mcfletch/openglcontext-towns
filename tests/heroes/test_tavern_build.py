@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import write_glb
-from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
+from OpenGLContext.passes import zonelayers
+from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY, Zone, placed_zones
 
 from opengl_towns.heroes.tavern.build import build_tavern, coverage
 from opengl_towns.heroes.tavern.door import LEAF_DEPTH, LEAF_WIDTH
@@ -198,12 +199,51 @@ class TestTheLights:
         assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len([l for l in lamps(TavernPlan()) if l.room != 'outside'])
 
 
+@pytest.fixture(scope='module')
+def zones_in_force(written):
+    """The zones of the tavern as the engine places them, the front door shut."""
+    _document, data = written
+    scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
+    found = []
+
+    def walk(node, offset):
+        if not getattr(node, 'visible', True):
+            return
+        if isinstance(node, Zone):
+            matrix = np.eye(4)
+            matrix[3, :3] = offset
+            found.append((node, matrix))
+            return
+        offset = offset + np.asarray(getattr(node, 'translation', (0.0, 0.0, 0.0)), 'd')
+        for child in getattr(node, 'children', None) or ():
+            walk(child, offset)
+
+    walk(scene.sceneGraph, np.zeros(3))
+    return placed_zones(found)
+
+
+class TestWhatACameraIndoorsIsShown:
+    @pytest.mark.parametrize('place', [
+        (0.0, 1.6, 7.0),      # the common room
+        (10.2, 1.6, 0.0),     # the passage through the wall to the annex
+        (14.0, 1.6, 0.0),     # the annex's corridor
+        (16.0, 1.6, 3.0),     # a private room
+        (0.0, 1.6, 10.5),     # the front doorway, behind the shut door
+        (0.0, 1.6, -10.5),    # the doorway to the yard
+        (6.7, 8.9, 8.0),      # upstairs, in a window bay
+    ])
+    def test_it_is_shown_the_rooms_and_neither_stand_in(self, zones_in_force, place):
+        table = zonelayers.ZoneTable(zones_in_force)
+        hidden = {node.DEF for node in zonelayers.hidden_nodes(zones_in_force, lambda: zonelayers.point_weights(table, place))}
+        assert hidden == {'standin', 'upper_standin'}
+
+
 class TestTheEngineReadsIt:
     def test_the_loader_makes_the_zones_and_their_settings(self, written):
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
-        assert len(scene.zones) == 10
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 9
+        assert len(scene.zones) == 11
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 10
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
 
 
