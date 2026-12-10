@@ -9,6 +9,7 @@ name, so tests and CI run with no download.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import sys
@@ -25,6 +26,8 @@ __all__ = ['SETS', 'VARIANTS', 'texture_directory', 'fetch', 'bake', 'synthetic'
 API = 'https://api.polyhaven.com/files/'
 AGENT = {'User-Agent': 'opengl_towns-texture-fetch/0.1'}
 MAPS = {'Diffuse': 'diff', 'nor_gl': 'nor_gl', 'arm': 'arm'}
+#: The sets also read at a second size, saved as ``<name>_<size>_<map>.jpg``: walls a hero building shows from arm's length.
+LARGE = {'stone_wall': '2k'}
 
 #: The Poly Haven sets read (CC0): plaster, timber, roofs, stone and ground.
 SETS = (
@@ -96,11 +99,11 @@ def texture_directory() -> Path:
     return Path.home() / '.cache' / 'opengl_towns' / 'textures'
 
 
-def _pick(files: dict, kind: str) -> str | None:
+def _pick(files: dict, kind: str, size: str) -> str | None:
     entry = files.get(kind)
     if not entry:
         return None
-    return ((entry.get('1k') or {}).get('jpg') or {}).get('url')
+    return ((entry.get(size) or {}).get('jpg') or {}).get('url')
 
 
 def fetch(out: Path, names: tuple[str, ...] | None = None) -> list[str]:
@@ -113,13 +116,16 @@ def fetch(out: Path, names: tuple[str, ...] | None = None) -> list[str]:
             request = urllib.request.Request(API + name, headers=AGENT)  # noqa: S310 fixed https API
             with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 fixed https API
                 files = json.load(response)
-            for kind, suffix in MAPS.items():
-                target = out / ('%s_%s.jpg' % (name, suffix))
+            sizes = [('1k', name)]
+            if name in LARGE:
+                sizes.append((LARGE[name], '%s_%s' % (name, LARGE[name])))
+            for (size, stem), (kind, suffix) in itertools.product(sizes, MAPS.items()):
+                target = out / ('%s_%s.jpg' % (stem, suffix))
                 if target.exists():
                     continue
-                url = _pick(files, kind)
+                url = _pick(files, kind, size)
                 if url is None:
-                    raise OSError('no %s map' % kind)
+                    raise OSError('no %s map at %s' % (kind, size))
                 with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=60) as got:  # noqa: S310 url from the API
                     data = got.read()
                 partial = target.with_suffix('.part')

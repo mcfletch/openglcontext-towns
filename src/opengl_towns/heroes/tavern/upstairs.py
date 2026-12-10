@@ -12,6 +12,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.masonry import TAU, Gap, arc_gap, polar, ring_face, ring_floor
+from opengl_towns.heroes.stonework import stone_relief
 from opengl_towns.heroes.tavern.exterior_trim import spans_outside
 from opengl_towns.heroes.tavern.framing import timbered_face
 from opengl_towns.heroes.tavern.plan import UPPER_SPLAY_WIDTH, TavernPlan, wrap
@@ -60,7 +61,7 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     # the inside of the old wall: stone to its broken top where it survives, a window seat where it does not
     for a0, a1 in survivors:
         ring_face(frame, 'fieldstone_sooted', r, r, y0, plan.stone_top + 2.8, [gap, *doorways, *splays], outward=False, a0=a0, a1=a1, step=step,
-                  top=lambda a: min(broken_top(plan, a), top))
+                  top=lambda a: min(broken_top(plan, a), top), relief=stone_relief() if frame.detail == 0 else None)
         ring_face(frame, 'plaster_cream', r, r, plan.stone_top + 2.1, top, outward=False, a0=a0, a1=a1, step=math.radians(8.0))
         _survivor_trim(frame, plan, a0, a1, y0, top, doorways)
     seat = plan.stone_top

@@ -1,0 +1,5 @@
+stone_wall_height.png
+The displacement map of "Stone Wall" from Poly Haven, https://polyhaven.com/a/stone_wall
+Photography by Charlotte Baglioni, processing by Dario Barresi.
+Licence: CC0 1.0 (public domain), https://polyhaven.com/license
+Made from stone_wall_disp_1k.png: levels stretched between the 3rd and 97th percentiles, reduced to 128 x 128, 8 bits.

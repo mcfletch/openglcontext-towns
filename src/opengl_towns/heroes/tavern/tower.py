@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from dataclasses import replace
 
 import numpy as np
 
@@ -30,6 +31,7 @@ from opengl_towns.heroes.masonry import (
     ring_floor,
     wedge,
 )
+from opengl_towns.heroes.stonework import stone_relief
 from opengl_towns.heroes.tavern import exterior_trim as xt
 from opengl_towns.heroes.tavern.plan import (
     UPPER_SLIT_WIDTH,
@@ -115,6 +117,12 @@ def _scaled(profile: Profile, k: float) -> list[tuple[float, float]]:
     return [(out * k, along * k) for out, along in profile]
 
 
+#: The heights of the outside wall built in relief, from the top of the plinth to above what a walker comes close to, and the
+#: side of its cells in metres, longer than indoors, where the walls are nearer.
+RELIEF_BAND = (0.45, 3.4)
+RELIEF_CELL = 0.09
+
+
 def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     """The outside of the lower wall from the plinth to the top of the stone, pierced by the slits and the yard door."""
     r0, r1 = plan.outer_radius(0.0), plan.outer_radius(plan.stone_top)
@@ -130,7 +138,8 @@ def stone_stage(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     gaps.append(arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height))
     gaps.extend(arc_gap(route.postern, route.postern_width, mean, 0.0, route.postern_height) for route in plan.secret_routes)
     step = STEP if frame.detail == 0 else math.radians(4.0)
-    ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, gaps, step=step, rows=[0.5, 2.5])
+    ring_face(frame, _wall_material(plan), r0, r1, 0.0, plan.stone_top, gaps, step=step, rows=[0.5, 2.5],
+              relief=replace(stone_relief(), cell=RELIEF_CELL) if frame.detail == 0 else None, relief_between=RELIEF_BAND)
     _plinth(frame, plan, r0)
     for w in plan.windows():
         _slit(frame, plan, w, mean)
@@ -187,7 +196,9 @@ def _slit(frame: Frame, plan: TavernPlan, window: Window, radius: float) -> None
     outer = Gap(angle - half, angle + half, sill, head)
     r_in = plan.r_in
     inner_half = math.asin(window.width / 2 / r_in)
-    reveal(frame, 'stone_warm', outer, radius, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
+    # dressed stone from the outside face to the glass, the wall's own stone in the splay to the room
+    reveal(frame, 'stone_warm', outer, radius, outer, depth)
+    reveal(frame, 'fieldstone', outer, depth, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
     wall = xt.slope_stand(angle, plan.outer_radius(sill), sill, plan.batter)
     _dress(frame, wall, -SLIT / 2, 0.0, SLIT / 2, head - sill, 1.0, jambs=frame.detail == 0)
 
@@ -210,7 +221,7 @@ def _alcove_slit(frame: Frame, plan: TavernPlan, alcove: Alcove, radius: float) 
     _stop(frame, throat, angle, half, y0, y1)
     far = alcove_back(plan, alcove)
     back_half = math.asin(ARROW_SPLAY / 2 / far)
-    reveal(frame, 'stone_warm', gap, throat, Gap(angle - back_half, angle + back_half, *ARROW_BACK), far)
+    reveal(frame, 'fieldstone_sooted', gap, throat, Gap(angle - back_half, angle + back_half, *ARROW_BACK), far)
     wall = xt.slope_stand(angle, plan.outer_radius(y0), y0, plan.batter)
     _dress(frame, wall, -ARROW_WIDTH / 2, 0.0, ARROW_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
@@ -224,7 +235,7 @@ def _upper_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> 
     reveal(frame, 'stone_warm', gap, radius, gap, throat)
     _stop(frame, throat, angle, half, y0, y1)
     inner_half = math.asin(UPPER_SPLAY_WIDTH / 2 / plan.r_in)
-    reveal(frame, 'stone_warm', gap, throat, Gap(angle - inner_half, angle + inner_half, *plan.upper_splay), plan.r_in)
+    reveal(frame, 'fieldstone_sooted', gap, throat, Gap(angle - inner_half, angle + inner_half, *plan.upper_splay), plan.r_in)
     _dress(frame, xt.slope_stand(angle, radius, y0, 0.0), -UPPER_SLIT_WIDTH / 2, 0.0, UPPER_SLIT_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
 
@@ -546,8 +557,11 @@ def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         frame.box('stone_blocks', np.array([-2.45, 2.5, r_face - 0.4]), EYE, (4.9, 1.9, 1.9))
         return
     fine = frame.detail == 0
-    reveal(frame, 'stone_warm', arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height), mean,
-           arc_gap(0.0, plan.door_width, plan.r_in, 0.0, plan.door_height), plan.r_in)
+    # dressed stone from the porch to the door's leaves, the wall's own stone from there to the room
+    leaves = mean - 0.75
+    at_leaves = arc_gap(0.0, plan.door_width, leaves, 0.0, plan.door_height)
+    reveal(frame, 'stone_warm', arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height), mean, at_leaves, leaves)
+    reveal(frame, 'fieldstone', at_leaves, leaves, arc_gap(0.0, plan.door_width, plan.r_in, 0.0, plan.door_height), plan.r_in)
     _doorway(frame, plan, r_face)
     projection = 1.5
     pier = 0.95
