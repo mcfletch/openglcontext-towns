@@ -142,3 +142,8 @@ class TestDetail:
 
     def test_bars_before_glass_have_no_back(self, hero_lib):
         assert self._count(hero_lib, 0, back=False) == pytest.approx(0.75 * self._count(hero_lib, 0), rel=0.01)
+
+    def test_bars_seen_only_from_afar_are_drawn_in_longer_pieces(self, hero_lib):
+        near, outside = self._count(hero_lib, 0), self._count(hero_lib, 0, afar=True)
+        assert 0.4 * near < outside < 0.6 * near
+        assert 0 < self._count(hero_lib, 1, afar=True) < 0.5 * self._count(hero_lib, 1)

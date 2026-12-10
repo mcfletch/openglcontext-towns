@@ -25,18 +25,21 @@ def overlay(frame: Frame, wall: WallFrame, outline: Outline, depth: float, *, ma
         frame.quad(material, wall.at(*a, depth), wall.at(*b, depth), wall.at(*c, depth), wall.at(*d, depth), u_axis=wall.right, v_up=wall.up)
 
 
-def window(frame: Frame, wall: WallFrame, opening: Opening, at: float, depth: float) -> None:
-    """The tracery of ``opening``, its middle at ``at`` along ``wall`` and its bars ``depth`` along the wall's normal, before the glass."""
+def window(frame: Frame, wall: WallFrame, opening: Opening, at: float, depth: float, *, afar: bool = False) -> None:
+    """The tracery of ``opening``, its middle at ``at`` along ``wall`` and its bars ``depth`` along the wall's normal, before the glass.
+    ``afar`` is for the outside of a window (see :func:`~opengl_towns.heroes.cathedral.tracery.dress`)."""
     move = at - opening.centre
     if frame.detail < 2:
-        tracery.dress(frame, wall, tracery.shifted(tracery.window_lace(opening.arch, opening.sill), move), depth, back=False)
+        tracery.dress(frame, wall, tracery.shifted(tracery.window_lace(opening.arch, opening.sill), move), depth, back=False, afar=afar)
     else:
         overlay(frame, wall, [(s + move, t) for s, t in opening.outline(10)], depth)
 
 
-def screen(frame: Frame, wall: WallFrame, arch: Arch, at: float, depth: float) -> None:
-    """A screen of lace hanging in the head of ``arch``, from its springing up, its middle at ``at`` along ``wall``; it is seen from both sides."""
-    tracery.dress(frame, wall, tracery.shifted(tracery.head_lace(arch, arch.spring), at - arch.centre), depth, thickness=0.09)
+def screen(frame: Frame, wall: WallFrame, arch: Arch, at: float, depth: float, *, bottom: float | None = None) -> None:
+    """A screen of lace hanging in the head of ``arch``, from the height ``bottom`` (its springing by default) up, its middle at ``at`` along
+    ``wall``; it is seen from both sides."""
+    lacing = tracery.head_lace(arch, arch.spring if bottom is None else bottom)
+    tracery.dress(frame, wall, tracery.shifted(lacing, at - arch.centre), depth, thickness=0.09)
 
 
 def wheel(frame: Frame, wall: WallFrame, centre: tuple[float, float], radius: float, depth: float) -> None:
@@ -57,7 +60,7 @@ def apse_strokes(plan: CathedralPlan, index: int, radius: float) -> list[tracery
 
 
 def apse(frame: Frame, plan: CathedralPlan, radius: float, *, inward: bool) -> None:
-    """Tracery across every apse window at ``radius``, each bar bent round the facets, seen from inside with ``inward``."""
+    """Tracery across every apse window at ``radius``, each bar bent round the facets, seen from inside with ``inward`` and otherwise from the ground outside."""
     if frame.detail >= 2:
         return
     strokes = [s for index in range(plan.apse_windows) for s in apse_strokes(plan, index, radius)]
@@ -70,4 +73,4 @@ def apse(frame: Frame, plan: CathedralPlan, radius: float, *, inward: bool) -> N
             if inward:
                 points[:, 0] = length - points[:, 0]
             flat.append(tracery.Stroke(points, stroke.width, stroke.rank))
-        tracery.dress(frame, facet_frame(plan, k, radius, inward=inward), flat, 0.0, back=False)
+        tracery.dress(frame, facet_frame(plan, k, radius, inward=inward), flat, 0.0, back=False, afar=not inward)

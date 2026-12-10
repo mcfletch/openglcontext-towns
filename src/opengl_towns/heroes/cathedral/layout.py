@@ -75,7 +75,7 @@ def church_layout(plan: CathedralPlan) -> list[Placement]:
         out.append(Placement(look.beast, -2.3, top, plan.statue_z + 0.35, 0.25, room='sanctuary', node='statue-stag', extras=(('prop', 'statue'), ('statue', 'stag'), ('deity', 'Silver Huntress'))))
     out.append(Placement('cath_lectern', -2.8, plan.steps()[2].top, plan.pier_z(plan.bays - 1) - 0.6, 0.0, room='choir', node='lectern', extras=(('prop', 'lectern'), ('interact', 'lectern'))))
     for k, x in enumerate((-4.6, -2.4, 2.4, 4.6)):
-        out.append(Placement('cath_rail', x, 0.0, plan.rail_z, 0.0, room='nave', node='rail-%d' % (k + 1), extras=(('prop', 'communion_rail'),)))
+        out.append(Placement(look.rail, x, 0.0, plan.rail_z, 0.0, room='nave', node='rail-%d' % (k + 1), extras=(('prop', 'communion_rail'),)))
     out.append(Placement('cath_font', -3.6, 0.0, -4.4, 0.0, room='nave', node='font', extras=(('prop', 'font'), ('interact', 'font'))))
     # the processional's candelabra and the votive stands of the aisles
     for k, z in enumerate((-9.0, -15.0, -21.0, -27.0, -32.0)):
@@ -131,9 +131,9 @@ def church_lamps(plan: CathedralPlan) -> list[Lamp]:
     cx, cz = plan.apse_centre
     for index, colour in colours.items():
         window = plan.apse_window(index)
-        r = plan.apse_radius - 0.8
+        r = plan.apse_radius - look.glass_standoff
         out.append(Lamp('glass-%d' % index, cx + r * math.cos(window.centre), 8.5, cz - r * math.sin(window.centre), colour, 110.0, 11.0))
-    out.append(Lamp('glass-goddess', cx, 8.5, cz - (plan.apse_radius - 0.8), (0.75, 0.85, 1.0), 120.0, 12.0))
+    out.append(Lamp('glass-goddess', cx, 8.5, cz - (plan.apse_radius - look.glass_standoff), (0.75, 0.85, 1.0), 120.0, 12.0))
     out.append(Lamp('rose', 0.0, plan.rose.spring - 1.0, -plan.west_wall - 1.2, (0.9, 0.7, 1.0), 90.0, 12.0))
 
     def washed(colour: tuple[float, float, float]) -> tuple[float, float, float]:

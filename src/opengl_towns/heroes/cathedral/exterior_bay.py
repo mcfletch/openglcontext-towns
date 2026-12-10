@@ -91,7 +91,7 @@ def _opening(frame: Frame, plan: CathedralPlan, wall: WallFrame, o: Opening, hol
         return
     glazing.glaze(frame, wall, hole, o.glass, -thickness / 2.0)
     if plan.look.lace:
-        lace.window(frame, wall, o, plan.bay / 2.0 + o.centre, -thickness / 2.0 + 0.08)
+        lace.window(frame, wall, o, plan.bay / 2.0 + o.centre, -thickness / 2.0 + 0.08, afar=True)
     if detail >= 1:
         return
     shifted_window = Opening(o.name, o.centre + plan.bay / 2.0, o.width, o.sill, o.spring, o.rise, o.glass)

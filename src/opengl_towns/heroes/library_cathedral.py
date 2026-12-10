@@ -23,8 +23,10 @@ def add_cathedral_materials(library: MaterialLibrary) -> None:
     library.add(library['roof_slate_ridge'].tinted('roof_pale_slate_ridge', (1.4, 1.8, 2.4)))
     library.add(library['roof_slate'].tinted('roof_verdigris', (1.0, 2.0, 1.7)))
     library.add(library['roof_slate_ridge'].tinted('roof_verdigris_ridge', (0.9, 1.8, 1.55)))
-    library.add(library['roof_slate'].tinted('roof_copper_pale', (1.5, 2.4, 2.1)))
-    library.add(library['roof_slate_ridge'].tinted('roof_copper_pale_ridge', (1.3, 2.1, 1.9)))
+    library.add(library['roof_slate'].tinted('roof_copper_pale', (2.4, 3.5, 3.6)))
+    library.add(library['roof_slate_ridge'].tinted('roof_copper_pale_ridge', (2.1, 3.1, 3.2)))
+    # the spires' faces are nearly upright and catch less of the sky than the roofs
+    library.add(library['roof_slate'].tinted('spire_copper_pale', (3.6, 5.2, 5.4)))
     library.add(Material('wax_pale', tint=(0.9, 0.86, 0.72), plain_roughness=0.7))
     library.add(Material('wax_drip', tint=(0.8, 0.76, 0.62), plain_roughness=0.75, double_sided=True))
     library.add(Material('lamp_glass', tint=(0.9, 0.2, 0.16), emissive=(1.0, 0.25, 0.18), plain_roughness=0.2))

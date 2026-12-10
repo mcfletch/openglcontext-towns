@@ -11,7 +11,8 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral import glazing, lace, mouldings
+from opengl_towns.heroes.cathedral import glazing, lace, mouldings, tracery
+from opengl_towns.heroes.cathedral.arches import Arch
 from opengl_towns.heroes.cathedral.exterior_bay import PLINTH_HEIGHT
 from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
 from opengl_towns.heroes.cathedral.walls import lining, skin, wall_frame
@@ -62,7 +63,7 @@ def build_tower(f: Frame, plan: CathedralPlan) -> None:
         lining(f, MARBLE, faces['W'], west_holes[0], 0.0, -plan.west_wall)
         glazing.glaze(f, faces['W'], west_holes[0], window.glass, -plan.west_wall / 2.0)
         if plan.look.lace:
-            lace.window(f, faces['W'], window, window.centre, -plan.west_wall / 2.0 + 0.08)
+            lace.window(f, faces['W'], window, window.centre, -plan.west_wall / 2.0 + 0.08, afar=True)
         skin(f, PLINTH, faces['O'], (0.0, 2.2), (0.0, PLINTH_HEIGHT), [])
         skin(f, plan.look.wall, faces['O'], (0.0, 2.2), (PLINTH_HEIGHT, eaves), [], cell=3.0)
         skin(f, plan.look.wall, faces['O'], (0.0, depth), (eaves, STAGE), [], cell=3.0)
@@ -159,15 +160,22 @@ LANTERN = 5.5
 
 
 def _lantern(f: Frame, plan: CathedralPlan, cx: float, cz: float, radius: float, y0: float, y1: float) -> None:
-    """Eight slender shafts in a ring with a net of lace between them, a floor and a cornice: the open lantern under the needle."""
+    """Eight slender shafts in a ring with tracery between them, a floor and a cornice: the open lantern under the needle. Furthest off the
+    tracery is a cut-out net."""
     corners = [(cx + radius * math.cos(math.pi / 8.0 + k * math.pi / 4.0), cz + radius * math.sin(math.pi / 8.0 + k * math.pi / 4.0)) for k in range(8)]
     f.polygon('marble_carved', [(x, y0 + 0.02, z) for x, z in corners], u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
     sides = 8 if f.detail == 0 else 5
     for x, z in corners:
         revolve(f, CARVED, (x, y0, z), [(0.0, 0.0), (0.13, 0.0), (0.07, 0.3), (0.05, y1 - y0 - 0.3), (0.12, y1 - y0 - 0.05), (0.0, y1 - y0)], sides)
     for (xa, za), (xb, zb) in zip(corners, [*corners[1:], corners[0]], strict=True):
-        if f.detail < 2:
+        if f.detail >= 2:
             f.quad(lace.NET, (xa, y0 + 0.3, za), (xb, y0 + 0.3, zb), (xb, y1 - 0.3, zb), (xa, y1 - 0.3, za), u_axis=(xb - xa, 0.0, zb - za), v_up=(0.0, 1.0, 0.0))
+            continue
+        side = math.hypot(xb - xa, zb - za)
+        # the face looks out of the ring: its s runs from the later corner to the earlier one
+        wall = wall_frame((xb, 0.0, zb), ((xa - xb) / side, 0.0, (za - zb) / side))
+        light = Arch(side / 2.0, side - 0.16, y1 - 1.7, 1.4, plan.look.sharp)
+        tracery.dress(f, wall, tracery.window_lace(light, y0 + 0.1, bar=0.06), 0.0, thickness=0.07, afar=True)
     ring = [(x, y1, z) for x, z in corners]
     f.polygon('marble_carved', ring[::-1], u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
 

@@ -122,7 +122,8 @@ def _jamb_niches(f: Frame, plan: CathedralPlan) -> None:
 
 
 def _tympanum(f: Frame, plan: CathedralPlan, wall: WallFrame, depth: float, lintel: float) -> None:
-    """The carved panel in the arch over the lintel: the picture cut to the arch, in strips."""
+    """The panel in the arch over the lintel, cut to the arch in strips: a carving of the goddess, or in the elvish church silver tracery
+    over a painted sky."""
     p = plan.portal
     arch = p.order_arch(0)
     base = p.leaf_height + lintel
@@ -133,10 +134,17 @@ def _tympanum(f: Frame, plan: CathedralPlan, wall: WallFrame, depth: float, lint
             a, b, c, d = (a[0], max(a[1], base)), (b[0], max(b[1], base)), c, d
         corners = [wall.at(*q, depth) for q in (a, b, c, d)]
 
+        if plan.look.lace:
+            f.quad('vault_plaster', *[tuple(x) for x in corners], u_axis=wall.right, v_up=wall.up)
+            continue
+
         def uv(q: tuple[float, float]) -> tuple[float, float]:
             return ((q[0] - (plan.nave_half - arch.span / 2.0)) / arch.span, (top - q[1]) / (top - p.leaf_height))
 
         f.quad('relief_goddess', *[tuple(x) for x in corners], uv=[uv(q) for q in (a, b, c, d)])
+    if plan.look.lace:
+        lacing = tracery.head_lace(arch, base + tracery.PENDANT, bar=0.1)
+        tracery.dress(f, wall, tracery.shifted(lacing, plan.nave_half), depth + 0.04, material='silver', thickness=0.06, back=False)
 
 
 def _rose(f: Frame, plan: CathedralPlan, wall: WallFrame, rose: Outline) -> None:

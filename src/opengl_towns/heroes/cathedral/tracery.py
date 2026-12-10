@@ -349,12 +349,17 @@ def crest_lace(start: tuple[float, float], end: tuple[float, float], *, spacing:
 
 # ---- the bars --------------------------------------------------------------------------------------------------------------------------
 
-def dress(f: Frame, wall: WallFrame, strokes: Sequence[Stroke], depth: float, *, material: str = BAR, thickness: float = 0.07, back: bool = True) -> None:
-    """The bars at the frame's level of detail: every stroke close to, the first two ranks in longer pieces further off, and none at level 2."""
+def dress(f: Frame, wall: WallFrame, strokes: Sequence[Stroke], depth: float, *, material: str = BAR, thickness: float = 0.07, back: bool = True,
+          afar: bool = False) -> None:
+    """The bars at the frame's level of detail: every stroke close to, the first two ranks in longer pieces further off, and none at level 2.
+
+    ``afar`` is for tracery that is only seen from some distance (the outside of a window, a lantern on a tower): every stroke in pieces twice
+    as long close to, and the carrying bars alone further off.
+    """
     if f.detail == 0:
-        ribbons(f, wall, strokes, depth, material=material, thickness=thickness, back=back)
+        ribbons(f, wall, strokes, depth, material=material, thickness=thickness, back=back, every=2 if afar else 1)
     elif f.detail == 1:
-        ribbons(f, wall, strokes, depth, material=material, thickness=thickness, back=back, rank=1, every=2)
+        ribbons(f, wall, strokes, depth, material=material, thickness=thickness, back=back, rank=0 if afar else 1, every=3 if afar else 2)
 
 
 def ribbons(f: Frame, wall: WallFrame, strokes: Sequence[Stroke], depth: float, *, material: str = BAR, thickness: float = 0.07, rank: int = 2, every: int = 1,

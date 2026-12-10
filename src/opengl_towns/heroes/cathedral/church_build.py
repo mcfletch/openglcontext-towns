@@ -267,7 +267,7 @@ def build_church(library: MaterialLibrary, cache: MaterialCache, plan: Cathedral
                                                                                     lights=tuple(lights)))
     inside_hide = SceneNode(name='church-inside-hide', translation=centre, zone=ZoneNode('church-inside-hide', zone_box(zone_size), priority=5, hides=(standin,)))
     markers = [SceneNode(name=m.name, translation=(m.x, m.y, m.z), extras=dict(m.extras)) for m in window_markers(plan)]
-    lanterns = [SceneNode(name='portal-lantern-%s' % name, translation=(x, 3.0, 0.6), light=PunctualLight('point', (1.0, 0.7, 0.4), 5.0, range=5.0, name='portal-%s' % name))
+    lanterns = [SceneNode(name='portal-lantern-%s' % name, translation=(x, 3.0, 0.6), light=PunctualLight('point', plan.look.candle, plan.look.portal_glow, range=5.0, name='portal-%s' % name))
                 for name, x in (('left', -5.4), ('right', 5.4))]
 
     named = {'church-exterior': exterior_group, 'church-interior': interior_group, 'church-standin': standin, 'great-door-closed': great_closed, 'great-door-open': great_open,

@@ -245,7 +245,7 @@ def build_aisle_ends(f: Frame, plan: CathedralPlan) -> None:
         lining(f, MARBLE, wall, hole, 0.0, -plan.wall)
         glazing.glaze(f, wall, hole, o.glass, -plan.wall / 2.0)
         if plan.look.lace:
-            lace.window(f, wall, o, width / 2.0 + o.centre, -plan.wall / 2.0 + 0.08)
+            lace.window(f, wall, o, width / 2.0 + o.centre, -plan.wall / 2.0 + 0.08, afar=True)
         if f.detail == 0:
             mouldings.around(f, CARVED, wall, hole, mouldings.HOOD)
     x_e, y_e = eave_edge(plan)

@@ -24,6 +24,7 @@ from opengl_towns.heroes.cathedral.walls import (
     skin_region,
     wall_frame,
 )
+from opengl_towns.heroes.furnishings_base import face
 from opengl_towns.parts import WallFrame
 
 __all__ = ['build_bay_in', 'nave_face', 'aisle_face', 'outer_face', 'blind_lancets', 'balustrade_circles', 'roof_underside', 'BALUSTRADE_PANEL']
@@ -33,6 +34,10 @@ EYE = np.eye(3)
 #: The depth into the wall of the blind panels and the thickness of the balustrade.
 BLIND_DEPTH = 0.12
 BALUSTRADE_PANEL = 0.16
+
+
+#: The height over the balcony's floor below which nothing hangs across an open arch of the gallery.
+BALCONY_VIEW = 1.75
 
 
 def nave_face(plan: CathedralPlan) -> WallFrame:
@@ -119,8 +124,12 @@ def _bay_lace(f: Frame, plan: CathedralPlan, nave: WallFrame, stair: bool) -> No
     """The screens in the heads of the two arcades, and tracery across the clerestory window and the blind lancets."""
     half = plan.bay / 2.0
     lace.screen(f, nave, plan.lower_arch, half + plan.lower_arch.centre, -plan.pier / 2.0)
-    # the first bays' upper arch is closed, and its screen lies against the panel that fills it
-    lace.screen(f, nave, plan.upper_arch, half + plan.upper_arch.centre, -BLIND_DEPTH + 0.06 if stair else -plan.pier / 2.0)
+    if stair:
+        # the first bays' upper arch is closed, and its screen lies against the panel that fills it
+        lace.screen(f, nave, plan.upper_arch, half + plan.upper_arch.centre, -BLIND_DEPTH + 0.06)
+    else:
+        # an open arch's screen starts high enough that someone standing on the balcony looks under it
+        lace.screen(f, nave, plan.upper_arch, half + plan.upper_arch.centre, -plan.pier / 2.0, bottom=plan.balcony + BALCONY_VIEW + tracery.PENDANT)
     window = plan.clerestory_window()
     lace.window(f, nave, window, half + window.centre, -plan.pier / 2.0 + 0.12)
     for lancet in blind_lancets(plan):
@@ -168,6 +177,9 @@ def _ceilings(f: Frame, plan: CathedralPlan, stair: bool) -> None:
         y = plan.stair_ceiling
         f.quad('vault_plaster', (x0, y, -half), (x1, y, -half), (x1, y, half), (x0, y, half), u_axis=(1.0, 0.0, 0.0), v_up=(0.0, 0.0, 1.0))
         f.quad(MARBLE, (x1, y, half), (x1, low, half), (x1, low, -half), (x1, y, -half))
+        # the roof's space over the flat ceiling is walled off from the balcony to the east of it
+        over = [np.array([x0, y, -half]), np.array([x1, y, -half]), np.array([x1, low, -half]), np.array([x0, high, -half])]
+        face(f, plan.look.wall, over, np.array([0.0, 0.0, -1.0]), u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 1.0, 0.0]))
         for k in (-1, 1):
             f.box(CARVED, np.array([x0, y - 0.28, k * half - 0.18]), EYE, (x1 - x0, 0.28, 0.36), long_axis=0)
         return
@@ -201,8 +213,9 @@ def _balcony(f: Frame, plan: CathedralPlan, nave: WallFrame, fine: bool) -> None
         behind = wall_frame((plan.nave_half + 0.1 + BALUSTRADE_PANEL, 0.0, half), (0.0, 0.0, -1.0))
         skin_region(f, plan.look.wall, behind, mirrored(region, plan.bay), [mirrored(c, plan.bay) for c in circles])
     axes = np.stack([nave.right, nave.up, nave.normal])
-    f.box(CARVED, nave.at(half - span / 2.0 - 0.05, top - 0.1, 0.12), axes, (span + 0.1, 0.1, 0.34), long_axis=0)
-    f.box(CARVED, nave.at(half - span / 2.0 - 0.05, bottom, 0.1), axes, (span + 0.1, 0.12, 0.3), long_axis=0)
+    size = plan.look.balcony_rail
+    f.box(CARVED, nave.at(half - span / 2.0 - 0.05, top - 0.1 * size, 0.12 * size), axes, (span + 0.1, 0.1 * size, 0.34 * size), long_axis=0)
+    f.box(CARVED, nave.at(half - span / 2.0 - 0.05, bottom, 0.1 * size), axes, (span + 0.1, 0.12 * size, 0.3 * size), long_axis=0)
     if fine:
         for c in (-span / 2.0 + 0.05, span / 2.0 - 0.05):
-            f.box(CARVED, nave.at(half + c - 0.1, bottom, 0.1), axes, (0.2, plan.balustrade, 0.3), long_axis=1)
+            f.box(CARVED, nave.at(half + c - 0.1 * size, bottom, 0.1 * size), axes, (0.2 * size, plan.balustrade, 0.3 * size), long_axis=1)

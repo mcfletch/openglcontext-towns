@@ -10,6 +10,7 @@ from opengl_towns.heroes.cathedral.exterior_bay import shifted
 from opengl_towns.heroes.cathedral.inside_bay import roof_underside
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.walls import mirrored, skin, wall_frame
+from opengl_towns.heroes.furnishings_base import face
 
 __all__ = ['build_apse_in', 'build_east_in']
 
@@ -36,13 +37,15 @@ def build_east_in(f: Frame, plan: CathedralPlan) -> None:
     z_end = plan.aisle_end
     z_pier = plan.pier_z(plan.bays)
     # the wall that closes the aisle, its two windows cut as on the outside
-    low, _high = roof_underside(plan)
+    low, high = roof_underside(plan)
     wall = wall_frame((x0, 0.0, z_end), (1.0, 0.0, 0.0))
     width = x1 - x0
     lower, upper = plan.aisle_window(), plan.gallery_window()
     centre = (plan.outer_x - (plan.outer_x - (plan.apse_outer - 0.1)) / 2.0) - x0
     holes = [shifted(o.outline(14), centre) for o in (lower, upper)]
     skin(f, plan.look.wall, wall, (0.0, width), (0.0, low), holes, cell=3.0)
+    gable = [np.array([x0, low, z_end]), np.array([x1, low, z_end]), np.array([x0, high, z_end])]
+    face(f, plan.look.wall, gable, np.array([0.0, 0.0, 1.0]), u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 1.0, 0.0]))
     # the floors and ceilings of the strip between the last pier line and the wall
     for y, material in ((plan.balcony, FLOOR), (plan.balcony - 0.3, MARBLE)):
         if y == plan.balcony:

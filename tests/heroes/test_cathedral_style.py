@@ -1,5 +1,6 @@
 """The two styles of the cathedral: gothic and elvish are data read by one set of builders."""
 import json
+import math
 import re
 import struct
 
@@ -8,10 +9,10 @@ import pytest
 from OpenGLContext.loaders.gltf.writer import write_glb
 
 from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, carved_lattice, leaf_net
-from opengl_towns.heroes.cathedral import church_doors, lace
+from opengl_towns.heroes.cathedral import church_doors, inside_apse, inside_bay, lace, tower, west_front
 from opengl_towns.heroes.cathedral.build import build_cathedral
 from opengl_towns.heroes.cathedral.glazing import hole_quads
-from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, church_lamps, window_markers
+from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, church_lamps, church_layout, window_markers
 from opengl_towns.heroes.cathedral.plan import CathedralPlan
 from opengl_towns.heroes.cathedral.style import ELVISH, GOTHIC, STYLES, style_named
 from opengl_towns.heroes.cathedral.walls import outline_area, wall_frame
@@ -206,3 +207,93 @@ class TestTheElvishLight:
         assert chandelier.colour[2] >= chandelier.colour[0]
         for a, b in zip(gothic, elf):
             assert b.intensity < a.intensity and min(b.colour) >= min(a.colour)
+
+
+class TestTheElvishFittings:
+    def test_the_communion_rail_is_a_screen_of_tracery_in_the_same_places(self):
+        g, e = (church_layout(CathedralPlan(style=s)) for s in ('gothic', 'elvish'))
+        gothic = [(p.x, p.z) for p in g if p.name == 'cath_rail']
+        assert gothic == [(p.x, p.z) for p in e if p.name == 'elf_rail']
+        assert len(gothic) == 4 and not any(p.name == 'cath_rail' for p in e)
+
+    def test_the_tympanum_over_the_elvish_door_is_silver_lace_on_blue(self, hero_lib):
+        def used(style):
+            model = build_model(hero_lib, 'front', lambda f: west_front.build_west_front(f, CathedralPlan(style=style)), levels=(0,), cell=50.0)
+            return {p.extras['material'] for p in model.levels[0].primitives}
+        assert 'relief_goddess' not in used('elvish') and {'silver', 'vault_plaster'} <= used('elvish')
+        assert 'relief_goddess' in used('gothic') and 'silver' not in used('gothic')
+
+    def test_the_elvish_balcony_s_rails_are_slimmer(self, hero_lib):
+        def reach(style):
+            plan = CathedralPlan(style=style)
+            model = build_model(hero_lib, 'balcony', lambda f: inside_bay._balcony(f, plan, inside_bay.nave_face(plan), False), levels=(0,), cell=50.0)
+            return float(model.bounds()[0][0])
+        assert reach('elvish') > reach('gothic') + 0.1
+
+    def test_the_apse_lamps_stand_back_from_the_elvish_glass(self):
+        for look in (GOTHIC, ELVISH):
+            plan = CathedralPlan(style=look.name)
+            cx, cz = plan.apse_centre
+            for lamp in church_lamps(plan):
+                if lamp.name.startswith('glass-'):
+                    assert plan.apse_radius - math.hypot(lamp.x - cx, lamp.z - cz) == pytest.approx(look.glass_standoff)
+        assert ELVISH.glass_standoff > 2.0 * GOTHIC.glass_standoff
+
+    def test_the_portal_s_glow_is_cool_and_faint_in_the_elvish_church(self, elvish, gothic):
+        def portal(site):
+            document = names(site)
+            return [light for light in document['extensions']['KHR_lights_punctual']['lights'] if str(light.get('name', '')).startswith('portal-')]
+        a, b = portal(elvish), portal(gothic)
+        assert len(a) == len(b) == 2
+        assert a[0]['intensity'] < 0.2 * b[0]['intensity'] and a[0]['color'][2] > a[0]['color'][0]
+
+    def test_the_gallery_s_screen_hangs_above_the_eyes_of_the_balcony(self, hero_lib):
+        plan = CathedralPlan(style='elvish')
+        model = build_model(hero_lib, 'screens', lambda f: inside_bay._bay_lace(f, plan, inside_bay.nave_face(plan), False), levels=(0,), cell=50.0)
+        points = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives])
+        standing = (np.abs(points[:, 2]) < 1.0) & (points[:, 1] > plan.balcony + 0.1) & (points[:, 1] < plan.balcony + 1.7)
+        assert not standing.any()
+        # and the screen is there, above
+        assert ((np.abs(points[:, 2]) < 1.0) & (points[:, 1] > plan.balcony + 1.7) & (points[:, 1] < plan.upper_arch.crown)).any()
+
+
+class TestTheElvishLantern:
+    def test_its_faces_are_tracery_of_stone_close_to_and_a_cut_out_net_far_off(self, hero_lib):
+        plan = CathedralPlan(style='elvish')
+        model = build_model(hero_lib, 'lantern', lambda f: tower._lantern(f, plan, 0.0, 0.0, 2.0, 0.0, tower.LANTERN), levels=(0, 2), cell=50.0)
+        near, far = ({p.extras['material'] for p in level.primitives} for level in model.levels)
+        assert 'lace_net' not in near and 'lace_net' in far
+        points = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives])
+        assert np.hypot(points[:, 0], points[:, 2]).max() < 2.25
+        assert 10000 < model.triangles(0) < 50000 and model.triangles(1) < model.triangles(0) / 4
+
+
+def covered(model, z, x, y):
+    """Whether a face of the finest level in the plane ``z`` covers the point ``(x, y)``."""
+    for primitive in model.levels[0].primitives:
+        positions = np.asarray(primitive.positions, dtype='f8')
+        corners = positions[np.asarray(primitive.indices).reshape(-1, 3)]
+        flat = corners[np.all(np.abs(corners[:, :, 2] - z) < 0.01, axis=1)][:, :, :2]
+        if not len(flat):
+            continue
+        a, b, c = flat[:, 0], flat[:, 1], flat[:, 2]
+        sides = [(q[:, 0] - p[:, 0]) * (y - p[:, 1]) - (q[:, 1] - p[:, 1]) * (x - p[:, 0]) for p, q in ((a, b), (b, c), (c, a))]
+        if np.any(np.all(np.stack(sides) >= -1e-9, axis=0) | np.all(np.stack(sides) <= 1e-9, axis=0)):
+            return True
+    return False
+
+
+@pytest.mark.parametrize('style', ['gothic', 'elvish'])
+class TestNoSkyShowsOverTheGallery:
+    def test_the_east_end_is_closed_up_to_the_sloping_ceiling(self, hero_lib, style):
+        plan = CathedralPlan(style=style)
+        model = build_model(hero_lib, 'east', lambda f: inside_apse.build_east_in(f, plan), levels=(0,), cell=50.0)
+        low, high = inside_bay.roof_underside(plan)
+        assert covered(model, plan.aisle_end, plan.arcade_x + 0.3, low + (high - low) * 0.5)
+
+    def test_the_space_over_the_stair_s_ceiling_is_closed_toward_the_balcony(self, hero_lib, style):
+        plan = CathedralPlan(style=style)
+        model = build_model(hero_lib, 'stair-bay', lambda f: inside_bay.build_bay_in(f, plan, stair=True), levels=(0,), cell=50.0)
+        low, high = inside_bay.roof_underside(plan)
+        for x, y in ((plan.arcade_x + 0.3, plan.stair_ceiling + 0.5), (plan.aisle_x - 0.3, low - 0.3), (plan.arcade_x + 0.2, high - 0.4)):
+            assert covered(model, -plan.bay / 2.0, x, y), (x, y)
