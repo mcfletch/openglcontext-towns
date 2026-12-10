@@ -23,7 +23,7 @@ from opengl_towns.heroes.masonry import (
     stair_arc,
 )
 from opengl_towns.heroes.tavern.inside_trim import trim_shell
-from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, wrap
+from opengl_towns.heroes.tavern.plan import COLUMN_BASE, RISE, TavernPlan, wrap
 from opengl_towns.heroes.tavern.tower import ARROW_BACK, ARROW_SPLAY
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
@@ -123,7 +123,7 @@ def _columns(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     sides = 10 if frame.detail == 0 else 6
     for angle in plan.column_angles:
         p = polar(plan.column_ring, angle, 0.0)
-        prism(frame, 'stone_blocks', (p[0], 0.0, p[2]), 0.4, 0.35, sides=sides, radius_top=0.34)
+        prism(frame, 'stone_blocks', (p[0], 0.0, p[2]), COLUMN_BASE, 0.35, sides=sides, radius_top=0.34)
         prism(frame, 'oak_dark', (p[0], 0.35, p[2]), 0.27, plan.beams - 0.35, sides=sides, radius_top=0.24, cap=False)
         if frame.detail == 0:
             prism(frame, 'relief_band', (p[0], 1.1, p[2]), 0.285, 0.5, sides=sides, cap=False)

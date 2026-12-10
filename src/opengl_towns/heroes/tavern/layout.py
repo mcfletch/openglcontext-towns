@@ -11,10 +11,10 @@ from dataclasses import dataclass
 
 from opengl_towns.heroes.furnishings_fixtures import CHANDELIER_CHAIN_TOP
 from opengl_towns.heroes.furnishings_kitchen import POT_RACK_CHAIN_TOP
-from opengl_towns.heroes.tavern.annex import Annex
+from opengl_towns.heroes.tavern.annex import Annex, lower_window_spans
 from opengl_towns.heroes.tavern.hearth import COUNTER
 from opengl_towns.heroes.tavern.inside import wall_gaps
-from opengl_towns.heroes.tavern.plan import TavernPlan, separation, wrap
+from opengl_towns.heroes.tavern.plan import BENCH_OFFSET, TavernPlan, separation, wrap
 
 __all__ = ['Placement', 'Lamp', 'layout', 'lamps', 'tapestry_angles']
 
@@ -91,7 +91,7 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
     out: list[Placement] = []
     for t in plan.tables():
         out.append(Placement('trestle_table', t.x, 0.0, t.z, t.yaw))
-        for side, offset in ((1, 0.72), (-1, -0.72)):
+        for side, offset in ((1, BENCH_OFFSET), (-1, -BENCH_OFFSET)):
             bx, bz = t.x + offset * math.sin(t.yaw), t.z + offset * math.cos(t.yaw)
             out.append(Placement('bench', bx, 0.0, bz, t.yaw + (math.pi if side > 0 else 0.0)))
     # what is on the tables: trenchers at each end and, on every second table, the tankards, and dice on every third
@@ -120,7 +120,7 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
             Placement('prep_table', 2.5, 0.12, 0.0, math.pi / 2, 'kitchen'), Placement('pot_rack', -2.55, plan.beams - POT_RACK_CHAIN_TOP - 0.08, 0.0, -math.pi / 2, 'kitchen'),
             Placement('bellows_and_tools', 1.35, 0.12, 1.65, 0.3, 'kitchen'), Placement('bucket', -2.9, 0.12, 1.6, 0.0, 'kitchen'),
             Placement('kindling_basket', 2.8, 0.12, -1.8, 0.4, 'kitchen'), Placement('tripod_pot', -1.5, 0.12, -1.9, 0.0, 'kitchen'),
-            Placement('barrel_big', -4.0, 0.0, -2.9, 0.0, 'kitchen'), Placement('barrel_big', -3.1, 0.0, -3.35, 0.0, 'kitchen'),
+            Placement('barrel_big', -3.65, 0.0, -2.5, 0.0, 'kitchen'), Placement('barrel_big', -2.75, 0.0, -3.15, 0.0, 'kitchen'),
             Placement('chandelier_wheel', 3.6, plan.beams - CHANDELIER_CHAIN_TOP, 0.0), Placement('chandelier_wheel', -3.6, plan.beams - CHANDELIER_CHAIN_TOP, 0.0),
             Placement('chandelier_wheel', 0.0, plan.beams - CHANDELIER_CHAIN_TOP, 5.6), Placement('chandelier_wheel', 0.0, plan.beams - CHANDELIER_CHAIN_TOP, -5.6)]
     out += [Placement('log_stack', -2.85, 0.12, -1.25, 0.2, 'kitchen'), Placement('log_stack', 2.9, 0.12, 1.3, -0.3, 'kitchen')]
@@ -192,16 +192,28 @@ def _upstairs(plan: TavernPlan) -> list[Placement]:
     return room_placements(plan)
 
 
+def _annex_seats() -> list[tuple[float, float, float]]:
+    """For each private room, where its seat stands: ``(x, z of the outer wall, +1 for the north room or -1)``.
+
+    The seat is midway along the stretch of wall between the room's two windows.
+    """
+    out = []
+    for k, (_, _, z0, z1) in enumerate(Annex.rooms()):
+        first, second = lower_window_spans('north' if k == 0 else 'south')
+        out.append(((first[1] + second[0]) / 2.0, z1 if k == 0 else z0, 1.0 if k == 0 else -1.0))
+    return out
+
+
 def _annex() -> list[Placement]:
     out: list[Placement] = []
-    for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):
-        sign = 1.0 if k == 0 else -1.0
-        mx, mz = (x0 + x1) / 2.0, (z0 + z1) / 2.0
+    for (x0, x1, z0, z1), (mx, wall, sign) in zip(Annex.rooms(), _annex_seats(), strict=True):
+        mz = (z0 + z1) / 2.0
         out.append(Placement('round_table', mx, 0.0, mz, 0.0, 'annex'))
-        out.append(Placement('settle', mx, 0.0, z1 - 0.35 if sign > 0 else z0 + 0.35, math.pi if sign > 0 else 0.0, 'annex'))
+        # the back of the settle stands clear of the wall's panelling
+        out.append(Placement('settle', mx, 0.0, wall - 0.48 * sign, math.pi if sign > 0 else 0.0, 'annex'))
         out.append(Placement('armchair', mx - 1.1, 0.0, mz - 0.5 * sign, math.pi / 2, 'annex'))
         out.append(Placement('armchair', mx + 1.1, 0.0, mz - 0.5 * sign, -math.pi / 2, 'annex'))
-        out.append(Placement('chest', x1 - 0.4, 0.0, mz, -math.pi / 2, 'annex'))
+        out.append(Placement('chest', x1 - 0.5, 0.0, mz, -math.pi / 2, 'annex'))
         out.append(Placement('rug_woven', mx, 0.02, mz, 0.0, 'annex'))
         out.append(Placement('candle_stand', x0 + 0.5, 0.0, z0 + 0.5 if sign > 0 else z1 - 0.5, 0.0, 'annex'))
     return out
@@ -223,8 +235,8 @@ def _iron(plan: TavernPlan) -> list[Placement]:
     for angle in (math.radians(14.0), math.radians(-17.0)):
         x, z = _at(plan.r_in - 0.05, angle)
         out.append(Placement('iron_hooks', x, 1.75, z, facing_centre(angle)))
-    for k, (x0, x1, z0, z1) in enumerate(Annex.rooms()):
-        out.append(Placement('candle_arm', (x0 + x1) / 2.0, 1.75, z1 - 0.46 if k == 0 else z0 + 0.46, math.pi if k == 0 else 0.0, 'annex'))
+    for x, wall, sign in _annex_seats():
+        out.append(Placement('candle_arm', x, 1.75, wall - 0.15 * sign, math.pi if sign > 0 else 0.0, 'annex'))
     return out
 
 

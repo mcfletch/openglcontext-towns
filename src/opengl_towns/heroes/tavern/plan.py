@@ -25,6 +25,10 @@ RING_BEAM_DROP = 0.4
 TIMBER_DROP = 0.22
 #: The thickness of the gallery's floor.
 GALLERY_DEPTH = 0.26
+#: The radius of the stone base of a column.
+COLUMN_BASE = 0.4
+#: How far the middle of each bench stands from the middle of its table.
+BENCH_OFFSET = 0.6
 
 #: What each room of the upper floor is for, in the order of the sorted partitions.
 ROOM_ROLES = ('family', 'guest', 'guest', 'guest', 'landing')
@@ -448,6 +452,8 @@ class TavernPlan:
         None stands in front of the door, the passages or the jobs board, or beside the stair, where the floor inside the columns is the way past it.
         """
         out: list[Table] = []
+        # the outer bench, half 0.15 deep, stops short of the bases of the columns
+        furthest = self.column_ring - COLUMN_BASE - BENCH_OFFSET - 0.18
         stair_middle = (self.stair[0] + self.stair[1]) / 2.0
         stair_half = math.degrees(self.stair[1] - self.stair[0]) / 2.0
         keep_clear = [(0.0, 14.0), (self.passage, 12.0), (self.stable_door, 10.0), (self.jobs_board_angle, 12.0),
@@ -455,7 +461,7 @@ class TavernPlan:
         angle = math.radians(14.0)
         while angle < TAU + math.radians(14.0) - 1e-6:
             a = wrap(angle)
-            radius = (self.bar_reach(a) + self.column_ring) / 2.0 + 0.05
+            radius = min((self.bar_reach(a) + self.column_ring) / 2.0 + 0.05, furthest)
             if not any(separation(a, centre) < math.radians(width) for centre, width in keep_clear):
                 out.append(Table(radius * math.sin(a), radius * math.cos(a), a))
             angle += 3.4 / radius

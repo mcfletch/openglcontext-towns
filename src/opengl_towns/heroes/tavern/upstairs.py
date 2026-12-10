@@ -20,9 +20,12 @@ from opengl_towns.heroes.trim import CROWN, NOSING, PLINTH, SKIRTING, loop, ring
 from opengl_towns.parts import EYE, Opening, WallFrame, beam
 from opengl_towns.rng import Stream
 
-__all__ = ['build_upstairs', 'ceiling_height', 'room_angles', 'DOOR_WIDTH']
+__all__ = ['build_upstairs', 'ceiling_height', 'room_angles', 'post_footprint', 'DOOR_WIDTH']
 
 DOOR_WIDTH = 0.95
+#: Half the width of the carved band on the post at each end of an arc of old stone, and how far the post's middle stands in from the wall.
+POST_HALF = 0.16
+POST_INSET = 0.15
 
 
 def ceiling_height(plan: TavernPlan) -> float:
@@ -33,6 +36,12 @@ def ceiling_height(plan: TavernPlan) -> float:
 def room_angles(plan: TavernPlan) -> list[float]:
     """The angle of each partition between the five rooms; the room between two lies at the angle midway."""
     return [wrap(math.radians(a)) for a in (-105.0, -35.0, 40.0, 112.0, 176.0)]
+
+
+def post_footprint(angle: float) -> tuple[float, float]:
+    """How far the post at ``angle`` stands in from the wall, and half its width along the wall; the post is square to the axes, not to the wall."""
+    spread = POST_HALF * (abs(math.sin(angle)) + abs(math.cos(angle)))
+    return POST_INSET + spread, spread
 
 
 def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
@@ -152,9 +161,9 @@ def _survivor_trim(frame: Frame, plan: TavernPlan, a0: float, a1: float, y0: flo
         ring(frame, 'oak_dark', r, y0, SKIRTING, a0=b0, a1=b1, step=step)
     ring(frame, 'oak_dark', r, top, CROWN, a0=a0, a1=a1, step=step)
     for angle in (a0, a1):
-        p = polar(r - 0.15, angle, y0)
+        p = polar(r - POST_INSET, angle, y0)
         frame.box('oak_dark', p - np.array([0.15, 0.0, 0.15]), EYE, (0.3, top - y0, 0.3), long_axis=1)
-        frame.box('relief_band', p - np.array([0.16, -0.9, 0.16]), EYE, (0.32, 0.5, 0.32), faces='xXzZ', long_axis=1)
+        frame.box('relief_band', p - np.array([POST_HALF, -0.9, POST_HALF]), EYE, (2 * POST_HALF, 0.5, 2 * POST_HALF), faces='xXzZ', long_axis=1)
 
 
 def _king_ring(frame: Frame, plan: TavernPlan, top: float) -> None:

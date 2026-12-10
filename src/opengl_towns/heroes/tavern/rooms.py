@@ -11,13 +11,15 @@ import math
 from opengl_towns.heroes.furnishings import FURNISHINGS
 from opengl_towns.heroes.stable_loft import GROUND_PIECES, LOFT_LAMPS, LOFT_PIECES, RAISED, STABLE_AT
 from opengl_towns.heroes.tavern.layout import Lamp, Placement
-from opengl_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan, wrap
-from opengl_towns.heroes.tavern.upstairs import room_angles
+from opengl_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan, separation, wrap
+from opengl_towns.heroes.tavern.upstairs import post_footprint, room_angles
 
 __all__ = ['room_placements', 'stable_placements', 'room_lamps', 'room_span', 'partition_offset', 'STACK_FACE']
 
 #: How far the plastered face of a partition, with its timbers, stands from the partition's plane.
 partition_offset = 0.22
+#: How far the skirting, and the nosing of a window seat, stand out from the outer wall.
+WALL_TRIM = 0.12
 #: The stack's flat face toward the middle of the family's room: the apothem of its octagon, and the angle of that face.
 STACK_FACE = (1.5 * math.cos(math.radians(22.5)), math.radians(-67.5))
 CANDLE = (1.0, 0.72, 0.4)
@@ -38,6 +40,23 @@ def _at(radius: float, angle: float) -> tuple[float, float]:
     return radius * math.sin(angle), radius * math.cos(angle)
 
 
+def _back_radius(plan: TavernPlan, angle: float, width: float) -> float:
+    """How far from the axis the back of a piece ``width`` wide stands against the outer wall at ``angle``.
+
+    Its corners clear the wall's trim, and where a post is behind it the whole piece stands in front of the post.
+    """
+    half = width / 2.0
+    radius = math.sqrt((plan.r_in - WALL_TRIM) ** 2 - half ** 2)
+    for arc in plan.survivors:
+        for post in arc:
+            reach, spread = post_footprint(post)
+            # a model is up to 10 cm wider, and 5 cm deeper, than its nominal size
+            apart = separation(angle, post)
+            if apart * plan.r_in < half + spread + 0.1:
+                radius = min(radius, (plan.r_in - reach) * math.cos(apart) - 0.05)
+    return radius
+
+
 class _Room:
     """Places pieces in one room of the upper floor."""
 
@@ -47,10 +66,11 @@ class _Room:
         self.out: list[Placement] = []
         self.start, self.end = room_span(plan, k)
 
-    def wall(self, name: str, degrees: float, *, inset: float = 0.04, y: float = 0.0, turn: float = 0.0) -> None:
+    def wall(self, name: str, degrees: float, *, y: float = 0.0, turn: float = 0.0) -> None:
         """``name`` with its back against the outer wall at ``degrees`` and its front toward the axis."""
         angle = math.radians(degrees)
-        x, z = _at(self.plan.r_in - _size(name)[2] / 2.0 - inset, angle)
+        width, _, depth = _size(name)
+        x, z = _at(_back_radius(self.plan, angle, width) - depth / 2.0, angle)
         self.out.append(Placement(name, x, self.floor + y, z, angle + math.pi + turn, 'upstairs'))
 
     def partition(self, name: str, which: int, radius: float, *, side: str = 'back', gap: float = 0.03) -> None:
@@ -89,7 +109,7 @@ def _family(plan: TavernPlan) -> list[Placement]:
     room.wall('bed_double', -63.5)
     room.wall('bookcase_curios', -54.25)
     room.wall('dish_dresser', -46.65)
-    room.free('footlocker', plan.r_in - 2.5, -63.5, math.radians(-63.5) + math.pi)
+    room.free('footlocker', plan.r_in - 2.65, -63.5, math.radians(-63.5) + math.pi)
     # against the partition toward the front of the house: the boy's bed, and the dressing table
     room.partition('trundle_bed', 1, 6.3, side='side')
     room.partition('dressing_table', 1, 4.0)
@@ -120,7 +140,7 @@ def _guest(plan: TavernPlan, k: int) -> list[Placement]:
     room.wall('washstand', bed + wash)
     room.toward_axis('candle_stand', plan.r_in - 0.8, bed - 7.2)
     room.toward_axis('chest', plan.r_in - 3.4, bed, turn=math.pi)
-    room.toward_axis('armchair', plan.r_in - 2.6, bed + chair, turn=0.6)
+    room.toward_axis('armchair', plan.r_in - 2.9, bed + chair, turn=0.6)
     room.free('rug_woven', plan.r_in - 3.0, bed + 4.0, math.radians(bed), y=0.002)
     return room.out
 
