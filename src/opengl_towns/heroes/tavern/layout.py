@@ -131,14 +131,11 @@ def _common_room(plan: TavernPlan) -> list[Placement]:
     out.append(Placement('jobs_board', -5.75, 0.0, 2.2, -math.pi / 2))
     for x, z in ((-5.1, 3.2), (-5.3, -3.0)):
         out.append(Placement('stool', x, 0.0, z, 0.5))
-    # lanterns on every other column, casks against the wall
+    # lanterns on every other column; the floor along the wall is left clear to walk
     for k, angle in enumerate(plan.column_angles):
         if k % 2 == 0:
             x, z = _at(plan.column_ring - 0.35, angle)
             out.append(Placement('lantern_hanging', x, plan.gallery - 0.26 - CHAIN_TOP, z, 0.0))
-    for angle, name in ((math.radians(128.0), 'cask_rack'), (math.radians(-172.0), 'barrel_big'), (math.radians(-166.0), 'barrel_big')):
-        x, z = _at(plan.r_in - 0.55, angle)
-        out.append(Placement(name, x, 0.0, z, facing_centre(angle)))
     # tapestries on the clear stretches of wall, below the gallery
     names = ('tapestry_hunt', 'tapestry_dragon', 'tapestry_arms', 'tapestry_meadow')
     for k, angle in enumerate(tapestry_angles(plan)):

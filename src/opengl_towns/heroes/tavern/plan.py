@@ -371,12 +371,14 @@ class TavernPlan:
     def alcoves(self) -> list[Alcove]:
         """The curtained recesses round the wall, none in the way of the door, the stairs or the passage."""
         stream = Stream(self.seed, 'alcoves')
-        keep_clear = [0.0, *self.stair, self.mural_stair[0], self.passage, self.stable_door]
+        keep_clear = [0.0, self.mural_stair[0], self.passage, self.stable_door]
         out = []
         count = 9
         for k in range(count):
             angle = wrap(math.radians(30.0) + k * TAU / count)
             if any(separation(angle, c) < math.radians(15.0) for c in keep_clear):
+                continue
+            if self.stair[0] - math.radians(15.0) < angle < self.stair[1] + math.radians(15.0):
                 continue
             curtain = stream.child('curtain', k).choice(('velvet_red', 'velvet_red', 'velvet_green', 'velvet_blue'))
             out.append(Alcove(angle, 1.9, 1.75, curtain, stream.child('drawn', k).uniform(0, 1) < 0.45))
@@ -437,15 +439,20 @@ class TavernPlan:
         return best
 
     def tables(self) -> list[Table]:
-        """The trestle tables, in the ring between the bar and the columns, a bench along each long side, clear of the door, the stair, the passages and the jobs board."""
+        """The trestle tables, in the ring between the bar and the columns, a bench along each long side, with room to walk between one and the next.
+
+        None stands in front of the door, the passages or the jobs board, or beside the stair, where the floor inside the columns is the way past it.
+        """
         out: list[Table] = []
+        stair_middle = (self.stair[0] + self.stair[1]) / 2.0
+        stair_half = math.degrees(self.stair[1] - self.stair[0]) / 2.0
         keep_clear = [(0.0, 14.0), (self.passage, 12.0), (self.stable_door, 10.0), (self.jobs_board_angle, 12.0),
-                      (self.stair[0], 6.0), (self.mural_stair[0], 8.0)]
+                      (stair_middle, stair_half + 14.0), (self.mural_stair[0], 8.0)]
         angle = math.radians(14.0)
         while angle < TAU + math.radians(14.0) - 1e-6:
             a = wrap(angle)
             radius = (self.bar_reach(a) + self.column_ring) / 2.0 + 0.05
             if not any(separation(a, centre) < math.radians(width) for centre, width in keep_clear):
                 out.append(Table(radius * math.sin(a), radius * math.cos(a), a))
-            angle += 3.05 / radius
+            angle += 3.4 / radius
         return out
