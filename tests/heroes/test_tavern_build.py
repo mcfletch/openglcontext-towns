@@ -8,12 +8,15 @@ import pytest
 from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.passes import zonelayers
-from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY, Zone, placed_zones
+from OpenGLContext.physics.zones import scene_zones
+from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY, Zone
 
+from opengl_towns.heroes.tavern.areas import AREAS
 from opengl_towns.heroes.tavern.build import build_tavern, coverage
 from opengl_towns.heroes.tavern.door import LEAF_DEPTH, LEAF_WIDTH
 from opengl_towns.heroes.tavern.layout import lamps
 from opengl_towns.heroes.tavern.plan import TavernPlan
+from opengl_towns.heroes.tavern.sight import indoor_sights
 
 
 @pytest.fixture(scope='module')
@@ -49,9 +52,10 @@ class TestWhatIsBuilt:
         assert counts[0] > counts[1] > counts[2]
         assert counts[2] < 0.35 * counts[0]
 
-    def test_the_interior_has_two_levels(self, tavern):
-        assert len(tavern.models['interior'].levels) == 2
-        assert tavern.triangles('interior', 1) < tavern.triangles('interior', 0)
+    def test_each_part_of_the_interior_has_two_levels(self, tavern):
+        shells = [model for name, model in tavern.models.items() if name.startswith('interior-')]
+        assert shells and all(len(model.levels) == 2 for model in shells)
+        assert sum(model.triangles(1) for model in shells) < sum(model.triangles(0) for model in shells)
 
     def test_the_stand_in_room_is_a_few_hundred_triangles(self, tavern):
         assert 100 < tavern.triangles('standin') < 1500
@@ -84,38 +88,52 @@ class TestLevelsOfDetail:
         assert small[0] > small[1] and large[0] >= small[0] and large[1] > small[1]
 
 
+def shown_by(document, name):
+    """The names of the nodes the zone of node ``name`` shows or hides."""
+    block = by_name(document, name)['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
+    return {document['nodes'][i]['name'] for i in block['nodes']}
+
+
+def visibility_zones(document):
+    for node in document['nodes']:
+        block = node.get('extensions', {}).get('OGLC_zone', {}).get('extensions', {}).get('KHR_node_visibility')
+        if block is not None:
+            yield node['name'], block
+
+
 class TestTheInteriorIsShownByZones:
     def zone(self, document, name):
         return by_name(document, name)['extensions']['OGLC_zone']
 
-    def test_a_camera_inside_the_tower_sees_the_interior(self, written):
+    def test_the_interior_is_one_node_for_each_area(self, written):
         document, _ = written
-        block = self.zone(document, 'inside-view')
-        assert block['extensions']['KHR_node_visibility'] == {'nodes': [index_of(document, 'interior')], 'visible': True}
+        held = [document['nodes'][i]['name'] for i in by_name(document, 'interior')['children']]
+        assert held == ['interior-' + area for area in AREAS]
+
+    def test_zones_show_areas_one_by_one_and_every_area(self, written):
+        document, _ = written
+        shown = set()
+        for name, block in visibility_zones(document):
+            assert index_of(document, 'interior') not in block['nodes'], name
+            if block['visible']:
+                shown |= shown_by(document, name)
+        assert shown == {'interior-' + area for area in AREAS} | {'standin'}
 
     def test_a_camera_inside_the_tower_does_not_see_the_stand_ins(self, written):
         document, _ = written
-        block = self.zone(document, 'inside-hide')
-        shown = block['extensions']['KHR_node_visibility']
-        assert shown['visible'] is False
-        assert set(shown['nodes']) == {index_of(document, 'standin'), index_of(document, 'upper-standin')}
+        assert self.zone(document, 'inside-hide')['extensions']['KHR_node_visibility']['visible'] is False
+        assert shown_by(document, 'inside-hide') == {'standin', 'upper-standin'}
 
-    def test_the_annex_shows_the_interior_to_a_camera_in_it(self, written):
+    def test_the_door_zones_show_the_hall_near_and_the_stand_in_far(self, written):
         document, _ = written
-        block = self.zone(document, 'annex-view')
-        assert block['extensions']['KHR_node_visibility']['nodes'] == [index_of(document, 'interior')]
-
-    def test_the_door_zones_show_the_interior_near_and_the_stand_in_far(self, written):
-        document, _ = written
-        near = self.zone(document, 'door-near')['extensions']['KHR_node_visibility']
-        far = self.zone(document, 'door-far')['extensions']['KHR_node_visibility']
-        assert near['nodes'] == [index_of(document, 'interior')] and far['nodes'] == [index_of(document, 'standin')]
+        assert 'interior-hall' in shown_by(document, 'door-near')
+        assert shown_by(document, 'door-far') == {'standin'}
 
     def test_the_door_zones_are_under_the_open_door_which_starts_hidden(self, written):
         document, _ = written
         opened = by_name(document, 'door-open')
         assert opened['extensions']['KHR_node_visibility'] == {'visible': False}
-        assert {index_of(document, n) for n in ('door-near', 'door-near-hide', 'door-far')} <= set(opened['children'])
+        assert {index_of(document, n) for n in ('door-near', 'door-windows', 'door-near-hide', 'door-far')} <= set(opened['children'])
         assert 'extensions' not in by_name(document, 'door-closed')
 
     def test_the_near_zone_reaches_from_the_doorway_into_the_street(self, written):
@@ -199,27 +217,21 @@ class TestTheLights:
         assert len(block['extensions']['KHR_lights_punctual']['nodes']) == len([l for l in lamps(TavernPlan()) if l.room != 'outside'])
 
 
+def under(node):
+    """``node`` and everything below it."""
+    yield node
+    for child in getattr(node, 'children', None) or ():
+        yield from under(child)
+
+
 @pytest.fixture(scope='module')
 def zones_in_force(written):
     """The zones of the tavern as the engine places them, the front door shut."""
     _document, data = written
     scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
-    found = []
-
-    def walk(node, offset):
-        if not getattr(node, 'visible', True):
-            return
-        if isinstance(node, Zone):
-            matrix = np.eye(4)
-            matrix[3, :3] = offset
-            found.append((node, matrix))
-            return
-        offset = offset + np.asarray(getattr(node, 'translation', (0.0, 0.0, 0.0)), 'd')
-        for child in getattr(node, 'children', None) or ():
-            walk(child, offset)
-
-    walk(scene.sceneGraph, np.zeros(3))
-    return placed_zones(found)
+    unseen = [zone for node in under(scene.sceneGraph) if not getattr(node, 'visible', True)
+              for zone in under(node) if isinstance(zone, Zone)]
+    return [placed for placed in scene_zones(scene.sceneGraph) if placed.zone not in unseen]
 
 
 class TestWhatACameraIndoorsIsShown:
@@ -232,18 +244,19 @@ class TestWhatACameraIndoorsIsShown:
         (0.0, 1.6, -10.5),    # the doorway to the yard
         (6.7, 8.9, 8.0),      # upstairs, in a window bay
     ])
-    def test_it_is_shown_the_rooms_and_neither_stand_in(self, zones_in_force, place):
+    def test_it_is_shown_neither_stand_in(self, zones_in_force, place):
         table = zonelayers.ZoneTable(zones_in_force)
         hidden = {node.DEF for node in zonelayers.hidden_nodes(zones_in_force, lambda: zonelayers.point_weights(table, place))}
-        assert hidden == {'standin', 'upper_standin'}
+        assert {'standin', 'upper_standin'} <= hidden
 
 
 class TestTheEngineReadsIt:
     def test_the_loader_makes_the_zones_and_their_settings(self, written):
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
-        assert len(scene.zones) == 11
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 10
+        sights = len(indoor_sights(TavernPlan()))
+        assert len(scene.zones) == 12 + sights
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 8 + sights
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
 
 
@@ -271,18 +284,16 @@ class TestTheHiddenWays:
             shut, opened = by_name(document, 'secret-%s-closed' % door), by_name(document, 'secret-%s-open' % door)
             assert 'extensions' not in shut and opened['extensions']['KHR_node_visibility'] == {'visible': False}
 
-    def test_the_family_postern_shows_the_interior_to_a_camera_in_front_of_it_once_open(self, written):
+    def test_the_family_postern_shows_its_stair_to_a_camera_in_front_of_it_once_open(self, written):
         document, _ = written
-        near = by_name(document, 'secret-family-postern-near')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
-        assert near['nodes'] == [index_of(document, 'interior')] and near['visible'] is True
+        assert 'interior-secret' in shown_by(document, 'secret-family-postern-near')
         assert index_of(document, 'secret-family-postern-near') in by_name(document, 'secret-family-postern-open')['children']
 
-    def test_a_camera_in_the_wall_stair_is_shown_the_interior_and_not_the_stand_ins(self, written):
+    def test_a_camera_in_the_wall_stair_has_indoor_light_and_is_not_shown_the_stand_ins(self, written):
         document, _ = written
-        show = by_name(document, 'secret-family-view')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
+        assert by_name(document, 'secret-family-view')['extensions']['OGLC_zone']['environment']['intensity'] > 0.0
         hide = by_name(document, 'secret-family-view-hide')['extensions']['OGLC_zone']['extensions']['KHR_node_visibility']
-        assert show == {'nodes': [index_of(document, 'interior')], 'visible': True}
-        assert hide['visible'] is False and set(hide['nodes']) == {index_of(document, 'standin'), index_of(document, 'upper-standin')}
+        assert hide['visible'] is False and shown_by(document, 'secret-family-view-hide') == {'standin', 'upper-standin'}
 
     def test_every_hidden_door_leaf_is_built_once_per_pose_from_its_own_model(self, written):
         document, _ = written

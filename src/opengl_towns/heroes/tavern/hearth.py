@@ -51,6 +51,9 @@ def build_hearth(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     for sx, sz, y0, y1 in corbels:
         frame.box('fieldstone_sooted', np.array([-sx, y0, -sz]), EYE, (2 * sx, y1 - y0, 2 * sz), cell=1.0)
     prism(frame, 'fieldstone_sooted', (0.0, 3.5, 0.0), 1.5, plan.eaves + 0.2, sides=8, cap=False)
+    # the stack is hollow and wider than the top of the breast, so its foot is closed with stone seen from below
+    foot = [np.array([1.5 * math.cos(2 * math.pi * k / 8), 3.5, 1.5 * math.sin(2 * math.pi * k / 8)]) for k in range(8)]
+    frame.polygon('fieldstone_sooted', foot, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, 1.0]))
     # a collar of timbers round the stack where the radial timbers meet it
     sides = 8
     for k in range(sides):

@@ -29,7 +29,7 @@ from opengl_towns.heroes.tavern.tower import ARROW_BACK, ARROW_SPLAY
 from opengl_towns.parts import EYE, prism
 from opengl_towns.rng import Stream
 
-__all__ = ['build_shell', 'build_mural_stair', 'wall_gaps', 'RISE']
+__all__ = ['build_shell', 'build_common_room', 'build_annex_passage', 'build_mural_stair', 'wall_gaps', 'RISE']
 
 def wall_gaps(plan: TavernPlan) -> list[Gap]:
     """Every opening in the inside face of the lower wall: the door, the passage, the yard door, the alcoves, the windows and the door of the stair in the wall."""
@@ -61,7 +61,14 @@ def _wall_material(angle: float, y: float) -> str:
 
 
 def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
-    """The room: floor, wall, alcoves, columns, timbers, ceiling, gallery and the stairs."""
+    """The common room, the passage through its wall to the annex, and the stair in its wall."""
+    build_common_room(frame, plan, stream)
+    build_annex_passage(frame, plan)
+    build_mural_stair(frame, plan)
+
+
+def build_common_room(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
+    """The room: floor, wall, alcoves, columns, timbers, ceiling, gallery and the stair up to it."""
     r = plan.r_in
     step = math.radians(3.0 if frame.detail == 0 else 6.0)
     ring_floor(frame, 'floor_worn', 0.0, r, 0.0, step=math.radians(6.0), boards=(1.0, 0.0))
@@ -75,7 +82,6 @@ def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     _columns(frame, plan, stream)
     _gallery(frame, plan, stream)
     _stairs(frame, plan)
-    build_mural_stair(frame, plan)
 
 
 def _alcoves(frame: Frame, plan: TavernPlan) -> None:
@@ -93,26 +99,41 @@ def _alcoves(frame: Frame, plan: TavernPlan) -> None:
 
 
 def _door_passage(frame: Frame, plan: TavernPlan) -> None:
-    """The inside of the passages through the wall: the front door's, the annex's and the yard door's."""
+    """The inside of the passages through the wall to the front door and the yard door."""
+    _reveal_through(frame, plan, plan.stable_door, 1.3, 2.25)
+    for angle, width in ((0.0, plan.door_width), (plan.stable_door, 1.3)):
+        _passage_floor(frame, plan, angle, width)
+
+
+def build_annex_passage(frame: Frame, plan: TavernPlan) -> None:
+    """The sides, head and floor of the passage through the wall to the annex's corridor."""
+    _reveal_through(frame, plan, plan.passage, 1.5, 2.3)
+    _passage_floor(frame, plan, plan.passage, 1.5)
+
+
+def _reveal_through(frame: Frame, plan: TavernPlan, angle: float, width: float, height: float) -> None:
     mean_in, mean_out = plan.r_in, plan.outer_radius(1.0)
-    for angle, width, height in ((plan.passage, 1.5, 2.3), (plan.stable_door, 1.3, 2.25)):
-        reveal(frame, 'fieldstone', arc_gap(angle, width, mean_out, 0.0, height), mean_out, arc_gap(angle, width, mean_in, 0.0, height), mean_in,
-               relief=stone_relief() if frame.detail == 0 else None)
-    # the floor of each passage, laid just over the sills of the reveals
+    reveal(frame, 'fieldstone', arc_gap(angle, width, mean_out, 0.0, height), mean_out, arc_gap(angle, width, mean_in, 0.0, height), mean_in,
+           relief=stone_relief() if frame.detail == 0 else None)
+
+
+def _passage_floor(frame: Frame, plan: TavernPlan, angle: float, width: float) -> None:
+    """The floor of a passage, laid just over the sill of its reveal."""
     lift = np.array([0.0, 0.008, 0.0])
-    for angle, width in ((0.0, plan.door_width), (plan.passage, 1.5), (plan.stable_door, 1.3)):
-        radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
-        across = np.array([math.cos(angle), 0.0, -math.sin(angle)])
-        a, b = plan.r_in - 0.05, plan.outer_radius(0.0) + 0.05
-        inner, outer = radial * a + lift, radial * b + lift
-        side = across * width / 2
-        frame.quad('stone_step', inner - side, outer - side, outer + side, inner + side, u_axis=across, v_up=radial)
+    radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
+    across = np.array([math.cos(angle), 0.0, -math.sin(angle)])
+    a, b = plan.r_in - 0.05, plan.outer_radius(0.0) + 0.05
+    inner, outer = radial * a + lift, radial * b + lift
+    side = across * width / 2
+    frame.quad('stone_step', inner - side, outer - side, outer + side, inner + side, u_axis=across, v_up=radial)
 
 
 def _ceiling(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     """The boards of the ceiling between the radial timbers, the timbers, and the ring beam they rest on."""
     r = plan.r_in
     ring_floor(frame, 'oak_weathered', 1.2, r, plan.ceiling, up=False, step=math.radians(6.0), boards=(1.0, 0.0))
+    # the ceiling and the walls are chords of different lengths: a strip just over their joint closes the slivers between them
+    ring_floor(frame, 'oak_dark', r - 0.05, r + 0.05, plan.ceiling + 0.006, up=False, step=math.radians(6.0))
     count = 16
     for k in range(count):
         angle = TAU * k / count + math.radians(11.25)

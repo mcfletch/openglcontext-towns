@@ -168,15 +168,18 @@ def ring_face(frame: Frame, material: str | Callable[[float, float], str], r0: f
                            high_left + (high_right - high_left) * s, high_left + (high_right - high_left) * t, high)
 
 
-def reveal(frame: Frame, material: str, outer: Gap, r_outer: float, inner: Gap, r_inner: float, *, relief: Relief | None = None) -> None:
+def reveal(frame: Frame, material: str, outer: Gap, r_outer: float, inner: Gap, r_inner: float, *, r_head: float | None = None,
+           relief: Relief | None = None) -> None:
     """The four faces that join a gap in the outside face to its gap in the inside face (a window or a door through a wall).
 
     The faces look into the opening: the sill, the lintel's underside and the two cheeks. The inner gap may be
-    larger than the outer one, which splays the opening toward the room. With ``relief`` the two cheeks of an opening
+    larger than the outer one, which splays the opening toward the room. Where the outside face leans, ``r_outer`` is
+    its radius at the sill and ``r_head`` its radius at the head. With ``relief`` the two cheeks of an opening
     whose sill and head are level, a passage to walk through, are built in it.
     """
+    top = r_outer if r_head is None else r_head
     a = [polar(r_outer, outer.a0, outer.y0), polar(r_outer, outer.a1, outer.y0),
-         polar(r_outer, outer.a1, outer.y1), polar(r_outer, outer.a0, outer.y1)]
+         polar(top, outer.a1, outer.y1), polar(top, outer.a0, outer.y1)]
     b = [polar(r_inner, inner.a0, inner.y0), polar(r_inner, inner.a1, inner.y0),
          polar(r_inner, inner.a1, inner.y1), polar(r_inner, inner.a0, inner.y1)]
     # sill (faces up), right cheek (faces -angle), lintel underside (faces down), left cheek (faces +angle).

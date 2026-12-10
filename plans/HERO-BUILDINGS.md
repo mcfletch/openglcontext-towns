@@ -116,10 +116,12 @@ right of someone facing the door from the street.
 
 Zones (`OGLC_zone` with `KHR_node_visibility`) decide what is drawn:
 
-- the interior (shell, furnishings, lights) is drawn for a camera inside the building and for no other;
-- with the door open, a zone in front of it shows the interior within 14 m and a zone beyond it, to 70 m, shows the
-  room stand-in instead; both zones are children of the `door-open` node, which starts hidden, so a closed door shows
-  neither;
+- the interior is divided into areas (`heroes.tavern.areas`), and the ones a camera can see from where it stands are
+  drawn (`heroes.tavern.sight`): the hall without the floor above or the private rooms, the upper floor without the
+  hall, a private room of the annex without either;
+- with the door open, zones in front of it show what is seen through the doorway and the windows within 18 m, and a zone
+  beyond them, to 70 m, shows the room stand-in instead; they are children of the `door-open` node, which starts hidden,
+  so a closed door shows neither;
 - the closed door and the open door are two nodes; the application shows one and hides the other.
 
 ## Status
@@ -136,6 +138,7 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.furnishings_iron` | torches, fire baskets, firebacks, firedogs, hooks, door furniture and other forged pieces |
 | `heroes.tavern.layout` | every furnishing and lamp as data |
 | `heroes.tavern.build` | the document: levels, zones, door, lights |
+| `heroes.tavern.areas`, `sight`, `heroes.meshsplit` | the interior divided into areas, its walls cut apart where one passes through two; the zones that say where each is drawn |
 | `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodyard, garden and yard pieces, each in three levels |
 | `heroes.court`, `court_models`, `court_wall`, `court_gate`, `court_tack`, `court_signs`, `court_ground` | the court as data (wall pieces, spots, keep-clear patches), the models of the wall, gates, horse furniture and signs, and the ground |
 | `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |

@@ -1,19 +1,22 @@
-"""The Wyvern's Nest assembled as a glTF document: levels of detail, the interior shown by zones, the door that opens, the furnishings and the lights.
+"""The Wyvern's Nest assembled as a glTF document: levels of detail, the areas of the interior shown by zones, the door that opens, the furnishings and the lights.
 
 The document's nodes:
 
 - ``exterior`` - the tower and annex from outside, three levels (``MSFT_lod``);
 - ``upper-standin`` - the upper floor seen through the large windows, hidden from a camera inside the building;
-- ``interior`` - the common room, the bar and hearth, the upper floor and the annex rooms, two levels, with the furnishings,
-  shown only to a camera inside, or in front of the open door;
+- ``interior`` - the walls at two levels and the furnishings, as one child for each area of
+  :mod:`~opengl_towns.heroes.tavern.areas`, ``interior-hall``, ``interior-family`` and the rest, each shown to a camera that can
+  see it;
 - ``standin`` - the common room as masses, shown to a camera far in front of the open door;
 - ``door-closed`` and ``door-open`` - the front door shut and standing open; the application shows one and hides the other, and
   the zones that look through the open door are children of ``door-open``. The engine builds its collision mesh once, from every
   node, so the leaf that is hidden when the file is written does not collide and the door's state at load is the one walked;
 - the stable, the woodpile, the chopping block, the garden and the ground, each with its levels.
 
-Zones: ``inside-view`` shows the interior to a camera inside the tower, ``annex-view`` to a camera in the annex, ``door-near`` and
-``door-far`` (under ``door-open``) show the interior within 18 m of the door and the stand-in from there to 70 m.
+Zones: those of :mod:`~opengl_towns.heroes.tavern.sight` show each area, ``sight-...`` indoors and ``door-near`` and
+``door-windows`` (under ``door-open``) within 18 m in front of the door; ``door-far`` shows the stand-in from there to 70 m.
+``inside-view`` and ``annex-view`` give a camera indoors its share of the sky's light, and ``inside-hide`` and ``annex-hide``
+hide the stand-ins from it.
 """
 from __future__ import annotations
 
@@ -42,11 +45,13 @@ from opengl_towns.heroes.court_models import any_model, collider_for
 from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from opengl_towns.heroes.grounds import GROUNDS, grounds_model
 from opengl_towns.heroes.model import Model, build_model, placed
-from opengl_towns.heroes.tavern import annex, annex_inside, hearth, hearth_trim, inside, secret, upstairs
+from opengl_towns.heroes.tavern import annex, secret, upstairs
+from opengl_towns.heroes.tavern.areas import AREAS, area_of, shell_models
 from opengl_towns.heroes.tavern.door import build_door_leaf, swung_origin
 from opengl_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.secret_nodes import secret_nodes
+from opengl_towns.heroes.tavern.sight import doorstep_sights, indoor_sights, sight_node
 from opengl_towns.heroes.tavern.standin import build_standin
 from opengl_towns.heroes.tavern.tower import build_exterior
 from opengl_towns.materials import MaterialLibrary
@@ -66,6 +71,9 @@ COURT_REACH = {'wall': (45.0, 120.0), 'furnishing': (30.0, 85.0)}
 
 #: How much of the sky's light reaches the rooms: the walls are thick and the windows small, so lamps and fires light them.
 INDOOR_SKY = 0.5
+
+#: The distance beyond which an area's walls are drawn at their coarser level, further than any zone shows them from.
+SHELL_REACH = 70.0
 
 #: The distance within which the open door shows the full interior, and the distance to which it shows the stand-in.
 NEAR, FAR = 18.0, 70.0
@@ -189,18 +197,8 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
 
     exterior = lay('exterior', outside, cell=(1.0, 2.5, 8.0), weathering=_weathering(seed))
 
-    def shell(frame: Frame) -> None:
-        inside.build_shell(frame, plan, Stream(seed, 'in'))
-        hearth.build_hearth(frame, plan, Stream(seed, 'hearth'))
-        hearth.build_bar(frame, plan, Stream(seed, 'bar'))
-        hearth_trim.trim_hearth(frame, plan)
-        hearth_trim.trim_bar(frame, plan)
-        upstairs.build_upstairs(frame, plan, Stream(seed, 'up'))
-        secret.build_stairs(frame, plan, Stream(seed, 'secret'))
-        secret.build_tells(frame, plan)
-        annex_inside.build_annex_interior(frame, Stream(seed, 'annex-in'))
-
-    interior = lay('interior', shell, levels=(0, 1), cell=(1.0, 3.0), weathering=_weathering(seed, 0.7))
+    shells = shell_models(library, plan, seed=seed, weathering=_weathering(seed, 0.7))
+    models.update((model.name, model) for model in shells.values())
     upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), levels=(1,))
     standin = lay('standin', lambda f: build_standin(f, plan), levels=(0,))
     lay('door-leaf', build_door_leaf, levels=(0,))
@@ -211,10 +209,12 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     # the engine builds its collision mesh once from every node, shown or not: what only stands in for something else does not collide
     no_collision = {'OGLC_collides': False}
     upper_node = placed(upper, cache, (0.0, 0.0, 0.0), 0.0, name='upper-standin', extras=no_collision)
-    interior_node = placed(interior, cache, (0.0, 0.0, 0.0), 0.0, name='interior-shell', coverage=[0.6, 0.0])
+    #: what each area of the interior holds: its shell, then its furnishings
+    held: dict[str, list[SceneNode]] = {area: [] for area in AREAS}
+    for area, shell in shells.items():
+        held[area].append(placed(shell, cache, (0.0, 0.0, 0.0), 0.0, name=shell.name + '-shell', coverage=[_model_coverage(shell, SHELL_REACH, SHELL_REACH)[0], 0.0]))
     standin_node = placed(standin, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras=no_collision)
 
-    furnishings: list[SceneNode] = []
     outdoors: list[SceneNode] = []
     for item in layout(plan):
         if item.name not in FURNISHINGS:
@@ -223,7 +223,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
             continue
         if item.name not in models:
             models[item.name] = furnishing_model(library, item.name)
-        (outdoors if item.room == 'outside' else furnishings).append(placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name))
+        (outdoors if item.room == 'outside' else held[area_of(item, plan)]).append(placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name))
 
     lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)
               if lamp.room != 'outside']
@@ -232,7 +232,8 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
                       if lamp.room == 'outside']
     outside_lights += [SceneNode(name='light-%s' % name, translation=(x, y, z), light=_lamp_light(Lamp(name, x, y, z, FIRE, 36.0, 10.0, 'outside')))
                        for name, x, y, z in court_lamps()]
-    interior_group = SceneNode(name='interior', children=[interior_node, *furnishings])
+    areas = {area: SceneNode(name='interior-' + area, children=held[area]) for area in AREAS}
+    interior_group = SceneNode(name='interior', children=list(areas.values()))
 
     # the door: two leaves, shut at their jambs, or swung inward on the same hinges
     hinge_x = plan.door_width / 2.0
@@ -249,37 +250,37 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     near_z0, near_z1 = door_z - 2.2, door_z + NEAR
     far_z0, far_z1 = door_z + NEAR - 2.0, door_z + FAR
     near_box = zone_box((9.0, 5.5, near_z1 - near_z0))
-    near = SceneNode(name='door-near', translation=(0.0, 2.75, (near_z0 + near_z1) / 2.0),
-                     zone=ZoneNode('door-near', near_box, priority=3, shows=(interior_group,)))
+    near = [sight_node(sight, areas) for sight in doorstep_sights(plan, door_z, NEAR)]
     near_hide = SceneNode(name='door-near-hide', translation=(0.0, 2.75, (near_z0 + near_z1) / 2.0),
                           zone=ZoneNode('door-near-hide', near_box, priority=4, hides=(standin_node,)))
     far = SceneNode(name='door-far', translation=(0.0, 6.0, (far_z0 + far_z1) / 2.0),
                     zone=ZoneNode('door-far', zone_box((34.0, 12.0, far_z1 - far_z0)), priority=2, shows=(standin_node,)))
-    door_open_group = SceneNode(name='door-open', visible=door_open, children=[*door_swung, near, near_hide, far])
+    door_open_group = SceneNode(name='door-open', visible=door_open, children=[*door_swung, *near, near_hide, far])
 
     # indoors reaches into the thickness of the wall, to just behind the shut front door, so that it holds the recess of every doorway and the window bays
     indoors = door_z - 0.15
     cylinder = {'type': 'cylinder', 'cylinder': {'radiusTop': indoors, 'radiusBottom': indoors, 'height': 15.0}}
     inside_view = SceneNode(name='inside-view', translation=(0.0, 7.5, 0.0),
-                            zone=ZoneNode('inside-view', cylinder, priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, shows=(interior_group,)))
+                            zone=ZoneNode('inside-view', cylinder, priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}))
     inside_hide = SceneNode(name='inside-hide', translation=(0.0, 7.5, 0.0),
                             zone=ZoneNode('inside-hide', cylinder, priority=5, hides=(standin_node, upper_node)))
     a = annex.Annex
     annex_centre = ((a.x0 + a.x1) / 2.0, 2.9, 0.0)
     annex_box = zone_box((a.x1 - a.x0 - 0.8, 5.8, a.z1 - a.z0 - 1.0))
     annex_view = SceneNode(name='annex-view', translation=annex_centre,
-                           zone=ZoneNode('annex-view', annex_box, priority=5, environment={'intensity': INDOOR_SKY}, shows=(interior_group,)))
+                           zone=ZoneNode('annex-view', annex_box, priority=5, environment={'intensity': INDOOR_SKY}))
     annex_hide = SceneNode(name='annex-hide', translation=annex_centre,
                            zone=ZoneNode('annex-hide', annex_box, priority=5, hides=(standin_node, upper_node)))
     light_zone = SceneNode(name='inside-lights', translation=(8.0, 7.0, 0.0),
                            zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 16.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
 
-    hidden_ways = secret_nodes(library, cache, plan, interior=interior_group, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
+    hidden_ways = secret_nodes(library, cache, plan, areas=areas, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
     models.update(hidden_ways.models)
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
                                    'door-closed': door_closed_group, 'door-open': door_open_group, **{n.name: n for n in hidden_ways.nodes if n.name and n.zone is None}}
     children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
-                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone, *hidden_ways.nodes]
+                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone,
+                                 *[sight_node(sight, areas) for sight in indoor_sights(plan)], *hidden_ways.nodes]
     for name, x, z, yaw in YARD:
         if name not in GROUNDS:
             missing.append(name)

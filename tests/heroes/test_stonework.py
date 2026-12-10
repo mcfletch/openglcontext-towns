@@ -211,12 +211,20 @@ def tavern(hero_lib):
     return build_tavern(hero_lib, ground=False)
 
 
+def models_of(tavern, part):
+    """The models of the tavern's ``'interior'``, which is one for each area with walls of its own, or its ``'exterior'``."""
+    return [model for name, model in tavern.models.items() if name == part or name.startswith(part + '-')]
+
+
+def triangles_of(tavern, part, level):
+    return sum(model.triangles(level) for model in models_of(tavern, part))
+
+
 class TestInTheTavern:
-    @pytest.mark.parametrize('model', ['interior', 'exterior'])
-    def test_the_stones_are_one_size_on_every_wall(self, tavern, model):
+    @pytest.mark.parametrize('part', ['interior', 'exterior'])
+    def test_the_stones_are_one_size_on_every_wall(self, tavern, part):
         areas, sizes = [], []
-        mesh = tavern.models[model].levels[0]
-        for primitive in mesh.primitives:
+        for primitive in [p for model in models_of(tavern, part) for p in model.levels[0].primitives]:
             if primitive.extras['material'] in STONES:
                 a, s = metres_per_tile(primitive.attributes['POSITION'], primitive.attributes['TEXCOORD_0'], primitive.indices)
                 areas.append(a)
@@ -227,14 +235,14 @@ class TestInTheTavern:
         assert area[good].sum() > 0.97 * area.sum(), area[good].sum() / area.sum()
 
     def test_the_relief_stays_within_its_triangle_budgets(self, tavern):
-        assert tavern.triangles('interior', 0) < 280_000
-        assert tavern.triangles('exterior', 0) < 140_000
+        assert triangles_of(tavern, 'interior', 0) < 280_000
+        assert triangles_of(tavern, 'exterior', 0) < 140_000
 
     def test_the_distant_levels_have_flat_walls(self, tavern):
-        assert tavern.triangles('interior', 1) < 45_000
-        assert tavern.triangles('exterior', 1) < 32_000
+        assert triangles_of(tavern, 'interior', 1) < 45_000
+        assert triangles_of(tavern, 'exterior', 1) < 32_000
 
     def test_the_walls_up_close_are_in_relief(self, tavern):
-        mesh = tavern.models['interior'].levels[0]
-        count = sum(len(p.indices) // 3 for p in mesh.primitives if p.extras['material'] in STONES)
+        primitives = [p for model in models_of(tavern, 'interior') for p in model.levels[0].primitives]
+        count = sum(len(p.indices) // 3 for p in primitives if p.extras['material'] in STONES)
         assert count > 60_000

@@ -182,7 +182,7 @@ def _gallery(plan: TavernPlan) -> list[Placement]:
     for k, angle in enumerate(tapestry_angles(plan)):
         if k % 2:
             x, z = _at(plan.r_in - 0.03, angle)
-            out.append(Placement(names[(k + 1) % 4], x, y + 2.2, z, facing_centre(angle), 'gallery'))
+            out.append(Placement(names[(k + 1) % 4], x, y + 0.7, z, facing_centre(angle), 'gallery'))
     return out
 
 

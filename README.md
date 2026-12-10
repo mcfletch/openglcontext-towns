@@ -73,20 +73,35 @@ stone hearth, with a 1.5 m ring of cooking pots, a lane for the staff, and a bar
 ring of sixteen oak columns; curtained alcoves in the thickness of the wall; a gallery 3 m wide at 2.9 m with 3.4 m of headroom under its beams, reached by a stair along the wall; five rooms
 above; an annex of two private rooms and a store; a stable; a woodyard; and a vegetable garden, all inside the curtain wall of the fortress the tower was: fieldstone 5.1 m high with a flagged wall-walk at 4 m, crenellations some of them shattered, arrow loops, stairs up to the walk, buttresses, a street gate under a segmental arch with the groove and slot of its portcullis, the sockets of its spikes filled in, a raised worn floor and a corbelled parapet with murder holes, a rear gate and a postern, hitching rails, troughs, a well and a mounting block in the forecourt and before the stable, and painted signs (the wyvern on its nest on a wrought-iron bracket at the porch, a board on a post at the gate, a wyvern skull over the door). The lower wall has arrow slits and no other windows; the upper floor has large leaded casements.
 
-- The exterior is three levels of detail (`MSFT_lod`, switched by the share of the window the building covers). The interior shell has two,
+- The exterior is three levels of detail (`MSFT_lod`, switched by the share of the window the building covers). The walls of the interior have two,
   and every furnishing has three; a furnishing is one mesh, shared by every node that places it.
-- The interior is drawn to a camera inside the tower or the annex and to no other (`OGLC_zone` with `KHR_node_visibility`). With the door open, a
-  zone in front of it shows the interior within 18 m and the room stand-in (one lit room, 700 triangles) from there to 70 m. The zones are children of the
-  `door-open` node, which starts hidden: an application opens the door by showing `door-open` and hiding `door-closed`, and the door writes open
-  with `--door open`.
+- The interior is divided into areas, one node each under `interior`: `interior-hall` (common room and gallery), `interior-mural-stair`, the five
+  upper rooms (`interior-family`, `-guest-front`, `-guest-east`, `-guest-back`, `-staff`), `interior-secret` (the hidden stair), `interior-annex` and
+  its private rooms (`interior-annex-north`, `-annex-south`). `OGLC_zone` nodes with `KHR_node_visibility` draw the areas a camera can see from
+  where it stands. For a camera outside every zone, no area is drawn:
+
+  | camera | areas drawn |
+  |---|---|
+  | common room and gallery | hall, stair in the wall, annex, hidden stair |
+  | upper floor | the five rooms, hidden stair, stair in the wall |
+  | the annex's corridor and the passage to it | hall, stair in the wall, annex and both private rooms |
+  | a private room of the annex | annex and both private rooms |
+  | the hidden stair | hidden stair and the rooms it looks up into |
+  | the forecourt, with the front door open | hall, stair in the wall, annex, its north room, the three front rooms upstairs |
+
+  An area that is not drawn casts no shadow; the lamps stay lit. The zones are listed in `opengl_towns.heroes.tavern.sight`, which a change to
+  the walls, doors or windows has to be checked against.
+- With the door open, a zone in front of it draws the interior within 18 m and the room stand-in (one lit room, 700 triangles) from there to 70 m.
+  The zones are children of the `door-open` node, which starts hidden: an application opens the door by showing `door-open` and hiding
+  `door-closed`, and the door writes open with `--door open`.
 - The hearths, chandeliers, torches, alcove candles and room lamps are `KHR_lights_punctual` lights that light what is inside the building; the fire baskets at the porch light the forecourt.
 - The building is timber and stone throughout: exposed oak frames with plaster only in the panels, wainscot, broad plank floors, and a moulding on every edge
   (skirting, dado rail, cornice under a carved frieze, casings with carved heads, column capitals and braces, corbels, string course, eaves fascia and soffit). `opengl_towns.heroes.trim`
   sweeps a profile along a path; the iron (torches, firebacks, firedogs, baskets, door furniture) is in `furnishings_iron`.
 - Two hidden ways lead out of the sleeping rooms: the family's, a bookcase door in the tower's stone wall (the carved wyvern's eye is the latch) and a winding stair in the thickness of the wall down to a low
   postern at the foot, and the dormitory's, a trapdoor under hay in the stable's loft and a ladder shaft to a stone-faced door in the stable's rear wall. Each door is a pair of nodes (`secret-family-door-closed` and `-open`, and
-  `secret-<route>-postern-...`, `secret-dormitory-door-...`); `opengl_towns.heroes.doorcontrol.secret_doors(scene)` returns a `DoorControl` for each, and `--secret-open` writes the named doors open. The stair has a zone of its own, so the
-  interior is drawn to a camera in the wall, and the open postern shows it to a camera outside. The upper rooms are furnished by role: the family's room (a carved double bed, the boy's toys, the thief's tools, a map table, a stove, herbs and laundry), three guest rooms and the staff's room; the stable's loft sleeps six.
+  `secret-<route>-postern-...`, `secret-dormitory-door-...`); `opengl_towns.heroes.doorcontrol.secret_doors(scene)` returns a `DoorControl` for each, and `--secret-open` writes the named doors open. The stair has zones of its own, which draw it and the
+  rooms it climbs to for a camera in the wall, or outside the open postern. The upper rooms are furnished by role: the family's room (a carved double bed, the boy's toys, the thief's tools, a map table, a stove, herbs and laundry), three guest rooms and the staff's room; the stable's loft sleeps six.
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 

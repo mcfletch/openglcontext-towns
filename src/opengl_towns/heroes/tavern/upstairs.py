@@ -53,6 +53,8 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     r = plan.r_in
     step = math.radians(4.0 if frame.detail == 0 else 8.0)
     ring_floor(frame, 'floor_worn', stack, r, y0, step=math.radians(6.0), boards=(0.0, 1.0))
+    # the floor and the walls are chords of different lengths: a strip just under their joint closes the slivers between them
+    ring_floor(frame, 'oak_dark', r - 0.05, r + 0.05, y0 - 0.006, step=math.radians(6.0))
     ring_floor(frame, 'oak_weathered', stack, plan.outer_radius(plan.stone_top) - 0.3, top, up=False, step=math.radians(6.0), boards=(1.0, 0.0))
     survivors = plan.survivors
     gap = arc_gap(plan.mural_stair[1], 1.15, r, y0, y0 + 2.1)
@@ -71,6 +73,7 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
         ring(frame, 'oak_dark', r, y0, SKIRTING, a0=b0, a1=b1, step=step)
         ring(frame, 'oak_dark', r, seat, NOSING, a0=b0, a1=b1, step=step)
         _timber_inside(frame, plan, b0, b1, top, stream.child('inside', round(b0 * 100)))
+        _seat_ends(frame, plan, b0, b1, seat, top)
     # partitions
     for angle in room_angles(plan):
         _partition(frame, plan, angle, y0, top, stream)
@@ -78,6 +81,13 @@ def build_upstairs(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     octagon = [(1.5 * math.sin(2 * math.pi * k / 8), 1.5 * math.cos(2 * math.pi * k / 8)) for k in range(8)]
     loop(frame, 'stone_blocks', octagon, y0, PLINTH, outward=True)
     loop(frame, 'oak_dark', octagon, top, CROWN, outward=True)
+
+
+def _seat_ends(frame: Frame, plan: TavernPlan, b0: float, b1: float, seat: float, top: float) -> None:
+    """The broken end of the old wall at each end of a window seat: stone from the room's face to behind the timber bays."""
+    near, far = plan.r_in, plan.outer_radius(plan.stone_top) - 0.3
+    for angle, first, second in ((b0, far, near), (b1, near, far)):
+        frame.quad('fieldstone_sooted', polar(first, angle, seat), polar(second, angle, seat), polar(second, angle, top), polar(first, angle, top))
 
 
 def _timber_inside(frame: Frame, plan: TavernPlan, b0: float, b1: float, top: float, stream: Stream) -> None:

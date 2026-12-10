@@ -3,8 +3,9 @@
 For a route named ``family`` the nodes are ``secret-family-door-closed`` and ``secret-family-door-open``, and
 ``secret-family-postern-closed`` and ``secret-family-postern-open``; the stable's loft has ``secret-dormitory-door-...`` (its trapdoor)
 and ``secret-dormitory-postern-...`` (its rear door). An application shows one of a pair and hides the other (see
-:class:`~opengl_towns.heroes.doorcontrol.DoorControl`). Under each open tower postern a zone shows the interior to a camera in front of it,
-so the dark stair is seen through the opening. A zone round the stair, corridor and doorway shows the interior to a camera in the wall.
+:class:`~opengl_towns.heroes.doorcontrol.DoorControl`). Under each open tower postern a zone shows the stair and the rooms it climbs to
+to a camera in front of it, so the dark stair is seen through the opening. A zone round the stair, corridor and doorway gives a camera
+in the wall the light of indoors; :mod:`~opengl_towns.heroes.tavern.sight` has the areas drawn from there.
 The engine builds its collision mesh once from every node, so the leaf that is hidden when the file is written does not collide.
 """
 from __future__ import annotations
@@ -24,6 +25,7 @@ from opengl_towns.heroes.stable import LOFT
 from opengl_towns.heroes.tavern import secret
 from opengl_towns.heroes.tavern.plan import SecretRoute, TavernPlan
 from opengl_towns.heroes.tavern.secret import LeafPose
+from opengl_towns.heroes.tavern.sight import postern_sight, sight_node
 from opengl_towns.materials import MaterialLibrary
 
 __all__ = ['SecretNodes', 'secret_nodes', 'door_names', 'turn']
@@ -76,12 +78,13 @@ def turn(yaw: float, pitch: float = 0.0) -> tuple[float, float, float, float]:
     return (cy * sp, sy * cp, -sy * sp, cy * cp)
 
 
-def secret_nodes(library: MaterialLibrary, cache: MaterialCache, plan: TavernPlan, *, interior: SceneNode, hidden: tuple[SceneNode, ...],
+def secret_nodes(library: MaterialLibrary, cache: MaterialCache, plan: TavernPlan, *, areas: dict[str, SceneNode], hidden: tuple[SceneNode, ...],
                  environment: float, open_doors: Collection[str] = (), stable_at: tuple[float, float] = stable_loft.STABLE_AT) -> SecretNodes:
     """Every leaf, pair of nodes and zone of the hidden ways; ``open_doors`` names the doors that start open, as ``'family-door'`` or ``'dormitory-postern'``.
 
-    ``interior`` is the node group the zones show, ``hidden`` the stand-ins they hide from a camera in the wall, ``environment``
-    the share of the sky's light that reaches the stair, and ``stable_at`` where the stable stands.
+    ``areas`` holds the interior's nodes by area, for the zone before an open postern to show; ``hidden`` the stand-ins hidden
+    from a camera in the wall, ``environment`` the share of the sky's light that reaches the stair, and ``stable_at`` where the
+    stable stands.
     """
     no_collision = {'OGLC_collides': False}
     nodes: list[SceneNode] = []
@@ -96,24 +99,18 @@ def secret_nodes(library: MaterialLibrary, cache: MaterialCache, plan: TavernPla
             swung.rotation = turn(pose.open, pose.open_pitch)
         children = [swung]
         if door.postern and door.route is not None:
-            children += _postern_zone(plan, door.route, base, interior)
+            sight = postern_sight(base + '-near', plan, door.route, POSTERN_REACH, POSTERN_WIDTH)
+            children.append(sight_node(sight, areas))
         nodes += [SceneNode(name=base + '-closed', visible=not opened, children=[shut]), SceneNode(name=base + '-open', visible=opened, children=children)]
     for route in plan.secret_routes:
-        nodes += _stair_zones(route, interior, hidden, environment)
+        nodes += _stair_zones(route, hidden, environment)
     return SecretNodes(nodes, models)
 
 
-def _postern_zone(plan: TavernPlan, route: SecretRoute, base: str, interior: SceneNode) -> list[SceneNode]:
-    """The zone in front of an open postern that shows the interior, so a camera outside sees down the stair."""
-    reach = plan.r_out + POSTERN_REACH / 2.0
-    x, z = reach * math.sin(route.postern), reach * math.cos(route.postern)
-    return [SceneNode(name=base + '-near', translation=(x, 2.5, z), zone=ZoneNode(base + '-near', zone_box((POSTERN_WIDTH, 5.0, POSTERN_WIDTH)), priority=3, shows=(interior,)))]
-
-
-def _stair_zones(route: SecretRoute, interior: SceneNode, hidden: tuple[SceneNode, ...], environment: float) -> list[SceneNode]:
-    """The zones round a route's shaft, corridor and doorway: a camera in the wall is shown the interior and not the stand-ins."""
+def _stair_zones(route: SecretRoute, hidden: tuple[SceneNode, ...], environment: float) -> list[SceneNode]:
+    """The zones round a route's shaft, corridor and doorway: a camera in the wall has indoor light, and the stand-ins are hidden from it."""
     centre, size = secret.zone_extent(route)
     name = 'secret-%s-view' % route.name
-    show = SceneNode(name=name, translation=centre, zone=ZoneNode(name, zone_box(size), priority=5, blend=0.2, environment={'intensity': environment}, shows=(interior,)))
+    light = SceneNode(name=name, translation=centre, zone=ZoneNode(name, zone_box(size), priority=5, blend=0.2, environment={'intensity': environment}))
     hide = SceneNode(name=name + '-hide', translation=centre, zone=ZoneNode(name + '-hide', zone_box(size), priority=5, hides=hidden))
-    return [show, hide]
+    return [light, hide]

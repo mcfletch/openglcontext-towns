@@ -13,6 +13,11 @@ from opengl_towns.rng import Stream
 
 __all__ = ['build_annex_interior', 'inner_windows']
 
+#: How far west the posts at the ends of the corridor's walls start, within the thickness of the tower's wall, and how far each
+#: stands out of its wall into the corridor and into the room.
+POST_FROM = 11.82
+POST_INSIDE, POST_OUTSIDE = 0.04, 0.07
+
 
 def inner_windows(face: str, x0: float, x1: float) -> list[Opening]:
     """The outer windows of the ``'north'`` or ``'south'`` face as the room's face of that wall has them: it runs from ``x1`` back to ``x0`` on the north and from ``x0`` to ``x1`` on the south."""
@@ -53,6 +58,11 @@ def build_annex_interior(frame: Frame, stream: Stream) -> None:
             if w is side:
                 ops = [Opening(length - o.s1, o.t0, length - o.s0, o.t1, o.kind) for o in ops]
             timbered_face(frame, w, length, top, ops, stream.child('part', sign, 'a' if w is wall else 'b'))
+    # a post at the end of each partition, from inside the tower's wall: the tower's face leans back from where the partition
+    # starts. It stands just clear of the passage through the wall, which is narrower than the corridor.
+    for sign in (-1, 1):
+        z = a.corridor - POST_INSIDE if sign > 0 else -a.corridor - POST_OUTSIDE
+        frame.box('oak_dark', (POST_FROM, 0.0, z), np.eye(3), (x0 - POST_FROM + 0.06, top, POST_INSIDE + POST_OUTSIDE), long_axis=1)
     # each private room's door, standing a little open: oak planks on iron straps, hinged at the door's near edge
     for sign in (-1, 1):
         hinge = np.array([x0 + 2.0, 0.0, sign * (a.corridor + 0.03)])

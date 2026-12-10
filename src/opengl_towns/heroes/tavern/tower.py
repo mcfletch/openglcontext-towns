@@ -197,7 +197,7 @@ def _slit(frame: Frame, plan: TavernPlan, window: Window, radius: float) -> None
     r_in = plan.r_in
     inner_half = math.asin(window.width / 2 / r_in)
     # dressed stone from the outside face to the glass, the wall's own stone in the splay to the room
-    reveal(frame, 'stone_warm', outer, radius, outer, depth)
+    reveal(frame, 'stone_warm', outer, plan.outer_radius(sill), outer, depth, r_head=plan.outer_radius(head))
     reveal(frame, 'fieldstone', outer, depth, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
     wall = xt.slope_stand(angle, plan.outer_radius(sill), sill, plan.batter)
     _dress(frame, wall, -SLIT / 2, 0.0, SLIT / 2, head - sill, 1.0, jambs=frame.detail == 0)
@@ -217,7 +217,7 @@ def _alcove_slit(frame: Frame, plan: TavernPlan, alcove: Alcove, radius: float) 
     half = math.asin(ARROW_WIDTH / 2 / radius)
     throat = radius - 0.35
     gap = Gap(angle - half, angle + half, y0, y1)
-    reveal(frame, 'stone_warm', gap, radius, gap, throat)
+    reveal(frame, 'stone_warm', gap, plan.outer_radius(y0), gap, throat, r_head=plan.outer_radius(y1))
     _stop(frame, throat, angle, half, y0, y1)
     far = alcove_back(plan, alcove)
     back_half = math.asin(ARROW_SPLAY / 2 / far)
