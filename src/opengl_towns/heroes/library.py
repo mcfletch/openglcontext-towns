@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from opengl_towns.heroes.artwork import artwork_materials, bake_artwork
+from opengl_towns.heroes.stonework import bake_stone, stone_materials
 from opengl_towns.kit import kit_library
 from opengl_towns.materials import Material, MaterialLibrary
 
@@ -11,13 +12,14 @@ __all__ = ['hero_library']
 
 
 def hero_library(textures: Path, *, artwork_size: int | None = None) -> MaterialLibrary:
-    """The kit's materials with the hero buildings' artwork baked into ``textures`` and added.
+    """The kit's materials with the hero buildings' artwork and fieldstone baked into ``textures`` and added.
 
     ``artwork_size`` draws every picture at that many pixels a side, for a test or a quick look.
     """
     library = kit_library(textures)
     bake_artwork(textures, artwork_size)
-    for material in artwork_materials():
+    bake_stone(textures)
+    for material in [*artwork_materials(), *stone_materials()]:
         library.add(material)
     library.add(Material('tavern_ember', tint=(1.0, 0.42, 0.1), emissive=(1.0, 0.32, 0.06), plain_roughness=0.9))
     library.add(Material('stew', tint=(0.28, 0.14, 0.06), plain_roughness=0.35))

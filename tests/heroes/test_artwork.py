@@ -186,7 +186,7 @@ class TestMaps:
 class TestStandIn:
     """The flat stand-ins the table once held must fail the same checks the drawn pictures pass."""
 
-    @pytest.mark.parametrize('name', ['fieldstone', 'bar_top', 'glass_dragon', 'tapestry_arms', 'velvet_red', 'notice_a'])
+    @pytest.mark.parametrize('name', ['floor_worn', 'bar_top', 'glass_dragon', 'tapestry_arms', 'velvet_red', 'notice_a'])
     def test_a_flat_picture_is_found_out(self, tmp_path, name):
         art = ARTWORK[name]
         Image.new('RGB', (SIDE, SIDE), art.colour).save(tmp_path / ('%s_diff.png' % name))

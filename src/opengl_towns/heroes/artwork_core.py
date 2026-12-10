@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 __all__ = ['Picture', 'Painter', 'seeded', 'fbm', 'streaks', 'blur', 'smoothstep', 'ramp', 'mix', 'weighted_voronoi',
-           'normal_from_height', 'cavity', 'write_picture', 'Sketch', 'curve', 'ribbon_polygon', 'scatter_sites',
+           'normal_from_height', 'cavity', 'write_picture', 'Sketch', 'curve', 'ribbon_polygon',
            'rune_strokes', 'wrap_lines']
 
 Array = np.ndarray
@@ -149,25 +149,6 @@ def ramp(t: Array, stops: Sequence[tuple[float, Sequence[float]]]) -> Array:
     flat = np.clip(t, positions[0], positions[-1]).ravel()
     out = np.stack([np.interp(flat, positions, colours[:, i]) for i in range(3)], axis=1)
     return out.reshape(t.shape + (3,)).astype('f4')
-
-
-def scatter_sites(rng: np.random.Generator, radii: Sequence[float], *, gap: float = 0.9, tries: int = 40) -> Array:
-    """Place discs of the given radii (unit square, wrapping) without overlap; returns rows of ``x, y, r``.
-
-    Radii are placed largest first; a disc that finds no room after ``tries`` attempts is dropped.
-    """
-    placed = np.zeros((0, 3), dtype='f8')
-    for r in sorted(radii, reverse=True):
-        for _ in range(tries):
-            p = rng.random(2)
-            if len(placed):
-                d = np.abs(placed[:, :2] - p)
-                d = np.minimum(d, 1.0 - d)
-                if np.any(np.hypot(d[:, 0], d[:, 1]) < (placed[:, 2] + r) * gap):
-                    continue
-            placed = np.vstack([placed, [p[0], p[1], r]])
-            break
-    return placed
 
 
 def weighted_voronoi(size: int, sites: Array, *, buckets: int = 8) -> tuple[Array, Array, Array]:

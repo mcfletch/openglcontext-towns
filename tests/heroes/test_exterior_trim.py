@@ -23,7 +23,8 @@ from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
 
 PLAN = TavernPlan()
-BUDGET = (75_000, 30_000, 4_500)
+#: Triangles at each level; at level 0 some 45,000 of them are the stones of the ground storey in relief.
+BUDGET = (120_000, 30_000, 4_500)
 
 
 def make_frame(lib, detail):

@@ -90,8 +90,20 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 
-The pictures (carved panels, tapestries, fieldstone and floor) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+The pictures (carved panels, tapestries and floor) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
+
+### Fieldstone
+
+`opengl_towns.heroes.stonework` makes the tower's fieldstone from Poly Haven's `stone_wall` photograph (CC0), with the colour muted and the joints
+darkened. `opengl-towns-textures fetch` downloads it at 2048 pixels, which is 1024 pixels a metre; with only the 1024 pixel set the walls have 512.
+One tile is 2 m square on every stone surface: walls, alcoves, window splays, passages and the stair in the wall. `fieldstone_sooted` is the same
+set tinted brown, used above 2.77 m in the common room, on the arrow slits' inner splays and in the stair in the wall.
+
+At level 0 the walls a camera comes close to are built in relief (`opengl_towns.heroes.relief`, from the photograph's displacement map): the
+common room from the wainscot to 2.4 m above the gallery floor, the alcoves, the front door's passage, the ruined wall upstairs, and the outside
+of the tower from 0.45 m to 3.4 m. Stones stand up to 15 mm proud of the wall and joints sit up to 55 mm behind it. The relief tapers to nothing
+at the edges of each face and round each opening. It takes about 180,000 triangles inside and 60,000 outside. The other levels are flat.
 
 ## Reviewing buildings
 

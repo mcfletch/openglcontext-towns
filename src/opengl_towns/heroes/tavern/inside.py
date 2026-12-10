@@ -22,7 +22,8 @@ from opengl_towns.heroes.masonry import (
     ring_floor,
     stair_arc,
 )
-from opengl_towns.heroes.tavern.inside_trim import trim_shell
+from opengl_towns.heroes.stonework import stone_relief
+from opengl_towns.heroes.tavern.inside_trim import WAINSCOT, trim_shell
 from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, wrap
 from opengl_towns.heroes.tavern.tower import ARROW_BACK, ARROW_SPLAY
 from opengl_towns.parts import EYE, prism
@@ -44,8 +45,14 @@ def wall_gaps(plan: TavernPlan) -> list[Gap]:
     return gaps
 
 
+#: How high over the gallery's floor the wall is built in relief.
+GALLERY_REACH = 2.4
+#: The height above which the wall is browned by smoke: inside the thickness of the gallery's floor, which hides where it begins.
+SOOT_LINE = 2.77
+
+
 def _wall_material(angle: float, y: float) -> str:
-    return 'fieldstone_sooted' if y > 3.4 + 0.3 * math.sin(angle * 5.0) else 'fieldstone'
+    return 'fieldstone_sooted' if y > SOOT_LINE else 'fieldstone'
 
 
 def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
@@ -53,7 +60,9 @@ def build_shell(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     r = plan.r_in
     step = math.radians(3.0 if frame.detail == 0 else 6.0)
     ring_floor(frame, 'floor_worn', 0.0, r, 0.0, step=math.radians(6.0), boards=(1.0, 0.0))
-    ring_face(frame, _wall_material, r, r, 0.0, plan.upper_floor, wall_gaps(plan), outward=False, step=step, rows=[3.4])
+    # the wall is plain behind the wainscot and high over the gallery, and in relief between, where someone can come close to it
+    ring_face(frame, _wall_material, r, r, 0.0, plan.upper_floor, wall_gaps(plan), outward=False, step=step, rows=[SOOT_LINE],
+              relief=stone_relief() if frame.detail == 0 else None, relief_between=(WAINSCOT, plan.gallery + GALLERY_REACH))
     _alcoves(frame, plan)
     _door_passage(frame, plan)
     trim_shell(frame, plan, wall_gaps(plan))
@@ -68,7 +77,8 @@ def _alcoves(frame: Frame, plan: TavernPlan) -> None:
     for alcove in plan.alcoves():
         rho0 = math.sqrt(plan.r_in ** 2 - (alcove.width / 2) ** 2)
         niche(frame, alcove.angle, rho0, alcove.width, alcove.depth, 0.0, 2.25, side='fieldstone_sooted', back='fieldstone_sooted',
-              floor='floor_worn', ceiling='oak_dark', slit=(ARROW_SPLAY, *ARROW_BACK))
+              floor='floor_worn', ceiling='oak_dark', slit=(ARROW_SPLAY, *ARROW_BACK),
+              relief=stone_relief() if frame.detail == 0 else None)
         # a timber lintel across the mouth and a sill of worn stone
         radial = np.array([math.sin(alcove.angle), 0.0, math.cos(alcove.angle)])
         across = np.array([math.cos(alcove.angle), 0.0, -math.sin(alcove.angle)])
@@ -81,7 +91,8 @@ def _door_passage(frame: Frame, plan: TavernPlan) -> None:
     """The inside of the passages through the wall: the front door's, the annex's and the yard door's."""
     mean_in, mean_out = plan.r_in, plan.outer_radius(1.0)
     for angle, width, height in ((plan.passage, 1.5, 2.3), (plan.stable_door, 1.3, 2.25)):
-        reveal(frame, 'stone_warm', arc_gap(angle, width, mean_out, 0.0, height), mean_out, arc_gap(angle, width, mean_in, 0.0, height), mean_in)
+        reveal(frame, 'fieldstone', arc_gap(angle, width, mean_out, 0.0, height), mean_out, arc_gap(angle, width, mean_in, 0.0, height), mean_in,
+               relief=stone_relief() if frame.detail == 0 else None)
     # the floor of each passage
     for angle, width in ((0.0, plan.door_width), (plan.passage, 1.5), (plan.stable_door, 1.3)):
         radial = np.array([math.sin(angle), 0.0, math.cos(angle)])
@@ -188,6 +199,6 @@ def build_mural_stair(frame: Frame, plan: TavernPlan) -> None:
         low = plan.gallery + height * k / count
         high = plan.gallery + height * (k + 1) / count
         if left > start + half:
-            ring_face(frame, 'stone_warm', r_a, r_a, low, high + 2.0, a0=left, a1=right, step=1.0)
-        ring_face(frame, 'stone_warm', r_b, r_b, low, high + 2.0, outward=False, a0=left, a1=right, step=1.0)
-        frame.quad('stone_warm', polar(r_a, right, high + 2.0), polar(r_b, right, high + 2.0), polar(r_b, left, high + 2.0), polar(r_a, left, high + 2.0))
+            ring_face(frame, 'fieldstone_sooted', r_a, r_a, low, high + 2.0, a0=left, a1=right, step=1.0)
+        ring_face(frame, 'fieldstone_sooted', r_b, r_b, low, high + 2.0, outward=False, a0=left, a1=right, step=1.0)
+        frame.quad('fieldstone_sooted', polar(r_a, right, high + 2.0), polar(r_b, right, high + 2.0), polar(r_b, left, high + 2.0), polar(r_a, left, high + 2.0))

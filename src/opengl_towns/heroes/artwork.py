@@ -1,4 +1,4 @@
-"""The pictures a hero building is dressed in, drawn in code: carved panels, stained glass, tapestries, stone and floor.
+"""The pictures a hero building is dressed in, drawn in code: carved panels, stained glass, tapestries and floor.
 
 Every picture is a texture set written into the kit's texture directory: ``<stem>_diff.png``, ``<stem>_nor_gl.jpg`` and
 ``<stem>_arm.jpg`` (ambient occlusion, roughness, metal), and ``<stem>_emi.png`` for a picture that glows. :data:`ARTWORK`
@@ -24,8 +24,6 @@ from opengl_towns.heroes.artwork_rooms import MAP_ASPECT, map_parchment, quilt_p
 from opengl_towns.heroes.artwork_signs import GATE_ASPECT, WYVERN_ASPECT, notice, sign_gate, sign_wyvern
 from opengl_towns.heroes.artwork_surfaces import (
     bar_top,
-    fieldstone,
-    fieldstone_sooted,
     floor_worn,
     plaster_smoked,
     velvet,
@@ -62,9 +60,7 @@ def _art(name: str, colour: tuple[int, int, int], *, size: int = 1024, scale: fl
 
 
 ARTWORK: dict[str, Art] = {art.name: art for art in (
-    # walls and floors
-    _art('fieldstone', (128, 118, 104), scale=2.4),
-    _art('fieldstone_sooted', (70, 62, 56), scale=2.4),
+    # floors and surfaces
     _art('floor_worn', (92, 66, 42), scale=3.2),
     _art('bar_top', (84, 56, 32), scale=1.0, roughness=0.55),
     _art('plaster_smoked', (150, 134, 110), scale=2.0),
@@ -109,7 +105,7 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
     def plain(painter: Painter) -> Callable[[Art, int], Picture]:
         return lambda art, size: painter(size)
 
-    for name, painter in (('fieldstone', fieldstone), ('fieldstone_sooted', fieldstone_sooted), ('floor_worn', floor_worn),
+    for name, painter in (('floor_worn', floor_worn),
                           ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
                           ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),
                           ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),

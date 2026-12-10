@@ -329,6 +329,45 @@ class MeshBuilder:
         if color is None and self.color is not None and self.defer_colors:
             self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
 
+    def surface(self, material: str, points: np.ndarray, normals: np.ndarray, uvs: np.ndarray, *, cells: np.ndarray | None = None) -> None:
+        """A grid of points its caller has already shaped: ``points`` and ``normals`` (n, m, 3), ``uvs`` (n, m, 2).
+
+        Cell (i, j) has the corners (i, j), (i + 1, j), (i + 1, j + 1) and (i, j + 1), counter-clockwise seen from the front,
+        and ``cells`` (n - 1, m - 1) says which are drawn. The builder's ``warp`` and ``color`` apply as they do to a quad.
+        """
+        n, m = points.shape[0], points.shape[1]
+        index = np.arange(n * m).reshape(n, m)
+        corners = np.stack([index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, :-1], index[1:, 1:], index[:-1, 1:]], axis=-1)
+        triangles = corners.reshape(-1, 6) if cells is None else corners[cells]
+        if not triangles.size:
+            return
+        used, indices = np.unique(triangles.reshape(-1), return_inverse=True)
+        # the directions in which u and v grow, from how the points and the texture coordinates change across the grid
+        ps, pt = np.gradient(points, axis=0), np.gradient(points, axis=1)
+        ts, tt = np.gradient(uvs, axis=0), np.gradient(uvs, axis=1)
+        determinant = ts[..., 0] * tt[..., 1] - tt[..., 0] * ts[..., 1]
+        sign = np.where(determinant < 0, -1.0, 1.0)[..., None]
+        along_u = ((ps * tt[..., 1:2] - pt * ts[..., 1:2]) * sign).reshape(-1, 3)[used]
+        along_v = ((pt * ts[..., 0:1] - ps * tt[..., 0:1]) * sign).reshape(-1, 3)[used]
+        positions = points.reshape(-1, 3)[used]
+        flat_normals = np.ascontiguousarray(normals).reshape(-1, 3)[used]
+        tangent = along_u - flat_normals * np.sum(flat_normals * along_u, axis=1, keepdims=True)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+        # the bitangent of a glTF tangent points up the picture, which is where v falls
+        handed = np.sign(np.sum(cross(flat_normals, tangent) * -along_v, axis=1, keepdims=True))
+        handed[handed == 0] = 1.0
+        if self.warp is not None:
+            positions = self.warp(positions)
+        mat = self.materials[material]
+        if self.color is not None and not self.defer_colors:
+            colors = np.concatenate([self.color(positions, mat), np.ones((len(positions), 1))], axis=1)
+        else:
+            colors = np.ones((len(positions), 4))
+        batch = self._chunks.setdefault(material, _Batch())
+        batch.add(positions, flat_normals, uvs.reshape(-1, 2)[used], np.concatenate([tangent, handed], axis=1), colors, indices.reshape(-1))
+        if self.color is not None and self.defer_colors:
+            self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
+
     @staticmethod
     def _grid_normals(grid: np.ndarray, reference: np.ndarray) -> np.ndarray:
         du = np.gradient(grid, axis=0)
