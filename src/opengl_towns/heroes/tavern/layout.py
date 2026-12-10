@@ -157,7 +157,7 @@ def _alcoves(plan: TavernPlan) -> list[Placement]:
         name = 'curtain_%s%s' % (kind, suffix)
         if colour == 'blue' and kind == 'drawn':
             name = 'curtain_open_blue'
-        x, z = _at(plan.r_in - 0.02, a.angle)
+        x, z = _at(plan.alcove_face(a), a.angle)
         out.append(Placement(name, x, 0.0, z, facing_centre(a.angle), 'alcove'))
         x, z = _at(plan.r_in + 0.5, a.angle)
         out.append(Placement('candle_dish', x, 0.74, z, 0.0, 'alcove'))

@@ -403,6 +403,10 @@ class TavernPlan:
                     out.append(min(options, key=lambda c: abs(c - target)))
         return sorted(wrap(a) for a in out)
 
+    def alcove_face(self, alcove: Alcove) -> float:
+        """How far from the axis the front of the alcove's lintel stands: what hangs over the alcove's mouth hangs inside this."""
+        return math.sqrt(self.r_in ** 2 - (alcove.width / 2.0) ** 2) - 0.35
+
     def arrow_slits(self) -> list[float]:
         """The angles of the arrow slits of the lowest level: one through the back of each alcove, behind its booth."""
         return [alcove.angle for alcove in self.alcoves()]

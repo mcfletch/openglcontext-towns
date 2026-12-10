@@ -1,8 +1,10 @@
 """The plan of the Wyvern's Nest as arithmetic: what stands where, and what stays clear of what."""
 import math
 
+import numpy as np
 import pytest
 
+from opengl_towns.heroes.furnishings import furnishing_model
 from opengl_towns.heroes.furnishings_fixtures import CHANDELIER_CHAIN_TOP
 from opengl_towns.heroes.furnishings_kitchen import POT_RACK_CHAIN_TOP
 from opengl_towns.heroes.tavern.layout import lamps, layout, tapestry_angles
@@ -169,3 +171,15 @@ class TestIron:
         baskets = [p for p in layout(plan) if p.name == 'fire_basket']
         assert len(baskets) == 2 and baskets[0].x == -baskets[1].x and all(p.z > plan.r_out for p in baskets)
         assert sum(lamp.name.startswith('basket-') for lamp in lamps(plan)) == 2
+
+
+class TestTheAlcoveCurtains:
+    def test_the_cloth_hangs_clear_in_front_of_the_lintel_the_posts_and_the_wall(self, plan, hero_lib):
+        curtains = [item for item in layout(plan) if item.name.startswith('curtain_')]
+        assert len(curtains) == len(plan.alcoves())
+        for alcove, item in zip(plan.alcoves(), curtains, strict=True):
+            model = furnishing_model(hero_lib, item.name)
+            cloth = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives if p.extras['material'].startswith('velvet_')])
+            # the model's +z faces the middle of the room, so a point stands this far from the axis along the alcove's own direction
+            reach = math.hypot(item.x, item.z) - cloth[:, 2].min()
+            assert reach <= plan.alcove_face(alcove) + 0.005, item.name

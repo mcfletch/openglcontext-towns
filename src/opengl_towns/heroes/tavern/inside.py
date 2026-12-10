@@ -73,7 +73,7 @@ def _alcoves(frame: Frame, plan: TavernPlan) -> None:
         radial = np.array([math.sin(alcove.angle), 0.0, math.cos(alcove.angle)])
         across = np.array([math.cos(alcove.angle), 0.0, -math.sin(alcove.angle)])
         axes = np.array([across, [0.0, 1.0, 0.0], radial])
-        origin = radial * (rho0 - 0.35) - across * (alcove.width / 2 + 0.15) + np.array([0.0, 2.25, 0.0])
+        origin = radial * plan.alcove_face(alcove) - across * (alcove.width / 2 + 0.15) + np.array([0.0, 2.25, 0.0])
         frame.box('oak_dark', origin, axes, (alcove.width + 0.3, 0.3, 0.45), long_axis=0)
 
 

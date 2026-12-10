@@ -246,48 +246,46 @@ def _rings(f: Frame, xs: list[float], y: float) -> None:
 
 def _curtain_drawn(f: Frame, material: str) -> None:
     if f.detail >= 2:
-        massing(f, (material, (-0.85, 0.0, 0.03), (0.85, 2.52, 0.1)))
+        massing(f, (material, (-1.0, 0.0, 0.03), (1.0, 2.52, 0.1)))
         return
     rod_y = 2.55
-    _curtain_rod(f, 0.95, rod_y)
-    xs = [-0.78 + 1.56 * k / 9 for k in range(10)]
-    _rings(f, xs, rod_y)
-    drape(f, material, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 2.52, 0.01, lambda y: (-0.84, 0.84), folds=9.0, amplitude=lambda t: 0.028 + 0.035 * (1 - t),
-          depth=0.075, columns=54, rows=7, phase=0.3)
+    _curtain_rod(f, 1.08, rod_y)
+    _rings(f, [-0.95 + 1.9 * k / 10 for k in range(11)], rod_y)
+    drape(f, material, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 2.52, 0.01, lambda y: (-1.0, 1.0), folds=7.0, amplitude=lambda t: 0.022 + 0.028 * (1 - t),
+          depth=0.075, columns=70, rows=8, phase=0.3)
 
 
 def _curtain_open(f: Frame, material: str) -> None:
     if f.detail >= 2:
         for s in (-1, 1):
-            massing(f, (material, (s * 0.8 if s > 0 else -1.25, 0.0, 0.0), (1.25 if s > 0 else -0.8, 2.52, 0.14)))
+            massing(f, (material, (s * 0.8 if s > 0 else -1.36, 0.0, 0.02), (1.36 if s > 0 else -0.8, 2.52, 0.13)))
         return
     rod_y = 2.55
     _curtain_rod(f, 1.4, rod_y)
-    tie_y = 1.1
+    tie_y = 1.05
+    outer = 1.36
     for s in (-1, 1):
-        _rings(f, [s * (0.84 + 0.1 * k) for k in range(5)], rod_y)
+        _rings(f, [s * (0.86 + 0.095 * k) for k in range(6)], rod_y)
 
+        # full width at the rod and the floor, drawn in to a third of it against the outer side where the tie holds it
         def edges(y: float, s: int = s) -> tuple[float, float]:
-            bulge = min(1.0, abs(y - tie_y) / 1.0) ** 1.4
-            inner, outer = 0.82 + 0.02 * bulge, 0.82 + 0.4 + 0.2 * bulge
+            spread = min(1.0, abs(y - tie_y) / (1.2 if y > tie_y else 0.8)) ** 0.7
+            inner = outer - (0.2 + 0.34 * spread)
             return (inner, outer) if s > 0 else (-outer, -inner)
 
-        drape(f, material, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 2.52, 0.01, edges, folds=5.0, amplitude=lambda t: 0.045 + 0.02 * (1 - t), depth=0.085,
-              columns=30, rows=10, phase=0.8 * s)
+        drape(f, material, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), 2.52, 0.01, edges, folds=3.5, amplitude=lambda t: 0.03 + 0.012 * (1 - t), depth=0.075,
+              columns=36, rows=16, phase=0.8 * s)
         if f.detail == 0:
-            x0, x1 = s * 0.8, s * 1.26
-            lo, hi = min(x0, x1), max(x0, x1)
-            for z in (0.01, 0.15):
-                bar(f, 'brass', (lo, tie_y, z), (hi, tie_y, z), 0.014, 0.014)
-            for x in (lo, hi):
-                bar(f, 'brass', (x, tie_y, 0.01), (x, tie_y, 0.15), 0.014, 0.014)
-            bar(f, 'brass', (x1, tie_y, 0.01), (x1 + s * 0.05, tie_y + 0.02, 0.0), 0.012, 0.012)
-            revolve(f, 'brass', (x1, tie_y - 0.01, 0.15), [(0.0, 0.0), (0.014, -0.01), (0.012, -0.06), (0.0, -0.08)], 6)
+            # the tie: a gold band round the gathered cloth, a hook in the wall behind it and a tassel
+            lo, hi = sorted((s * (outer - 0.215), s * (outer + 0.012)))
+            box(f, 'brass', (lo, tie_y - 0.03, 0.025), (hi, tie_y + 0.03, 0.13), bevel=0.012)
+            bar(f, 'brass', (s * outer, tie_y, 0.0), (s * outer, tie_y, 0.03), 0.02, 0.02)
+            revolve(f, 'brass', (s * (outer - 0.18), tie_y - 0.03, 0.14), [(0.0, 0.0), (0.012, -0.02), (0.026, -0.11), (0.0, -0.125)], 8)
 
 
 for _colour, _material in (('', 'velvet_red'), ('_green', 'velvet_green'), ('_blue', 'velvet_blue')):
     if _colour != '_blue':
-        furnishing('curtain_drawn' + _colour, (2.0, 2.6, 0.15), 'a heavy %s velvet curtain across a 1.6 m alcove opening, in deep folds on an iron rod' % _material)(
+        furnishing('curtain_drawn' + _colour, (2.28, 2.6, 0.15), 'a heavy %s velvet curtain across a 1.9 m alcove opening, in deep folds on an iron rod' % _material)(
             (lambda m: lambda f: _curtain_drawn(f, m))(_material))
     furnishing('curtain_open' + _colour, (2.9, 2.6, 0.17), 'a pair of %s velvet curtains pulled to the sides of an alcove opening and held by tie-backs' % _material)(
         (lambda m: lambda f: _curtain_open(f, m))(_material))
