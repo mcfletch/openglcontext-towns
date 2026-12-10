@@ -320,7 +320,7 @@ with filtered light." The first build is the `gothic` style.
 ### The elvish pass
 
 - Tracery is strokes (`tracery.Stroke`: a line on a wall with a width and a rank) drawn as stone ribbons. Figures: the head of an arch, a window, a wheel, a parapet, a tree, the portal's orders, a crest of leaves.
-  Rank 0 carries the figure, 1 fills it, 2 is the cusps and veins. Level 0 draws all three, level 1 the first two in longer pieces, level 2 none; the windows then carry a cut-out net (`lace_net`, `alphaMode` MASK).
+  Rank 0 carries the figure, 1 fills it, 2 is the cusps and veins. Level 0 draws all three, level 1 the first two in longer pieces, level 2 none; the flat windows then carry a cut-out net (`lace_net`, `alphaMode` MASK) and the apse's windows their glass alone.
   Tracery seen only from outside (outer windows, the lanterns) uses pieces twice as long, which took the document from 200 MB to 181 MB.
 - Geometry rather than a cut-out picture at close range: a picture of lace on a quad has no thickness and its edges alias. The first attempt, a pierced picture tiled over the walls, read as perforated sheet. The walls
   carry a carved relief picture (`lace_stone`) and the openings carry geometry. Arch soffits are plain marble; the relief showed its seams there.

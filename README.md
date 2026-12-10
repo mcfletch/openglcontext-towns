@@ -169,7 +169,7 @@ banners and a font furnish the rest.
 | Light | cool lamps and pools of dappled light on the floor | candle-warm lamps |
 | Statues | a goddess 3.8 m high with a white stag, veiled priestesses and acolytes | carved figures of the goddess and her attendants |
 
-The elvish tracery is geometry at the two nearer levels of detail and a cut-out picture (`alphaMode` MASK) over the windows at the farthest. The dappled light is a blended, glowing decal on the floor; it does not
+The elvish tracery is geometry at the two nearer levels of detail. At the farthest it is a cut-out picture (`alphaMode` MASK) over the windows, and the apse's windows show their glass alone. The dappled light is a blended, glowing decal on the floor; it does not
 move with the sun. The elvish statues are meshes made from pictures by an image-to-mesh service and packed in `opengl_towns/heroes/cathedral/statuary/`; [tools/statues/README.md](tools/statues/README.md) says
 how to make them again.
 
