@@ -100,7 +100,7 @@ def build_nunnery(library: MaterialLibrary, cache: MaterialCache, site: SitePlan
     lantern_node = placed(models['nun_hanging_lamp'], cache, at(door_lamp.x, door_lamp.y + 0.67, door_lamp.z), 0.0, name='nunnery-door-lantern', extras={'prop': 'lamp', **quiet},
                           coverage=_model_coverage(models['nun_hanging_lamp'], 12.0, 40.0))
 
-    placements = list(nunnery_layout(plan))
+    placements = list(nunnery_layout(plan, statue=site.church.look.statue_small))
     ground_nodes = [placed(ground, cache, at(0.0, 0.0, 0.0), 0.0, name='nunnery-ground-shell', coverage=[0.5, 0.0])]
     upper_nodes = [placed(upper, cache, at(0.0, 0.0, 0.0), 0.0, name='nunnery-upper-shell', coverage=[0.5, 0.0])]
     for p in placements:

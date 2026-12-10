@@ -139,8 +139,9 @@ class TestTheElvishChurchBuilt:
         assert elvish.missing == []
 
     def test_the_documents_have_the_same_nodes_and_doors_in_both_styles(self, elvish, gothic):
-        a = {n.get('name') for n in names(elvish)['nodes'] if not str(n.get('name', '')).startswith('dapple')}
-        b = {n.get('name') for n in names(gothic)['nodes']}
+        # the elvish church has dapples of light on its floor and a stag beside the goddess; a node named for its piece takes the elvish statue's name
+        a = {str(n.get('name')).replace('elf_statue_goddess_small', 'statue_goddess_small') for n in names(elvish)['nodes'] if not str(n.get('name', '')).startswith(('dapple', 'statue-stag'))}
+        b = {str(n.get('name')) for n in names(gothic)['nodes']}
         assert a == b
 
     def test_the_lace_is_in_the_exterior_and_the_arcade_and_not_in_the_gothic_church(self, elvish, gothic):

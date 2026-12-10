@@ -95,7 +95,7 @@ class _Put:
         return self(name, table.x + ox, table.z + oz, table.yaw + turn, room, y=table.y + SURFACE_HEIGHT[table.name], solid=False)
 
 
-def nunnery_layout(plan: NunneryPlan) -> list[Placement]:
+def nunnery_layout(plan: NunneryPlan, *, statue: str = 'statue_goddess_small') -> list[Placement]:
     """Every piece of furniture of the range: the hall, the ground floor's rooms, the landing, the cells, the abbess's room, the sick room, the washroom, the linen store and the oratory."""
     register_pieces()
     put = _Put(plan)
@@ -112,7 +112,7 @@ def nunnery_layout(plan: NunneryPlan) -> list[Placement]:
     _sick_room(put, plan, rooms)
     _washroom(put, plan, rooms)
     _linen(put, plan, rooms)
-    _oratory(put, plan, rooms)
+    _oratory(put, plan, rooms, statue)
     _lamps(put, plan)
     return put.out
 
@@ -291,11 +291,11 @@ def _linen(put: _Put, plan: NunneryPlan, rooms: dict) -> None:
     put('bucket', 1.5, -11.9, NORTH, 'linen-store')
 
 
-def _oratory(put: _Put, plan: NunneryPlan, rooms: dict) -> None:
+def _oratory(put: _Put, plan: NunneryPlan, rooms: dict, statue: str) -> None:
     r = rooms['oratory']
     put('nun_altar', 0.0, r.z0 + 0.32, NORTH, 'oratory')
     put('nun_niche', 0.0, r.z0 + 0.15, NORTH, 'oratory', y=plan.floor_up + 1.25, solid=False)
-    put('statue_goddess_small', 0.0, r.z0 + 0.15, NORTH, 'oratory', y=plan.floor_up + 1.25 + 0.5, solid=False)
+    put(statue, 0.0, r.z0 + 0.15, NORTH, 'oratory', y=plan.floor_up + 1.25 + 0.5, solid=False)
     for x in (-1.5, 1.5):
         for z in (-17.2, -15.4):
             put('nun_kneeler', x, z, NORTH, 'oratory')

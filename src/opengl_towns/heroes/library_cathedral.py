@@ -12,6 +12,8 @@ def add_cathedral_materials(library: MaterialLibrary) -> None:
     library.add(white.tinted('marble_plinth', (0.5, 0.56, 0.68)))
     library.add(white.tinted('marble_statue', (1.02, 1.02, 1.04), scale=1.4))
     library.add(white.tinted('marble_carved', (0.98, 0.98, 1.0), scale=2.0))
+    # the generated figures: no pictures, the veins are in their vertex colours
+    library.add(Material('marble_figure', tint=(0.74, 0.745, 0.76), plain_roughness=0.45))
     library.add(library['marble_floor'].tinted('marble_floor_dark', (0.62, 0.68, 0.82)))
     library.add(Material('silver', tint=(0.78, 0.82, 0.92), plain_roughness=0.26, plain_metallic=1.0))
     library.add(Material('silver_worn', tint=(0.62, 0.66, 0.74), plain_roughness=0.42, plain_metallic=1.0))

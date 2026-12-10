@@ -62,7 +62,7 @@ version = {attr = "opengl_towns.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-opengl_towns = ["py.typed", "data/*.json"]
+opengl_towns = ["py.typed", "data/*.json", "heroes/cathedral/statuary/*.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]

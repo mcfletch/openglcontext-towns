@@ -68,8 +68,11 @@ def church_layout(plan: CathedralPlan) -> list[Placement]:
     out: list[Placement] = []
     top = plan.altar_floor
     out.append(Placement('cath_altar', 0.0, top, plan.altar_z, 0.0, room='sanctuary', node='altar', extras=(('prop', 'altar'), ('interact', 'altar'), ('deity', 'Silver Huntress'))))
-    out.append(Placement('cath_statue_goddess_high', 0.0, top, plan.statue_z, 0.0, room='sanctuary', node='statue-goddess-high',
+    look = plan.look
+    out.append(Placement(look.statue_high, 0.0, top, plan.statue_z, 0.0, room='sanctuary', node='statue-goddess-high',
                          extras=(('prop', 'statue'), ('statue', 'goddess'), ('deity', 'Silver Huntress'), ('height', 3.6))))
+    if look.beast:
+        out.append(Placement(look.beast, -2.3, top, plan.statue_z + 0.35, 0.25, room='sanctuary', node='statue-stag', extras=(('prop', 'statue'), ('statue', 'stag'), ('deity', 'Silver Huntress'))))
     out.append(Placement('cath_lectern', -2.8, plan.steps()[2].top, plan.pier_z(plan.bays - 1) - 0.6, 0.0, room='choir', node='lectern', extras=(('prop', 'lectern'), ('interact', 'lectern'))))
     for k, x in enumerate((-4.6, -2.4, 2.4, 4.6)):
         out.append(Placement('cath_rail', x, 0.0, plan.rail_z, 0.0, room='nave', node='rail-%d' % (k + 1), extras=(('prop', 'communion_rail'),)))
@@ -87,12 +90,12 @@ def church_layout(plan: CathedralPlan) -> list[Placement]:
     # statues on the pedestals of the piers, the goddess and her attendants by turns
     for k in range(1, plan.bays):
         for side in (SOUTH, NORTH):
-            name = 'statue_goddess_small' if k % 2 else 'cath_statue_attendant'
+            name = look.statue_small if k % 2 else look.attendants[(k // 2 + (side == NORTH)) % len(look.attendants)]
             out.append(Placement(name, side * (plan.nave_half - 0.3), 1.08 if k % 2 else 0.58, plan.pier_z(k), _facing(side), room='nave', node='statue-pier-%s-%d' % ('s' if side > 0 else 'n', k),
                                  extras=(('prop', 'statue'), ('statue', 'goddess' if k % 2 else 'attendant'), ('deity', 'Silver Huntress'))))
     # the jamb figures of the great portal
     for k, (x, y, z, yaw) in enumerate(plan.portal_statues()):
-        out.append(Placement('cath_statue_attendant', x, y - 0.3, z, yaw, room='portal', node='statue-portal-%d' % (k + 1), extras=(('prop', 'statue'), ('statue', 'attendant'), ('deity', 'Silver Huntress'))))
+        out.append(Placement(look.attendants[k % len(look.attendants)], x, y - 0.3, z, yaw, room='portal', node='statue-portal-%d' % (k + 1), extras=(('prop', 'statue'), ('statue', 'attendant'), ('deity', 'Silver Huntress'))))
     out += balcony_benches(plan)
     # what hangs: the chandeliers from the bosses of the vault, banners from the string course, the sanctuary lamp and the bell
     for k in (1, 3, 5, 7):
