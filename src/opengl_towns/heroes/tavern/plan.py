@@ -311,6 +311,11 @@ class TavernPlan:
         return self.r_out - self.batter * max(0.0, min(y, self.stone_top))
 
     @property
+    def front_door_z(self) -> float:
+        """The z of the front door's leaves when they are shut."""
+        return self.outer_radius(1.0) - 0.75
+
+    @property
     def stadium(self) -> tuple[float, float]:
         """Half the length and half the width of the bar's outer face: the hearth, the cooking gap, the lane and the counter."""
         return (self.hearth_x + self.pots + self.lane + self.bar, self.hearth_z + self.pots + self.lane + self.bar)

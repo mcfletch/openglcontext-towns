@@ -354,9 +354,10 @@ class TestInTheDocument:
         assert len({n['mesh'] for n in colliders}) == len(COLLIDER_PATTERNS)
 
     def test_a_stretched_bay_and_its_collider_are_stretched_alike(self, document):
-        bays = self.bays(document)
-        colliders = self.colliders(document)
-        assert [b.get('scale') for b in bays] == [c.get('scale') for c in colliders]
+        def placing(nodes):
+            return sorted((n['translation'], n.get('scale') or []) for n in nodes)
+
+        assert placing(self.bays(document)) == placing(self.colliders(document))
 
     def test_the_gate_piers_carry_lanterns(self, document):
         names = {n.get('name') for n in document['nodes']}

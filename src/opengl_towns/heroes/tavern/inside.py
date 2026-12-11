@@ -72,6 +72,8 @@ def build_common_room(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     r = plan.r_in
     step = math.radians(3.0 if frame.detail == 0 else 6.0)
     ring_floor(frame, 'floor_worn', 0.0, r, 0.0, step=math.radians(6.0), boards=(1.0, 0.0))
+    # the floor and the wall are chords of different lengths: a strip just under their joint closes the slivers between them
+    ring_floor(frame, 'floor_worn', r - 0.06, r + 0.1, -0.007, step=math.radians(3.0), boards=(1.0, 0.0))
     # the wall is plain behind the wainscot and high over the gallery, and in relief between, where someone can come close to it
     ring_face(frame, _wall_material, r, r, 0.0, plan.upper_floor, wall_gaps(plan), outward=False, step=step, rows=[SOOT_LINE],
               relief=stone_relief() if frame.detail == 0 else None, relief_between=(WAINSCOT, plan.gallery + GALLERY_REACH))

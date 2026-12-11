@@ -330,6 +330,10 @@ def loop_wall(frame: Frame, material: str, loop: Sequence[tuple[float, float]], 
         run += length
 
 
+#: How far the floor and ceiling of a niche reach into the masonry round it.
+NICHE_LAP = 0.07
+
+
 def niche(frame: Frame, theta: float, rho0: float, width: float, depth: float, y0: float, y1: float, *, side: str, back: str,
           floor: str, ceiling: str, slit: tuple[float, float, float] | None = None, relief: Relief | None = None) -> None:
     """A rectangular recess cut into the wall: its mouth at radial distance ``rho0`` on the ray at ``theta``, ``width`` across, ``depth`` deep.
@@ -345,8 +349,10 @@ def niche(frame: Frame, theta: float, rho0: float, width: float, depth: float, y
         return radial * rho + across * u + np.array([0.0, y, 0.0])
 
     near, far = rho0, rho0 + depth
-    frame.quad(floor, at(-half, near, y0), at(-half, far, y0), at(half, far, y0), at(half, near, y0))
-    frame.quad(ceiling, at(-half, near, y1), at(half, near, y1), at(half, far, y1), at(-half, far, y1))
+    # the floor and ceiling run on past the sides and the back, which relief and weathering move off their lines
+    wide, deep = half + NICHE_LAP, far + NICHE_LAP
+    frame.quad(floor, at(-wide, near, y0), at(-wide, deep, y0), at(wide, deep, y0), at(wide, near, y0))
+    frame.quad(ceiling, at(-wide, near, y1), at(wide, near, y1), at(wide, deep, y1), at(-wide, deep, y1))
     # sides face each other across the recess, the back faces the room
     if relief is not None:
         relief_wall(frame, side, relief, at(-half, far, y0), at(-half, near, y0), at(-half, far, y1))

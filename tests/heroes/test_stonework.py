@@ -182,7 +182,7 @@ class TestOneStoneSize:
         tower._alcove_slit(frame, plan, alcove, plan.outer_radius(1.5))
         far = tower.alcove_back(plan, alcove)
         stone = batch_arrays(frame.mesh, 'fieldstone_sooted')[0]
-        assert np.hypot(stone[:, 0], stone[:, 2]).min() == pytest.approx(far, abs=0.02)
+        assert np.hypot(stone[:, 0], stone[:, 2]).min() == pytest.approx(far - tower.PROUD, abs=0.02)
         dressed = batch_arrays(frame.mesh, 'stone_warm')[0]
         assert np.hypot(dressed[:, 0], dressed[:, 2]).min() > far + 0.2
 

@@ -94,6 +94,24 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 - With the door open, a zone in front of it draws the interior within 18 m and the room stand-in (one lit room, 700 triangles) from there to 70 m.
   The zones are children of the `door-open` node, which starts hidden: an application opens the door by showing `door-open` and hiding
   `door-closed`, and the door writes open with `--door open`.
+- A camera indoors that looks out through one opening is drawn only the part of the outdoors that opening faces
+  (`opengl_towns.heroes.tavern.outlook`). The things out of doors are grouped by the openings they show through, in nodes named
+  `outdoors-door`, `outdoors-door-north` and so on:
+
+  | camera | drawn out of doors |
+  |---|---|
+  | common room and gallery, front door open | what is ahead of the door, and the porch |
+  | common room and gallery, front door shut | nothing |
+  | the annex's north room | the building, and what lies north or east of the annex |
+  | foot of the hidden stair, postern open | what is on the postern's side of the tower |
+  | foot of the hidden stair, postern shut | nothing |
+  | upper floor, stair in the wall, corridor, south room, store | everything |
+
+  From the common room and the hidden stair, `outlook-linings` is drawn in place of `exterior`: the parts of the building that face
+  indoors, such as the window glass and the splays. What is hidden keeps casting its shadow indoors, through meshes drawn only into
+  the shadow maps: one for the building at its finest level and one or two for the things out of doors at their coarsest. A camera
+  out of doors is drawn everything.
+  A change to the walls, doors or windows has to be checked against these places.
 - The hearths, chandeliers, torches, alcove candles and room lamps are `KHR_lights_punctual` lights that light what is inside the building; the fire baskets at the porch light the forecourt.
 - The building is timber and stone throughout: exposed oak frames with plaster only in the panels, wainscot, broad plank floors, and a moulding on every edge
   (skirting, dado rail, cornice under a carved frieze, casings with carved heads, column capitals and braces, corbels, string course, eaves fascia and soffit). `opengl_towns.heroes.trim`

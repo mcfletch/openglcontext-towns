@@ -11,12 +11,15 @@ The document's nodes:
 - ``door-closed`` and ``door-open`` - the front door shut and standing open; the application shows one and hides the other, and
   the zones that look through the open door are children of ``door-open``. The engine builds its collision mesh once, from every
   node, so the leaf that is hidden when the file is written does not collide and the door's state at load is the one walked;
-- the stable, the woodpile, the chopping block, the garden and the ground, each with its levels.
+- ``outdoors-...`` - the stable, the woodpile, the chopping block, the garden, the court and the ground, each with its levels,
+  in groups by the openings of the building they can be seen through;
+- ``outlook-...`` - what stands in, for a camera indoors, for what it cannot see
+  (:mod:`~opengl_towns.heroes.tavern.outlook`).
 
 Zones: those of :mod:`~opengl_towns.heroes.tavern.sight` show each area, ``sight-...`` indoors and ``door-near`` and
 ``door-windows`` (under ``door-open``) within 18 m in front of the door; ``door-far`` shows the stand-in from there to 70 m.
 ``inside-view`` and ``annex-view`` give a camera indoors its share of the sky's light, and ``inside-hide`` and ``annex-hide``
-hide the stand-ins from it.
+hide the stand-ins from it. The ``outlook-...`` zones hide what is out of doors from a camera that cannot see it.
 """
 from __future__ import annotations
 
@@ -49,6 +52,7 @@ from opengl_towns.heroes.tavern import annex, secret, upstairs
 from opengl_towns.heroes.tavern.areas import AREAS, area_of, shell_models
 from opengl_towns.heroes.tavern.door import build_door_leaf, swung_origin
 from opengl_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
+from opengl_towns.heroes.tavern.outlook import DOOR, outlook_nodes, postern
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.secret_nodes import secret_nodes
 from opengl_towns.heroes.tavern.sight import doorstep_sights, indoor_sights, sight_node
@@ -237,7 +241,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
 
     # the door: two leaves, shut at their jambs, or swung inward on the same hinges
     hinge_x = plan.door_width / 2.0
-    door_z = plan.outer_radius(1.0) - 0.75
+    door_z = plan.front_door_z
     shut_extras = None if not door_open else no_collision
     swung_extras = no_collision if not door_open else None
     door_closed = [placed(models['door-leaf'], cache, (-hinge_x, 0.0, door_z), 0.0, name='door-closed-leaf', extras=shut_extras),
@@ -276,11 +280,9 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
 
     hidden_ways = secret_nodes(library, cache, plan, areas=areas, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
     models.update(hidden_ways.models)
+    secret_named = {n.name: n for n in (*hidden_ways.nodes, *hidden_ways.outdoors) if n.name and n.zone is None}
     nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'interior': interior_group, 'standin': standin_node, 'upper-standin': upper_node,
-                                   'door-closed': door_closed_group, 'door-open': door_open_group, **{n.name: n for n in hidden_ways.nodes if n.name and n.zone is None}}
-    children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
-                                 *lights, *outdoors, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone,
-                                 *[sight_node(sight, areas) for sight in indoor_sights(plan)], *hidden_ways.nodes]
+                                   'door-closed': door_closed_group, 'door-open': door_open_group, **secret_named}
     for name, x, z, yaw in YARD:
         if name not in GROUNDS:
             missing.append(name)
@@ -288,11 +290,19 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
         model = models[name] = grounds_model(library, name)
         node = placed(model, cache, (x, 0.0, z), yaw, name=name, coverage=_model_coverage(model, *COURT_REACH['wall']))
         nodes[name] = node
-        children.append(node)
-    children += _court_nodes(library, cache, models, nodes, missing)
+        outdoors.append(node)
+    outdoors += _court_nodes(library, cache, models, nodes, missing)
     if ground:
         models['ground'] = _ground_model(library)
-        children.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
+        outdoors.append(placed(models['ground'], cache, (0.0, 0.0, 0.0), 0.0, name='ground'))
+    doors = {DOOR: (door_closed_group, door_open_group)}
+    doors.update((postern(route), (secret_named['secret-%s-postern-closed' % route.name], secret_named['secret-%s-postern-open' % route.name]))
+                 for route in plan.secret_routes)
+    outlook = outlook_nodes(cache, plan, shell=exterior_node, shell_model=exterior, outdoors=[*outdoors, *hidden_ways.outdoors], doors=doors)
+    models.update(outlook.models)
+    children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
+                                 *lights, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone,
+                                 *[sight_node(sight, areas) for sight in indoor_sights(plan)], *hidden_ways.nodes, *outlook.nodes]
     root = SceneNode(name='wyverns-nest', children=children, extras={'title': "The Wyvern's Nest", 'kind': 'tavern'})
     return Tavern(root, nodes, missing, models)
 

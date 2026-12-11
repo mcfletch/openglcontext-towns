@@ -123,7 +123,7 @@ def _shaft_wall(frame: Frame, route: SecretRoute, sides: int) -> None:
 def _floor(frame: Frame, route: SecretRoute, sides: int) -> None:
     """The flagged floor of the shaft's foot and the way out under the postern's arch."""
     ring = [route.point(2.0 * math.pi * k / sides, SHAFT_RADIUS, 0.012) for k in range(sides)]
-    frame.polygon('stone_step', ring[::-1], u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
+    face(frame, 'stone_step', ring, UP, u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
     half = route.postern_width / 2.0
     inner = route.axis_radius + math.sqrt(SHAFT_RADIUS ** 2 - half ** 2)
     out = _passage_points(route, inner, route.r_out + 0.05, half, 0.012)

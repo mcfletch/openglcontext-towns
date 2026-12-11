@@ -46,7 +46,7 @@ from opengl_towns.parts import EYE, Opening, WallFrame, beam, prism, timber_fram
 from opengl_towns.props import bracket_lantern
 from opengl_towns.rng import Stream
 
-__all__ = ['build_exterior', 'SCORCH', 'broken_top']
+__all__ = ['build_exterior', 'SCORCH', 'broken_top', 'PORCH_REACH', 'PORCH_CLEAR']
 
 #: The angle of the streak of soot on the front arc.
 SCORCH = math.radians(14.0)
@@ -58,6 +58,13 @@ ARROW_WIDTH = 0.22
 ARROW = (1.45, 2.1)
 ARROW_BACK = (1.35, 2.2)
 ARROW_SPLAY = 0.55
+#: A lining's end in a room reaches this far past the rim of the opening, and stands this far out of the room's face, so that the
+#: two cross. They are weathered apart, and an end that only meets the face leaves a crack to see out through.
+LAP = 0.04
+PROUD = 0.025
+#: How far the porch stands out from the tower's face, and half the width between its piers.
+PORCH_REACH = 1.5
+PORCH_CLEAR = 1.5
 #: The roof's profile as (radius, height above ``TavernPlan.eaves``) from the eaves up to the stack.
 ROOF = [(12.9, -0.05), (12.3, 0.35), (10.5, 1.5), (8.2, 3.5), (5.3, 5.9), (3.0, 7.6), (1.7, 8.4)]
 #: How far the carved plate and sill beams stand proud of the bays' plane.
@@ -179,6 +186,15 @@ def _dress(frame: Frame, wall: WallFrame, s0: float, t0: float, s1: float, t1: f
         xt.case(frame, 'stone_warm', wall, s0, t0, s1, t1, _scaled(xt.SURROUND, k), sill=False)
 
 
+def _lapped(angle: float, half: float, sill: float, head: float, radius: float, *, floor: bool = False) -> Gap:
+    """The room end of a lining in a face of ``radius``: the opening ``half`` an angle to each side of ``angle``, grown by :data:`LAP`.
+
+    With ``floor`` its sill is a threshold, which dips just under the room's floor.
+    """
+    lap = LAP / radius
+    return Gap(angle - half - lap, angle + half + lap, sill - (0.008 if floor else LAP), head + LAP)
+
+
 def _slit(frame: Frame, plan: TavernPlan, window: Window, radius: float) -> None:
     """One stained-glass window of the mezzanine: the pane set back in the opening, a dressed stone surround, and the splay of the reveal to the room."""
     angle, sill, head, glass = window.angle, window.sill, window.head, window.glass
@@ -198,7 +214,7 @@ def _slit(frame: Frame, plan: TavernPlan, window: Window, radius: float) -> None
     inner_half = math.asin(window.width / 2 / r_in)
     # dressed stone from the outside face to the glass, the wall's own stone in the splay to the room
     reveal(frame, 'stone_warm', outer, plan.outer_radius(sill), outer, depth, r_head=plan.outer_radius(head))
-    reveal(frame, 'fieldstone', outer, depth, Gap(angle - inner_half, angle + inner_half, sill - 0.25, head + 0.1), r_in)
+    reveal(frame, 'fieldstone', outer, depth, _lapped(angle, inner_half, sill - 0.25, head + 0.1, r_in), r_in - PROUD)
     wall = xt.slope_stand(angle, plan.outer_radius(sill), sill, plan.batter)
     _dress(frame, wall, -SLIT / 2, 0.0, SLIT / 2, head - sill, 1.0, jambs=frame.detail == 0)
 
@@ -221,7 +237,7 @@ def _alcove_slit(frame: Frame, plan: TavernPlan, alcove: Alcove, radius: float) 
     _stop(frame, throat, angle, half, y0, y1)
     far = alcove_back(plan, alcove)
     back_half = math.asin(ARROW_SPLAY / 2 / far)
-    reveal(frame, 'fieldstone_sooted', gap, throat, Gap(angle - back_half, angle + back_half, *ARROW_BACK), far)
+    reveal(frame, 'fieldstone_sooted', gap, throat, _lapped(angle, back_half, *ARROW_BACK, far), far - PROUD)
     wall = xt.slope_stand(angle, plan.outer_radius(y0), y0, plan.batter)
     _dress(frame, wall, -ARROW_WIDTH / 2, 0.0, ARROW_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
@@ -235,7 +251,7 @@ def _upper_slit(frame: Frame, plan: TavernPlan, angle: float, radius: float) -> 
     reveal(frame, 'stone_warm', gap, radius, gap, throat)
     _stop(frame, throat, angle, half, y0, y1)
     inner_half = math.asin(UPPER_SPLAY_WIDTH / 2 / plan.r_in)
-    reveal(frame, 'fieldstone_sooted', gap, throat, Gap(angle - inner_half, angle + inner_half, *plan.upper_splay), plan.r_in)
+    reveal(frame, 'fieldstone_sooted', gap, throat, _lapped(angle, inner_half, *plan.upper_splay, plan.r_in), plan.r_in - PROUD)
     _dress(frame, xt.slope_stand(angle, radius, y0, 0.0), -UPPER_SLIT_WIDTH / 2, 0.0, UPPER_SLIT_WIDTH / 2, y1 - y0, 0.55, jambs=frame.detail == 0)
 
 
@@ -561,11 +577,11 @@ def portal(frame: Frame, plan: TavernPlan, stream: Stream) -> None:
     leaves = mean - 0.75
     at_leaves = arc_gap(0.0, plan.door_width, leaves, 0.0, plan.door_height)
     reveal(frame, 'stone_warm', arc_gap(0.0, plan.door_width, mean, 0.0, plan.door_height), mean, at_leaves, leaves)
-    reveal(frame, 'fieldstone', at_leaves, leaves, arc_gap(0.0, plan.door_width, plan.r_in, 0.0, plan.door_height), plan.r_in)
+    reveal(frame, 'fieldstone', at_leaves, leaves, _lapped(0.0, plan.door_width / 2.0 / plan.r_in, 0.0, plan.door_height, plan.r_in, floor=True), plan.r_in - PROUD)
     _doorway(frame, plan, r_face)
-    projection = 1.5
+    projection = PORCH_REACH
     pier = 0.95
-    clear = 1.5
+    clear = PORCH_CLEAR
     z_back, z_front = r_face - 0.4, r_face + projection
     for sign in (-1, 1):
         x0 = sign * clear - (pier if sign < 0 else 0.0)

@@ -42,9 +42,10 @@ def door_names(route: SecretRoute) -> dict[str, str]:
 
 @dataclass
 class SecretNodes:
-    """The nodes to add to the document's root, and the models built for them by name."""
+    """The nodes to add to the document: those of the tower, those of the hidden ways that are out of doors (the stable's), and the models built for them by name."""
 
     nodes: list[SceneNode]
+    outdoors: list[SceneNode]
     models: dict[str, Model]
 
 
@@ -88,6 +89,7 @@ def secret_nodes(library: MaterialLibrary, cache: MaterialCache, plan: TavernPla
     """
     no_collision = {'OGLC_collides': False}
     nodes: list[SceneNode] = []
+    outdoors: list[SceneNode] = []
     models: dict[str, Model] = {}
     for door in _doors(plan, stable_at):
         base, pose = door.base, door.pose
@@ -101,10 +103,11 @@ def secret_nodes(library: MaterialLibrary, cache: MaterialCache, plan: TavernPla
         if door.postern and door.route is not None:
             sight = postern_sight(base + '-near', plan, door.route, POSTERN_REACH, POSTERN_WIDTH)
             children.append(sight_node(sight, areas))
-        nodes += [SceneNode(name=base + '-closed', visible=not opened, children=[shut]), SceneNode(name=base + '-open', visible=opened, children=children)]
+        pair = [SceneNode(name=base + '-closed', visible=not opened, children=[shut]), SceneNode(name=base + '-open', visible=opened, children=children)]
+        (nodes if door.route is not None else outdoors).extend(pair)
     for route in plan.secret_routes:
         nodes += _stair_zones(route, hidden, environment)
-    return SecretNodes(nodes, models)
+    return SecretNodes(nodes, outdoors, models)
 
 
 def _stair_zones(route: SecretRoute, hidden: tuple[SceneNode, ...], environment: float) -> list[SceneNode]:

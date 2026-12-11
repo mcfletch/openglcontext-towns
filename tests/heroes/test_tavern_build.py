@@ -15,6 +15,7 @@ from opengl_towns.heroes.tavern.areas import AREAS
 from opengl_towns.heroes.tavern.build import build_tavern, coverage
 from opengl_towns.heroes.tavern.door import LEAF_DEPTH, LEAF_WIDTH
 from opengl_towns.heroes.tavern.layout import lamps
+from opengl_towns.heroes.tavern.outlook import NORTH, places
 from opengl_towns.heroes.tavern.plan import TavernPlan
 from opengl_towns.heroes.tavern.sight import indoor_sights
 
@@ -115,7 +116,7 @@ class TestTheInteriorIsShownByZones:
         shown = set()
         for name, block in visibility_zones(document):
             assert index_of(document, 'interior') not in block['nodes'], name
-            if block['visible']:
+            if block['visible'] and not name.startswith('outlook-'):
                 shown |= shown_by(document, name)
         assert shown == {'interior-' + area for area in AREAS} | {'standin'}
 
@@ -255,8 +256,10 @@ class TestTheEngineReadsIt:
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/tavern.glb')
         sights = len(indoor_sights(TavernPlan()))
-        assert len(scene.zones) == 12 + sights
-        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 8 + sights
+        # each region of a place that looks out one way hides and shows, and one that looks through a door hides more while it is shut
+        outlooks = sum(len(place.regions) * (2 + (place.opening != NORTH)) for place in places(TavernPlan()))
+        assert len(scene.zones) == 12 + sights + outlooks
+        assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 8 + sights + outlooks
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
 
 

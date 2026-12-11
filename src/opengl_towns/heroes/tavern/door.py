@@ -55,6 +55,10 @@ def build_door_leaf(frame: Frame, *, hand: int = 1) -> None:
         box('iron', -0.1, y - 0.09, -t * 0.5 - 0.09, 0.2, 0.18, 0.18)
     for k in range(2):
         box('oak_dark', 0.08 + k * (w - 0.3), 0.0, -t - 0.05, 0.14, h, 0.04, long_axis=1)
+    # a lip along the head, and on the left leaf one down the free edge: they cover the joints the shut leaves leave
+    box('oak_dark', 0.0, h - 0.06, -t - 0.03, w, 0.14, 0.03, long_axis=0)
+    if hand > 0:
+        box('oak_dark', w - 0.04, 0.0, -t - 0.03, 0.08, h + 0.08, 0.03, long_axis=1)
     if frame.detail >= 1:
         return
     # studs on the straps outside, as the picture draws them, raised so they catch the light

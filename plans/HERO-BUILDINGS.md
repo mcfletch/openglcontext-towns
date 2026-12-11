@@ -122,7 +122,34 @@ Zones (`OGLC_zone` with `KHR_node_visibility`) decide what is drawn:
 - with the door open, zones in front of it show what is seen through the doorway and the windows within 18 m, and a zone
   beyond them, to 70 m, shows the room stand-in instead; they are children of the `door-open` node, which starts hidden,
   so a closed door shows neither;
-- the closed door and the open door are two nodes; the application shows one and hides the other.
+- the closed door and the open door are two nodes; the application shows one and hides the other;
+- the outdoors is hidden from three places that look out through one opening (`heroes.tavern.outlook`): the common room
+  and gallery through the front door, the annex's north room through its windows, the foot of the hidden stair through the
+  family's postern. What is out of doors is grouped by the openings it shows through, by its bounding box. The front door
+  takes in a wedge that starts at the porch's opening and widens by 1.2 m a side for each metre out. The north room takes
+  in everything past the annex's north face or east end. The postern takes in everything on its side of the tower;
+- in place of the exterior, the common room and the stair are drawn the triangles of it that reach indoors (window glass,
+  splays, passages, the annex's casements and back door) and, through the open door, the porch;
+- what is hidden casts through shadow-only meshes, one draw each: the rest of the exterior at its finest level, and the
+  things out of doors at their coarsest. A coarser exterior moves the sunlight round the window panes. A shut door hides
+  the things its opening looks at too; their mesh (with the porch's, for the front door), and the zones that hide them,
+  are under the closed door's node;
+- the upper floor, the stair in the wall, the annex's corridor and south room and the store look out several ways, and are
+  drawn everything.
+
+Zones that hide may leave gaps (a camera in a gap is drawn everything) but may not reach a point that sees out another way.
+
+### Joints
+
+A crack in the shell shows the outdoors that the zones hide, so the joints a camera indoors can see into are lapped
+(`tests/heroes/test_lining_joints.py`):
+
+- the room end of every lining through the wall stands 2.5 cm proud of the face and 4 cm past the rim, so the two cross;
+  they are built with different weathering;
+- a strip under the foot of the common room's wall covers the slivers between the floor's chords and the wall's;
+- an alcove's floor and ceiling run 7 cm past its sides, which relief moves;
+- the front door's leaves have a lip over the head and one down the meeting edge;
+- the floor at the foot of the hidden stair faces up.
 
 ## Status
 
@@ -139,6 +166,7 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.tavern.layout` | every furnishing and lamp as data |
 | `heroes.tavern.build` | the document: levels, zones, door, lights |
 | `heroes.tavern.areas`, `sight`, `heroes.meshsplit` | the interior divided into areas, its walls cut apart where one passes through two; the zones that say where each is drawn |
+| `heroes.tavern.outlook` | what a camera indoors is drawn of the outdoors: the groups, the zones, and the meshes that stand in for what is hidden |
 | `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodyard, garden and yard pieces, each in three levels |
 | `heroes.court`, `court_models`, `court_wall`, `court_gate`, `court_tack`, `court_signs`, `court_ground` | the court as data (wall pieces, spots, keep-clear patches), the models of the wall, gates, horse furniture and signs, and the ground |
 | `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |

@@ -1,4 +1,4 @@
-"""A mesh cut by planes, for a builder that draws across several areas of a building that are shown and hidden apart.
+"""A mesh cut by planes, or picked over triangle by triangle, for a building whose parts are shown and hidden apart.
 
 A triangle that crosses a plane is cut along it, and the vertices made at the cut take every attribute in proportion
 along the edge, so the pieces drawn together look as the whole did.
@@ -6,12 +6,12 @@ along the edge, so the pieces drawn together look as the whole did.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import numpy as np
 from opengl_extrusions import Mesh, Primitive
 
-__all__ = ['clipped', 'wedges', 'Plane']
+__all__ = ['clipped', 'selected', 'wedges', 'Plane']
 
 #: A plane as ``(normal, offset)``; the side kept is where ``normal . point >= offset``.
 Plane = tuple[tuple[float, float, float], float]
@@ -28,11 +28,20 @@ def clipped(mesh: Mesh, planes: Sequence[Plane]) -> Mesh:
         triangles = np.asarray(primitive.triangles, dtype='i8')
         for normal, offset in planes:
             attributes, triangles = _cut(attributes, triangles, np.asarray(normal, dtype='f8'), offset)
-        if not len(triangles):
-            continue
-        used, indices = np.unique(triangles.ravel(), return_inverse=True)
-        primitives.append(Primitive({name: values[used] for name, values in attributes.items()}, indices.astype('u4'),
-                                    material=len(primitives), extras=dict(primitive.extras)))
+        _add(primitives, primitive, attributes, triangles)
+    return Mesh(primitives, mesh.name, [{'name': p.extras['material']} for p in primitives])
+
+
+def selected(mesh: Mesh, keep: Callable[[np.ndarray], np.ndarray]) -> Mesh:
+    """The whole triangles of ``mesh`` that ``keep`` chooses.
+
+    ``keep`` is given the corners of a primitive's triangles as an ``(n, 3, 3)`` array and answers ``n`` booleans.
+    """
+    primitives: list[Primitive] = []
+    for primitive in mesh.primitives:
+        triangles = np.asarray(primitive.triangles, dtype='i8')
+        chosen = triangles[keep(primitive.attributes['POSITION'].astype('f8')[triangles])]
+        _add(primitives, primitive, dict(primitive.attributes), chosen)
     return Mesh(primitives, mesh.name, [{'name': p.extras['material']} for p in primitives])
 
 
@@ -50,6 +59,15 @@ def wedges(mesh: Mesh, angles: Sequence[float]) -> list[Mesh]:
             raise ValueError('a wedge must be less than half a turn wide: %g to %g radians' % (start, end))
         out.append(clipped(mesh, [(_turning(start), 0.0), (_turning(end, -1.0), 0.0)]))
     return out
+
+
+def _add(primitives: list[Primitive], source: Primitive, attributes: dict[str, np.ndarray], triangles: np.ndarray) -> None:
+    """Add to ``primitives`` the ``triangles`` of ``source``, with only the vertices they use; nothing where there are none."""
+    if not len(triangles):
+        return
+    used, indices = np.unique(triangles.ravel(), return_inverse=True)
+    primitives.append(Primitive({name: values[used] for name, values in attributes.items()}, indices.astype('u4'),
+                                material=len(primitives), extras=dict(source.extras)))
 
 
 def _turning(angle: float, sign: float = 1.0) -> tuple[float, float, float]:
