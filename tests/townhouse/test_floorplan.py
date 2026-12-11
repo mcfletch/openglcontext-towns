@@ -1,0 +1,98 @@
+"""The floor planner, on the demonstration house and on a spread of the town's houses."""
+import pytest
+
+from opengl_towns.townhouse.floorplan import PlanError, plan_floors
+from opengl_towns.townhouse.shell import shell_of
+from opengl_towns.townhouse.stairs import headroom
+
+
+@pytest.fixture(scope='module')
+def plan(town, spec, hero_lib):
+    return plan_floors(spec, shell_of(spec, town.seed, hero_lib))
+
+
+@pytest.fixture(scope='module')
+def sample(town, hero_lib):
+    """Every twentieth building of the town, planned; the ones that cannot be are given as their reason."""
+    found = []
+    for b in town.buildings[::20]:
+        try:
+            found.append((b, plan_floors(b, shell_of(b, town.seed, hero_lib))))
+        except PlanError as err:
+            found.append((b, err))
+    return found
+
+
+def check(plan):
+    """What every plan holds to."""
+    shell = plan.shell
+    if len(shell.storeys) > 1:
+        assert plan.stair is not None
+        rises = [b.floor - a.floor for a, b in zip(shell.storeys, shell.storeys[1:])]
+        top = shell.storeys[-1]
+        assert headroom(plan.stair, rises, top.ceiling - top.floor) >= 1.9
+        assert shell.storeys[0].inner.holds(plan.stair.rect)
+    for storey in shell.storeys:
+        rooms = plan.rooms_on(storey.index)
+        assert rooms, storey.index
+        reach = plan.grid(storey.index).reach(plan.entry(storey.index))
+        for room in rooms:
+            assert reach.area(room.rect) >= 0.8, (room.id, reach.area(room.rect))
+        if plan.stair is not None:
+            for lane in ('up', 'down'):
+                assert reach.has(*plan.stair.entry(lane), within=0.15), (storey.index, lane)
+        partition = plan.partition_on(storey.index)
+        if partition is not None:
+            for side in partition.ends():
+                for a in storey.on(side):
+                    assert not a.lo - 0.1 < partition.at < a.hi + 0.1, (side, a)
+            if plan.stair is not None:
+                assert not partition.doorway().overlaps(plan.stair.rect)
+                assert not partition.footprint().overlaps(plan.stair.approach)
+        for a in storey.apertures:
+            if a.kind == 'door' and plan.stair is not None:
+                assert not plan.door_zone(storey, a).overlaps(plan.stair.rect), a
+
+
+def test_the_demonstration_house_has_a_plan(plan):
+    check(plan)
+
+
+def test_it_has_a_kitchen_with_the_hearth_on_the_ground_and_a_bed_above(plan):
+    kitchen = next(r for r in plan.rooms_on(0) if r.kind == 'kitchen')
+    assert plan.hearth is not None and plan.hearth.side == plan.shell.chimney_side
+    assert kitchen.rect.overlaps(plan.hearth.rect, margin=0.2)
+    assert any(r.kind == 'bedchamber' for r in plan.rooms if r.storey > 0)
+
+
+def test_room_names_are_unique(plan):
+    assert len({r.id for r in plan.rooms}) == len(plan.rooms)
+
+
+def test_the_stair_keeps_off_the_hearth(plan):
+    assert not plan.stair.rect.overlaps(plan.hearth.rect, margin=0.3)
+
+
+def test_every_planned_house_holds_to_the_rules(sample):
+    for b, plan in sample:
+        if not isinstance(plan, PlanError):
+            try:
+                check(plan)
+            except AssertionError as err:
+                raise AssertionError(f'{b.id}: {err}') from err
+
+
+def test_most_houses_can_be_planned(sample):
+    failed = [(b.id, str(p)) for b, p in sample if isinstance(p, PlanError)]
+    assert len(failed) <= len(sample) / 3, failed
+
+
+def test_the_hearth_keeps_clear_of_the_doors(town, hero_lib):
+    """A fireplace beside the front door puts its hood where a walker comes in."""
+    spec = town.building('pe31a0be0fdf0')
+    plan = plan_floors(spec, shell_of(spec, town.seed, hero_lib))
+    ground = plan.shell.storeys[0]
+    for a in ground.apertures:
+        if a.kind == 'door' and plan.hearth is not None:
+            assert not plan.door_zone(ground, a).overlaps(plan.hearth.rect), a
+    assert plan.grid(0).free(*plan.entry(0))

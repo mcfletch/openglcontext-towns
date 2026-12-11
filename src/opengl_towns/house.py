@@ -307,7 +307,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 hood = (not flat and i == 0 and stream.child('hood').chance(0.5))
                 door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step',
                      canopy=(spec.roof, spec.roof_edge) if hood else None, reveal=spec.recess if recessed else DOOR_REVEAL,
-                     ajar=spec.door_ajar if i == 0 else 0.0)
+                     ajar=spec.door_ajar if i == 0 else 0.0, see_through=frame.hollow)
                 if flat:
                     arched_doorway(frame, fw, o, stone='stone_blocks')
             elif o.kind == 'shop':
@@ -329,7 +329,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 window(frame, fw, o, ws, frame_mat=timber, glass=_pane(spec, ws), shutter_mat=shutter,
                        shutters='open' if shutter else 'none', reveal=frame_reveal,
                        flower_box=timber if greenery else None, greenery=greenery,
-                       shutter_offset=0.015 if flat else FRAMED_SHUTTER, sash=sash)
+                       shutter_offset=0.015 if flat else FRAMED_SHUTTER, sash=sash, see_through=frame.hollow)
                 if flat:
                     surround(frame, fw, o, trim)
         if stone_ground and spec.facade != 'stone':
@@ -343,7 +343,8 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         if i == 1 and spec.balcony is not None and frame.detail == 0 and stair is None:
             bw = max(2.4, W * spec.balcony)
             bx = (W - bw) / 2
-            balcony(frame, fw, bx, bx + bw, 0.0, BALCONY_DEPTH)
+            way = next(((o.s0 - 0.35, o.s1 + 0.35) for o in _front_openings if o.kind == 'door'), None) if frame.hollow else None
+            balcony(frame, fw, bx, bx + bw, 0.0, BALCONY_DEPTH, clear=way)
         if frame.openings is not None:
             frame.openings.append(('F', i, list(openings)))
         # ---- side and back walls
@@ -367,7 +368,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 window(frame, sw, o, wsx, frame_mat=timber, glass=_pane(spec, wsx), shutter_mat=shutter,
                        shutters='open' if shutter else 'none',
                        shutter_offset=0.015 if flat else FRAMED_SHUTTER,
-                       sash='left' if wsx.chance(spec.open_windows * 0.7) else 'closed')
+                       sash='left' if wsx.chance(spec.open_windows * 0.7) else 'closed', see_through=frame.hollow)
                 if flat:
                     surround(frame, sw, o, trim)
         back_wall = WallFrame((W, y0, zb), (-1, 0, 0))
@@ -391,10 +392,11 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 _archway_front(frame, back_wall, o, timber, stone)
                 continue
             if o.kind == 'door':
-                door(frame, back_wall, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step', canopy=None)
+                door(frame, back_wall, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step', canopy=None,
+                     see_through=frame.hollow)
                 continue
             window(frame, back_wall, o, stream.child('wb', i), frame_mat=timber, glass=_pane(spec, stream.child('wb', i, int(o.s0 * 7))), shutter_mat=shutter,
-                   shutters='open' if shutter and stream.child('bs', i, int(o.s0 * 10)).chance(0.4) else 'none')
+                   shutters='open' if shutter and stream.child('bs', i, int(o.s0 * 10)).chance(0.4) else 'none', see_through=frame.hollow)
         # ---- overhang of this storey over the one below
         if i > 0 and zf[i] > zf[i - 1] + 1e-3 and not (spec.arcade and i == 1):
             brackets = [0.0, W] if W < 6 else [0.0, W / 2, W]
@@ -424,13 +426,18 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     if spec.arcade and n_storeys > 1 and frame.detail <= 1:
         arcade_front(frame, W, ys[1], z=zf[1], depth=zf[1] - zf[0])
     door_open = next((o for o in _front_openings if o.kind == 'door'), None)
-    if spec.civic and door_open is not None and frame.detail <= 1:
+    # a house that is walked into has its threshold at the street, with no steps up to it
+    if spec.civic and door_open is not None and frame.detail <= 1 and not frame.hollow:
         entrance_steps(frame, door_open.s0 - 0.1, door_open.s1 + 0.1, zf[0])
     if spec.porch and door_open is not None and not spec.arcade and frame.detail <= 1:
         _porch(frame, door_open.s0, door_open.s1, zf[0], spec)
     if spec.trade and frame.detail <= 1:
         door_x = door_open.s0 if door_open is not None else 0.4
-        trade_front(frame, spec.trade, W, zf[0], door_x, stream.child('trade'), shop=spec.shop)
+        # the goods stand up to 1.1 m either side of their middle, which on a narrow front reaches across the door
+        across_the_way = (frame.hollow and door_open is not None
+                          and abs(shop_centre(W, door_x) - (door_open.s0 + door_open.s1) / 2) < 1.1 + (door_open.s1 - door_open.s0) / 2)
+        if not across_the_way:
+            trade_front(frame, spec.trade, W, zf[0], door_x, stream.child('trade'), shop=spec.shop)
         trade_sign(frame, spec.trade, min(W - 0.5, max(0.5, (door_open.s1 + 0.7) if door_open is not None else W - 0.6)), ys[1] - 0.45, zf[0])
         # the painted board: on the upper wall just above the jetty beam of a house of two storeys or more and under the eaves of a low one;
         # hung between the posts of the balcony, which covers the upper wall, on a house that has one
@@ -687,7 +694,8 @@ def _shop_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, shutter:
     axes = np.stack([wall.right, wall.up, wall.normal])
     w = o.s1 - o.s0
     # interior is dark; a counter board lies folded down from the sill
-    frame.box('plain_dark', wall.at(o.s0, o.t0, -0.3), axes, (w, o.t1 - o.t0, 0.02))
+    if not frame.hollow:
+        frame.box('plain_dark', wall.at(o.s0, o.t0, -0.3), axes, (w, o.t1 - o.t0, 0.02))
     if trade == 'smithy':
         # the forge: a bed of coals glowing at the back of the open front
         frame.box('forge_glow', wall.at(o.s0 + w * 0.3, o.t0 + 0.05, -0.27), axes, (w * 0.4, 0.45, 0.02))

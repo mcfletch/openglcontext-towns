@@ -138,6 +138,34 @@ common room from the wainscot to 2.4 m above the gallery floor, the alcoves, the
 of the tower from 0.45 m to 3.4 m. Stones stand up to 15 mm proud of the wall and joints sit up to 55 mm behind it. The relief tapers to nothing
 at the edges of each face and round each opening. It takes about 180,000 triangles inside and 60,000 outside. The other levels are flat.
 
+## House interiors
+
+    oglc-townhouse house.glb                      # the demonstration house
+    oglc-view house.glb                           # starts in the street; press g to walk
+    oglc-townhouse other.glb --seed 3             # another house of the town
+    oglc-townhouse that.glb --id p4fd291f4f34a    # the building with this id
+    oglc-townhouse --survey                       # how many of the town's buildings have a walkable inside
+
+`opengl_towns.townhouse` writes one building of a town with its inside (design in `plans/TOWNHOUSE-INTERIORS.md`). The exterior is the
+town generator's, with see-through windows and the front door standing open, on a piece of street. The inside is made by rules from the
+building's `BuildingSpec`:
+
+- the floor plan places a hearth on the chimney's wall, a half-turn stair with a railed stairwell and, on a wide upper storey, a
+  partition with a door;
+- each room is a kitchen, hall, shop, workroom, store, solar, bedchamber, garret or landing, by the storey it is on and what the building is;
+- a furnisher places the furniture of `opengl_towns.heroes.furnishings` by the rules for that kind of room, keeping a way to every room;
+- the walls are timber framed round the openings the outside has.
+
+The file's cameras are `street`, `door`, one named for each room (`ground-kitchen`, `first-solar`), `stair` and `stairwell`. `--style`
+picks the sample town (`fantasy` by default) and `--textures` the texture directory.
+
+Viewing needs an OpenGLContext with clustered lighting (the demonstration house has more than twenty lights). Walking needs one that applies
+`OGLC_collides` to a node with `MSFT_lod` levels, so that wall candles do not block the walker.
+
+Some buildings have no floor plan, and `oglc-townhouse` names the rule that failed: a ruin, a carriage arch through the ground floor, a
+cross wing in front of the main block, a storey under 1.98 m, no place for a stair, or a floor that cannot be walked round its stair.
+A front gable or turret that reaches into the main block is cut away where it is inside a room.
+
 ## Reviewing buildings
 
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500

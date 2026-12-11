@@ -1,0 +1,66 @@
+"""The shell: what the exterior of a house says about its inside, in the building's own coordinates."""
+import pytest
+
+from opengl_towns.townhouse.rect import Rect
+from opengl_towns.townhouse.shell import WALL, shell_of
+
+
+@pytest.fixture(scope='module')
+def shell(spec, town, library):
+    return shell_of(spec, town.seed, library)
+
+
+class TestRect:
+    def test_measures(self):
+        r = Rect(1.0, -3.0, 4.0, -1.0)
+        assert (r.width, r.depth, r.area, r.centre) == (3.0, 2.0, 6.0, (2.5, -2.0))
+
+    def test_touching_rects_do_not_overlap(self):
+        assert not Rect(0, 0, 1, 1).overlaps(Rect(1, 0, 2, 1))
+        assert Rect(0, 0, 1, 1).overlaps(Rect(0.9, 0, 2, 1))
+        assert Rect(0, 0, 1, 1).overlaps(Rect(1.05, 0, 2, 1), margin=0.1)
+
+    def test_subtracting_a_hole_leaves_the_rest_in_rectangles(self):
+        whole, hole = Rect(0, 0, 10, 8), Rect(0, 0, 3, 4)
+        left = whole.without(hole)
+        assert sum(r.area for r in left) == pytest.approx(80 - 12)
+        assert not any(r.overlaps(hole) for r in left)
+
+    def test_subtracting_what_does_not_meet_it_leaves_it_whole(self):
+        assert Rect(0, 0, 1, 1).without(Rect(5, 5, 6, 6)) == [Rect(0, 0, 1, 1)]
+
+
+class TestShell:
+    def test_there_is_a_storey_for_each_of_the_house(self, shell, spec):
+        assert [s.index for s in shell.storeys] == list(range(len(spec.house.storeys)))
+
+    def test_the_rooms_stand_inside_the_walls(self, shell, spec):
+        ground = shell.storeys[0]
+        assert ground.inner.x0 == pytest.approx(WALL)
+        assert ground.inner.x1 == pytest.approx(spec.house.width - WALL)
+        assert ground.inner.z0 == pytest.approx(-spec.house.depth + WALL)
+        assert ground.inner.z1 == pytest.approx(-WALL)
+
+    def test_a_jettied_storey_is_deeper(self, shell, spec):
+        assert shell.storeys[1].inner.depth == pytest.approx(shell.storeys[0].inner.depth + spec.house.jetty[1])
+
+    def test_each_floor_is_above_the_one_below_and_has_room_to_stand(self, shell):
+        for lower, upper in zip(shell.storeys, shell.storeys[1:]):
+            assert upper.floor > lower.ceiling
+        for storey in shell.storeys:
+            assert storey.headroom >= 1.95
+
+    def test_the_front_door_is_on_the_ground_floor_front(self, shell):
+        door = shell.front_door
+        assert door is not None and door.side == 'F' and 0.0 < door.lo < door.hi < shell.width
+
+    def test_openings_are_along_their_walls_in_building_coordinates(self, shell):
+        for storey in shell.storeys:
+            for a in storey.apertures:
+                low, high = (0.0, shell.width) if a.side in 'FB' else (-shell.depth, storey.front)
+                assert low - 1e-6 <= a.lo < a.hi <= high + 1e-6, a
+                assert 0.0 <= a.sill < a.head <= storey.height
+
+    def test_a_side_chimney_is_known_by_its_side(self, shell, spec):
+        assert spec.house.chimney == 'side'
+        assert shell.chimney_side in ('L', 'R')

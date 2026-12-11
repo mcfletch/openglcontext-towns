@@ -88,6 +88,10 @@ class Frame:
         self.detail = detail
         #: When a list, the building builder appends each wall's openings to it: ``(wall, storey, openings)``.
         self.openings: list | None = None
+        #: Whether the building's inside is built too: the windows, doors and shop front of its walls are then see-through, with
+        #: no dark backing behind them, and the front door leaves a way a walker fits through. The materials must include
+        #: ``glass_clear`` (:func:`opengl_towns.heroes.library.hero_library`).
+        self.hollow = False
 
     @contextmanager
     def active(self) -> Iterator[Frame]:

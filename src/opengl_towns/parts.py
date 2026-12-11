@@ -133,17 +133,19 @@ def prism(frame: Frame, material: str, center: Sequence[float], radius: float, h
 def timber_frame(frame: Frame, wall: WallFrame, width: float, height: float, openings: Sequence[Opening],
                  stream: Stream, *, timber: str, plaster: str, style: str = 'panel',
                  post: float = 0.17, member: float = 0.11, relief: float = 0.07,
-                 plaster_inset: float = 0.03, mid_rail: float | None = None, foot: float = 0.0) -> None:
+                 plaster_inset: float = 0.03, mid_rail: float | None = None, foot: float = 0.0, damage: bool = True,
+                 door_reveal: float = DOOR_REVEAL) -> None:
     """A box-framed wall: posts, plates, studs, rails and braces over plaster panels.
 
-    ``foot`` is the height of a stone plinth the framing stands on: no member starts below it.
+    ``foot`` is the height of a stone plinth the framing stands on: no member starts below it. Without ``damage`` the plaster
+    is whole, with no patches come away. A doorway's plaster reveal is ``door_reveal`` deep.
     ``style`` is ``'panel'`` (studs about a metre apart, braced), ``'close'`` (studs about
     0.35 m apart) or ``'grid'`` (square panels, diagonal braces).
     """
     wall_panel(frame, plaster, wall, width, height, openings, inset=plaster_inset,
-               reveal=0.14, reveal_material=plaster)
+               reveal=0.14, reveal_material=plaster, door_reveal=door_reveal)
     n = wall.normal
-    if frame.detail == 0:
+    if damage and frame.detail == 0:
         _damage(frame, wall, width, height, openings, stream.child('damage'), foot)
     depth_member = relief + plaster_inset + 0.06
     centre_d = (relief - plaster_inset - 0.06) / 2 + 0.0
@@ -301,19 +303,23 @@ def _casement_leaf(frame: Frame, hinge: np.ndarray, direction: np.ndarray, width
 def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_mat: str, glass: str,
            shutter_mat: str | None = None, shutters: str = 'open', sill_mat: str | None = None,
            reveal: float = 0.14, flower_box: str | None = None, shutter_offset: float = 0.015,
-           sash: str = 'closed', greenery: str | None = None) -> None:
+           sash: str = 'closed', greenery: str | None = None, see_through: bool = False) -> None:
     """A casement set into an opening: sash, mullion, glass, sill, optional shutters and planter.
 
     ``sash`` is ``'closed'``, ``'left'``, ``'right'`` or ``'both'``: the leaves that stand open, swung
     out on their hinges over a dark room with a curtain. ``greenery`` fills a window box with
     ``'flowers'``, ``'herbs'`` or ``'trailing'`` ivy and geraniums (``flower_box`` is the box's material;
     the old flag sets flowers). ``shutter_offset`` is how far the back of an open shutter stands off the
-    wall plane: on a framed wall it clears the timbers, which stand proud of the plaster.
+    wall plane: on a framed wall it clears the timbers, which stand proud of the plaster. ``see_through`` is for a wall
+    with a room behind it: the glass is ``glass_clear``, nothing dark stands behind it, the sash is finished on both faces and the
+    streak under the sill stops at the foot of the wall.
     """
     n = wall.normal
     d = -reveal + 0.05
     w, h = o.s1 - o.s0, o.t1 - o.t0
     f = 0.055
+    if see_through:
+        glass = 'glass_clear'
     if frame.detail >= 1:
         frame.quad(glass, wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d),
                    wall.at(o.s0, o.t1, d), cell=9.0)
@@ -331,8 +337,9 @@ def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_m
         greenery = 'flowers'
     half_w = w / 2
     # a dark room behind: opened leaves show it, closed ones the glass in front of it
-    frame.quad('interior', wall.at(o.s0, o.t0, d - 0.04), wall.at(o.s1, o.t0, d - 0.04), wall.at(o.s1, o.t1, d - 0.04),
-               wall.at(o.s0, o.t1, d - 0.04), cell=5.0)
+    if not see_through:
+        frame.quad('interior', wall.at(o.s0, o.t0, d - 0.04), wall.at(o.s1, o.t0, d - 0.04), wall.at(o.s1, o.t1, d - 0.04),
+                   wall.at(o.s0, o.t1, d - 0.04), cell=5.0)
     if sash == 'closed':
         frame.quad(glass, wall.at(o.s0, o.t0, d), wall.at(o.s1, o.t0, d), wall.at(o.s1, o.t1, d),
                    wall.at(o.s0, o.t1, d), cell=5.0)
@@ -353,26 +360,31 @@ def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_m
                            True, frame_mat, glass)
         # a curtain drawn back to one side
         side = o.s0 if stream.chance(0.5) else o.s1 - 0.28
-        frame.quad('curtain', wall.at(side, o.t0 + h * 0.18, d - 0.01), wall.at(side + 0.28, o.t0 + h * 0.18, d - 0.01),
-                   wall.at(side + 0.28, o.t1, d - 0.01), wall.at(side, o.t1, d - 0.01), cell=0.3)
+        if not see_through:
+            frame.quad('curtain', wall.at(side, o.t0 + h * 0.18, d - 0.01), wall.at(side + 0.28, o.t0 + h * 0.18, d - 0.01),
+                       wall.at(side + 0.28, o.t1, d - 0.01), wall.at(side, o.t1, d - 0.01), cell=0.3)
     sash_mat = frame_mat
-    beam(frame, sash_mat, wall.at(o.s0, o.t0 + f / 2, d + 0.02), wall.at(o.s1, o.t0 + f / 2, d + 0.02), f, 0.07, n)
-    beam(frame, sash_mat, wall.at(o.s0, o.t1 - f / 2, d + 0.02), wall.at(o.s1, o.t1 - f / 2, d + 0.02), f, 0.07, n)
-    beam(frame, sash_mat, wall.at(o.s0 + f / 2, o.t0, d + 0.02), wall.at(o.s0 + f / 2, o.t1, d + 0.02), f, 0.07, n)
-    beam(frame, sash_mat, wall.at(o.s1 - f / 2, o.t0, d + 0.02), wall.at(o.s1 - f / 2, o.t1, d + 0.02), f, 0.07, n)
+    beam(frame, sash_mat, wall.at(o.s0, o.t0 + f / 2, d + 0.02), wall.at(o.s1, o.t0 + f / 2, d + 0.02), f, 0.07, n, both_sides=see_through)
+    beam(frame, sash_mat, wall.at(o.s0, o.t1 - f / 2, d + 0.02), wall.at(o.s1, o.t1 - f / 2, d + 0.02), f, 0.07, n, both_sides=see_through)
+    beam(frame, sash_mat, wall.at(o.s0 + f / 2, o.t0, d + 0.02), wall.at(o.s0 + f / 2, o.t1, d + 0.02), f, 0.07, n, both_sides=see_through)
+    beam(frame, sash_mat, wall.at(o.s1 - f / 2, o.t0, d + 0.02), wall.at(o.s1 - f / 2, o.t1, d + 0.02), f, 0.07, n, both_sides=see_through)
     if sash == 'closed':
         mullions = 0 if w < 0.85 else 1 if w < 1.5 else 2
         for k in range(1, mullions + 1):
             sm = o.s0 + w * k / (mullions + 1)
-            beam(frame, sash_mat, wall.at(sm, o.t0, d + 0.025), wall.at(sm, o.t1, d + 0.025), 0.04, 0.06, n)
+            beam(frame, sash_mat, wall.at(sm, o.t0, d + 0.025), wall.at(sm, o.t1, d + 0.025), 0.04, 0.06, n, both_sides=see_through)
         if h > 0.9:
             t = o.t0 + h * 0.64
-            beam(frame, sash_mat, wall.at(o.s0, t, d + 0.025), wall.at(o.s1, t, d + 0.025), 0.04, 0.06, n)
+            beam(frame, sash_mat, wall.at(o.s0, t, d + 0.025), wall.at(o.s1, t, d + 0.025), 0.04, 0.06, n, both_sides=see_through)
     # a dark streak washed down the wall from the sill
-    stain_len = 0.9 + 0.6 * stream.uniform()
-    frame.quad('stain', wall.at(o.s0 - 0.02, o.t0 - 0.08 - stain_len, 0.012), wall.at(o.s1 + 0.02, o.t0 - 0.08 - stain_len, 0.012),
-               wall.at(o.s1 + 0.02, o.t0 - 0.08, 0.012), wall.at(o.s0 - 0.02, o.t0 - 0.08, 0.012), cell=0.4,
-               fade=(0.0, 0.34))
+    foot = o.t0 - 0.08 - (0.9 + 0.6 * stream.uniform())
+    if see_through:
+        # a walker passes under a jettied wall, where a streak reaching below it would hang in the way
+        foot = max(foot, 0.0)
+    if foot < o.t0 - 0.1:
+        frame.quad('stain', wall.at(o.s0 - 0.02, foot, 0.012), wall.at(o.s1 + 0.02, foot, 0.012),
+                   wall.at(o.s1 + 0.02, o.t0 - 0.08, 0.012), wall.at(o.s0 - 0.02, o.t0 - 0.08, 0.012), cell=0.4,
+                   fade=(0.0, 0.34))
     # sill
     beam(frame, sill_mat or frame_mat, wall.at(o.s0 - 0.07, o.t0 - 0.03, 0.045),
          wall.at(o.s1 + 0.07, o.t0 - 0.03, 0.045), 0.06, 0.2, n)
@@ -409,12 +421,14 @@ def window(frame: Frame, wall: WallFrame, o: Opening, stream: Stream, *, frame_m
 
 def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str, frame_mat: str,
          stone: str, reveal: float = DOOR_REVEAL, step: bool = True, canopy: tuple[str, str] | None = None,
-         stream: Stream | None = None, ajar: float = 0.0) -> None:
+         stream: Stream | None = None, ajar: float = 0.0, see_through: bool = False) -> None:
     """A door standing back in the wall: lined reveal, planked leaf, battens, straps, studs, handle,
     a threshold and a stepped doorstep, and optionally a pent-roof hood on brackets.
 
     ``canopy`` is the ``(tile, edge)`` material pair of the hood. ``ajar`` is how far the leaf is open, 0 shut to 1 swung in square to the wall on its
-    hinges (the left-hand jamb), with the doorway dark behind it.
+    hinges (the left-hand jamb), and past 1 beyond square, with the doorway dark behind it. ``see_through`` is for a door
+    a walker goes through: nothing stands behind the leaf, the leaf has no gaps in it, the lining is slimmer and the upper step is level
+    with the threshold's foot.
     """
     n = wall.normal
     axes = np.stack([wall.right, wall.up, wall.normal])
@@ -422,7 +436,7 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
     back = -reveal + 0.06          # the leaf's back face
     leaf = 0.05
     # timber lining of the reveal: two jambs and a head, so the recess reads as a framed doorway
-    lining = 0.13
+    lining = 0.07 if see_through else 0.13
     frame.box(frame_mat, wall.at(o.s0, 0.0, -reveal), axes, (lining, h, reveal + 0.035), long_axis=1)
     frame.box(frame_mat, wall.at(o.s1 - lining, 0.0, -reveal), axes, (lining, h, reveal + 0.035), long_axis=1)
     frame.box(frame_mat, wall.at(o.s0, h - lining, -reveal), axes, (w, lining, reveal + 0.035), long_axis=0)
@@ -440,7 +454,7 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
         else:
             frame.box(material, hinge + up * t + turned[0] * s + turned[2] * d, turned, size, long_axis=long_axis)
 
-    if ajar > 0.0 and 'opening_dark' in frame.mesh.materials:
+    if ajar > 0.0 and not see_through and 'opening_dark' in frame.mesh.materials:
         frame.quad('opening_dark', wall.at(inner0, 0.0, back - 0.05), wall.at(inner1, 0.0, back - 0.05), wall.at(inner1, ih, back - 0.05),
                    wall.at(inner0, ih, back - 0.05), cell=30.0)
     # leaf: vertical planks with a hair of shadow between them
@@ -448,6 +462,9 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
     pw = iw / planks
     for k in range(planks):
         leaf_box(door_mat, k * pw + 0.004, 0.06, 0.0, (pw - 0.008, ih - 0.06, leaf), 1)
+    if see_through:
+        # a core inside the planks, so the joints between them show wood rather than what is behind the door
+        leaf_box(door_mat, 0.0, 0.06, 0.006, (iw, ih - 0.06, leaf - 0.012), 1)
     # ledges across the front, and the nails that hold them
     for t in (0.28, ih * 0.5, ih - 0.28):
         leaf_box(door_mat, 0.01, t - 0.07, leaf, (iw - 0.02, 0.14, 0.03), 0)
@@ -469,7 +486,7 @@ def door(frame: Frame, wall: WallFrame, o: Opening, *, door_mat: str, iron: str,
     # threshold: a worn stone slab across the doorway
     frame.box(stone, wall.at(o.s0 - 0.03, -0.12, -reveal), axes, (w + 0.06, 0.2, reveal + 0.1))
     if step:
-        frame.box(stone, wall.at(o.s0 - 0.25, -0.3, 0.0), axes, (w + 0.5, 0.42, 0.5))
+        frame.box(stone, wall.at(o.s0 - 0.25, -0.3, 0.0), axes, (w + 0.5, 0.36 if see_through else 0.42, 0.5))
         frame.box(stone, wall.at(o.s0 - 0.4, -0.35, 0.45), axes, (w + 0.8, 0.38, 0.4))
     # heavy lintel above, and brackets to carry a hood
     beam(frame, frame_mat, wall.at(o.s0 - 0.14, h + 0.1, 0.0), wall.at(o.s1 + 0.14, h + 0.1, 0.0), 0.22, 0.28, n)
@@ -760,8 +777,12 @@ def surround(frame: Frame, wall: WallFrame, o: Opening, material: str, *, width:
 BALCONY_DEPTH = 1.25
 
 
-def balcony(frame: Frame, wall: WallFrame, s0: float, s1: float, t: float, depth: float = BALCONY_DEPTH, *, arches: bool = True) -> None:
-    """An open timber balcony along a wall at height ``t``: a deck on brackets, a balustrade, and an arcade of posts."""
+def balcony(frame: Frame, wall: WallFrame, s0: float, s1: float, t: float, depth: float = BALCONY_DEPTH, *, arches: bool = True,
+            clear: tuple[float, float] | None = None) -> None:
+    """An open timber balcony along a wall at height ``t``: a deck on brackets, a balustrade, and an arcade of posts.
+
+    No brace is put under it between the distances ``clear`` along the wall, where a walker passes beneath.
+    """
     axes = np.stack([wall.right, wall.up, wall.normal])
     w = s1 - s0
     frame.box('oak_dark', wall.at(s0, t - 0.2, 0.0), axes, (w, 0.2, depth), long_axis=0)
@@ -771,7 +792,8 @@ def balcony(frame: Frame, wall: WallFrame, s0: float, s1: float, t: float, depth
     for k in range(posts):
         s = s0 + (w - 0.2) * k / (posts - 1) + 0.1
         beam(frame, 'oak_dark', wall.at(s, t, depth - 0.1), wall.at(s, t + 2.1, depth - 0.1), 0.14, 0.14, wall.right)
-        beam(frame, 'oak_dark', wall.at(s, t - 0.9, 0.05), wall.at(s, t - 0.2, depth - 0.1), 0.1, 0.1, wall.right)
+        if clear is None or not clear[0] < s < clear[1]:
+            beam(frame, 'oak_dark', wall.at(s, t - 0.9, 0.05), wall.at(s, t - 0.2, depth - 0.1), 0.1, 0.1, wall.right)
     beam(frame, 'oak_dark', wall.at(s0, t + 1.0, depth - 0.1), wall.at(s1, t + 1.0, depth - 0.1), 0.1, 0.14, wall.up)
     for k in range(int(w / 0.2) + 1):
         s = s0 + 0.2 * k
