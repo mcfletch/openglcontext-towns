@@ -13,9 +13,9 @@ import numpy as np
 
 from opengl_towns.townhouse.floorplan import front_door_leaf
 from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.shell import Shell
+from opengl_towns.townhouse.shell import Shell, Wing
 
-__all__ = ['carve', 'interior_boxes', 'Box']
+__all__ = ['carve', 'interior_boxes', 'wing_boxes', 'wing_doorways', 'Box']
 
 #: A box as its low and high corners.
 Box = tuple[tuple[float, float, float], tuple[float, float, float]]
@@ -41,6 +41,43 @@ def interior_boxes(shell: Shell) -> list[Box]:
         shared = below.inner.clipped(above.inner)
         if shared is not None:
             boxes.append(_box(shared.grown(-0.005), above.base - 0.02, above.base + 0.02))
+    return boxes
+
+
+#: How far the rooms of a cross wing reach into the thickness of the main block's wall, so that the wall's outer face and the timbers on it are cut away.
+INTO_WALL = 0.04
+
+
+def wing_boxes(wing: Wing) -> list[Box]:
+    """The boxes between the inner faces of the walls of a cross wing, in the main block's coordinates, storey by storey."""
+    boxes: list[Box] = []
+    shells = wing.shell.storeys
+    for storey in shells:
+        r = storey.inner
+        room = wing.rect(storey.index, Rect(r.x0 + 0.005, r.z0 + 0.005, r.x1 - 0.005, r.z1 + INTO_WALL))
+        boxes.append(_box(room, storey.base if storey.index else -0.5, storey.top))
+    for below, above in zip(shells, shells[1:]):
+        shared = below.inner.clipped(above.inner)
+        if shared is not None:
+            boxes.append(_box(wing.rect(above.index, shared.grown(-0.005)), above.base - 0.02, above.base + 0.02))
+    return boxes
+
+
+#: How far the clear opening of a doorway into a wing stands inside its timber lining, which is 0.07 m wide and 0.07 m deep at the head.
+LINING = 0.072
+
+
+def wing_doorways(shell: Shell) -> list[Box]:
+    """The clear opening of the doorway into the wing on each storey of ``shell``, through the main block's front wall.
+
+    Whatever of the exterior stands in it, such as the underside of a plaster panel at a jettied wall's head, is cut away.
+    """
+    boxes: list[Box] = []
+    for storey in shell.storeys:
+        for a in storey.on('F'):
+            if a.kind == 'wing_door':
+                boxes.append(((a.lo + LINING, storey.floor, storey.inner.z1 - 0.005),
+                              (a.hi - LINING, storey.base + a.head - LINING, storey.front - INTO_WALL + 0.005)))
     return boxes
 
 

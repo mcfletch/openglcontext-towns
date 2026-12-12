@@ -37,7 +37,7 @@ def cross_wing_spec(spec: HouseSpec) -> HouseSpec:
                    dormers=0, shop=False, sign=False, awning=None, lanterns=0, barrels=0, oriel=None, arch=None, balcony=None,
                    ext_stair=False, wing=0.0, wing_depth=0.0, front_gable=0.0, turret=0, entrance=False, back_door=False,
                    cross_wing=0.0, cross_wing_proj=0.0, pots=0.0, flowers=False, trade='', arcade=False, porch=False, civic=False,
-                   clock=False, annex_depth=0.0, bay=None, recess=0.0)
+                   clock=False, annex_depth=0.0, bay=None, recess=0.0, wing_door=None)
 
 
 def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bool = False) -> dict[str, float]:
@@ -81,6 +81,8 @@ def wing_layout(spec: HouseSpec) -> tuple[HouseSpec, HouseSpec, float] | None:
 
     The main block is as built behind the wing: with no windows on the side the wing stands against or across its back wall
     where the wing covers it. A pane there lay in the plane of the wing's wall, or showed through the wing's own window.
+    A spec with a ``wing_door`` (any value) is for a house built with its inside: a doorway in the main block's front wall, on every
+    storey, opens into the wing at the middle of its width, except in a house with a carriage arch or an arcade.
     """
     if spec.cross_wing <= 0.0 or spec.cross_wing_proj < 0.8:
         return None
@@ -88,7 +90,9 @@ def wing_layout(spec: HouseSpec) -> tuple[HouseSpec, HouseSpec, float] | None:
     x0 = INSET if spec.cross_wing_side < 0 else spec.width - wing.width - INSET
     place = _arcade_door_beside_wing if spec.arcade and len(spec.storeys) > 1 else _door_beside_wing
     main = replace(main_block_spec(spec), covered_side=spec.cross_wing_side, back_blind=(x0, x0 + wing.width),
-                   door_x=place(spec.width, spec.door_x, x0, x0 + wing.width))
+                   door_x=place(spec.width, spec.door_x, x0, x0 + wing.width), wing_door=None)
+    if spec.wing_door is not None and spec.arch is None and not spec.arcade:
+        main = replace(main, wing_door=x0 + (wing.width - DOOR_WIDTH) / 2)
     return main, wing, x0
 
 
@@ -104,8 +108,8 @@ def _volumes(frame: Frame, spec: HouseSpec, stream: Stream, build: Callable[...,
         return build(frame, spec, stream)
     main, wing, x0 = layout
     result = build(_beside(frame, (0.0, 0.0, -spec.cross_wing_proj), frame.hollow), main, stream.child('main'))
-    # the wing has no inside: its openings keep their dark backing
-    other = build(_beside(frame, (x0, 0.0, 0.0), False), wing, stream.child('wing'))
+    # a wing the main block has no doorway into has no inside: its openings keep their dark backing
+    other = build(_beside(frame, (x0, 0.0, 0.0), main.wing_door is not None), wing, stream.child('wing'))
     return {'ridge': max(result['ridge'], other['ridge']), 'eave': result['eave']}
 
 

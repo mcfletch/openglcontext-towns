@@ -19,7 +19,7 @@ from opengl_towns.parts import Opening
 from opengl_towns.rng import Stream
 from opengl_towns.townhouse.rect import Rect
 
-__all__ = ['Aperture', 'Storey', 'Shell', 'shell_of', 'exterior_stream', 'interior_house', 'WALL', 'GROUND_FLOOR', 'UPPER_FLOOR',
+__all__ = ['Aperture', 'Storey', 'Shell', 'Wing', 'shell_of', 'exterior_stream', 'interior_house', 'WALL', 'GROUND_FLOOR', 'UPPER_FLOOR',
            'CEILING_DROP', 'BEAM_DROP']
 
 #: How far inside the exterior wall's plane the room's face of the wall stands: past the window's reveal and the door's lining.
@@ -117,9 +117,13 @@ class Shell:
     #: Where along the depth the chimney's middle is.
     chimney_z: float
     #: Where a cross wing stands in front of the main block, as the ``x`` of its two sides, and how far it stands out; None for a
-    #: house without one. The wing has no inside.
+    #: house without one.
     wing: tuple[float, float] | None = None
     wing_proj: float = 0.0
+    #: The inside of the cross wing, where the main block has a doorway into it; None where the wing has no inside.
+    annex: Wing | None = None
+    #: Whether the front door is a doorway with no door in it.
+    leafless: bool = False
     #: Whether the back wall is built without the door the house's spec gives it.
     no_back_door: bool = False
 
@@ -128,17 +132,47 @@ class Shell:
         return next((a for a in self.storeys[0].on('F') if a.kind == 'door'), None)
 
 
+@dataclass(frozen=True)
+class Wing:
+    """The inside of a cross wing: a shell of its own, turned to face the main block's front wall that it opens through.
+
+    The wing's shell has its front door where the main block's doorway is, so everything that plans a house plans it. Its coordinates
+    are the main block's turned half a circle: a point ``(x, z)`` of the shell is at ``(x_main - x, front - z)`` in the main block's
+    coordinates, with ``front`` that of the storey, and a furnishing's yaw is ``pi`` more.
+    """
+
+    shell: Shell
+    #: The main block's ``x`` of the shell's ``x = 0``.
+    x: float
+    #: Each storey's ``z`` of the main block's front wall, where the shell's ``z = 0``.
+    fronts: tuple[float, ...]
+
+    def point(self, storey: int, x: float, z: float) -> tuple[float, float]:
+        """The main block's ``(x, z)`` of the wing's ``(x, z)`` on ``storey``."""
+        return self.x - x, self.fronts[storey] - z
+
+    def rect(self, storey: int, r: Rect) -> Rect:
+        """The main block's floor of the wing's floor ``r``."""
+        (xa, za), (xb, zb) = self.point(storey, r.x0, r.z0), self.point(storey, r.x1, r.z1)
+        return Rect(min(xa, xb), min(za, zb), max(xa, xb), max(za, zb))
+
+    def inverse(self, storey: int, x: float, z: float) -> tuple[float, float]:
+        """The wing's ``(x, z)`` of the main block's ``(x, z)`` on ``storey``."""
+        return self.x - x, self.fronts[storey] - z
+
+
 def exterior_stream(spec: BuildingSpec, seed: int) -> Stream:
     """The random stream the exterior of ``spec`` is built from."""
     return Stream(seed, 'townhouse', spec.id)
 
 
-def interior_house(house: HouseSpec, back_door: bool = True) -> HouseSpec:
+def interior_house(house: HouseSpec, back_door: bool = True, wing: bool = True) -> HouseSpec:
     """The house as it is built with its inside.
 
     The front door is in the plane of the wall and stands open and every casement is shut. Every storey is raised to at least
     2.5 m, and the eaves of a low house are shortened where they would come down across the doorway. The back wall has no
-    door where ``back_door`` is false.
+    door where ``back_door`` is false. A cross wing is built with its inside, a doorway into it in the main block's front wall,
+    unless ``wing`` is false.
     """
     storeys = tuple(max(h, LEAST_STOREY) for h in house.storeys)
     eaves = house.eave_overhang
@@ -147,7 +181,7 @@ def interior_house(house: HouseSpec, back_door: bool = True) -> HouseSpec:
         slope = math.tan(math.radians(house.pitch))
         eaves = min(eaves, max((sum(storeys) - house.roof_thick - EAVE_CLEAR) / slope, LEAST_EAVE))
     return replace(house, door_ajar=DOOR_AJAR, open_windows=0.0, recess=0.0, storeys=storeys, eave_overhang=eaves,
-                   back_door=house.back_door and back_door)
+                   back_door=house.back_door and back_door, wing_door=0.0 if wing and wing_layout(house) is not None else None)
 
 
 def _aperture(side: str, o: Opening, width: float, depth: float, front: float) -> Aperture:
@@ -159,23 +193,25 @@ def _aperture(side: str, o: Opening, width: float, depth: float, front: float) -
         lo, hi = front - o.s1, front - o.s0
     else:
         lo, hi = -depth + o.s0, -depth + o.s1
-    return Aperture(side, lo, hi, o.t0, o.t1, o.kind)
+    return Aperture(side, lo, hi, o.t0, o.t1, 'wing_door' if o.leafless else o.kind)
 
 
-def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary, back_door: bool = True) -> Shell:
+def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary, back_door: bool = True, wing: bool = True) -> Shell:
     """The shell of the house ``spec``: its exterior is built at the middle level of detail and its openings recorded.
 
-    A house with a cross wing has the shell of its main block, whose front wall is at ``z = 0``.
+    A house with a cross wing has the shell of its main block, whose front wall is at ``z = 0``, and, unless ``wing`` is false, the
+    shell of the wing's inside as :attr:`Shell.annex`.
     """
-    house = interior_house(spec.house, back_door)
+    house = interior_house(spec.house, back_door, wing)
     layout = wing_layout(house)
-    stream = exterior_stream(spec, seed)
+    base_stream = exterior_stream(spec, seed)
+    stream = base_stream
     span: tuple[float, float] | None = None
     proj = 0.0
     if layout is not None:
         proj = house.cross_wing_proj
-        house, wing, x0 = layout
-        span = (x0, x0 + wing.width)
+        house, cross, x0 = layout
+        span = (x0, x0 + cross.width)
         stream = stream.child('main')
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
@@ -199,4 +235,35 @@ def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary, back_door:
         side = 'L' if house.ridge_axis == 'x' else 'R'
     else:
         side = None
-    return Shell(width, depth, tuple(storeys), side, chimney_z, span, proj, not back_door and spec.house.back_door)
+    inside = None
+    if layout is not None and house.wing_door is not None:
+        inside = _inside_of(cross, x0, proj, storeys, MeshBuilder({n: library[n] for n in library._materials}, cell=40.0), base_stream.child('wing'))
+    return Shell(width, depth, tuple(storeys), side, chimney_z, span, proj, annex=inside, no_back_door=not back_door and spec.house.back_door)
+
+
+def _inside_of(cross: HouseSpec, x0: float, proj: float, storeys: list[Storey], mesh: MeshBuilder, stream: Stream) -> Wing:
+    """The inside of the wing ``cross``, whose left side is at ``x0`` of the main block whose ``storeys`` stand ``proj`` behind it."""
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
+    frame.openings = []
+    build_house(frame, cross, stream)
+    recorded: dict[tuple[str, int], list[Opening]] = {(wall, i): found for wall, i, found in frame.openings}
+    width, edge = cross.width, x0 + cross.width
+    front = 0.0
+    turned = []
+    for main in storeys:
+        i = main.index
+        front += cross.jetty[i] if i < len(cross.jetty) else 0.0
+        # the wing's own ``z`` of the main block's front wall, and how far the wing's front wall stands out from it
+        wall, reach = main.front - proj, proj + front - main.front
+        apertures: list[Aperture] = []
+        for a in (_aperture(side, o, width, cross.depth, front) for side in 'FLR' for o in recorded.get((side, i), [])):
+            if a.side == 'F':
+                lo, hi, side = width - a.hi, width - a.lo, 'B'
+            else:
+                lo, hi, side = wall - a.hi, wall - a.lo, 'R' if a.side == 'L' else 'L'
+            apertures.append(Aperture(side, lo, hi, a.sill, a.head, a.kind))
+        apertures += [Aperture('F', edge - a.hi, edge - a.lo, a.sill, a.head, 'door') for a in main.on('F') if a.kind == 'wing_door']
+        inner = Rect(WALL, -reach + WALL, width - WALL, 0.0)
+        turned.append(Storey(i, main.base, main.top, WALL, inner, tuple(apertures)))
+    shell = Shell(width, -turned[0].inner.z0 + WALL, tuple(turned), None, 0.0, leafless=True)
+    return Wing(shell, edge, tuple(main.front for main in storeys))

@@ -145,7 +145,7 @@ def _walls(frame: Frame, plan: FloorPlan, spec: BuildingSpec, room: Room, stream
             s0, s1 = _along(storey, extent, side, a)
             if s0 < 0.0 or s1 > length:
                 continue
-            door = a.kind in ('door', 'arch_way')
+            door = a.kind in ('door', 'arch_way', 'wing_door')
             # a doorway is cut a little below the floor, which leaves its foot to the outside's stone threshold
             t0 = -EASE if door else a.sill - lift - EASE
             t1 = min(a.head - lift + EASE, height - 0.02)
@@ -486,10 +486,15 @@ def build_room(frame: Frame, plan: FloorPlan, spec: BuildingSpec, room: Room, st
     undrawn, where a forge or an oven stands in its place.
     """
     s = stream.child(room.id)
-    _floor(frame, plan, room, floor)
-    _ceiling(frame, plan, room, s.child('ceiling'))
-    _walls(frame, plan, spec, room, s.child('walls'), plaster)
+    # a carriage passage is cobbled, level with the floors either side of it, and has its ceiling from the outside; the walls beside
+    # it are partitions
+    if room.kind == 'passage':
+        _floor(frame, plan, room, 'cobble_warm')
+    else:
+        _floor(frame, plan, room, floor)
+        _ceiling(frame, plan, room, s.child('ceiling'))
+        _walls(frame, plan, spec, room, s.child('walls'), plaster)
     for k, (p, _) in enumerate(plan.walls_of(room)):
         _partition_face(frame, plan, room, p, s.child('partition', k), plaster)
-    if fireplace or room.storey > 0:
+    if room.kind != 'passage' and (fireplace or room.storey > 0):
         _fireplace(frame, plan, room, s.child('fire'), plaster)

@@ -36,10 +36,10 @@ from opengl_towns.heroes.model import Model, mesh_primitives, placed
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
-from opengl_towns.townhouse.carve import Box, carve, interior_boxes
+from opengl_towns.townhouse.carve import Box, carve, interior_boxes, wing_boxes, wing_doorways
 from opengl_towns.townhouse.floorplan import FloorPlan, Room, front_door_leaf, plan_house
 from opengl_towns.townhouse.footprints import footprint
-from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid
+from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid, wing_furnished
 from opengl_towns.townhouse.joinery import GROUND_FLAGS, build_room, room_extent
 from opengl_towns.townhouse.newel import Newel
 from opengl_towns.townhouse.rect import Rect
@@ -48,7 +48,7 @@ from opengl_towns.townhouse.stairwork import build_balustrade, build_stair
 from opengl_towns.townhouse.traderooms import floor_material
 from opengl_towns.views import View
 
-__all__ = ['Townhouse', 'build_townhouse', 'views_of', 'INDOOR_SKY']
+__all__ = ['Townhouse', 'build_townhouse', 'views_of', 'wing_rooms', 'INDOOR_SKY']
 
 #: How much of the sky's light reaches a room.
 INDOOR_SKY = 0.6
@@ -116,7 +116,7 @@ class _Meshes:
 
 
 def _exterior(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, seed: int) -> SceneNode:
-    house = interior_house(spec.house, back_door=not plan.shell.no_back_door)
+    house = interior_house(spec.house, back_door=not plan.shell.no_back_door, wing=plan.wing is not None)
     mesh = MeshBuilder(meshes.materials, cell=0.6)
     weathering = Weathering(Stream(seed, 'townhouse-age', spec.id), age=min(spec.wear, 0.55), height=sum(house.storeys),
                             size=(house.width, house.depth), irregularity=0.0)
@@ -125,7 +125,8 @@ def _exterior(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, seed: int) -
     frame.hollow = True
     with frame.active():
         build_volumes(frame, house, exterior_stream(spec, seed))
-    return meshes.node(mesh, 'exterior', cut=interior_boxes(plan.shell))
+    wing = plan.shell.annex
+    return meshes.node(mesh, 'exterior', cut=[*interior_boxes(plan.shell), *(wing_boxes(wing) + wing_doorways(plan.shell) if wing is not None and plan.wing is not None else [])])
 
 
 def _ground(meshes: _Meshes, plan: FloorPlan) -> SceneNode:
@@ -147,6 +148,13 @@ def _rooms(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, furnished: Furn
         mesh, frame = meshes.builder()
         build_room(frame, plan, spec, room, stream, plaster, floor=floor_material(spec, room), fireplace=not furnished.hearth_taken)
         nodes.append(meshes.node(mesh, f'room-{room.id}'))
+    wing = plan.shell.annex
+    if wing is not None and plan.wing is not None:
+        for room in plan.wing.rooms:
+            mesh = MeshBuilder(meshes.materials, cell=1.0)
+            frame = Frame(mesh, (wing.x, 0.0, wing.fronts[room.storey]), math.pi, None, detail=0)
+            build_room(frame, plan.wing, spec, room, stream.child('wing'), plaster, floor=None, fireplace=False)
+            nodes.append(meshes.node(mesh, f'room-wing-{room.id}'))
     if plan.stair is not None:
         # one mesh for every flight and rail: a zone's lights reach a whole mesh, so each room's reach the underside of the
         # flight above it
@@ -196,7 +204,7 @@ def _lights(plan: FloorPlan, furnished: Furnished) -> list[SceneNode]:
                          light=PunctualLight('point', light.color, light.intensity, range=light.range, name=name))
         by_room.setdefault(light.room, []).append(node)
         nodes.append(node)
-    for room in plan.rooms:
+    for room in [*plan.rooms, *wing_rooms(plan)]:
         storey = plan.shell.storeys[room.storey]
         extent = room_extent(plan, room).grown(-0.02)
         low, high = storey.floor - 0.015, storey.ceiling - 0.005
@@ -331,8 +339,32 @@ def trade_views(plan: FloorPlan, furnished: Furnished, rooms: Sequence[View]) ->
     return views
 
 
+def wing_rooms(plan: FloorPlan) -> list[Room]:
+    """The rooms of a cross wing, named ``wing-...`` and on the main block's floor."""
+    wing = plan.shell.annex
+    if wing is None or plan.wing is None:
+        return []
+    return [Room(f'wing-{r.id}', r.storey, r.kind, wing.rect(r.storey, r.rect)) for r in plan.wing.rooms]
+
+
+def _wing_views(plan: FloorPlan, furnished: Furnished) -> list[View]:
+    """A view of each room of a cross wing, taken in the wing's own coordinates and turned to the main block's."""
+    wing = plan.shell.annex
+    if wing is None or plan.wing is None:
+        return []
+    own = wing_furnished(plan, furnished)
+    views = []
+    for room in plan.wing.rooms:
+        view = _room_view(plan.wing, own, room)
+        if view is not None:
+            (ex, ey, ez), (tx, ty, tz) = view.eye, view.target
+            eye, target = wing.point(room.storey, ex, ez), wing.point(room.storey, tx, tz)
+            views.append(View(f'wing-{room.id}', (eye[0], ey, eye[1]), (target[0], ty, target[1]), view.fov_degrees))
+    return views
+
+
 def _room_views(plan: FloorPlan, furnished: Furnished) -> list[View]:
-    return [v for room in plan.rooms if (v := _room_view(plan, furnished, room)) is not None]
+    return [v for room in plan.rooms if (v := _room_view(plan, furnished, room)) is not None] + _wing_views(plan, furnished)
 
 
 def _newel_views(plan: FloorPlan, stair: Newel) -> list[View]:

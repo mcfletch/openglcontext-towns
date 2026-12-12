@@ -7,16 +7,21 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.townhouse.floorplan import FloorPlan, Room
 from opengl_towns.townhouse.footprints import footprint, size_of
-from opengl_towns.townhouse.furnisher import CANDLE, INWARD, Furnished, Furnisher, Placement
-from opengl_towns.townhouse.taverns import lodging_recipe, tavern_recipe
+from opengl_towns.townhouse.furnisher import CANDLE, INWARD, Furnished, Furnisher, Light, Placement
+from opengl_towns.townhouse.shell import Wing
+from opengl_towns.townhouse.taverns import inn_recipe, lodging_recipe, tavern_recipe
 from opengl_towns.townhouse.traderooms import furnish_trade, recipe_for
 from opengl_towns.townhouse.walkgrid import WalkGrid
 
-__all__ = ['furnish', 'furnished_grid', 'Furnished', 'Placement']
+__all__ = ['furnish', 'furnished_grid', 'wing_furnished', 'Furnished', 'Placement']
+
+#: The floor, in square metres, that a walker can reach in a room of a cross wing once it is furnished: a margin over the 0.8 the survey asks.
+LEAST_REACH = 0.95
 
 
 def _centre(room: Room, dx: float = 0.0, dz: float = 0.0) -> tuple[float, float]:
@@ -99,15 +104,16 @@ def _hall(f: Furnisher, room: Room) -> None:
 
 
 def _store(f: Furnisher, room: Room) -> None:
-    f.against(room, 'cask_rack', where='middle')
-    for _ in range(3):
-        f.against(room, 'barrel_big')
-    f.against(room, 'bottle_rack', where='middle')
     chest = f.against(room, 'chest', where='middle')
     if chest is not None:
         f.candle_on(chest, room, 0.3, 0.0, 0.57)
+    for _ in range(2):
+        f.against(room, 'barrel_big')
+    f.against(room, 'bottle_rack', where='middle')
     f.against(room, 'keg_on_cradle')
     f.against(room, 'log_stack')
+    f.against(room, 'cask_rack', where='middle')
+    f.against(room, 'barrel_big')
     f.against(room, 'bucket')
     f.hung(room, 'shelf_jars', 1.3)
     f.hung(room, 'shelf_jars', 1.3)
@@ -244,8 +250,13 @@ def _landing(f: Furnisher, room: Room) -> None:
     f.wall_candle(room)
 
 
+def _passage(f: Furnisher, room: Room) -> None:
+    """A carriage passage stays clear."""
+
+
 _ROOMS = {'kitchen': _kitchen, 'hall': _hall, 'store': _store, 'workroom': _workroom, 'shop': _shop, 'solar': _solar,
-          'bedchamber': _bedchamber, 'garret': _garret, 'landing': _landing}
+          'bedchamber': _bedchamber, 'garret': _garret, 'landing': _landing, 'landlord': _solar, 'gallery': _landing,
+          'passage': _passage}
 
 
 def furnished_grid(plan: FloorPlan, furnished: Furnished, storey: int) -> WalkGrid:
@@ -259,15 +270,78 @@ def furnished_grid(plan: FloorPlan, furnished: Furnished, storey: int) -> WalkGr
 
 
 def furnish(spec: BuildingSpec, plan: FloorPlan, seed: int) -> Furnished:
-    """The furniture and lights of every room of ``plan``."""
+    """The furniture and lights of every room of ``plan``, those of a cross wing's rooms in the main block's coordinates."""
+    furnished = _furnish_rooms(spec, plan, seed)
+    wing = plan.shell.annex
+    if wing is None or plan.wing is None:
+        return furnished
+    inside = _roomy(plan.wing, _furnish_rooms(replace(spec, id=f'{spec.id}-wing'), plan.wing, seed, plain=True))
+    storeys = {r.id: r.storey for r in plan.wing.rooms}
+    placements = tuple(_moved(p, storeys[p.room], wing) for p in inside.placements)
+    lights = tuple(_lit(light, storeys[light.room], wing) for light in inside.lights)
+    return replace(furnished, placements=(*furnished.placements, *placements), lights=(*furnished.lights, *lights))
+
+
+def _roomy(plan: FloorPlan, furnished: Furnished) -> Furnished:
+    """``furnished`` with the last floor pieces of a room of ``plan`` taken out while a walker can reach less than :data:`LEAST_REACH` of its floor.
+
+    A piece that stood on a piece taken out goes with it.
+    """
+    placements = list(furnished.placements)
+    for storey in plan.shell.storeys:
+        for room in plan.rooms_on(storey.index):
+            while furnished_grid(plan, replace(furnished, placements=tuple(placements)), storey.index).reach(
+                    plan.entry(storey.index)).area(room.rect) < LEAST_REACH:
+                floor = [k for k, p in enumerate(placements) if p.room == room.id and p.solid]
+                if not floor:
+                    break
+                gone = placements.pop(floor[-1])
+                under = footprint(gone.name, gone.x, gone.z, gone.yaw, gone.scale)
+                placements = [p for p in placements if not (p.room == room.id and p.how == 'top' and under.contains(p.x, p.z))]
+    return replace(furnished, placements=tuple(placements))
+
+
+def wing_furnished(plan: FloorPlan, furnished: Furnished) -> Furnished:
+    """What ``furnished`` holds in the rooms of the wing of ``plan``, in the wing's own coordinates, as :func:`furnish` made it."""
+    wing = plan.shell.annex
+    if wing is None or plan.wing is None:
+        return Furnished((), ())
+    storeys = {r.id: r.storey for r in plan.wing.rooms}
+    found = []
+    for p in furnished.placements:
+        name = p.room.removeprefix('wing-')
+        if name != p.room and name in storeys:
+            x, z = wing.inverse(storeys[name], p.x, p.z)
+            found.append(replace(p, x=x, z=z, yaw=p.yaw - math.pi, room=name))
+    return Furnished(tuple(found), ())
+
+
+def _moved(p: Placement, storey: int, wing: Wing) -> Placement:
+    """``p``, a furnishing of the wing's on ``storey``, in the main block's coordinates."""
+    x, z = wing.point(storey, p.x, p.z)
+    return replace(p, x=x, z=z, yaw=p.yaw + math.pi, room=f'wing-{p.room}')
+
+
+def _lit(light: Light, storey: int, wing: Wing) -> Light:
+    x, z = wing.point(storey, light.x, light.z)
+    return replace(light, x=x, z=z, room=f'wing-{light.room}')
+
+
+def _furnish_rooms(spec: BuildingSpec, plan: FloorPlan, seed: int, *, plain: bool = False) -> Furnished:
+    """The furniture of ``plan``'s rooms; ``plain`` is for rooms that belong to no trade or inn."""
     f = Furnisher(plan, spec, seed)
-    recipe = recipe_for(spec) or tavern_recipe(spec)
-    lodging = lodging_recipe(spec)
+    recipe = None if plain else recipe_for(spec) or tavern_recipe(spec)
+    lodging = None if plain else lodging_recipe(spec)
     ground = plan.rooms_on(0)
     taken = False
     tags: tuple[tuple[str, Placement], ...] = ()
     for room in plan.rooms:
-        if lodging is not None and room.kind in ('bedchamber', 'garret'):
+        inn = inn_recipe(room.kind) if spec.kind == 'inn' and not plain else None
+        if inn is not None:
+            found, got = furnish_trade(f, [room], inn)
+            if room.kind == 'taproom':
+                taken, tags = found, got
+        elif lodging is not None and room.kind in ('bedchamber', 'garret'):
             furnish_trade(f, [room], lodging)
         elif recipe is None or room.storey > 0:
             _ROOMS[room.kind](f, room)

@@ -14,7 +14,7 @@ from opengl_towns.biography import BuildingSpec
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.town import Town
 from opengl_towns.townhouse.floorplan import FloorPlan, PlanError, door_landing, plan_house
-from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid
+from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid, wing_furnished
 from opengl_towns.townhouse.furnisher import OPEN_SILLS
 
 __all__ = ['Result', 'Survey', 'examine', 'survey']
@@ -72,7 +72,9 @@ class Survey:
 
 
 def _blocked(plan: FloorPlan, furnished: Furnished) -> str:
-    """The first thing on the furnished floors a walker cannot reach, or an empty string."""
+    """The first thing on the furnished floors a walker cannot reach, or an empty string; the rooms of a cross wing are looked at as a house of their own."""
+    if plan.wing is not None and (reason := _blocked(plan.wing, wing_furnished(plan, furnished))):
+        return f'wing: {reason}'
     for storey in plan.shell.storeys:
         reach = furnished_grid(plan, furnished, storey.index).reach(plan.entry(storey.index))
         for room in plan.rooms_on(storey.index):

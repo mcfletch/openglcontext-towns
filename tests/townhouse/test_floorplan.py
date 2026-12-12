@@ -59,9 +59,11 @@ def check(plan):
         for partition in plan.partitions_on(storey.index):
             for side in partition.ends():
                 for a in storey.on(side):
-                    assert not a.lo - 0.1 < partition.at < a.hi + 0.1, (side, a)
+                    # the walls of a carriage passage stand at the edges of its arches
+                    if a.kind != 'arch_way':
+                        assert not a.lo - 0.1 < partition.at < a.hi + 0.1, (side, a)
             if plan.stair is not None:
-                assert not partition.doorway().overlaps(plan.stair.rect)
+                assert partition.door is None or not partition.doorway().overlaps(plan.stair.rect)
                 assert not partition.footprint().overlaps(plan.stair.approach)
         for a in storey.apertures:
             if a.kind == 'door':
@@ -144,7 +146,7 @@ def test_a_house_with_a_door_in_each_wall_keeps_its_back_door_where_it_is_planne
 
 def test_a_house_with_no_plan_for_another_reason_is_not_built_twice(town, hero_lib):
     with pytest.raises(PlanError) as err:
-        plan_house(town.building('p1c79828b0ce2'), town.seed, hero_lib)
+        plan_house(town.building('p0028f81ac8b5'), town.seed, hero_lib)
     assert not isinstance(err.value, TooTight)
 
 

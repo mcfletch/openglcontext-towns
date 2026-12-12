@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Town houses: inns have a plan (`townhouse.inns`): a carriage passage kept clear from arch to arch, a taproom, and a kitchen or landlord's room each side of it with a door into the passage, a gallery and guest rooms on each upper storey and a dormitory under the roof; a lantern on a bracket beside the arch; `oglc-townhouse --trade inn`.
+- Town houses: a cross wing has an inside (`Shell.annex`, `plan_annex`): a room on each storey reached by a doorway in the main block's front wall, furnished and walked; the exterior is cut away inside each doorway (`carve.wing_doorways`); cameras `wing-<room>`.
+- Carriage arches stay open: barrels and an outside stair to the first floor are not placed across one.
+- Town houses: floor plans take any number of partitions on a storey, with or without a door; taverns seat their tables; a `shop` opening is treated as a window; a stair keeps off the oven's floor.
 - Town houses: the ground floor of a smithy, bakery, butcher, chandler, potter or draper is that trade's premises, and a tavern has a bar, tables and rooms to let (`townhouse.traderooms`, `townhouse.taverns`); `oglc-townhouse --trade`; cameras `shopfront`, `workshop` and `upper`; the survey reports by trade.
 - `heroes.trades`: 62 trade props (smithy, bakery, butcher, chandler, potter, draper, shop) and 151 goods in ten categories as furnishings; `scatter_goods` lays goods on a surface; `oglc-trade-props` writes the rooms; organic models from the generation service.
 - Plan pipeline: fields, streets, blocks, lanes, plots, buildings.

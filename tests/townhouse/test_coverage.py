@@ -5,7 +5,7 @@ from opengl_towns.townhouse.survey import examine
 
 #: Buildings that had no plan under the first rules of the planner: no place for a stair (houses and tenements under 5 m wide, a merchant
 #: of four storeys, a storey under 2.5 m under a stair), a stair that left the ground floor unwalkable, a cross wing in front of the
-#: main block, an arcade in front of the ground floor and a fireplace in the way of the door.
+#: main block, an arcade in front of the ground floor a fireplace in the way of the door and a carriage passage through the ground floor.
 PLANNED = {
     'pd436a9517f6e': 'house of two storeys 4.8 m wide',
     'pcd5f08542d84': 'house of two storeys 4.9 m wide',
@@ -28,6 +28,7 @@ PLANNED = {
     'p44a213c3264c': 'merchant behind an arcade',
     'p22074deaf4b7': 'merchant behind an arcade, with a cross wing',
     'p756452690c9f': 'hovel whose fireplace stands where the door is',
+    'p1c79828b0ce2': 'inn of three storeys with a carriage passage',
 }
 
 #: Buildings the planner gives no floor plan, with the rule that fails.
@@ -35,7 +36,6 @@ UNPLANNED = {
     'p8bd27b0d08cd': 'no place for a stair',
     'p3000e74e56d0': 'no place for a stair',
     'p178fe9e28d08': 'no place for a stair',
-    'p1c79828b0ce2': 'a carriage arch runs through the ground floor',
 }
 
 

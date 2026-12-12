@@ -10,7 +10,7 @@ from __future__ import annotations
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.townhouse.traderooms import Recipe, Want, beside, on_top, standing, wall
 
-__all__ = ['TAVERN', 'LODGING', 'tavern_recipe', 'lodging_recipe']
+__all__ = ['TAVERN', 'LODGING', 'KITCHEN', 'DORMITORY', 'tavern_recipe', 'lodging_recipe', 'inn_recipe']
 
 def _table(n: int) -> Want:
     """A trestle table with its benches or stools, the tankards and trenchers on it and a lantern over it, where it seats someone."""
@@ -51,6 +51,37 @@ LODGING = Recipe('lodging', (
     wall('stool', sides=('side', 'back')),
     Want(('wall_pegs',), 'hung', sides=('side', 'back'), hang=1.4),
 ))
+
+
+#: An inn's kitchen: the fire's gear, a long table to prepare at, a trough, a dresser, casks and fuel.
+KITCHEN = Recipe('kitchen', (
+    standing('prep_table', around=0.4, tag='work', scales=(1.0, 0.8), stand=(1.2, 0.0)),
+    wall('washing_trough', sides=('side', 'back'), where='middle'),
+    wall('dish_dresser', sides=('side', 'back'), where='middle'),
+    wall('barrel_big', sides=('side', 'back'), count=2),
+    wall('log_stack', sides=('chimney', 'side', 'back')),
+    wall('kindling_basket', sides=('chimney', 'side', 'back')),
+    Want(('shelf_jars',), 'hung', sides=('side', 'back'), hang=1.3, count=2),
+    wall('bucket', sides=('side', 'back')),
+    wall('stool', sides=('side', 'back')),
+), work='work')
+
+#: The garret of an inn: pallets in rows and a chest for each few of them.
+DORMITORY = Recipe('dormitory', (
+    wall('pallet_straw', 'trundle_bed', sides=('back', 'side', 'front'), tag='bed', count=6),
+    beside('bed', 'chest', offsets=((0.0, 1.35), (0.0, -1.35), (0.9, 0.0))),
+    wall('washstand', sides=('side', 'back'), where='middle'),
+    wall('footlocker', sides=('side', 'back'), count=2),
+    wall('stool', sides=('side', 'back')),
+    Want(('wall_pegs',), 'hung', sides=('side', 'back'), hang=1.4, count=2),
+))
+
+INN_RECIPES = {'taproom': TAVERN, 'kitchen': KITCHEN, 'guest': LODGING, 'garret': DORMITORY}
+
+
+def inn_recipe(kind: str) -> Recipe | None:
+    """The recipe for a room of an inn of the kind ``kind``, or None where the room is furnished by rule."""
+    return INN_RECIPES.get(kind)
 
 
 def tavern_recipe(spec: BuildingSpec) -> Recipe | None:

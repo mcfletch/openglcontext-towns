@@ -15,10 +15,10 @@ DEFAULT_STYLE = 'fantasy'
 
 
 def candidates(town: Town, trade: str = '') -> list[BuildingSpec]:
-    """The ordinary houses and shops of two storeys or more with room for a stair; only those of ``trade`` where one is given."""
+    """The ordinary houses, shops and inns of two storeys or more with room for a stair; only those of ``trade`` where one is given."""
     return [b for b in town.buildings
-            if b.kind in ('house', 'shop', 'merchant', 'tenement') and len(b.house.storeys) >= 2
-            and b.house.width >= 5.2 and b.house.depth >= 4.4 and (not trade or b.house.trade == trade)]
+            if b.kind in ('house', 'shop', 'merchant', 'tenement', 'inn') and len(b.house.storeys) >= 2
+            and b.house.width >= 5.2 and (b.house.depth >= 4.4 or b.kind == 'inn') and (not trade or b.house.trade == trade)]
 
 
 def pick(town: Town, number: int, library: MaterialLibrary, trade: str = '') -> BuildingSpec:

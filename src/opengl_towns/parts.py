@@ -34,6 +34,8 @@ class Opening:
     s1: float
     t1: float
     kind: str = 'window'
+    #: A doorway with no door in it, which joins two rooms of the house built with its inside.
+    leafless: bool = False
 
     def overlaps(self, s0: float, t0: float, s1: float, t1: float, margin: float = 0.0) -> bool:
         return not (s1 <= self.s0 - margin or s0 >= self.s1 + margin

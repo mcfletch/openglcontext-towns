@@ -10,24 +10,51 @@ Each step but the last is plain data, tested without GL.
 
 | module | what it holds |
 |---|---|
-| `shell` | the exterior read back: storeys, inner faces of the walls, openings, chimney side, the cross wing |
-| `floorplan` | hearth, stair, partition, room kinds; a plan is returned only if every room can be walked to |
+| `shell` | the exterior read back: storeys, inner faces of the walls, openings, chimney side, the cross wing as a shell of its own (`Wing`) |
+| `floorplan` | hearth, stair, partitions, room kinds, the rooms of a cross wing; a plan is returned only if every room can be walked to |
+| `inns` | the plan of a house with a carriage arch: passage, taproom, kitchen or landlord's room, gallery and guest rooms |
 | `stairs` | a half-turn stair as treads and a landing, and the headroom over every step |
 | `newel` | a spiral stair round a post in a square well: treads, the walker's way up and the headroom over every step |
 | `walkgrid` | the floor as cells a 0.7 m body fits in |
 | `furnish` | rules per room kind over the furnishing library; lamps; hands the ground floor of a trade shop or tavern to `traderooms` |
 | `furnisher` | the placing moves (`at`, `against`, `open`, `beside`, `top`, `hung`, `take_hearth`) over the floor grid; each piece keeps the ways open |
-| `traderooms`, `taverns` | recipes for the ground floor of a trade shop and of a tavern (below) |
+| `traderooms`, `taverns` | recipes for the ground floor of a trade shop and of a tavern, and for the rooms of an inn (below) |
 | `footprints`, `tradesizes` | the floor each furnishing covers; `tools/townhouse/sizes.py` writes `tradesizes` from the models |
 | `joinery`, `stairwork` | floors, ceilings, framed walls, windows, doors, fireplace, stair and rails |
-| `carve` | cuts front gables and turrets out of the rooms |
+| `carve` | cuts front gables, turrets and the walls of a cross wing out of the rooms |
 | `assemble` | the glTF document: exterior, rooms, shared furnishing meshes with LODs, lights and zones, cameras |
 | `walkcheck` | walks the written file with the engine's character controller |
 | `survey` | planner and furnisher over every building |
 
 The exterior is the town's own build (`compose.build_volumes`: `build_house` and the cross wing) with `Frame.hollow` set: clear glass, no dark backing quads, a front door a walker fits
 through. `shell.interior_house` raises every storey under 2.5 m to 2.5 m, shortens eaves that would cross a doorway at head
-height, removes the wall recess and, where `floorplan.plan_house` asks, leaves out the back door.
+height, removes the wall recess and, where `floorplan.plan_house` asks, leaves out the back door or the doorway to the cross wing.
+
+### Exterior of a house in a town tile and with its inside
+
+The two builds share `compose.build_volumes`. They differ in:
+
+- Storey heights. A storey under 2.5 m is built at 2.5 m with an inside. 5,617 of the 7,040 buildings of the six sample towns (80%) have at
+  least one such storey; the building is 0.16 m taller on average and 0.61 m at most, and storeys of 2.2 to 2.4 m are the ones raised.
+  The wall height, the eave line, the ridge and the chimney tops move up by the total raise, and the roof's width, depth and pitch stay.
+  Window sills and heights are functions of the storey height (timber facades: sill 0.38 h on the ground storey and 0.36 h above, height
+  the lesser of 1.05 m and 0.42 h; plaster and stone facades: ground sill 0.85 m, upper sill 0.3 h, height the lesser of 1.35 m and 0.52 h),
+  so a window row rises by about 0.08 m and grows by up to 0.04 m for each 0.2 m of raise. The number and the places of the windows along a
+  wall do not change. A jetty's height moves with the storey above it.
+- Eaves. Where an eave would cross a doorway at head height, `interior_house` shortens it: 28 of the 7,040 houses (ridge along x).
+- Doors and windows. The front door is open by 1.15 rad where the tile has `door_ajar` (usually closed), casements are shut where the tile may
+  show open sashes, the wall recess is 0, and a house the planner builds without its back door has none.
+- Carriage passage. The passage is built without its side walls, because the rooms beside it have walls of their own.
+- Cross wing. The main block's front wall has a doorway without a leaf on every storey, with the windows within 0.3 m of it removed, and the
+  wing is built hollow with see-through glass. A house with a carriage arch or an arcade has no wing doorway.
+- `Frame.hollow`. Glass and door leaves are see-through, the dark backing of shop fronts and of windows is left out, and trade goods that
+  would cross the door or the arch are not placed.
+- Random streams. The inside draws from `Stream(seed, 'townhouse', id)` at detail 0 on level ground, with weathering of the building's own
+  wear (at most 0.55), no irregularity and the default squalor and soot. The tile draws from `Stream(seed, 'build', fingerprint)` with the
+  town's weathering and a random texture offset. Stud spacing, braces, shutters, greenery, door hoods and texture offsets differ for that
+  reason; window counts and places do not.
+- Cut away inside. Front gables, turrets and the walls of a cross wing that reach into a room are cut out of that room; the street side is
+  unchanged.
 
 Each room is one mesh and its lights are named by a zone round it. The stair is one mesh that reaches every room's zone,
 so the underside of an upper flight is lit from the room below.
@@ -142,33 +169,92 @@ wall.
 
 ## Cross wings
 
-A house with a cross wing is planned as its main block. `compose.wing_layout` splits the spec into the main block (set
-back by the wing's projection, with no windows on the side and back the wing covers), the wing and its position; the
-exterior of the townhouse and the shell are both built from it, so the openings the plan reads are those the town builds. The
-shell's front wall is the main block's, at `z = 0`, and the wing stands in front of it. The wing has no inside and its
-openings keep their dark backing.
+A house with a cross wing is planned as its main block, which stands behind the wing, and the wing is a room of its own on each storey.
+`compose.wing_layout` splits the spec into the main block (set back by the wing's projection, with no windows on the side and back the
+wing covers), the wing and its position; the exterior of the townhouse and the shell are both built from it, so the openings the plan reads
+are those the town builds. The shell's front wall is the main block's, at `z = 0`, and the wing stands in front of it.
 
 `wing_layout` places the main block's front door in front of the main block's wall: `door_x` is moved to the nearest place where the
 door is at least 0.3 m clear of the wing's span, to the bay of the arcade where the ground floor has one. A door already clear is not
-moved. The town's own exterior has the door there too. The plan is refused when the middle of the front door is within 0.45 m of the
-wing's span, which happens where neither side of the main block has room for a door. The wing is not used as a lobby.
+moved. The plan is refused when the middle of the front door is within 0.45 m of the wing's span, which happens where neither side of the
+main block has room for a door.
+
+The wing is reached by a doorway without a leaf in the main block's front wall on every storey (`HouseSpec.wing_door`, the offset along
+the wall, set by `wing_layout` when the wing is wide enough, at least 3.14 m, and the house has no arch or arcade). The shell records the
+doorway as a `wing_door` aperture, and `Shell.annex` is the wing's inside, a `Wing`: a shell of its own with the wing's walls and
+openings, turned half a circle to face the main block, so that its plan is made by the same code as any house's. `Wing.point` and
+`Wing.rect` move a point or a rectangle between the two coordinate systems.
+
+- `plan_annex` plans the wing as a house with no stair and one room a storey: a hall on the ground floor (a store where the house has a
+  trade or is a tavern), a bedchamber on the storeys above and a store at the top of a house of three or more storeys. The room is at
+  least 1.7 m by 1.45 m (`LEAST_WING`). The room's door is the doorway, with a landing 0.6 m inside it.
+- `plan_house` tries the plan with the wing, then without it, then each without the back door. Where the wing's doorway takes the floor a
+  trade or a tavern needs and the plan without a wing furnishes more of the trade's pieces, the plan without a wing is used
+  (`_unless_the_wing_costs_the_trade`).
+- `furnish` furnishes the wing's rooms by the rules for their kind and moves the placements and lights to the main block's coordinates;
+  room ids are `wing-<id>`. `wing_furnished` is the inverse, which the tests and `survey` use.
+- `assemble` builds each wing room as a frame at the wing's place turned half a circle, carves the wing's volume out of the exterior with
+  `carve.wing_boxes`, and writes views named `wing-<room id>`. `walkcheck` walks to the landing of the doorway on each storey, into each
+  wing room and back; `survey` checks the wing as a house of its own.
+- The clear opening of each doorway, between its linings and under its head, is cut out of the exterior (`carve.wing_doorways`). A
+  jettied wall leaves the underside of a plaster panel 0.23 m under the head of its doorway, which a 1.8 m controller meets with its head.
+- A partition, the leaf of its door and the floor in front of it keep off the zone inside a wing doorway on every storey
+  (`floorplan._partitions`).
+- `furnish._roomy` takes the last floor pieces out of a wing room while a walker can reach less than 0.95 m2 of its floor
+  (`LEAST_REACH`; the survey's own bound is 0.8 m2).
+- A wing room that is 1.5 m deep holds three or fewer pieces.
+
+## Inns
+
+A house with a carriage arch has an arch in its front wall and one in its back wall at the same place, and the passage between them is
+a corridor through the ground floor. `inns.plan_inn` plans it:
+
+- The passage is the floor between the arches, `Rect(arch.lo, inner.z0, arch.hi, inner.z1)`. It is clear of furniture, floored in
+  cobbles, and has no walls of its own; the walls of the rooms beside it are its walls.
+- A room each side of the passage, each with a door into it. The room the front door opens into is the taproom; the other is the kitchen
+  where the hearth is on its wall and the landlord's room where it is not. A side narrower than 1.5 m (`LEAST_SIDE`) is a blank wall and
+  no room. The newel stair stands in a room beside the passage (a half-turn stair is not tried, because a side of the passage is 1.5 to
+  3 m wide). A door's leaf swings into its room, or into the passage where the room has no place for it. The door is placed by `_doorway`,
+  as near the middle of the wall as the stair's approach, the hearth and the outer doors allow.
+- Each upper storey has a gallery along the wall the stair arrives at (`GALLERY_GAP` between the stair's approach and the wall of the rooms) and
+  a row of guest rooms behind a wall with a door apiece (`GUEST_WIDTH` 2.7 m, least depth `GUEST_DEPTH` 1.75 m); the walls of the rooms are
+  moved up to 1 m (`SHIFTS`) so that each meets the outer wall between two windows. The top storey of a house of three storeys is one
+  dormitory.
+- `_candidates` offers the places for the newel stair, nearest the door first; the first `TRIES` (40) that leave every room walkable and
+  each room reachable are taken.
+- Furnishing: `taverns.INN_RECIPES` gives the taproom the tavern recipe (bar, tables with benches, kegs), the kitchen `KITCHEN` (prep table,
+  washing trough, dresser, barrels, wood), a guest room `LODGING` and the garret `DORMITORY` (pallets in rows, chests, a washstand).
+  The landlord's room is furnished as a solar and the gallery as a landing.
+- The exterior carries a lantern on a bracket 0.5 m long beside the arch (detail 0 only), on the side away from the street door.
+  Trade goods, barrels and an outside stair to the first floor are not placed across the arch (`house.py`); a house whose outside stair
+  would cross the arch has no outside stair.
+- `walkcheck` adds a leg from the street through the passage to the yard.
+- A newel stair is climbed along a line through the middle of the treads, at the radius `Newel.CLEAR` gives. The open risers catch a
+  capsule on some lines of a stair and not on others 5 cm away, so `walkcheck.SPIRAL_LINES` lists three radii to try in turn, and the walk
+  passes when one of them climbs and descends the whole stair.
+
+Limits:
+
+- A stair standing in the arcade of an arcaded inn would give the eight arcade inns a plan; the stair has no model for a flight under an
+  arcade and the upper door would have to be on the outside, so those inns are not planned.
+- An inn whose arch is in the back wall only is not planned, nor one where a room beside the passage has no place for its door.
+- The kitchen has no spit; the hearth is the fireplace of the wall.
 
 ## Coverage
 
 Six sample towns, 2026-12-12: fantasy, english, italian and breton at seed 4, english at seed 9 and italian at seed 11. The
 engine's character controller walks every planned building (`walkcheck`): from the street into every room, up every stair and
-back out. 6,810 of 7,040 buildings (96.7%) are planned and all 6,810 are walked with no stop: 4,843 with a 1.8 m half-turn stair,
-1,495 with a 1.6 m one, 413 with a newel stair and 59 of one storey. The first rules planned 5,324 (75.6%); the stair and door
-rules planned 5,516 (78.4%).
+back out. 6,984 of 7,040 buildings (99.2%) are planned and all 6,984 are walked with no stop. The first rules planned 5,324 (75.6%);
+the stair and door rules planned 5,516 (78.4%); the trade shops and taverns, inns and cross wings brought it to the 6,984.
 
 | town | buildings | first rules | stair and door rules | now |
 |---|---|---|---|---|
-| fantasy 4 | 1,194 | 948 (79.4%) | 957 (80.2%) | 1,161 (97.2%) |
-| english 4 | 1,198 | 921 (76.9%) | 910 (76.0%) | 1,165 (97.2%) |
-| english 9 | 1,138 | 885 (77.8%) | 910 (80.0%) | 1,110 (97.5%) |
-| italian 11 | 1,153 | 857 (74.3%) | 921 (79.9%) | 1,100 (95.4%) |
-| italian 4 | 1,152 | 822 (71.4%) | 893 (77.5%) | 1,102 (95.7%) |
-| breton 4 | 1,205 | 891 (73.9%) | 925 (76.8%) | 1,172 (97.3%) |
+| fantasy 4 | 1,194 | 948 (79.4%) | 957 (80.2%) | 1,185 (99.2%) |
+| english 4 | 1,198 | 921 (76.9%) | 910 (76.0%) | 1,187 (99.1%) |
+| english 9 | 1,138 | 885 (77.8%) | 910 (80.0%) | 1,126 (98.9%) |
+| italian 11 | 1,153 | 857 (74.3%) | 921 (79.9%) | 1,149 (99.7%) |
+| italian 4 | 1,152 | 822 (71.4%) | 893 (77.5%) | 1,142 (99.1%) |
+| breton 4 | 1,205 | 891 (73.9%) | 925 (76.8%) | 1,195 (99.2%) |
 
 | kind | buildings | first rules | stair and door rules | now |
 |---|---|---|---|---|
@@ -178,28 +264,31 @@ rules planned 5,516 (78.4%).
 | shop | 728 | 597 (82%) | 646 (89%) | 728 (100%) |
 | hovel | 107 | 89 (83%) | 93 (87%) | 107 (100%) |
 | civic | 50 | 21 (42%) | 21 (42%) | 46 (92%) |
-| inn | 218 | 0 | 0 | 17 (8%) |
+| inn | 218 | 0 | 0 | 191 (87.6%) |
 
-Houses, tenements, merchants, shops and hovels by town, planned of all:
+Planned of all, by kind and town:
 
-| town | house | tenement | merchant | shop | hovel |
-|---|---|---|---|---|---|
-| fantasy 4 | 559/559 | 309/311 | 155/156 | 115/115 | 15/15 |
-| english 4 | 559/559 | 313/315 | 155/156 | 115/115 | 15/15 |
-| english 9 | 532/538 | 295/298 | 142/144 | 111/111 | 21/21 |
-| italian 11 | 612/612 | 144/145 | 168/169 | 137/137 | 21/21 |
-| italian 4 | 541/542 | 256/258 | 138/139 | 135/135 | 20/20 |
-| breton 4 | 559/559 | 320/321 | 155/156 | 115/115 | 15/15 |
+| town | house | tenement | merchant | shop | hovel | civic | inn |
+|---|---|---|---|---|---|---|---|
+| fantasy 4 | 559/559 | 309/311 | 155/156 | 115/115 | 15/15 | 5/6 | 27/32 |
+| english 4 | 559/559 | 313/315 | 155/156 | 115/115 | 15/15 | 5/6 | 25/32 |
+| english 9 | 532/538 | 295/298 | 142/144 | 111/111 | 21/21 | 7/7 | 18/19 |
+| italian 11 | 612/612 | 144/145 | 168/169 | 137/137 | 21/21 | 14/14 | 53/55 |
+| italian 4 | 541/542 | 256/258 | 138/139 | 135/135 | 20/20 | 10/11 | 42/47 |
+| breton 4 | 559/559 | 320/321 | 155/156 | 115/115 | 15/15 | 5/6 | 26/33 |
 
-The 230 that remain:
+The 56 that remain:
 
 | buildings | reason |
 |---|---|
-| 193 | a carriage arch runs through the ground floor (inns) |
 | 18 | no place for a stair: houses and tenements of three storeys whose ground floor is 2.9 to 3.1 m by 3.5 to 4.0 m inside |
 | 7 | no place for a stair: merchants whose ground floor is 1.2 to 1.6 m deep behind a 2.4 m arcade |
-| 8 | no place for a stair: inns of 2 and 3 storeys whose ground floor is 1.3 to 1.7 m deep behind an arcade |
 | 4 | no place for a stair: civic buildings of 3 storeys behind an arcade 1.4 to 1.7 m deep inside |
+| 8 | no place for a stair: inns of 2 and 3 storeys whose ground floor is 1.3 to 1.7 m deep behind an arcade |
+| 8 | inns whose carriage arch is in the front wall only |
+| 7 | inns with no place for the door from the passage into a room |
+| 3 | inns whose front door opens into a room too narrow |
+| 1 | an inn with no place for a stair beside the passage |
 
 What changed the numbers:
 
@@ -214,6 +303,9 @@ What changed the numbers:
 - The ground floor of a building behind an arcade stands 2.4 m back from its upper storeys. The door's leaf and the walker's first
   position are placed from the ground storey's own front wall (`Storey.front`).
 - A hovel keeps its fireplace only where the door can be reached round it.
+- A house with a carriage arch is planned as an inn: 191 of 218 are planned where none were.
+- A house with a cross wing has rooms in the wing: 486 of the 553 buildings with a wing 0.8 m or more deep. Of the other 67, 13 stand
+  behind an arcade, which has no doorway, 53 have a wing the planner refused or one that cost a shop a piece of its trade, and one is not planned.
 
 The merchants, inns and civic buildings behind an arcade have a ground floor 1.2 to 1.7 m deep, in which a stair 0.85 m wide with its
 rails leaves less than the 0.7 m a body needs to pass. A stair standing in the arcade would give them a plan. The civic buildings
@@ -221,52 +313,42 @@ are meant to be hero buildings.
 
 ### Trade shops and taverns
 
-The same six towns, 2026-12-12, each planned shop or tavern furnished by its recipe and walked by the engine's character controller from
+The same six towns, 2026-12-12, each shop or tavern furnished by its recipe and walked by the engine's character controller from
 the street into every room, to the customer's place at the counter or bar and to the work piece, up every stair and back.
 
-| trade | buildings | planned | walked | pieces on the ground floor | goods |
-|---|---|---|---|---|---|
-| bakery | 237 | 205 (86%) | 205 | 9 to 12 | 24 to 38 |
-| butcher | 168 | 160 (95%) | 160 | 11 to 13 | 8 |
-| chandler | 110 | 98 (89%) | 98 | 11 to 13 | 153 to 169 |
-| draper | 74 | 71 (96%) | 71 | 11 to 14 | 28 to 38 |
-| potter | 80 | 61 (76%) | 61 | 9 to 12 | 32 to 49 |
-| smithy | 59 | 51 (86%) | 51 | 9 to 14 | 13 to 15 |
-| tavern | 107 | 89 (83%) | 89 | 16 to 28 | none |
+| trade | buildings | planned and walked | placements on the ground floor, mean and range |
+|---|---|---|---|
+| bakery | 237 | 237 (100%) | 36.5 (2 to 86) |
+| butcher | 168 | 168 (100%) | 20.4 (12 to 27) |
+| chandler | 110 | 110 (100%) | 167.1 (56 to 232) |
+| draper | 74 | 74 (100%) | 43.9 (17 to 63) |
+| potter | 80 | 80 (100%) | 50.3 (13 to 126) |
+| smithy | 59 | 59 (100%) | 23.2 (3 to 38) |
+| tavern | 117 | 117 (100%) | 27.7 (16 to 39) |
 
-735 of 835 (88%) are planned and all 735 walk with no stop. The pieces column is the range of the six towns' means.
+All 845 are planned and all 845 walk with no stop. The placements include the goods on the shelves and counters.
 
-| town | bakery | butcher | chandler | draper | potter | smithy | tavern |
-|---|---|---|---|---|---|---|---|
-| fantasy 4 | 30 of 35 | 26 of 27 | 18 of 20 | 13 of 13 | 10 of 12 | 8 of 8 | 13 of 18 |
-| english 4 | 31 of 35 | 26 of 27 | 19 of 20 | 12 of 13 | 9 of 12 | 8 of 8 | 14 of 18 |
-| english 9 | 33 of 39 | 21 of 22 | 10 of 15 | 11 of 11 | 11 of 15 | 7 of 9 | 20 of 25 |
-| italian 4 | 38 of 43 | 32 of 35 | 14 of 14 | 14 of 15 | 13 of 17 | 10 of 11 | 14 of 14 |
-| italian 11 | 42 of 50 | 29 of 30 | 19 of 21 | 8 of 9 | 9 of 12 | 10 of 15 | 13 of 14 |
-| breton 4 | 31 of 35 | 26 of 27 | 18 of 20 | 13 of 13 | 9 of 12 | 8 of 8 | 15 of 18 |
+What each recipe placed:
 
-Shops fail to plan for the reasons of the table above; the 100 that do not plan here are among its 1,524. Taverns are houses and
-tenements; the 218 inns have a carriage arch and no plan.
-
-What each recipe placed in the 735 planned houses:
-
-| piece | houses | share |
+| piece | buildings | share |
 |---|---|---|
-| counter, every shop | 646 of 646 | 100% |
-| work piece (forge, oven, hooks, vat, kiln, cutting table, trough, block, wheel, display) | 603 of 646 | 93% |
-| smithy forge in the fireplace's place | 47 of 51 | 92% |
-| bakery oven in the fireplace's place | 159 of 205 | 78% |
-| tavern bar | 79 of 89 | 89% |
-| tavern table | 82 of 89 | 92% |
-| tavern table with benches or stools | 25 of 89 | 28% |
+| counter or bar, every trade | 824 of 845 | 98% |
+| bakery oven in the fireplace's place | 210 of 237 | 89% |
+| smithy forge | 57 of 59 | 97% |
+| butcher chopping block | 161 of 168 | 96% |
+| chandler tallow vat | 100 of 110 | 91% |
+| draper table | 69 of 74 | 93% |
+| potter kick wheel | 69 of 80 | 86% |
+| tavern bar | 117 of 117 | 100% |
+| tavern table | 117 of 117 | 100% |
+| tavern table with benches or stools | 103 of 117 | 88% |
 
-The ground floor of a tavern is mostly one room of 12 to 30 m2 with the stair, the hearth and two door zones in it, which holds a bar
-or tables and seldom both with seats. A bakery whose chimney wall has the stair's approach beside it has no room for an oven, even at
-0.72 scale; the fireplace stays and the kneading trough is the work piece.
+The ground floor of a tavern is mostly one room of 12 to 30 m2 with the stair, the hearth and two door zones in it. A bakery whose
+chimney wall has the stair's approach beside it has no room for an oven, even at 0.72 scale; the fireplace stays and the kneading
+trough is the work piece.
 
-A hatch in the front wall is a `shop` opening in the shell. The planner keeps a door zone before it and counts it as a door landing, which
-takes the floor a counter wants; the furnisher treats it as a window (`OPEN_SILLS`), and the planner could do the same.
-
+A hatch in the front wall is a `shop` opening in the shell. The planner and the furnisher treat it as a window (`OPEN_SILLS`), so no door
+zone is kept before it and a counter stands against it.
 
 ## Toward a whole town
 
@@ -276,6 +358,6 @@ Not done:
   its textures.
 - Share textures and furnishing meshes between houses.
 - A switch from the exterior's dark windows to the hollow exterior when a house's interior loads.
-- Plans for inns, and a cross wing used as the lobby of a house whose door it hides.
-- An inside for the cross wing.
+- A cross wing used as the lobby of a house whose door it hides.
+- A stair in the arcade of an arcaded inn.
 - A plan for the ground floors under an arcade that are less than 1.7 m deep.

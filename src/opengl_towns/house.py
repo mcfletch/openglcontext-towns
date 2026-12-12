@@ -119,6 +119,10 @@ class HouseSpec:
     covered_side: int = 0
     #: The stretch of the back wall, along x, that a wing built against it covers: no windows there (set by :mod:`opengl_towns.compose`).
     back_blind: tuple[float, float] = (0.0, 0.0)
+    #: A doorway through the front wall, on every storey, that joins a main block to its cross wing: on a house with a cross wing any
+    #: value asks for it, and on the main block :mod:`opengl_towns.compose` makes of it, the ``x`` of its left side. Left out of ``repr``,
+    #: which names the house's random streams.
+    wing_door: float | None = field(default=None, repr=False)
     #: A gabled bay on the front from an upper storey: its width as a fraction of the house's (0 for none), where it
     #: stands along the front (0 left to 1 right), and a turret at a front corner (-1 left, 1 right, 0 none).
     front_gable: float = 0.0
@@ -282,6 +286,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 stair = _plan_stair(W, door_o, ys[1])
                 if stair is not None:
                     lo, hi = _reach(stair, W)
+                    if arch_o is not None and arch_o.overlaps(lo, 0, hi, 9, 0.3):
+                        # the stair would stand across the carriage arch, which stays open
+                        stair = None
+                if stair is not None:
                     openings = [o for o in openings if o is door_o or o.s1 < lo or o.s0 > hi]
             _front_openings = openings
         if i == 0 and spec.bay is not None and not spec.arcade:
@@ -290,6 +298,9 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
                 openings = [o for o in openings if not o.overlaps(bay_o.s0, 0, bay_o.s1, 9, 0.3)]
                 openings.append(bay_o)
                 _front_openings = openings
+        if spec.wing_door is not None:
+            wing_o = Opening(spec.wing_door, 0.0, spec.wing_door + DOOR_WIDTH, 2.05, 'door', leafless=True)
+            openings = [o for o in openings if not o.overlaps(wing_o.s0, 0, wing_o.s1, 9, 0.3)] + [wing_o]
         recessed = i == 0 and flat and spec.recess > 0.0
         if flat:
             wall_panel(frame, wall_mat, fw, W, h, openings, reveal=0.2, door_reveal=spec.recess if recessed else 0.38)
@@ -300,10 +311,12 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             timber_frame(frame, fw, W, h, openings, stream.child('ft', i), timber=timber, plaster=plaster,
                          style=wall_style, foot=spec.plinth if i == 0 else 0.0)
             if i == 0 and spec.plinth > 0:
-                _plinth(frame, stone, fw, W, spec.plinth, [o for o in openings if o.kind == 'door'])
+                _plinth(frame, stone, fw, W, spec.plinth, [o for o in openings if o.kind in ('door', 'arch_way')])
         board = _upper_board(spec, W, next((o for o in _front_openings if o.kind == 'door'), None), n_storeys, stair, frame.detail) if i == 1 else None
         for o in openings:
-            if o.kind == 'door':
+            if o.kind == 'door' and o.leafless:
+                _doorway(frame, fw, o, timber)
+            elif o.kind == 'door':
                 hood = (not flat and i == 0 and stream.child('hood').chance(0.5))
                 door(frame, fw, o, door_mat='door_oak', iron='iron', frame_mat=timber, stone='stone_step',
                      canopy=(spec.roof, spec.roof_edge) if hood else None, reveal=spec.recess if recessed else DOOR_REVEAL,
@@ -377,7 +390,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             bwins = [o for o in bwins if o.kind == 'arch_way' or not (W - o.s1 < spec.back_blind[1] and W - o.s0 > spec.back_blind[0])]
         if i == 0 and arch_o is not None:
             bwins = [Opening(W - arch_o.s1, 0.0, W - arch_o.s0, arch_o.t1, 'arch_way')]
-            _passage(frame, arch_o, zb, zf[0], plaster, timber, stone_ground)
+            _passage(frame, arch_o, zb, zf[0], plaster, timber, stone_ground, walls=not frame.hollow)
         if frame.openings is not None:
             frame.openings.append(('B', i, list(bwins)))
         if flat:
@@ -386,7 +399,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             timber_frame(frame, back_wall, W, h, bwins, stream.child('fb', i), timber=timber, plaster=plaster,
                          style=wall_style, foot=spec.plinth if i == 0 else 0.0)
             if i == 0 and spec.plinth > 0:
-                _plinth(frame, stone, back_wall, W, spec.plinth, [])
+                _plinth(frame, stone, back_wall, W, spec.plinth, [o for o in bwins if o.kind in ('door', 'arch_way')])
         for o in bwins:
             if o.kind == 'arch_way':
                 _archway_front(frame, back_wall, o, timber, stone)
@@ -436,6 +449,10 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
         # the goods stand up to 1.1 m either side of their middle, which on a narrow front reaches across the door
         across_the_way = (frame.hollow and door_open is not None
                           and abs(shop_centre(W, door_x) - (door_open.s0 + door_open.s1) / 2) < 1.1 + (door_open.s1 - door_open.s0) / 2)
+        if spec.arch is not None:
+            # and across a carriage arch, which stays clear
+            arch_at = max(0.4, min(W - spec.arch_width - 0.4, spec.arch * W - spec.arch_width / 2)) + spec.arch_width / 2
+            across_the_way = across_the_way or abs(shop_centre(W, door_x) - arch_at) < 1.1 + spec.arch_width / 2
         if not across_the_way:
             trade_front(frame, spec.trade, W, zf[0], door_x, stream.child('trade'), shop=spec.shop)
         trade_sign(frame, spec.trade, min(W - 0.5, max(0.5, (door_open.s1 + 0.7) if door_open is not None else W - 0.6)), ys[1] - 0.45, zf[0])
@@ -514,16 +531,28 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     from opengl_towns.props import barrel, bracket_lantern
     for k in range(spec.lanterns if frame.detail == 0 else 0):
         bracket_lantern(frame, (W * (0.08 if k == 0 else 0.92), ys[1] - 0.6, zf[0]), (0, 0, 1))
+    carriage_arch = next((o for o in _front_openings if o.kind == 'arch_way'), None)
+    if carriage_arch is not None and frame.detail == 0:
+        # a lantern on a bracket beside the arch, on the side away from the front door
+        street_door = next((o for o in _front_openings if o.kind == 'door'), None)
+        beside_high = street_door is None or street_door.s1 <= carriage_arch.s0
+        x = carriage_arch.s1 + 0.3 if beside_high else carriage_arch.s0 - 0.3
+        if 0.1 < x < W - 0.1:
+            bracket_lantern(frame, (x, ys[1] - 0.45, zf[0]), (0, 0, 1), length=0.5)
     door_centre = next((o.s0 + o.s1 for o in _front_openings if o.kind == 'door'), 0.0) / 2
+
+    def clear_of_ways(x: float) -> bool:
+        return abs(x - door_centre) > 1.5 and (carriage_arch is None or not carriage_arch.s0 - 0.45 < x < carriage_arch.s1 + 0.45)
+
     for k in range(spec.barrels if frame.detail == 0 else 0):
         bs = stream.child('barrel', k)
         x = W * bs.uniform(0.05, 0.95)
         for _ in range(8):
-            if abs(x - door_centre) > 1.5:
+            if clear_of_ways(x):
                 break
             x = W * bs.uniform(0.05, 0.95)
-        if abs(x - door_centre) <= 1.5:
-            # a front too narrow to leave a spot clear of the door has no barrel
+        if not clear_of_ways(x):
+            # a front too narrow to leave a spot clear of the door and the arch has no barrel
             continue
         barrel(frame, (x, 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
     if spec.sign and not spec.trade and frame.detail == 0:
@@ -729,6 +758,15 @@ def _plinth(frame: Frame, stone: str, wall: WallFrame, width: float, height: flo
         start = b
 
 
+def _doorway(frame: Frame, wall: WallFrame, o: Opening, timber: str) -> None:
+    """A timber lining round an opening that has no door."""
+    axes = np.stack([wall.right, wall.up, wall.normal])
+    w, h, lining = o.s1 - o.s0, o.t1 - o.t0, 0.07
+    frame.box(timber, wall.at(o.s0, o.t0, -DOOR_REVEAL), axes, (lining, h, DOOR_REVEAL + 0.035), long_axis=1)
+    frame.box(timber, wall.at(o.s1 - lining, o.t0, -DOOR_REVEAL), axes, (lining, h, DOOR_REVEAL + 0.035), long_axis=1)
+    frame.box(timber, wall.at(o.s0, o.t1 - lining, -DOOR_REVEAL), axes, (w, lining, DOOR_REVEAL + 0.035), long_axis=0)
+
+
 def _archway_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, stone: str) -> None:
     """The mouth of a carriage passage: a heavy lintel on posts with curved braces, and a stone threshold."""
     axes = np.stack([wall.right, wall.up, wall.normal])
@@ -743,13 +781,17 @@ def _archway_front(frame: Frame, wall: WallFrame, o: Opening, timber: str, stone
     frame.box(stone, wall.at(o.s0 - 0.15, -0.05, -0.8), axes, (w + 0.3, 0.1, 1.2))
 
 
-def _passage(frame: Frame, o: Opening, z_back: float, z_front: float, plaster: str, timber: str, stone: bool) -> None:
-    """The inside of a carriage passage: two walls, a ceiling of joists and a cobbled floor line."""
+def _passage(frame: Frame, o: Opening, z_back: float, z_front: float, plaster: str, timber: str, stone: bool, walls: bool = True) -> None:
+    """The inside of a carriage passage: two walls unless ``walls`` is false, a ceiling of joists and a cobbled floor line.
+
+    A house built with its inside has no walls here: the plan puts them where the rooms beside the passage have their doors.
+    """
     h = o.t1
     left = WallFrame((o.s0, 0.0, z_front), (0, 0, -1))
     right = WallFrame((o.s1, 0.0, z_back), (0, 0, 1))
-    wall_panel(frame, 'stone_warm' if stone else plaster, left, z_front - z_back, h, [], reveal=0.1)
-    wall_panel(frame, 'stone_warm' if stone else plaster, right, z_front - z_back, h, [], reveal=0.1)
+    if walls:
+        wall_panel(frame, 'stone_warm' if stone else plaster, left, z_front - z_back, h, [], reveal=0.1)
+        wall_panel(frame, 'stone_warm' if stone else plaster, right, z_front - z_back, h, [], reveal=0.1)
     frame.quad('oak_dark', (o.s0, h, z_back), (o.s1, h, z_back), (o.s1, h, z_front), (o.s0, h, z_front), cell=2.0)
     frame.quad('oak_dark', (o.s0, h, z_front), (o.s1, h, z_front), (o.s1, h, z_back), (o.s0, h, z_back)) if False else None
     k = 0.0

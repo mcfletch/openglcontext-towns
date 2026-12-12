@@ -144,7 +144,7 @@ at the edges of each face and round each opening. It takes about 180,000 triangl
     oglc-view house.glb                           # starts in the street; press g to walk
     oglc-townhouse other.glb --seed 3             # another house of the town
     oglc-townhouse that.glb --id p4fd291f4f34a    # the building with this id
-    oglc-townhouse forge.glb --trade smithy       # a smithy (--seed 2 draws another); bakery, butcher, chandler, potter, draper, tavern
+    oglc-townhouse forge.glb --trade smithy       # a smithy (--seed 2 draws another); bakery, butcher, chandler, potter, draper, tavern, inn
     oglc-view forge.glb --camera workshop         # shopfront, workshop and upper are the trade cameras
     oglc-townhouse --survey                       # how many of the town's buildings have a walkable inside
 
@@ -159,7 +159,11 @@ building's `BuildingSpec`:
   fireplace;
 - every storey of a house built with its inside is at least 2.5 m, which leaves headroom over a stair one storey above another;
 - a house with a cross wing is planned as its main block, which stands behind the wing, and its front door is placed beside the wing;
-  the wing has no inside;
+  the wing is a room on each storey, reached by a doorway in the main block's front wall, and is furnished and walked like the rest;
+- an inn has a carriage passage from the arch in its front wall to the arch in its back wall, clear of furniture, with a room each side of it
+  and a door into each: the taproom, where the front door is, and a kitchen or the landlord's room with the stair. Each upper storey has a
+  gallery along the stair and a row of guest rooms with a door apiece, and the top storey of a house of three is a dormitory. A lantern hangs
+  on a bracket beside the arch;
 - each room is a kitchen, hall, shop, workroom, store, solar, bedchamber, garret or landing, by the storey it is on and what the building is;
 - a furnisher places the furniture of `opengl_towns.heroes.furnishings` by the rules for that kind of room, keeping a way to every room;
 - the ground floor of a smithy, bakery, butcher, chandler, potter or draper is that trade's premises: a counter at the street window with
@@ -168,16 +172,18 @@ building's `BuildingSpec`:
 - the walls are timber framed round the openings the outside has.
 
 The file's cameras are `street`, `door`, one named for each room (`ground-kitchen`, `first-solar`), `stair` and `stairwell`, and for a
-trade shop or tavern `shopfront`, `workshop` and `upper`. `--style` picks the sample town (`fantasy` by default) and `--textures` the texture directory.
+trade shop or tavern `shopfront`, `workshop` and `upper`, and `wing-ground-hall` and the like for the rooms of a cross wing. `--style` picks the sample town (`fantasy` by default) and `--textures` the texture directory.
 
 Viewing needs an OpenGLContext with clustered lighting (the demonstration house has more than twenty lights). Walking needs one that applies
 `OGLC_collides` to a node with `MSFT_lod` levels, so that wall candles do not block the walker.
 
-Some buildings have no floor plan, and `oglc-townhouse` names the rule that failed: a ruin, a carriage arch through the ground floor, a
-front door that stands behind the cross wing, a storey under 1.98 m, no place for a stair, or a floor that cannot be walked round its stair.
-In the six sample towns (7,040 buildings) 6,810 are planned: all but 25 of the 6,772 houses, tenements, merchants, shops and hovels, and
-46 of 50 civic buildings; 17 of 218 inns, of which 193 have a carriage arch through the ground floor and 8 have no place for a stair.
-A front gable or turret that reaches into the main block is cut away where it is inside a room.
+Some buildings have no floor plan, and `oglc-townhouse` names the rule that failed: a ruin, a carriage arch that does not run through the
+house, a front door that stands behind the cross wing, a storey under 1.98 m, no place for a stair or for the door from the passage into a
+room, or a floor that cannot be walked round its stair. In the six sample towns (7,040 buildings) 6,984 are planned and the engine's
+character controller walks every one of them from the street into every room, up every stair and back out: all but 25 of the 6,772 houses,
+tenements, merchants, shops and hovels, 46 of 50 civic buildings and 191 of 218 inns, of which 8 stand behind an arcade too shallow for a
+stair. 486 of the 553 buildings with a cross wing have rooms in it. A front gable or turret that reaches into the main block is cut away
+where it is inside a room.
 
 ## Trade props
 

@@ -18,9 +18,9 @@ from OpenGLContext.move.physicswalk import PhysicsWalkMixin
 from OpenGLContext.physics.service import Physics
 from OpenGLContext.physics.settings import PhysicsDefinition
 
-from opengl_towns.townhouse.floorplan import FloorPlan, Room
+from opengl_towns.townhouse.floorplan import FloorPlan, Room, door_landing
 from opengl_towns.townhouse.footprints import footprint
-from opengl_towns.townhouse.furnish import Furnished, furnished_grid
+from opengl_towns.townhouse.furnish import Furnished, furnished_grid, wing_furnished
 from opengl_towns.townhouse.furnisher import Placement
 from opengl_towns.townhouse.newel import Newel
 from opengl_towns.townhouse.walkgrid import WalkGrid
@@ -35,6 +35,10 @@ NEAR = 0.14
 LEVEL = 0.25
 #: How near a step of a newel stair, 0.2 m from the next, the avatar comes before it makes for the next.
 STEP_NEAR = 0.06
+#: The lines up a newel stair that are tried in turn, as metres added to the radius of the line of the treads' middles. The open
+#: risers and the rails catch a capsule on some lines of a stair and not on others a few centimetres away; the stair is climbed when
+#: one line is.
+SPIRAL_LINES = (0.0, -0.05, 0.15)
 
 
 @dataclass(frozen=True)
@@ -139,19 +143,63 @@ class _Avatar:
 
 def walk_house(glb: str | Path, plan: FloorPlan, furnished: Furnished) -> Walk:
     """Walk the house written to ``glb`` from the street into every room and back; the walk stops at the first failure."""
-    walker = _Walker(load_gltf(str(glb)).group)
-    try:
-        door = plan.shell.front_door
-        assert door is not None
-        x = door.centre + 0.03
-        avatar = _Avatar(walker, (x, 0.3, 2.2))
-        _tour(avatar, plan, furnished, x)
-        return Walk(tuple(avatar.legs))
-    finally:
-        walker.physics.close()
+    door = plan.shell.front_door
+    assert door is not None
+    x = door.centre + 0.03
+    first: Walk | None = None
+    for line in SPIRAL_LINES if isinstance(plan.stair, Newel) else (0.0,):
+        walker = _Walker(load_gltf(str(glb)).group)
+        try:
+            avatar = _Avatar(walker, (x, 0.3, 2.2))
+            _tour(avatar, plan, furnished, x, line)
+            walk = Walk(tuple(avatar.legs))
+        finally:
+            walker.physics.close()
+        if walk.ok:
+            return walk
+        first = first or walk
+    assert first is not None
+    return first
 
 
-def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float) -> None:
+def _wing(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, index: int, here: tuple[float, float]) -> tuple[float, float] | None:
+    """Walk from ``here`` on storey ``index`` through the doorway into the cross wing's room and back; where the walker stands then, or None on a failure."""
+    wing, inside = plan.shell.annex, plan.wing
+    assert wing is not None and inside is not None
+    storey = plan.shell.storeys[index]
+    floor = storey.floor
+    door = next(a for a in storey.on('F') if a.kind == 'wing_door')
+    landing = door_landing(storey, door)
+    way = furnished_grid(plan, furnished, index).reach(here).way_to(*landing)
+    if way is None:
+        avatar.legs.append(Leg(f'no way to the wing door on storey {index}', False, (0.0, floor, 0.0), avatar.position))
+        return None
+    if not avatar.go(f'to the wing door on storey {index}', way, floor):
+        return None
+    own = wing_furnished(plan, furnished)
+    grid = furnished_grid(inside, own, index)
+    for room in inside.rooms_on(index):
+        goal = room_goal(grid, inside, room)
+        across = grid.reach(inside.entry(index)).way_to(*goal) if goal is not None else None
+        if across is None:
+            avatar.legs.append(Leg(f'no way to wing-{room.id}', False, (0.0, floor, 0.0), avatar.position))
+            return None
+        there = [wing.point(index, x, z) for x, z in across]
+        if not avatar.go(f'wing-{room.id}', [(door.centre, storey.front - 0.1), *there], floor):
+            return None
+        if not avatar.go(f'back from wing-{room.id}', [*reversed(there), (door.centre, storey.front - 0.1), landing], floor):
+            return None
+    return landing
+
+
+def _on_line(stair: Newel, x: float, z: float, line: float) -> tuple[float, float]:
+    """The point ``(x, z)`` of a newel stair's way moved ``line`` metres out from the stair's post."""
+    cx, cz = stair.centre
+    away = math.hypot(x - cx, z - cz)
+    return (x, z) if away < 1e-6 else (cx + (x - cx) * (away + line) / away, cz + (z - cz) * (away + line) / away)
+
+
+def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float, line: float = 0.0) -> None:
     inside = plan.entry(0)
     ground = plan.shell.storeys[0].floor
     front = plan.shell.storeys[0].front
@@ -175,6 +223,11 @@ def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float)
             if not avatar.go(room.id, way, floor):
                 return
             here = way[-1]
+        if plan.wing is not None:
+            found = _wing(avatar, plan, furnished, index, here)
+            if found is None:
+                return
+            here = found
         if index == 0:
             for tag, piece in furnished.tags:
                 goal = stand_at(grid, plan, piece)
@@ -195,6 +248,8 @@ def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float)
                 return
             climb = stair.way_up(rise)
             for k, (px, pz, up) in enumerate(climb[1:], 1):
+                if isinstance(stair, Newel) and k < len(climb) - 1:
+                    px, pz = _on_line(stair, px, pz, line)
                 if not avatar.corner(f'up from storey {index}, corner {k}', (px, pz), floor + up, spiral, k == len(climb) - 1):
                     return
             here = stair.entry('down')
@@ -208,10 +263,19 @@ def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float)
             return
         steps = stair.way_up(floor - below)
         for k, (px, pz, up) in enumerate(reversed(steps[:-1]), 1):
+            if isinstance(stair, Newel) and k < len(steps) - 1:
+                px, pz = _on_line(stair, px, pz, line)
             if not avatar.corner(f'down to storey {index - 1}, corner {k}', (px, pz), below + up, spiral, k == len(steps) - 1):
                 return
         here = stair.entry('up')
     way = furnished_grid(plan, furnished, 0).reach(here).way_to(*inside)
     if way is None or not avatar.go('back to the door', way, ground):
         return
-    avatar.go('out into the street', [(door_x, front + 0.2), (door_x, 2.2)], 0.0)
+    if not avatar.go('out into the street', [(door_x, front + 0.2), (door_x, 2.2)], 0.0):
+        return
+    passage = next((r for r in plan.rooms_on(0) if r.kind == 'passage'), None)
+    if passage is not None:
+        # a carriage goes in at the arch in the street wall and out into the yard
+        x = passage.rect.centre[0]
+        yard = plan.shell.storeys[0].inner.z0 - 1.5
+        avatar.go('through the carriage passage to the yard', [(x, 2.2), (x, front + 0.2), (x, yard)], 0.0)

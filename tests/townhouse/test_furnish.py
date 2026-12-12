@@ -3,7 +3,7 @@ import pytest
 
 from opengl_towns.townhouse.floorplan import PlanError, plan_floors
 from opengl_towns.townhouse.footprints import footprint, size_of
-from opengl_towns.townhouse.furnish import furnish
+from opengl_towns.townhouse.furnish import furnish, wing_furnished
 from opengl_towns.townhouse.furnisher import OPEN_SILLS
 from opengl_towns.townhouse.shell import shell_of
 
@@ -33,8 +33,9 @@ def sample(town, hero_lib):
 
 
 def check(plan, done):
-    """What every furnished house holds to."""
-    solid = [p for p in done.placements if p.solid]
+    """What every furnished house holds to, and its cross wing's rooms, which are furnished as a house of their own."""
+    own = [p for p in done.placements if not p.room.startswith('wing-')]
+    solid = [p for p in own if p.solid]
     for storey in plan.shell.storeys:
         rooms = {r.id: r for r in plan.rooms_on(storey.index)}
         here = [p for p in solid if p.room in rooms]
@@ -67,9 +68,11 @@ def check(plan, done):
         if plan.stair is not None:
             for lane in ('up', 'down'):
                 assert reach.has(*plan.stair.entry(lane), within=0.15), (storey.index, lane)
-    for p in done.placements:
+    for p in own:
         storey = plan.shell.storeys[next(r.storey for r in plan.rooms if r.id == p.room)]
         assert p.y + size_of(p.name, p.scale)[4] <= storey.ceiling + 0.02, p
+    if plan.wing is not None:
+        check(plan.wing, wing_furnished(plan, done))
 
 
 def test_the_demonstration_house_is_furnished_and_walkable(plan, done):

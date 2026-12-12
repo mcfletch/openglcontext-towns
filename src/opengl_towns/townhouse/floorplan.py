@@ -161,6 +161,9 @@ class FloorPlan:
     hearth: Hearth | None
     partitions: tuple[Partition, ...]
     rooms: tuple[Room, ...]
+    #: The plan of the inside of a cross wing, in the wing's own coordinates (:class:`~opengl_towns.townhouse.shell.Wing`); None for a
+    #: house without one.
+    wing: FloorPlan | None = None
 
     def rooms_on(self, storey: int) -> list[Room]:
         return [r for r in self.rooms if r.storey == storey]
@@ -188,11 +191,7 @@ class FloorPlan:
 
     def entry(self, storey: int) -> tuple[float, float]:
         """Where a walker comes onto a storey: inside the front door, or at the head of the stair."""
-        door = self.shell.front_door
-        if storey == 0 and door is not None:
-            return door.centre + 0.03, self.shell.storeys[0].inner.z1 - DOORSTEP
-        assert self.stair is not None
-        return self.stair.entry('down')
+        return _start(self.shell, storey, self.stair)
 
     def grid(self, storey: int) -> WalkGrid:
         """The floor of a storey with everything built into it blocked."""
@@ -226,10 +225,21 @@ def door_landing(storey: Storey, a: Aperture) -> tuple[float, float]:
     return inner.x1 - deep, a.centre
 
 
+def _start(shell: Shell, index: int, stair: Staircase | None) -> tuple[float, float]:
+    """Where a walker comes onto storey ``index``: inside the front door, at the head of the stair, or inside the door of a storey that has no stair."""
+    door = shell.front_door
+    if index == 0 and door is not None:
+        return door.centre + 0.03, shell.storeys[0].inner.z1 - DOORSTEP
+    if stair is None:
+        way = next(a for a in shell.storeys[index].on('F') if a.kind == 'door')
+        return way.centre + 0.03, shell.storeys[index].inner.z1 - DOORSTEP
+    return stair.entry('down')
+
+
 def front_door_leaf(shell: Shell) -> Rect | None:
     """The floor the open front door stands over."""
     door = shell.front_door
-    if door is None:
+    if door is None or shell.leafless:
         return None
     front = shell.storeys[0].front
     return Rect(door.lo - 0.28, front - 1.12, door.lo + 0.07, front)
@@ -276,7 +286,7 @@ def _hearth(shell: Shell) -> Hearth | None:
         return None
     ground = shell.storeys[0]
     inner = ground.inner
-    doors = [door_zone(ground, a) for a in ground.apertures if a.kind == 'door']
+    doors = [door_zone(ground, a) for a in ground.apertures if a.kind in ('door', 'wing_door')]
     for width, depth in ((1.7, 0.68), (1.4, 0.62), (1.15, 0.55)):
         for offset in (0.0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0, 1.3, -1.3):
             z = shell.chimney_z + offset
@@ -433,12 +443,7 @@ def _walkable(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth 
               rooms: Sequence[Rect]) -> bool:
     """Whether a body coming onto the storey reaches every room and both sides of the stair."""
     grid = _grid(shell, index, stair, hearth, partitions)
-    door = shell.front_door
-    start = (door.centre + 0.03, shell.storeys[0].inner.z1 - DOORSTEP) if index == 0 and door is not None else None
-    if start is None:
-        assert stair is not None
-        start = stair.entry('down')
-    reach = grid.reach(start)
+    reach = grid.reach(_start(shell, index, stair))
     if stair is not None and not all(reach.has(*stair.entry(lane), within=0.15) for lane in ('up', 'down')):
         return False
     doors = (door_landing(shell.storeys[index], a) for a in shell.storeys[index].apertures if a.kind not in OPEN_SILLS)
@@ -466,6 +471,8 @@ def _partitions(shell: Shell, storey: Storey, stair: Staircase | None, hearth: H
     if hearth is not None:
         solid.append((hearth.rect if storey.index == 0 else _breast(hearth)).grown(0.1))
     leaf = front_door_leaf(shell) if storey.index == 0 else None
+    wing = [door_zone(storey, a, 1.0, 0.1) for a in storey.apertures if a.kind == 'wing_door']
+    solid += wing
     for axis in 'xz':
         lo, hi = (inner.x0, inner.x1) if axis == 'x' else (inner.z0, inner.z1)
         along_lo, along_hi = (inner.z0, inner.z1) if axis == 'x' else (inner.x0, inner.x1)
@@ -483,6 +490,8 @@ def _partitions(shell: Shell, storey: Storey, stair: Staircase | None, hearth: H
                 continue
             if leaf is not None and wall.overlaps(leaf, margin=0.2):
                 continue
+            if any(wall.overlaps(zone) for zone in wing):
+                continue
             for start in _steps(along_lo + 0.18, along_hi - 0.18 - DOORWAY, 0.3):
                 for swing in (1, -1):
                     for hinge_low in (True, False):
@@ -493,6 +502,8 @@ def _partitions(shell: Shell, storey: Storey, stair: Staircase | None, hearth: H
                         if hearth is not None and passage.overlaps(hearth.rect if storey.index == 0 else _breast(hearth)):
                             continue
                         if leaf is not None and (passage.overlaps(leaf) or p.leaf().overlaps(leaf, margin=0.5)):
+                            continue
+                        if any(passage.overlaps(zone) for zone in wing):
                             continue
                         if any(p.leaf().overlaps(s) for s in solid) or not inner.holds(p.leaf()):
                             continue
@@ -568,12 +579,46 @@ def _uses(spec: BuildingSpec, storey: int, storeys: int, rooms: Sequence[Rect], 
 
 
 def plan_floors(spec: BuildingSpec, shell: Shell) -> FloorPlan:
-    """The plan of the house ``spec``, whose walls and openings are ``shell``; raises :class:`PlanError` where there is none."""
+    """The plan of the house ``spec``, whose walls and openings are ``shell``; raises :class:`PlanError` where there is none.
+
+    A house whose shell has the inside of a cross wing has the plan of that too, as :attr:`FloorPlan.wing`.
+    """
+    plan = _plan_main(spec, shell)
+    if shell.annex is None:
+        return plan
+    return replace(plan, wing=plan_annex(spec, shell.annex.shell))
+
+
+#: The least width and depth of the floor of a cross wing that is given rooms.
+LEAST_WING = (1.7, 1.45)
+
+
+def _wing_uses(spec: BuildingSpec, storeys: int) -> list[str]:
+    """The kind of room the wing has on each storey: a hall, or a store where the house has a trade; bedchambers above, and a store in the roof of a tall one."""
+    ground = 'store' if spec.house.trade else 'hall'
+    return [ground, *('store' if i == storeys - 1 and storeys >= 3 else 'bedchamber' for i in range(1, storeys))]
+
+
+def plan_annex(spec: BuildingSpec, shell: Shell) -> FloorPlan:
+    """The plan of the inside of a cross wing, whose ``shell`` is the wing's turned to face the main block: one room on each storey, entered through the doorway."""
+    rooms = []
+    for storey, use in zip(shell.storeys, _wing_uses(spec, len(shell.storeys))):
+        if storey.inner.width < LEAST_WING[0] or storey.inner.depth < LEAST_WING[1]:
+            raise TooTight('the wing is too small to have a room')
+        if not _walkable(shell, storey.index, None, None, [], [storey.inner]):
+            raise TooTight('the wing cannot be walked')
+        rooms.append(Room(f'{FLOOR_NAMES[min(storey.index, 5)]}-{use}', storey.index, use, storey.inner))
+    return FloorPlan(shell, None, None, (), tuple(rooms))
+
+
+def _plan_main(spec: BuildingSpec, shell: Shell) -> FloorPlan:
     house = spec.house
     if house.state:
         raise PlanError('the house is a ruin')
     if house.arch is not None:
-        raise PlanError('a carriage arch runs through the ground floor')
+        # the inn's plan is built on the passage the arch opens, which this module's rules do not have
+        from opengl_towns.townhouse.inns import plan_inn
+        return plan_inn(spec, shell)
     if shell.front_door is None:
         raise PlanError('no front door')
     if shell.wing is not None and shell.wing[0] - WING_CLEAR < shell.front_door.centre < shell.wing[1] + WING_CLEAR:
@@ -618,15 +663,41 @@ def _fires(spec: BuildingSpec, hearth: Hearth | None) -> tuple[Hearth | None, ..
 def plan_house(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> FloorPlan:
     """The plan of the house ``spec`` and the shell it is planned in; raises :class:`PlanError` where there is none.
 
-    A house with no plan is built again with no door in its back wall, which leaves its stair the floor that door's way took.
+    A house with no plan is built again without the doorway into its cross wing, which leaves the floor that doorway's way took,
+    and then with no door in its back wall, which leaves its stair the floor that door's way took.
     """
     shell = shell_of(spec, seed, library)
+    variants: list[dict[str, bool]] = [{}]
+    if shell.annex is not None:
+        variants.append({'wing': False})
+    if any(a.side == 'B' and a.kind not in OPEN_SILLS for a in shell.storeys[0].apertures):
+        variants += [{**v, 'back_door': False} for v in variants]
+    failure: TooTight | None = None
+    for variant in variants:
+        try:
+            plan = plan_floors(spec, shell if not variant else shell_of(spec, seed, library, **variant))
+        except TooTight as err:
+            failure = failure or err
+            continue
+        return _unless_the_wing_costs_the_trade(spec, seed, library, plan, variant)
+    assert failure is not None
+    raise failure
+
+
+def _unless_the_wing_costs_the_trade(spec: BuildingSpec, seed: int, library: MaterialLibrary, plan: FloorPlan, variant: dict[str, bool]) -> FloorPlan:
+    """``plan``, or where the doorway into its cross wing takes floor that a trade's shop has a piece on without it, the plan with no such doorway."""
+    if plan.wing is None:
+        return plan
+    from opengl_towns.townhouse.furnish import furnish
+    from opengl_towns.townhouse.taverns import tavern_recipe
+    from opengl_towns.townhouse.traderooms import recipe_for
+    if recipe_for(spec) is None and tavern_recipe(spec) is None:
+        return plan
     try:
-        return plan_floors(spec, shell)
-    except TooTight:
-        if not any(a.side == 'B' and a.kind not in OPEN_SILLS for a in shell.storeys[0].apertures):
-            raise
-    return plan_floors(spec, shell_of(spec, seed, library, back_door=False))
+        shut = plan_floors(spec, shell_of(spec, seed, library, **{**variant, 'wing': False}))
+    except PlanError:
+        return plan
+    return shut if len(furnish(spec, shut, seed).tags) > len(furnish(spec, plan, seed).tags) else plan
 
 
 def _plan_single(spec: BuildingSpec, shell: Shell, hearth: Hearth | None) -> FloorPlan:

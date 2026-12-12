@@ -3,7 +3,7 @@
     oglc-townhouse house.glb                      the demonstration house
     oglc-townhouse house.glb --seed 3             another, drawn from the town's houses
     oglc-townhouse house.glb --id p4fd291f4f34a   the building with this id
-    oglc-townhouse smithy.glb --trade smithy      a smithy (--seed picks which); also bakery, butcher, chandler, potter, draper, tavern
+    oglc-townhouse smithy.glb --trade smithy      a smithy (--seed picks which); also bakery, butcher, chandler, potter, draper, tavern, inn
     oglc-view house.glb                           starts in the street; press g to walk
 
 ``--survey`` plans and furnishes every building of the town without writing anything, and reports how many come out
@@ -21,7 +21,7 @@ from opengl_towns.townhouse.choose import DEFAULT_ID, DEFAULT_STYLE
 
 __all__ = ['main']
 
-TRADE_CHOICES = ('smithy', 'bakery', 'butcher', 'chandler', 'potter', 'draper', 'tavern')
+TRADE_CHOICES = ('smithy', 'bakery', 'butcher', 'chandler', 'potter', 'draper', 'tavern', 'inn')
 
 
 def main(argv: list[str] | None = None) -> int:
