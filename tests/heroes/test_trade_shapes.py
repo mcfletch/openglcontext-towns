@@ -124,3 +124,38 @@ def test_a_smooth_path_passes_through_its_points():
 def test_an_arc_stays_in_its_plane(plane, axis):
     points = np.asarray(arc((1.0, 2.0, 3.0), 0.5, 0.0, np.pi, 6, plane=plane, depth=0.25))
     assert np.allclose(points[:, axis], (1.0, 2.0, 3.0)[axis] + 0.25) and np.allclose(np.linalg.norm(np.delete(points - (1.0, 2.0, 3.0), axis, 1), axis=1), 0.5, atol=0.3)
+
+
+class TestLathe:
+    POT = [(0.0, 0.0), (0.06, 0.0), (0.09, 0.08), (0.06, 0.16), (0.05, 0.16), (0.05, 0.14), (0.0, 0.14)]
+
+    def test_every_face_looks_away_from_the_surface_it_bounds(self, hero_lib):
+        from opengl_towns.heroes.trades.shapes import lathe
+        model = build_model(hero_lib, 'p', lambda f: lathe(f, 'iron', (0.0, 0.0, 0.0), [(0.0, 0.0), (0.06, 0.0), (0.09, 0.08), (0.06, 0.16), (0.0, 0.16)], 12))
+        corners, _ = triangles(model)
+        geometric = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        assert (np.einsum('ij,ij->i', geometric, corners.mean(axis=1) - np.array([0.0, 0.08, 0.0])) > 0).all()
+
+    def test_it_is_as_wide_and_tall_as_its_profile(self, hero_lib):
+        from opengl_towns.heroes.trades.shapes import lathe
+        low, high = build_model(hero_lib, 'p', lambda f: lathe(f, 'iron', (0.0, 0.0, 0.0), self.POT, 16)).bounds()
+        assert high[1] == pytest.approx(0.16, abs=1e-6) and low[1] == pytest.approx(0.0, abs=1e-6) and high[0] - low[0] == pytest.approx(0.18, abs=0.01)
+
+    def test_a_rim_keeps_its_edge_and_a_belly_is_smooth(self, hero_lib):
+        from opengl_towns.heroes.trades.shapes import lathe
+        model = build_model(hero_lib, 'p', lambda f: lathe(f, 'iron', (0.0, 0.0, 0.0), self.POT, 16))
+        normals = np.concatenate([np.asarray(p.attributes['NORMAL']) for p in model.levels[0].primitives])
+        positions = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives])
+        # on the lip, at the top of the wall, the normals of the outer wall and the rim's top face are both present
+        lip = np.isclose(positions[:, 1], 0.16, atol=1e-4) & np.isclose(np.hypot(positions[:, 0], positions[:, 2]), 0.06, atol=1e-4)
+        assert lip.sum() >= 32 and normals[lip][:, 1].max() > 0.9 and normals[lip][:, 1].min() < 0.6
+
+    def test_materials_change_where_the_profile_says(self, hero_lib):
+        from opengl_towns.heroes.trades.shapes import lathe
+        model = build_model(hero_lib, 'p', lambda f: lathe(f, 'iron', (0.0, 0.0, 0.0), [(0.05, 0.0), (0.05, 0.1), (0.04, 0.1)], 8, materials=['oak_mid', 'iron']))
+        assert {p.extras['material'] for p in model.levels[0].primitives} == {'oak_mid', 'iron'}
+
+    def test_a_profile_arc_is_a_dome(self):
+        from opengl_towns.heroes.trades.shapes import profile_arc
+        arc_points = profile_arc(0.5, 0.3, 0.0, np.pi / 2, 6, y0=0.1)
+        assert arc_points[0] == pytest.approx((0.5, 0.1)) and arc_points[-1] == pytest.approx((0.0, 0.4), abs=1e-9)

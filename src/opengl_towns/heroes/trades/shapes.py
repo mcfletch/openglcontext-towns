@@ -16,7 +16,7 @@ from opengl_towns.heroes.furnishings_base import Point, face, unit
 from opengl_towns.rng import Stream
 from opengl_towns.vecmath import cross
 
-__all__ = ['ShapeFn', 'spindle', 'parametric', 'blob', 'tube', 'ring', 'frames_along', 'arc', 'smooth_path', 'lumpiness']
+__all__ = ['ShapeFn', 'lathe', 'profile_arc', 'spindle', 'parametric', 'blob', 'tube', 'ring', 'frames_along', 'arc', 'smooth_path', 'lumpiness']
 
 #: Maps ``(u, v)``, each 0 to 1, to a point: ``u`` runs round a closed shape or across an open one, ``v`` from one end to the other.
 ShapeFn = Callable[[float, float], np.ndarray]
@@ -67,7 +67,9 @@ def _emit(f: Frame, material: str, points: np.ndarray, normals: np.ndarray | Non
     follows the surface by distance (``surface``), is laid on it from above (``top``), or follows the surface and is laid from
     above where it faces within 52 degrees of up, changing over the 8 degrees beyond (``blend``), which keeps a solid's crown from drawing the picture out round its pole.
     """
-    geometric = np.cross(points[1:, :-1] - points[:-1, :-1], points[:-1, 1:] - points[:-1, :-1])
+    # both triangles of a cell, so a cell with one empty triangle at a pole still says which way it faces
+    geometric = (np.cross(points[1:, :-1] - points[:-1, :-1], points[1:, 1:] - points[:-1, :-1])
+                 + np.cross(points[1:, 1:] - points[:-1, :-1], points[:-1, 1:] - points[:-1, :-1]))
     if float(np.einsum('ijk,ijk->', geometric, wanted)) < 0.0:
         points = points[::-1]
         normals = None if normals is None else normals[::-1]
@@ -179,6 +181,49 @@ def spindle(f: Frame, material: str, centre: Point, half: Point, *, power: float
         return c + np.array([x * cs + z * sn, y * b * ring_radius, -x * sn + z * cs])
 
     parametric(f, material, shape, columns, rows, centre=c, mapping='blend')
+
+
+def profile_arc(radius_x: float, radius_y: float, start: float, end: float, steps: int, *, x0: float = 0.0, y0: float = 0.0) -> list[tuple[float, float]]:
+    """Points ``(radius, height)`` along an elliptical arc for a :func:`lathe` profile, from angle ``start`` to ``end`` in radians.
+
+    The angle runs from the horizontal axis at 0 to straight up at pi / 2; the arc is centred on ``(x0, y0)``. A dome is
+    ``profile_arc(r, h, 0, pi / 2, 8)`` and a bowl's belly runs from ``-pi / 2`` to 0.
+    """
+    return [(x0 + radius_x * math.cos(start + (end - start) * k / steps), y0 + radius_y * math.sin(start + (end - start) * k / steps)) for k in range(steps + 1)]
+
+
+def lathe(f: Frame, material: str, base: Point, profile: Sequence[tuple[float, float]], columns: int = 12, *, materials: Sequence[str] | None = None,
+          crease: float = 40.0, turn: float = 0.0) -> None:
+    """A smooth surface of revolution about the vertical axis through ``base``: a pot, a candle, a dome, a barrel.
+
+    ``profile`` is ``(radius, height)`` points, heights measured up from ``base``, with the outside on the right of the direction of
+    travel: up the outside of a pot, in across the rim, down the inside. ``materials`` names the material of each segment between
+    two points. A corner that turns more than ``crease`` degrees, and a change of material, starts a new surface, so a rim stays
+    sharp while a belly is shaded round. A point at radius 0 is a pole. ``turn`` rotates the columns about the axis, so the seam
+    can be put at the back.
+    """
+    b = np.asarray(base, dtype='f8')
+    count = len(profile)
+    names = [material] * (count - 1) if materials is None else list(materials)
+    steps = [np.array(profile[k + 1], dtype='f8') - np.array(profile[k], dtype='f8') for k in range(count - 1)]
+    breaks = [0]
+    for k in range(1, count - 1):
+        a, c = steps[k - 1], steps[k]
+        cosine = float(np.dot(a, c) / max(float(np.linalg.norm(a) * np.linalg.norm(c)), 1e-12))
+        if names[k - 1] != names[k] or math.degrees(math.acos(max(-1.0, min(1.0, cosine)))) > crease:
+            breaks.append(k)
+    breaks.append(count - 1)
+    angles = [turn + 2 * math.pi * i / columns for i in range(columns + 1)]
+    for start, end in zip(breaks, breaks[1:], strict=False):
+        run = profile[start:end + 1]
+        grid = np.array([[b + np.array([r * math.cos(a), h, r * math.sin(a)]) for r, h in run] for a in angles])
+        wanted = np.zeros((columns, len(run) - 1, 3))
+        for j in range(len(run) - 1):
+            dr, dh = steps[start + j]
+            for i in range(columns):
+                mid = (angles[i] + angles[i + 1]) / 2
+                wanted[i, j] = np.array([math.cos(mid) * dh, -dr, math.sin(mid) * dh])
+        _emit(f, names[start], grid, None, wanted)
 
 
 def frames_along(points: Sequence[Point], up: Point = (0.0, 1.0, 0.0)) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
