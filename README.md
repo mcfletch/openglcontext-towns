@@ -150,8 +150,9 @@ at the edges of each face and round each opening. It takes about 180,000 triangl
 town generator's, with see-through windows and the front door standing open, on a piece of street. The inside is made by rules from the
 building's `BuildingSpec`:
 
-- the floor plan places a hearth on the chimney's wall, a half-turn stair with a railed stairwell and, on a wide upper storey, a
-  partition with a door;
+- the floor plan places a hearth on the chimney's wall, a half-turn stair (1.8 m or 1.6 m wide) with a railed stairwell and, on a
+  wide upper storey, a partition with a door. Every door of an outside wall keeps floor in front of it that a walker reaches;
+- a house with a cross wing is planned as its main block, which stands behind the wing; the wing has no inside;
 - each room is a kitchen, hall, shop, workroom, store, solar, bedchamber, garret or landing, by the storey it is on and what the building is;
 - a furnisher places the furniture of `opengl_towns.heroes.furnishings` by the rules for that kind of room, keeping a way to every room;
 - the walls are timber framed round the openings the outside has.
@@ -163,7 +164,7 @@ Viewing needs an OpenGLContext with clustered lighting (the demonstration house 
 `OGLC_collides` to a node with `MSFT_lod` levels, so that wall candles do not block the walker.
 
 Some buildings have no floor plan, and `oglc-townhouse` names the rule that failed: a ruin, a carriage arch through the ground floor, a
-cross wing in front of the main block, a storey under 1.98 m, no place for a stair, or a floor that cannot be walked round its stair.
+front door that stands behind the cross wing, a storey under 1.98 m, no place for a stair, or a floor that cannot be walked round its stair.
 A front gable or turret that reaches into the main block is cut away where it is inside a room.
 
 ## Reviewing buildings
