@@ -166,6 +166,18 @@ Some buildings have no floor plan, and `oglc-townhouse` names the rule that fail
 cross wing in front of the main block, a storey under 1.98 m, no place for a stair, or a floor that cannot be walked round its stair.
 A front gable or turret that reaches into the main block is cut away where it is inside a room.
 
+## Trade props
+
+    oglc-trade-props trade-props.glb
+    oglc-view trade-props.glb --camera smithy
+
+`opengl_towns.heroes.trades` holds the props of seven trades (smithy, bakery, butcher, chandler, potter, draper and the common shop kit), 62 in all,
+and 151 small goods in ten categories: loaves, joints, candles, pots in many glazes, bolts of cloth, horseshoes, baskets of apples and so on. Props and
+goods are furnishings of the hero kit with three levels of detail. `scatter_goods(category, rect, stream, density)` lays goods on a counter or shelf
+without overlaps, and `kit.TRADES` says which props and goods each trade has. `oglc-trade-props` writes seven shop interiors in one file with a
+camera for each. Carcasses and fish are models made with the generation service (`tools/organics/README.md`). The list of props, the goods
+API and the limits are in `plans/TRADE-PROPS.md`.
+
 ## Reviewing buildings
 
     oglc-town gallery samples/gallery --style fantasy --seed 12 --radius 420 --density 2 --thieves --count 500

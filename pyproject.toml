@@ -49,6 +49,7 @@ dev = [
 [project.scripts]
 oglc-town = "opengl_towns.bin.town:main"
 oglc-hero = "opengl_towns.heroes.cli:main"
+oglc-trade-props = "opengl_towns.heroes.trades.vignette:main"
 oglc-townhouse = "opengl_towns.townhouse.cli:main"
 opengl-towns-textures = "opengl_towns.textures:main"
 
@@ -63,7 +64,7 @@ version = {attr = "opengl_towns.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-opengl_towns = ["py.typed", "data/*.json", "heroes/data/*.png", "heroes/data/*.txt"]
+opengl_towns = ["py.typed", "data/*.json", "heroes/data/*.png", "heroes/data/*.txt", "heroes/trades/organics/*.npz", "heroes/trades/organics/*.jpg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]
