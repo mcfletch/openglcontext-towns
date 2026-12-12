@@ -40,8 +40,11 @@ engine's character controller (a 0.6 m capsule) stalls on one in about half of t
   the highest step within its radius. What is overhead is the steps of the stair above, the floor lip and the ceiling. A stair is
   used when the least reading is at least 1.78 m. Readings from 1.75 to 1.76 include two stairs of four storeys that the
   controller does not walk, and the stairs that read 1.762 or more are all walked.
-- Rails along an open side stand 5 cm outside the treads, so the whole width of a flight is the walker's. `Stair.railed` is the
-  floor the stair and those rails take; the walk grid, the furnisher and the partitions keep off it.
+- Rails along an open side and across the far end stand 5 cm outside the treads, so the whole width of a flight is the walker's.
+  `Stair.railed` is the floor the stair and those rails take; the walk grid, the furnisher and the partitions keep off it. On an
+  upper floor the posts at the near end of the stairwell are in the walker's way too, and `Stair.near_rails` gives the floor they
+  take: the corner beside the flight that arrives and, on the top floor, the rail across the half beside the flight that climbs.
+  The walk grid keeps off those as well.
 - Every door of an outside wall has a landing 0.6 m inside it, `door_landing`, that a walker reaches on the unfurnished floor
   and on the furnished one. The stair keeps off each door's zone at two depths in turn (1.15 m front and 0.85 m back, then 0.6 m
   with no margin); the floor swept by the open front door's leaf is kept clear at both.
@@ -61,33 +64,34 @@ wing, as it is in the town's own exterior. The wing is not used as a lobby.
 
 Six sample towns, 2026-12-12: fantasy, english, italian and breton at seed 4, english at seed 9 and italian at seed 11. The
 engine's character controller walks every planned house (`walkcheck`): from the street into every room, up every stair and
-back. 5,721 of 7,040 buildings (81.3%) are planned; the first rules planned 5,324 (75.6%).
+back. 5,516 of 7,040 buildings (78.4%) are planned; the first rules planned 5,324 (75.6%).
 
 | town | buildings | first rules | now |
 |---|---|---|---|
-| fantasy 4 | 1,194 | 948 (79.4%) | 1,002 (83.9%) |
-| english 4 | 1,198 | 921 (76.9%) | 984 (82.1%) |
-| english 9 | 1,138 | 885 (77.8%) | 940 (82.6%) |
-| italian 11 | 1,153 | 857 (74.3%) | 930 (80.7%) |
-| italian 4 | 1,152 | 822 (71.4%) | 906 (78.6%) |
-| breton 4 | 1,205 | 891 (73.9%) | 959 (79.6%) |
+| fantasy 4 | 1,194 | 948 (79.4%) | 957 (80.2%) |
+| english 4 | 1,198 | 921 (76.9%) | 910 (76.0%) |
+| english 9 | 1,138 | 885 (77.8%) | 910 (80.0%) |
+| italian 11 | 1,153 | 857 (74.3%) | 921 (79.9%) |
+| italian 4 | 1,152 | 822 (71.4%) | 893 (77.5%) |
+| breton 4 | 1,205 | 891 (73.9%) | 925 (76.8%) |
 
 | kind | buildings | first rules | now |
 |---|---|---|---|
-| house | 3,369 | 2,774 (82%) | 2,964 (88%) |
-| tenement | 1,648 | 1,191 (72%) | 1,248 (76%) |
-| merchant | 920 | 652 (71%) | 738 (80%) |
-| shop | 728 | 597 (82%) | 657 (90%) |
+| house | 3,369 | 2,774 (82%) | 2,861 (85%) |
+| tenement | 1,648 | 1,191 (72%) | 1,158 (70%) |
+| merchant | 920 | 652 (71%) | 737 (80%) |
+| shop | 728 | 597 (82%) | 646 (89%) |
 | hovel | 107 | 89 (83%) | 93 (87%) |
 | civic | 50 | 21 (42%) | 21 (42%) |
 | inn | 218 | 0 | 0 |
 
-The 1,319 that remain:
+The 1,524 that remain:
 
 | buildings | reason |
 |---|---|
 | 463 | no place for a stair |
-| 355 | the ground floor cannot be walked round its stair |
+| 471 | the ground floor cannot be walked round its stair |
+| 89 | an upper floor cannot be walked round its stair |
 | 308 | the front door stands behind the cross wing |
 | 193 | a carriage arch runs through the ground floor |
 
@@ -97,6 +101,9 @@ Where the rest fail:
   inside, with a door at the middle of the front and the back. The two door zones, the hearth and a 1.6 m by 2.6 m stair leave no
   position from which both doors and every room can be reached. Four-storey merchants whose upper storeys are 2.3 m or lower read
   under 1.78 m of headroom at every spread.
+- Stairs and doors ask for more than the first rules did: a landing inside every outside door, rails and posts outside the
+  treads, and headroom of 1.78 m. 207 buildings of the sample towns that the first rules planned
+  have no plan under them. The engine controller walks all 5,516 that are planned.
 - A cross wing hides the front door of more than half the buildings that have one (308 of 553).
 - Inns have a carriage arch through the ground floor.
 

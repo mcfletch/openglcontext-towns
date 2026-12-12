@@ -109,3 +109,31 @@ def test_the_hole_in_the_floor_above_is_the_stair_less_the_lips_a_walker_stands_
     shorter = s.lips(below=1.4, above=None)
     assert shorter and all(lip.area > 0 for lip in shorter)
     assert math.isclose(sum(lip.area for lip in s.lips(below=2.70, above=2.70)), 0.0, abs_tol=1e-9)
+
+
+@pytest.mark.parametrize('heading', ['+x', '-x', '+z', '-z'])
+@pytest.mark.parametrize('mirrored', [False, True])
+def test_the_rails_take_the_floor_round_the_sides_and_the_far_end(heading, mirrored):
+    s = stair(heading, mirrored)
+    assert s.railed.holds(s.rect_of(0.0, s.length, 0.0, s.shape.width))
+    assert math.isclose(s.railed.area, (s.length + 0.1) * (s.shape.width + 0.2))
+
+
+@pytest.mark.parametrize('heading', ['+x', '-x', '+z', '-z'])
+@pytest.mark.parametrize('mirrored', [False, True])
+def test_the_near_end_posts_stand_beside_the_arriving_flight_and_across_the_climbing_half_of_the_top_floor(heading, mirrored):
+    s = stair(heading, mirrored)
+    end = s.rect_of(-0.1, 0.0, -0.1, s.shape.width + 0.1)
+
+    def side_of(rect):
+        """The flight whose middle the rect's own middle is nearer to."""
+        mid = rect.centre
+        return min(('up', 'down'), key=lambda which: math.dist(mid, s.point(-0.05, s.middle(which))))
+
+    corner, = s.near_rails(top=False)
+    assert end.holds(corner) and not corner.overlaps(s.rect)
+    assert side_of(corner) == 'down'
+    top = s.near_rails(top=True)
+    assert len(top) == 2 and top[0] == corner
+    assert end.holds(top[1]) and side_of(top[1]) == 'up'
+    assert not top[0].overlaps(top[1])

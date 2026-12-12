@@ -203,6 +203,9 @@ def _grid(shell: Shell, index: int, stair: Stair | None, hearth: Hearth | None, 
     grid = WalkGrid(storey.inner, edge=BODY + TRIM + SLACK)
     if stair is not None:
         grid.block(stair.railed)
+        if index > 0:
+            for rail in stair.near_rails(index == len(shell.storeys) - 1):
+                grid.block(rail)
     if hearth is not None:
         grid.block(hearth.rect.grown(MANTEL) if index == 0 else _breast(hearth))
     if partition is not None:

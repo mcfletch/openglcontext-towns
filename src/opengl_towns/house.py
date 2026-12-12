@@ -522,6 +522,9 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             if abs(x - door_centre) > 1.5:
                 break
             x = W * bs.uniform(0.05, 0.95)
+        if abs(x - door_centre) <= 1.5:
+            # a front too narrow to leave a spot clear of the door has no barrel
+            continue
         barrel(frame, (x, 0.0, zf[0] + 0.5 + bs.uniform(0, 0.3)), bs.uniform(0.28, 0.36))
     if spec.sign and not spec.trade and frame.detail == 0:
         _hanging_sign(frame, W, ys[1] - 0.35, zf[0], stream.child('sign'))

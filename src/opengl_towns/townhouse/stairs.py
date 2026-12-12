@@ -149,8 +149,19 @@ class Stair:
 
     @property
     def railed(self) -> Rect:
-        """The floor the stair takes with the rails along its sides."""
-        return self.rect_of(0.0, self.length, -RAILING, self.shape.width + RAILING)
+        """The floor the stair takes with the rails along its sides and across its far end."""
+        return self.rect_of(0.0, self.length + RAILING, -RAILING, self.shape.width + RAILING)
+
+    def near_rails(self, top: bool) -> list[Rect]:
+        """The floor the rails take across the near end of the stairwell on an upper floor: the post at the corner beside the
+        flight that arrives and, on the top floor, the rail across the half beside the flight that climbs."""
+        width = self.shape.width
+        up_low = self.lane('up')[0] < self.lane('down')[0]
+        arriving = (width, width + RAILING) if up_low else (-RAILING, 0.0)
+        found = [self.rect_of(-RAILING, 0.0, *arriving)]
+        if top:
+            found.append(self.rect_of(-RAILING, 0.0, *((-RAILING, width / 2) if up_low else (width / 2, width + RAILING))))
+        return found
 
     @property
     def approach(self) -> Rect:

@@ -151,3 +151,12 @@ def test_a_ridge_chimney_starts_below_the_roof_whichever_way_the_ridge_runs(libr
 def test_a_chimney_on_a_ridge_along_the_depth_stands_over_the_ridge(library) -> None:
     points, _plate, spec = _stack(library, ridge_axis='z')
     assert abs(float(points[:, 0].mean()) - spec.width / 2.0) < 0.05
+
+
+def test_a_barrel_never_stands_at_the_door(library, monkeypatch) -> None:
+    placed: list[tuple[float, float, float]] = []
+    monkeypatch.setattr('opengl_towns.props.barrel', lambda frame, at, radius: placed.append(at))
+    make(library, HouseSpec(width=3.0, barrels=4))
+    assert placed == []
+    make(library, HouseSpec(width=10.0, barrels=4))
+    assert placed

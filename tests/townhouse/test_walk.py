@@ -54,7 +54,7 @@ def test_the_street_camera_stands_over_the_ground(house):
 @pytest.mark.parametrize('building, once_in_the_way', [
     ('pc57199c9a98a', 'the eave of a low house'),
     ('pb45ca997c6ba', 'a brace under a balcony'),
-    ('pd69c1d722ec6', "a tavern's table"),
+    ('pe23f6e8d3621', 'a narrow tenement of two storeys'),
     ('pac5cac71975c', 'the steps up to a civic door'),
     ('p9ba3dc2fbfaf', "a front gable's floor"),
     ('pb316631ad2e2', 'a candle bracket'),
