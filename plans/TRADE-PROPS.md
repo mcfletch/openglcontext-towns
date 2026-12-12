@@ -1,7 +1,7 @@
 # Trade props and goods
 
 Props that a trade's workshop or shop needs, and the small goods they hold and sell, as registered furnishings in
-`opengl_towns.heroes.trades`. The town-house furnisher places them by trade; `oglc-trade-props` shows them in rooms.
+`opengl_towns.heroes.trades`. The town-house furnisher places them by trade (`townhouse.traderooms`, below); `oglc-trade-props` shows them in rooms.
 
 ## Structure
 
@@ -47,6 +47,17 @@ All nine are stored: `pig_carcass`, `sheep_carcass`, `beef_side`, `ham`, `fowl`,
 
 The magic-shop branch has its own `heroes/organics` package with the same file format. The two packages do not share a name, and the
 two data directories do not overlap.
+
+## In town houses
+
+`opengl_towns.townhouse.traderooms` holds one `Recipe` for each trade: the props of the trade, in the order they are placed, with the
+rule that places each (against the chimney wall, along the back, in the open with floor about it) and the goods each carries.
+`kit.surfaces` gives the tops that `scatter_goods` fills; a counter, a shelving unit or a table is dressed from its own list, and a
+piece the kit does not list (a tavern's trestle table) from its flat top. The furnisher needs each piece's footprint without building the
+model, so `townhouse.tradesizes` holds `(x0, x1, z0, z1, top)` for every prop and good; `python tools/townhouse/sizes.py` writes it, and
+`tests/townhouse/test_footprints.py` fails for a model that has outgrown its figure. The design is in `TOWNHOUSE-INTERIORS.md`.
+
+`oglc-townhouse smithy.glb --trade smithy` writes a smithy with its inside; `--seed` draws another.
 
 ## Viewing
 

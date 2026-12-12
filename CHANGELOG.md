@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Town houses: the ground floor of a smithy, bakery, butcher, chandler, potter or draper is that trade's premises, and a tavern has a bar, tables and rooms to let (`townhouse.traderooms`, `townhouse.taverns`); `oglc-townhouse --trade`; cameras `shopfront`, `workshop` and `upper`; the survey reports by trade.
 - `heroes.trades`: 62 trade props (smithy, bakery, butcher, chandler, potter, draper, shop) and 151 goods in ten categories as furnishings; `scatter_goods` lays goods on a surface; `oglc-trade-props` writes the rooms; organic models from the generation service.
 - Plan pipeline: fields, streets, blocks, lanes, plots, buildings.
 - Building kit: timber, plaster and stone facades, roofs, windows, doors, balconies, yards, outbuildings.

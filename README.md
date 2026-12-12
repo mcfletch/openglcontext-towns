@@ -144,6 +144,8 @@ at the edges of each face and round each opening. It takes about 180,000 triangl
     oglc-view house.glb                           # starts in the street; press g to walk
     oglc-townhouse other.glb --seed 3             # another house of the town
     oglc-townhouse that.glb --id p4fd291f4f34a    # the building with this id
+    oglc-townhouse forge.glb --trade smithy       # a smithy (--seed 2 draws another); bakery, butcher, chandler, potter, draper, tavern
+    oglc-view forge.glb --camera workshop         # shopfront, workshop and upper are the trade cameras
     oglc-townhouse --survey                       # how many of the town's buildings have a walkable inside
 
 `opengl_towns.townhouse` writes one building of a town with its inside (design in `plans/TOWNHOUSE-INTERIORS.md`). The exterior is the
@@ -155,10 +157,13 @@ building's `BuildingSpec`:
 - a house with a cross wing is planned as its main block, which stands behind the wing; the wing has no inside;
 - each room is a kitchen, hall, shop, workroom, store, solar, bedchamber, garret or landing, by the storey it is on and what the building is;
 - a furnisher places the furniture of `opengl_towns.heroes.furnishings` by the rules for that kind of room, keeping a way to every room;
+- the ground floor of a smithy, bakery, butcher, chandler, potter or draper is that trade's premises: a counter at the street window with
+  the trade's goods and a till, the forge or oven in the fireplace's place, the trade's props along the walls and a floor to suit it, lit
+  by the fire and by candles. A tavern has a bar with back shelves and kegs, tables with benches and stools, and rooms to let above;
 - the walls are timber framed round the openings the outside has.
 
-The file's cameras are `street`, `door`, one named for each room (`ground-kitchen`, `first-solar`), `stair` and `stairwell`. `--style`
-picks the sample town (`fantasy` by default) and `--textures` the texture directory.
+The file's cameras are `street`, `door`, one named for each room (`ground-kitchen`, `first-solar`), `stair` and `stairwell`, and for a
+trade shop or tavern `shopfront`, `workshop` and `upper`. `--style` picks the sample town (`fantasy` by default) and `--textures` the texture directory.
 
 Viewing needs an OpenGLContext with clustered lighting (the demonstration house has more than twenty lights). Walking needs one that applies
 `OGLC_collides` to a node with `MSFT_lod` levels, so that wall candles do not block the walker.
