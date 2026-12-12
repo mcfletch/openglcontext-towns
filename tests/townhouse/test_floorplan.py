@@ -1,7 +1,13 @@
 """The floor planner, on the demonstration house and on a spread of the town's houses."""
 import pytest
 
-from opengl_towns.townhouse.floorplan import LEAST_HEADROOM, PlanError, door_landing, front_door_leaf, plan_floors
+from opengl_towns.townhouse.floorplan import (
+    LEAST_HEADROOM,
+    PlanError,
+    door_landing,
+    front_door_leaf,
+    plan_floors,
+)
 from opengl_towns.townhouse.shell import shell_of
 from opengl_towns.townhouse.stairs import headroom
 
