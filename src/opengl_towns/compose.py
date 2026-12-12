@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from opengl_towns.annexes import lean_to_annex
+from opengl_towns.arcade import arcade_bays
 from opengl_towns.frame import Frame
 from opengl_towns.house import HouseSpec, build_house, build_massing
 from opengl_towns.rng import Stream
@@ -19,6 +20,9 @@ __all__ = ['build_building', 'build_volumes', 'cross_wing_spec', 'main_block_spe
 
 #: How far a wing's back and side walls stand inside the main block's, so two walls never lie in one plane.
 INSET = 0.06
+#: The width of the front door of a house, and the wall left between it and the wing.
+DOOR_WIDTH = 1.0
+DOOR_BESIDE_WING = 0.3
 
 
 def main_block_spec(spec: HouseSpec) -> HouseSpec:
@@ -51,6 +55,27 @@ def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bo
     return result
 
 
+def _door_beside_wing(width: float, door_x: float, lo: float, hi: float) -> float:
+    """``door_x`` moved, where the door it places stands behind a wing across ``lo`` to ``hi``, to the nearest place in front of the main block's wall."""
+    least, most = 0.35, width - DOOR_WIDTH - 0.35
+    at = max(least, min(most, door_x * width))
+    if at + DOOR_WIDTH <= lo - DOOR_BESIDE_WING or at >= hi + DOOR_BESIDE_WING:
+        return door_x
+    places = [(least, lo - DOOR_BESIDE_WING - DOOR_WIDTH), (hi + DOOR_BESIDE_WING, most)]
+    nearest = [min(max(at, a), b) for a, b in places if a <= b]
+    return min(nearest, key=lambda place: abs(place - at)) / width if nearest else door_x
+
+
+def _arcade_door_beside_wing(width: float, door_x: float, lo: float, hi: float) -> float:
+    """``door_x`` moved, where the arcade bay it picks for the door stands behind a wing across ``lo`` to ``hi``, to the nearest bay in front of the main block's wall."""
+    bays = arcade_bays(width)
+    clear = [c for c in bays if c + DOOR_WIDTH / 2 <= lo - DOOR_BESIDE_WING or c - DOOR_WIDTH / 2 >= hi + DOOR_BESIDE_WING]
+    here = min(bays, key=lambda c: abs(c / width - door_x))
+    if here in clear or not clear:
+        return door_x
+    return min(clear, key=lambda c: abs(c - here)) / width
+
+
 def wing_layout(spec: HouseSpec) -> tuple[HouseSpec, HouseSpec, float] | None:
     """The main block, the wing and the wing's left edge ``x`` of a house with a cross wing; None for a house without one.
 
@@ -61,7 +86,9 @@ def wing_layout(spec: HouseSpec) -> tuple[HouseSpec, HouseSpec, float] | None:
         return None
     wing = cross_wing_spec(spec)
     x0 = INSET if spec.cross_wing_side < 0 else spec.width - wing.width - INSET
-    main = replace(main_block_spec(spec), covered_side=spec.cross_wing_side, back_blind=(x0, x0 + wing.width))
+    place = _arcade_door_beside_wing if spec.arcade and len(spec.storeys) > 1 else _door_beside_wing
+    main = replace(main_block_spec(spec), covered_side=spec.cross_wing_side, back_blind=(x0, x0 + wing.width),
+                   door_x=place(spec.width, spec.door_x, x0, x0 + wing.width))
     return main, wing, x0
 
 

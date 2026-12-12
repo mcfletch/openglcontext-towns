@@ -37,12 +37,13 @@ from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
 from opengl_towns.townhouse.carve import Box, carve, interior_boxes
-from opengl_towns.townhouse.floorplan import FloorPlan, Room, front_door_leaf, plan_floors
+from opengl_towns.townhouse.floorplan import FloorPlan, Room, front_door_leaf, plan_house
 from opengl_towns.townhouse.footprints import footprint
 from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid
 from opengl_towns.townhouse.joinery import GROUND_FLAGS, build_room, room_extent
+from opengl_towns.townhouse.newel import Newel
 from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.shell import exterior_stream, interior_house, shell_of
+from opengl_towns.townhouse.shell import exterior_stream, interior_house
 from opengl_towns.townhouse.stairwork import build_balustrade, build_stair
 from opengl_towns.townhouse.traderooms import floor_material
 from opengl_towns.views import View
@@ -115,7 +116,7 @@ class _Meshes:
 
 
 def _exterior(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, seed: int) -> SceneNode:
-    house = interior_house(spec.house)
+    house = interior_house(spec.house, back_door=not plan.shell.no_back_door)
     mesh = MeshBuilder(meshes.materials, cell=0.6)
     weathering = Weathering(Stream(seed, 'townhouse-age', spec.id), age=min(spec.wear, 0.55), height=sum(house.storeys),
                             size=(house.width, house.depth), irregularity=0.0)
@@ -337,6 +338,19 @@ def _room_views(plan: FloorPlan, furnished: Furnished) -> list[View]:
     return [v for room in plan.rooms if (v := _room_view(plan, furnished, room)) is not None]
 
 
+def _newel_views(plan: FloorPlan, stair: Newel) -> list[View]:
+    """The foot of a newel stair, seen from the corner of the ground floor farthest from it, and its well from the top floor."""
+    cx, cz = stair.centre
+    inner = plan.shell.storeys[0].inner.grown(-0.4)
+    ex, ez = max(((x, z) for x in (inner.x0, inner.x1) for z in (inner.z0, inner.z1)), key=lambda p: math.hypot(p[0] - cx, p[1] - cz))
+    views = [View('stair', (ex, 1.6, ez), (cx, 1.2, cz), 80.0)]
+    if len(plan.shell.storeys) > 1:
+        last = plan.shell.storeys[-1]
+        bx, bz = stair.at(0.0, stair.size / 2.0 + 0.45)
+        views.append(View('stairwell', (bx, last.floor + 1.62, bz), (cx, last.floor - 0.5, cz), 84.0))
+    return views
+
+
 def views_of(plan: FloorPlan, furnished: Furnished) -> list[View]:
     """The street, the door, a corner of each room looking into it, and the foot of the stair."""
     door = plan.shell.front_door
@@ -349,7 +363,9 @@ def views_of(plan: FloorPlan, furnished: Furnished) -> list[View]:
              View('door', (x + 0.05, 1.68, 1.9), (x + 0.45, 1.15, -2.6), 68.0)]
     rooms = _room_views(plan, furnished)
     views += rooms + trade_views(plan, furnished, rooms)
-    if plan.stair is not None:
+    if isinstance(plan.stair, Newel):
+        views += _newel_views(plan, plan.stair)
+    elif plan.stair is not None:
         stair = plan.stair
         ex, ez = stair.point(-stair.shape.approach - 0.5, stair.shape.width * 0.9)
         inner = plan.shell.storeys[0].inner.grown(-0.35)
@@ -369,7 +385,7 @@ def build_townhouse(spec: BuildingSpec, library: MaterialLibrary, seed: int) -> 
 
     ``library`` is :func:`~opengl_towns.heroes.library.hero_library`'s.
     """
-    plan = plan_floors(spec, shell_of(spec, seed, library))
+    plan = plan_house(spec, seed, library)
     furnished = furnish(spec, plan, seed)
     if GROUND_FLAGS not in library:
         library.add(library['flagstone'].tinted(GROUND_FLAGS, (0.86, 0.8, 0.72), scale=3.2))

@@ -312,3 +312,48 @@ def test_a_window_box_is_not_hung_over_the_board_of_a_trade(library, monkeypatch
     assert under, 'the board is not under a window of this house'
     first_upper = {(o.s0, o.s1): box for o, box, base in drawn if base == 3.0}      # the first upper storey stands on the ground floor's 3.0 m
     assert any(first_upper.values()) and not any(first_upper[(o.s0, o.s1)] for o in under)
+
+
+def _front_door_of_the_main_block(library, spec: HouseSpec) -> tuple[float, float, float]:
+    """The front door's two sides and the wing's left edge of ``spec``, from the openings its main block is built with."""
+    from opengl_towns.compose import wing_layout
+    from opengl_towns.house import build_house
+    main, wing, x0 = wing_layout(spec)
+    _, frame = frame_for(library)
+    frame.openings = []
+    build_house(frame, main, Stream(1, 'main'))
+    door = next(o for wall, storey, found in frame.openings if wall == 'F' and storey == 0 for o in found if o.kind == 'door')
+    return door.s0, door.s1, x0
+
+
+def test_the_front_door_of_a_house_with_a_cross_wing_is_not_behind_the_wing(library) -> None:
+    from opengl_towns.compose import wing_layout
+    for side in (-1, 1):
+        for door_x in (0.08, 0.2, 0.35, 0.5, 0.7):
+            spec = corner_house(cross_wing_side=side, door_x=door_x)
+            lo, hi, x0 = _front_door_of_the_main_block(library, spec)
+            wing = wing_layout(spec)[1]
+            assert hi <= x0 - 0.3 + 1e-6 or lo >= x0 + wing.width + 0.3 - 1e-6, (side, door_x, lo, hi, x0)
+
+
+def test_a_door_clear_of_the_wing_stays_where_it_was(library) -> None:
+    spec = corner_house(cross_wing_side=-1, door_x=0.7)
+    unmoved = replace(spec, cross_wing=0.0, cross_wing_proj=0.0)
+    _, frame = frame_for(library)
+    frame.openings = []
+    from opengl_towns.house import build_house
+    build_house(frame, unmoved, Stream(1, 'main'))
+    door = next(o for wall, storey, found in frame.openings if wall == 'F' and storey == 0 for o in found if o.kind == 'door')
+    lo, hi, _ = _front_door_of_the_main_block(library, spec)
+    assert (lo, hi) == (door.s0, door.s1)
+
+
+def test_the_front_door_of_an_arcaded_house_with_a_cross_wing_is_not_behind_the_wing(library) -> None:
+    from opengl_towns.compose import wing_layout
+    for side in (-1, 1):
+        for door_x in (0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95):
+            spec = corner_house(cross_wing_side=side, door_x=door_x, width=9.14, cross_wing=0.4546, cross_wing_proj=1.94, arcade=True,
+                                storeys=(3.4, 2.5, 2.5), jetty=(0.0, 0.0, 0.0))
+            lo, hi, x0 = _front_door_of_the_main_block(library, spec)
+            wing = wing_layout(spec)[1]
+            assert hi <= x0 - 0.3 + 1e-6 or lo >= x0 + wing.width + 0.3 - 1e-6, (side, door_x, lo, hi, x0)

@@ -63,6 +63,15 @@ def test_the_street_camera_stands_over_the_ground(house):
     ('p42ac1a49c056', "the stain under a jettied window"),
     ('p1377b672c38b', 'the trimmer over the foot of a stair'),
     ('pb30360e0e02f', 'the trimmer over the foot of a stair, turned'),
+    ('p68bd64d7b218', 'a newel stair against a wall'),
+    ('p4ffcc21153c6', 'a newel stair in a tenement'),
+    ('p52605bb82b09', 'two newel stairs one above the other'),
+    ('p02a7d8ce061e', 'two newel stairs one above the other, the first of a 3 m storey'),
+    ('p3e09aa4d76ef', 'a newel stair in a house with no back door'),
+    ('p0d15453b92b4', 'a house with no back door'),
+    ('p44a213c3264c', 'a ground floor behind an arcade'),
+    ('p22074deaf4b7', 'a ground floor behind an arcade, with a cross wing'),
+    ('p756452690c9f', 'a hovel without its fireplace'),
 ])
 def test_other_houses_of_the_town_are_walked_too(town, hero_lib, tmp_path, building, once_in_the_way):
     house = build_townhouse(town.building(building), hero_lib, town.seed)

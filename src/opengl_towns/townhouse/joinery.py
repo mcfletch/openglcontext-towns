@@ -18,6 +18,7 @@ from opengl_towns.heroes.trim import CORNICE, SKIRTING, corbel, line
 from opengl_towns.parts import Opening, WallFrame, wall_panel
 from opengl_towns.rng import Stream
 from opengl_towns.townhouse.floorplan import DOORWAY, PARTITION, TRIM, FloorPlan, Partition, Room
+from opengl_towns.townhouse.newel import Newel
 from opengl_towns.townhouse.rect import Rect
 from opengl_towns.townhouse.shell import WALL, Aperture, Storey
 from opengl_towns.townhouse.stairs import FLOOR, REACH
@@ -320,6 +321,8 @@ def _joist_well(plan: FloorPlan, storey: int) -> Rect:
     """
     stair = plan.stair
     assert stair is not None
+    if isinstance(stair, Newel):
+        return stair.rect
     below = plan.shell.storeys[storey]
     flights = stair.flights(plan.shell.storeys[storey + 1].floor - below.floor)
     first = max((t.top for t in flights.up if t.u0 < REACH), default=0.0)

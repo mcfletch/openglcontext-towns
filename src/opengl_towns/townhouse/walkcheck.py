@@ -22,6 +22,7 @@ from opengl_towns.townhouse.floorplan import FloorPlan, Room
 from opengl_towns.townhouse.footprints import footprint
 from opengl_towns.townhouse.furnish import Furnished, furnished_grid
 from opengl_towns.townhouse.furnisher import Placement
+from opengl_towns.townhouse.newel import Newel
 from opengl_towns.townhouse.walkgrid import WalkGrid
 
 __all__ = ['Leg', 'Walk', 'walk_house', 'room_goal', 'stand_at']
@@ -32,6 +33,8 @@ STEP = 1.0 / 60.0
 #: How near a corner of the way the avatar comes before it makes for the next, and how near in height it must end.
 NEAR = 0.14
 LEVEL = 0.25
+#: How near a step of a newel stair, 0.2 m from the next, the avatar comes before it makes for the next.
+STEP_NEAR = 0.06
 
 
 @dataclass(frozen=True)
@@ -96,14 +99,14 @@ class _Avatar:
         x, y, z = (float(v) for v in self.character.position)
         return x, y, z
 
-    def toward(self, x: float, z: float) -> bool:
-        """Walk straight at ``(x, z)``; False if the avatar stops short of it."""
+    def toward(self, x: float, z: float, near: float = NEAR) -> bool:
+        """Walk straight at ``(x, z)``, stopping within ``near`` of it; False if the avatar stops short."""
         x0, _, z0 = self.position
         for _ in range(int((math.hypot(x - x0, z - z0) / PACE * 2.0 + 2.0) / STEP)):
             here = self.position
             dx, dz = x - here[0], z - here[2]
             away = math.hypot(dx, dz)
-            if away < NEAR:
+            if away < near:
                 break
             self.character.set_move((dx / away, 0.0, dz / away), 'walk', min(PACE, away * 6.0))
             self.character.update(STEP)
@@ -113,12 +116,23 @@ class _Avatar:
         here = self.position
         return math.hypot(x - here[0], z - here[2]) < NEAR * 2.5
 
-    def go(self, name: str, way: Sequence[tuple[float, float]], height: float) -> bool:
-        """Follow the corners of ``way`` and arrive ``height`` up."""
-        ok = all(self.toward(x, z) for x, z in way)
+    def corner(self, name: str, at: tuple[float, float], height: float, spiral: bool, last: bool) -> bool:
+        """Make for a corner of a stair's way, arriving at it. A capsule 0.6 m across rests on the nosings of the treads of a spiral
+        stair, 0.2 m deep, a step or two off the tread under its middle, so on a spiral only the corner at the end of the stair is
+        held to its height and the others are passed on the way; an avatar that leaves the stair or stops on it does not arrive."""
+        if not spiral:
+            return self.go(name, [at], height)
+        if not last:
+            self.toward(*at, STEP_NEAR)
+            return True
+        return self.go(name, [at], height, STEP_NEAR)
+
+    def go(self, name: str, way: Sequence[tuple[float, float]], height: float, near: float = NEAR, level: float = LEVEL) -> bool:
+        """Follow the corners of ``way``, each to within ``near``, and arrive ``height`` up, give or take ``level``."""
+        ok = all(self.toward(x, z, near) for x, z in way)
         here = self.position
         goal = (way[-1][0], height, way[-1][1])
-        ok = ok and abs(here[1] - height) < LEVEL and math.hypot(here[0] - goal[0], here[2] - goal[2]) < NEAR * 2.5
+        ok = ok and abs(here[1] - height) < level and math.hypot(here[0] - goal[0], here[2] - goal[2]) < NEAR * 2.5
         self.legs.append(Leg(name, ok, goal, here))
         return ok
 
@@ -140,13 +154,15 @@ def walk_house(glb: str | Path, plan: FloorPlan, furnished: Furnished) -> Walk:
 def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float) -> None:
     inside = plan.entry(0)
     ground = plan.shell.storeys[0].floor
-    if not avatar.go('street to the doorstep', [(door_x, 0.8)], 0.0):
+    front = plan.shell.storeys[0].front
+    if not avatar.go('street to the doorstep', [(door_x, front + 0.8)], 0.0):
         return
-    if not avatar.go('through the front door', [(door_x, 0.2), inside], ground):
+    if not avatar.go('through the front door', [(door_x, front + 0.2), inside], ground):
         return
     here = inside
     count = len(plan.shell.storeys)
     stair = plan.stair
+    spiral = isinstance(stair, Newel)
     for index in range(count):
         floor = plan.shell.storeys[index].floor
         grid = furnished_grid(plan, furnished, index)
@@ -177,8 +193,9 @@ def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float)
                 if way is None:
                     avatar.legs.append(Leg(f'no way to the stair on storey {index}', False, (0.0, floor, 0.0), avatar.position))
                 return
-            for k, (px, pz, up) in enumerate(stair.way_up(rise)[1:], 1):
-                if not avatar.go(f'up from storey {index}, corner {k}', [(px, pz)], floor + up):
+            climb = stair.way_up(rise)
+            for k, (px, pz, up) in enumerate(climb[1:], 1):
+                if not avatar.corner(f'up from storey {index}, corner {k}', (px, pz), floor + up, spiral, k == len(climb) - 1):
                     return
             here = stair.entry('down')
     # and down again, out into the street
@@ -191,10 +208,10 @@ def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float)
             return
         steps = stair.way_up(floor - below)
         for k, (px, pz, up) in enumerate(reversed(steps[:-1]), 1):
-            if not avatar.go(f'down to storey {index - 1}, corner {k}', [(px, pz)], below + up):
+            if not avatar.corner(f'down to storey {index - 1}, corner {k}', (px, pz), below + up, spiral, k == len(steps) - 1):
                 return
         here = stair.entry('up')
     way = furnished_grid(plan, furnished, 0).reach(here).way_to(*inside)
     if way is None or not avatar.go('back to the door', way, ground):
         return
-    avatar.go('out into the street', [(door_x, 0.2), (door_x, 2.2)], 0.0)
+    avatar.go('out into the street', [(door_x, front + 0.2), (door_x, 2.2)], 0.0)

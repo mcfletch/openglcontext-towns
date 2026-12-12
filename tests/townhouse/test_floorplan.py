@@ -2,12 +2,16 @@
 import pytest
 
 from opengl_towns.townhouse.floorplan import (
+    DOORSTEP,
     LEAST_HEADROOM,
     PlanError,
+    TooTight,
     door_landing,
     front_door_leaf,
     plan_floors,
+    plan_house,
 )
+from opengl_towns.townhouse.newel import NEWEL_SIZE, Newel
 from opengl_towns.townhouse.shell import shell_of
 from opengl_towns.townhouse.stairs import headroom
 
@@ -36,7 +40,10 @@ def check(plan):
         assert plan.stair is not None
         rises = [b.floor - a.floor for a, b in zip(shell.storeys, shell.storeys[1:])]
         top = shell.storeys[-1]
-        assert headroom(plan.stair, rises, top.ceiling - top.floor) >= LEAST_HEADROOM
+        if isinstance(plan.stair, Newel):
+            assert plan.stair.headroom(rises, top.ceiling - top.floor) >= LEAST_HEADROOM
+        else:
+            assert headroom(plan.stair, rises, top.ceiling - top.floor) >= LEAST_HEADROOM
         assert shell.storeys[0].inner.holds(plan.stair.rect)
         leaf = front_door_leaf(shell)
         assert leaf is None or not plan.stair.railed.overlaps(leaf)
@@ -104,3 +111,61 @@ def test_the_hearth_keeps_clear_of_the_doors(town, hero_lib):
         if a.kind == 'door' and plan.hearth is not None:
             assert not plan.door_zone(ground, a).overlaps(plan.hearth.rect), a
     assert plan.grid(0).free(*plan.entry(0))
+
+
+@pytest.mark.parametrize('building, storeys', [
+    ('p68bd64d7b218', 2),
+    ('p4ffcc21153c6', 2),
+    ('p52605bb82b09', 3),
+    ('p02a7d8ce061e', 3),
+])
+def test_a_house_too_small_for_the_half_turn_stair_has_a_newel_stair(town, hero_lib, building, storeys):
+    plan = plan_house(town.building(building), town.seed, hero_lib)
+    assert isinstance(plan.stair, Newel) and plan.stair.size == NEWEL_SIZE
+    assert len(plan.shell.storeys) == storeys
+    check(plan)
+
+
+@pytest.mark.parametrize('building', ['p3e09aa4d76ef', 'p0d15453b92b4'])
+def test_a_house_too_narrow_for_a_stair_and_two_doors_is_planned_without_the_back_door(town, hero_lib, building):
+    spec = town.building(building)
+    with pytest.raises(TooTight):
+        plan_floors(spec, shell_of(spec, town.seed, hero_lib))
+    plan = plan_house(spec, town.seed, hero_lib)
+    assert plan.shell.no_back_door
+    assert not [a for a in plan.shell.storeys[0].on('B') if a.kind not in ('window', 'oriel')]
+    check(plan)
+
+
+def test_a_house_with_a_door_in_each_wall_keeps_its_back_door_where_it_is_planned_with_it(town, hero_lib, spec):
+    plan = plan_house(spec, town.seed, hero_lib)
+    assert not plan.shell.no_back_door
+    assert plan.shell.storeys[0].on('B')
+
+
+def test_a_house_with_no_plan_for_another_reason_is_not_built_twice(town, hero_lib):
+    with pytest.raises(PlanError) as err:
+        plan_house(town.building('p1c79828b0ce2'), town.seed, hero_lib)
+    assert not isinstance(err.value, TooTight)
+
+
+@pytest.mark.parametrize('building', ['p44a213c3264c', 'p22074deaf4b7'])
+def test_a_house_whose_ground_floor_stands_behind_an_arcade_is_planned_from_its_door(town, hero_lib, building):
+    plan = plan_house(town.building(building), town.seed, hero_lib)
+    ground = plan.shell.storeys[0]
+    assert ground.front < -1.0
+    x, z = plan.entry(0)
+    assert z == pytest.approx(ground.inner.z1 - DOORSTEP)
+    leaf = front_door_leaf(plan.shell)
+    assert leaf is not None and leaf.z1 == pytest.approx(ground.front) and leaf.z0 == pytest.approx(ground.front - 1.12)
+    assert plan.grid(0).free(x, z)
+    check(plan)
+
+
+def test_a_hovel_gives_up_its_fireplace_where_the_front_door_cannot_be_reached_round_it(town, hero_lib):
+    spec = town.building('p756452690c9f')
+    shell = shell_of(spec, town.seed, hero_lib)
+    assert shell.chimney_side is not None
+    plan = plan_floors(spec, shell)
+    assert plan.hearth is None and plan.stair is None
+    check(plan)
