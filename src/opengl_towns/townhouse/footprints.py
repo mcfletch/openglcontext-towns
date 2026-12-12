@@ -7,6 +7,7 @@ at the wall), its front toward ``+z``. The tests hold the table to the models. T
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 from opengl_towns.townhouse.rect import Rect
 from opengl_towns.townhouse.tradesizes import TRADE_SIZES
@@ -67,9 +68,16 @@ def size_of(name: str, scale: float = 1.0) -> tuple[float, float, float, float, 
     return x0 * scale, x1 * scale, z0 * scale, z1 * scale, top * scale
 
 
-def footprint(name: str, x: float, z: float, yaw: float, scale: float = 1.0) -> Rect:
-    """The floor the furnishing covers when it stands at ``(x, z)`` turned ``yaw`` radians about the vertical."""
+@lru_cache(maxsize=4096)
+def _extent(name: str, yaw: float, scale: float) -> tuple[float, float, float, float]:
+    """The floor ``name`` covers about its own origin, turned ``yaw`` and scaled: ``(x0, z0, x1, z1)``."""
     x0, x1, z0, z1, _ = size_of(name, scale)
     c, s = math.cos(yaw), math.sin(yaw)
-    corners = [(x + a * c + b * s, z - a * s + b * c) for a in (x0, x1) for b in (z0, z1)]
-    return Rect(min(p[0] for p in corners), min(p[1] for p in corners), max(p[0] for p in corners), max(p[1] for p in corners))
+    corners = [(a * c + b * s, -a * s + b * c) for a in (x0, x1) for b in (z0, z1)]
+    return min(p[0] for p in corners), min(p[1] for p in corners), max(p[0] for p in corners), max(p[1] for p in corners)
+
+
+def footprint(name: str, x: float, z: float, yaw: float, scale: float = 1.0) -> Rect:
+    """The floor the furnishing covers when it stands at ``(x, z)`` turned ``yaw`` radians about the vertical."""
+    x0, z0, x1, z1 = _extent(name, yaw, scale)
+    return Rect(x + x0, z + z0, x + x1, z + z1)

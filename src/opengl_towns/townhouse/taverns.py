@@ -12,17 +12,16 @@ from opengl_towns.townhouse.traderooms import Recipe, Want, beside, on_top, stan
 
 __all__ = ['TAVERN', 'LODGING', 'tavern_recipe', 'lodging_recipe']
 
-def _table(n: int) -> tuple[Want, ...]:
-    """A trestle table, its benches, the tankards and trenchers on it and a lantern over it; as many tables as the floor holds."""
+def _table(n: int) -> Want:
+    """A trestle table with its benches or stools, the tankards and trenchers on it and a lantern over it, where it seats someone."""
     tag = f'table{n}'
-    return (
-        standing('trestle_table', 'round_table', around=0.45, tag=tag, scales=(1.0, 0.8, 0.65)),
+    return standing('trestle_table', 'round_table', around=0.45, tag=tag, scales=(1.0, 0.8, 0.65), seats=2, stand=(1.4, 0.0), group=(
         beside(tag, 'bench', scales=(0.9,), offsets=((0.0, 0.62), (0.0, -0.62)), count=2),
         beside(tag, 'stool', offsets=((0.0, 0.75), (0.75, 0.0), (0.0, -0.75), (-0.75, 0.0)), count=4),
         on_top(tag, 'tankards', offsets=((0.75, -0.05, -0.4),)),
         on_top(tag, 'trenchers', offsets=((0.2, 0.12),)),
         Want(('lantern_hanging',), 'above', base=tag, offsets=((0.0, 0.0),)),
-    )
+    ))
 
 
 def _bar_stools() -> Want:
@@ -37,7 +36,7 @@ TAVERN = Recipe('tavern', (
     Want(('shelf_jars',), 'hung', sides=('bar',), base='bar', hang=1.3, count=2),
     Want(('bottle_rack', 'cask_rack'), 'wall', sides=('bar',), base='bar', offsets=((0.0, -1.0),), where='middle'),
     wall('keg_on_cradle', 'barrel_big', zone='work', sides=('bar', 'back', 'side'), count=2),
-    *_table(0), *_table(1), *_table(2), *_table(3),
+    _table(0), _table(1), _table(2), _table(3),
     wall('settle', zone='front', sides=('side', 'back')),
     wall('barrel_big', zone='front', sides=('side', 'back')),
     wall('chest', zone='any', sides=('side', 'back')),

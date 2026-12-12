@@ -3,16 +3,25 @@ import math
 
 import pytest
 
+from opengl_towns.biography import TAVERN_FOOTPRINT
 from opengl_towns.townhouse.assemble import trade_views
 from opengl_towns.townhouse.choose import pick
-from opengl_towns.townhouse.floorplan import PlanError, plan_floors
+from opengl_towns.townhouse.floorplan import COOK_REACH, PlanError, plan_house
 from opengl_towns.townhouse.footprints import SIZES, footprint
 from opengl_towns.townhouse.furnish import furnish, furnished_grid
 from opengl_towns.townhouse.furnisher import OPEN_SILLS
-from opengl_towns.townhouse.shell import shell_of
 from opengl_towns.townhouse.survey import examine
 from opengl_towns.townhouse.taverns import LODGING, TAVERN, lodging_recipe, tavern_recipe
-from opengl_towns.townhouse.traderooms import RECIPES, Want, floor_material, recipe_for, surfaces, zones
+from opengl_towns.townhouse.traderooms import (
+    RECIPES,
+    SEATS,
+    Want,
+    _Fill,
+    floor_material,
+    recipe_for,
+    surfaces,
+    zones,
+)
 
 from .test_furnish import check
 
@@ -27,7 +36,7 @@ def houses(town, hero_lib):
         if b.house.trade not in found:
             continue
         try:
-            plan = plan_floors(b, shell_of(b, town.seed, hero_lib))
+            plan = plan_house(b, town.seed, hero_lib)
         except PlanError:
             continue
         found[b.house.trade].append((b, plan, furnish(b, plan, town.seed)))
@@ -164,7 +173,7 @@ def test_the_upper_floors_of_a_shop_are_an_ordinary_dwelling(houses):
 @pytest.mark.parametrize('trade', ['smithy', 'bakery'])
 def test_a_hearth_trade_takes_the_fireplace_for_its_forge_or_oven(houses, trade):
     taken = [done.hearth_taken for _, _, done in houses[trade]]
-    assert sum(taken) >= 0.5 * len(taken), taken
+    assert sum(taken) >= 0.8 * len(taken), (sum(taken), len(taken))
     wanted = {name for want in RECIPES[trade].wants for name in want.pieces}
     for _, _, done in houses[trade]:
         if done.hearth_taken:
@@ -217,20 +226,47 @@ def test_a_shop_hatch_is_a_window_to_the_furnisher_and_a_door_to_nobody():
 # Taverns
 
 
-def test_a_tavern_has_a_bar_and_tables_and_the_roomier_ones_seats(houses):
-    big = [(spec, plan, done) for spec, plan, done in houses['tavern'] if 'bar' in dict(done.tags)]
-    assert len(big) >= 0.5 * len(houses['tavern']), (len(big), len(houses['tavern']))
-    tabled = seated = roomy = 0
-    for _, plan, done in big:
+def test_a_tavern_has_a_bar_and_tables_with_seats(houses):
+    taverns = houses['tavern']
+    bars = [(spec, plan, done) for spec, plan, done in taverns if 'bar' in dict(done.tags)]
+    assert len(bars) >= 0.9 * len(taverns), (len(bars), len(taverns))
+    tabled = seated = 0
+    for _, plan, done in bars:
         check(plan, done)
         names = [p.name for p in done.placements if p.room.startswith('ground')]
         has_table = any(n in ('trestle_table', 'round_table') for n in names)
         tabled += has_table
-        if sum(r.rect.area for r in plan.rooms_on(0)) >= 24.0:
-            roomy += 1
-            seated += has_table and any(n in ('bench', 'stool') for n in names)
-    assert tabled >= 0.5 * len(big), (tabled, len(big))
-    assert seated >= 0.3 * roomy, (seated, roomy)
+        seated += has_table and sum(SEATS.get(n, 0) for n in names) >= 2
+    assert tabled >= 0.9 * len(bars), (tabled, len(bars))
+    assert seated >= 0.7 * len(bars), (seated, len(bars))
+
+
+def test_a_house_is_a_tavern_only_where_its_floor_can_seat_a_table(town):
+    taverns = [b for b in town.buildings if b.house.trade == 'tavern']
+    assert taverns
+    assert all(b.house.width * b.house.depth >= TAVERN_FOOTPRINT for b in taverns)
+
+
+def test_a_group_that_seats_nobody_is_taken_back(houses):
+    spec, plan, _ = houses['tavern'][0]
+    from opengl_towns.townhouse.furnisher import Furnisher
+    f = Furnisher(plan, spec, 0)
+    fill = _Fill(f, plan.rooms_on(0), TAVERN)
+    start = fill.state()
+    fill.run()
+    assert fill.tags and f.placements
+    fill.restore(start)
+    assert not fill.tags and not f.placements and not fill.missed and not f.floors[0].taken
+
+
+@pytest.mark.parametrize('trade', ['bakery', 'smithy'])
+def test_the_stair_of_a_hearth_trade_keeps_off_the_floor_its_oven_stands_on(houses, trade):
+    roomy = [plan for _, plan, _ in houses[trade] if plan.hearth is not None and plan.hearth.reach > COOK_REACH]
+    assert len(roomy) >= 0.7 * len(houses[trade]), (len(roomy), len(houses[trade]))
+    for plan in roomy:
+        if plan.stair is not None:
+            assert not plan.stair.approach.overlaps(plan.hearth.front)
+            assert not plan.stair.rect.overlaps(plan.hearth.front)
 
 
 def test_a_taverns_bar_is_a_long_counter_with_shelves_and_kegs_behind_it(houses):

@@ -69,6 +69,10 @@ class TooTight(PlanError):
     """A house whose floor is too small for its stair, its doors and its fireplace to leave a way through."""
 
 
+#: How far the floor before a fireplace, where a cook stands, reaches into the room, in metres.
+COOK_REACH = 0.7
+
+
 @dataclass(frozen=True)
 class Hearth:
     """The fireplace: on the side wall ``side``, its middle at ``z``."""
@@ -79,12 +83,14 @@ class Hearth:
     depth: float
     #: The floor it stands on.
     rect: Rect
+    #: How far the floor before it, where a cook stands, reaches into the room.
+    reach: float = COOK_REACH
 
     @property
     def front(self) -> Rect:
         """The floor before it, where a cook stands."""
         r = self.rect
-        return Rect(r.x1, r.z0, r.x1 + 0.7, r.z1) if self.side == 'L' else Rect(r.x0 - 0.7, r.z0, r.x0, r.z1)
+        return Rect(r.x1, r.z0, r.x1 + self.reach, r.z1) if self.side == 'L' else Rect(r.x0 - self.reach, r.z0, r.x0, r.z1)
 
 
 @dataclass(frozen=True)
@@ -241,6 +247,12 @@ def _breast(hearth: Hearth) -> Rect:
     return Rect(r.x1 - deep, hearth.z - half, r.x1, hearth.z + half)
 
 
+#: How far into the room a trade's hearth piece and the way round it reach from the chimney wall, in metres, from the most to the
+#: least: the oven or the forge that takes the fireplace's place. The planner keeps that floor clear of the stair as far as the house
+#: has room to.
+HEARTH_REACH = {'bakery': (2.5, 1.7), 'smithy': (1.8, 1.3)}
+
+
 def _hearth(shell: Shell) -> Hearth | None:
     """The fireplace on the chimney's side, clear of that wall's openings on every storey and of the floor inside each door."""
     side = shell.chimney_side
@@ -339,6 +351,8 @@ def _stairs(shell: Shell, hearth: Hearth | None, tier: tuple[float, float] = TIE
                             continue
                         if hearth is not None and approach.overlaps(hearth.rect, margin=0.05):
                             continue
+                        if hearth is not None and hearth.reach > COOK_REACH and approach.overlaps(hearth.front):
+                            continue
                         for spread in SPREADS:
                             deeper = replace(stair, spread=spread)
                             if headroom(deeper, rises, top.ceiling - top.floor) >= LEAST_HEADROOM:
@@ -387,6 +401,8 @@ def _newels(shell: Shell, hearth: Hearth | None, tier: tuple[float, float] = TIE
                     if leaf is not None and stair.railed.overlaps(leaf):
                         continue
                     if hearth is not None and approach.overlaps(hearth.rect, margin=0.05):
+                        continue
+                    if hearth is not None and hearth.reach > COOK_REACH and approach.overlaps(hearth.front):
                         continue
                     if stair.headroom(rises, top.ceiling - top.floor) < LEAST_HEADROOM:
                         continue
@@ -556,7 +572,7 @@ def plan_floors(spec: BuildingSpec, shell: Shell) -> FloorPlan:
     # stair for as long as one fits: the newel stair is for the plan too tight for it
     generators: tuple[Generator, ...] = (_stairs, _newels)
     for candidates in generators:
-        for fire in ((hearth, None) if hearth is not None else (None,)):
+        for fire in _fires(spec, hearth):
             for tier in TIERS:
                 tried: list[Staircase] = []
                 for _, stair in sorted(candidates(shell, fire, tier), key=lambda found: found[0]):
@@ -573,6 +589,14 @@ def plan_floors(spec: BuildingSpec, shell: Shell) -> FloorPlan:
                         continue
                     return _finish(spec, shell, stair, fire, storeys)
     raise failure
+
+
+def _fires(spec: BuildingSpec, hearth: Hearth | None) -> tuple[Hearth | None, ...]:
+    """The hearths a house is planned with, the one that asks the most of the floor first and none last."""
+    if hearth is None:
+        return (None,)
+    reaches = HEARTH_REACH.get(spec.house.trade, ())
+    return (*(replace(hearth, reach=reach) for reach in reaches if reach > hearth.reach), hearth, None)
 
 
 def plan_house(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> FloorPlan:

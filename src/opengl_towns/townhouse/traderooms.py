@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.heroes.furnishings import FURNISHINGS
@@ -54,6 +54,12 @@ SERVE = 1.6
 #: How near a tagged piece a walker must be able to stand, in metres.
 USE = 0.8
 
+#: How many people a piece seats.
+SEATS = {'bench': 2, 'stool': 1}
+
+#: How many places a table with seats is tried at, and how far apart those places are, in metres.
+GROUP_TRIES, GROUP_APART = 16, 0.4
+
 #: A flat top of a counter or a table is dressed with goods this thickly unless the want says otherwise.
 DENSITY = 0.4
 
@@ -71,6 +77,12 @@ class Want:
     ``(dx, dz)`` of a candle on its top. ``gaps`` are the metres of floor left between a ``wall`` piece and the wall, the first that fits; ``hang`` is the height of a ``hung`` piece's lowest point;
     ``loose`` lets a ``beside`` piece stand anywhere near its base where its offsets do not fit; ``whole`` False lets
     the piece cut off a pocket of floor, which a forge or an oven standing at the chimney may have to.
+
+    ``group`` are the wants that belong to this piece, placed straight after it: the benches and the tankards of a table. A want
+    with a ``group`` and ``seats`` is tried at one place after another until its group seats at least ``seats`` people, a bench
+    counting two; where no place does, it stands where it first fits with what fits round it. ``stand`` is the ``(dx, dz)`` place
+    in a tagged piece's frame, at the piece's scale, where a walker uses it; the floor nearest that place stays reachable, so seats
+    round a table leave its end open. Without it the place nearest the piece's middle is kept.
     """
 
     pieces: tuple[str, ...]
@@ -95,6 +107,9 @@ class Want:
     whole: bool = True
     gaps: tuple[float, ...] = (0.0,)
     hang: float = 1.3
+    group: tuple[Want, ...] = ()
+    seats: int = 0
+    stand: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -149,9 +164,9 @@ def on_top(base: str, *pieces: str, offsets: tuple[tuple[float, ...], ...]) -> W
 _TILL = on_top('counter', 'shop_till', offsets=((0.5, 0.0), (-0.5, 0.0), (0.0, 0.0)))
 
 SMITHY = Recipe('smithy', (
+    hearth('smithy_forge', scales=(1.0, 0.9, 0.8), clear=0.6, tag='forge', glow=(0.0, 0.95, 0.15, 14.0, 7.0)),
     window('shop_counter_long', 'shop_counter'),
     _TILL,
-    hearth('smithy_forge', scales=(1.0, 0.9, 0.8), clear=0.6, tag='forge', glow=(0.0, 0.95, 0.15, 14.0, 7.0)),
     beside('forge', 'smithy_anvil', tag='anvil', loose=True,
             offsets=((0.0, 1.5), (0.0, 1.35), (0.0, 1.2), (0.45, 1.4), (-0.45, 1.4), (0.0, 1.05), (-0.9, 1.3), (0.9, 1.3),
                      (-1.3, 1.2), (1.3, 1.2))),
@@ -168,9 +183,9 @@ SMITHY = Recipe('smithy', (
 ), floor='dirt_dark', work='forge')
 
 BAKERY = Recipe('bakery', (
+    hearth('bakery_oven', scales=(1.0, 0.85, 0.72), clear=1.0, tag='oven', glow=(0.0, 0.95, 0.55, 12.0, 7.0)),
     window('bakery_counter', 'shop_counter_long', 'shop_counter'),
     _TILL,
-    hearth('bakery_oven', scales=(1.0, 0.85, 0.72), clear=1.0, tag='oven', glow=(0.0, 0.95, 0.55, 12.0, 7.0)),
     along('oven', 'bakery_woodstack', offsets=((-2.0, 0.0), (2.0, 0.0))),
     wall('bakery_trough', zone='work', sides=('back', 'side'), tag='trough'),
     wall('bakery_flour_bins', zone='work', sides=('back', 'side')),
@@ -317,13 +332,51 @@ class _Fill:
 
     def run(self) -> None:
         for want in self.recipe.wants:
-            for _ in range(want.count):
-                with self.f.keeping_floor_whole(want.whole):
-                    found = self.place(want)
-                if found is None:
-                    self.missed.append(want.pieces[0])
-                else:
-                    self.after(want, found)
+            if want.seats:
+                self.seat(want)
+            else:
+                self.lay(want)
+
+    def lay(self, want: Want, avoid: Sequence[tuple[float, float]] = ()) -> list[Placement]:
+        """Place ``want`` as many times as it asks, with its group; gives what was placed."""
+        out: list[Placement] = []
+        for _ in range(want.count):
+            with self.f.keeping_floor_whole(want.whole):
+                found = self.place(want, avoid)
+            if found is None:
+                self.missed.append(want.pieces[0])
+                continue
+            self.after(want, found)
+            out.append(found)
+            for member in want.group:
+                out += self.lay(member)
+        return out
+
+    def seat(self, want: Want) -> None:
+        """Place ``want`` where its group seats ``want.seats`` people, at the first place that does."""
+        rejected: list[tuple[float, float]] = []
+        trial = replace(want, count=1)
+        for _ in range(GROUP_TRIES):
+            state = self.state()
+            placed = self.lay(trial, rejected)
+            if not placed:
+                break
+            if sum(SEATS.get(p.name, 0) for p in placed) >= want.seats:
+                return
+            self.restore(state)
+            rejected.append((placed[0].x, placed[0].z))
+            # a size that found no place a moment ago finds none now
+            trial = replace(trial, scales=tuple(s for s in trial.scales if s <= placed[0].scale))
+        self.lay(replace(want, count=1))
+
+    def state(self) -> tuple[object, dict[str, list[Placement]], int, bool]:
+        """What :meth:`restore` takes back to: the furnisher's, the tags, the pieces missed and whether the hearth is taken."""
+        return self.f.snapshot(), {k: list(v) for k, v in self.tags.items()}, len(self.missed), self.taken_hearth
+
+    def restore(self, state: tuple[object, dict[str, list[Placement]], int, bool]) -> None:
+        snapshot, self.tags, missed, self.taken_hearth = state
+        self.f.restore(snapshot)  # type: ignore[arg-type]  # the snapshot is the furnisher's own
+        del self.missed[missed:]
 
     def _sides(self, room: Room, want: Want) -> list[str]:
         out: list[str] = []
@@ -344,7 +397,7 @@ class _Fill:
             out += [s for s in letters if s not in out]
         return out
 
-    def place(self, want: Want) -> Placement | None:
+    def place(self, want: Want, avoid: Sequence[tuple[float, float]] = ()) -> Placement | None:
         f = self.f
         if want.place in ('beside', 'top', 'hung', 'above') or (want.place == 'wall' and want.base):
             bases = self.tags.get(want.base)
@@ -366,7 +419,7 @@ class _Fill:
             for name in want.pieces:
                 for room, limit in self.zones[want.zone]:
                     with f.confined(limit, through_shop=want.place == 'window'):
-                        found = self._move(want, room, name, scale)
+                        found = self._move(want, room, name, scale, avoid)
                     if found is not None:
                         return found
         return None
@@ -400,7 +453,7 @@ class _Fill:
         self.f.light(room, x, y + 2.5, z, CANDLE, 4.0, 5.5)
         return found
 
-    def _move(self, want: Want, room: Room, name: str, scale: float) -> Placement | None:
+    def _move(self, want: Want, room: Room, name: str, scale: float, avoid: Sequence[tuple[float, float]] = ()) -> Placement | None:
         f = self.f
         if want.place == 'hung':
             hooks = self.tags.get(want.base)
@@ -426,7 +479,8 @@ class _Fill:
             x, z = room.rect.centre
             wide = room.rect.width >= room.rect.depth
             for around in dict.fromkeys((want.around, want.around / 2, 0.0)):
-                found = f.open(room, name, (x, z), (0.0, QUARTER) if wide else (QUARTER, 0.0), around=around, scale=scale)
+                found = f.open(room, name, (x, z), (0.0, QUARTER) if wide else (QUARTER, 0.0), around=around, scale=scale,
+                               avoid=avoid, apart=GROUP_APART)
                 if found is not None:
                     return found
             return None
@@ -462,7 +516,10 @@ class _Fill:
             f.require_near(room, f.front_of(found, SERVE), (found.x, found.z))
         elif want.tag and found.solid:
             # so does a place beside any other piece the trade is worked at
-            f.require_near(room, footprint(found.name, found.x, found.z, found.yaw, found.scale).grown(USE), (found.x, found.z))
+            dx, dz = (u * found.scale for u in want.stand) if want.stand else (0.0, 0.0)
+            c, s = math.cos(found.yaw), math.sin(found.yaw)
+            f.require_near(room, footprint(found.name, found.x, found.z, found.yaw, found.scale).grown(USE),
+                           (found.x + dx * c + dz * s, found.z - dx * s + dz * c))
         if want.place not in ('hearth', 'top') and want.clear:
             f.reserve(room, f.front_of(found, want.clear))
         if want.glow is not None:

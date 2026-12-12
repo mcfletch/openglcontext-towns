@@ -356,14 +356,14 @@ class Furnisher:
         return None
 
     def open(self, room: Room, name: str, near: tuple[float, float], yaws: Sequence[float] = (0.0,), *,
-             around: float = 0.0, scale: float = 1.0, avoid: Sequence[tuple[float, float]] = ()) -> Placement | None:
+             around: float = 0.0, scale: float = 1.0, avoid: Sequence[tuple[float, float]] = (), apart: float = 0.2) -> Placement | None:
         """Stand a piece in the open as near ``near`` as it goes, with ``around`` metres of floor about it for seats.
 
-        Places within 0.2 m of one of ``avoid`` are passed over.
+        Places within ``apart`` metres of one of ``avoid`` are passed over.
         """
         r = room.rect
         spots = [(r.x0 + 0.15 * i, r.z0 + 0.15 * k) for i in range(1, int(r.width / 0.15)) for k in range(1, int(r.depth / 0.15))]
-        spots = [p for p in spots if not any(math.dist(p, a) < 0.2 for a in avoid)]
+        spots = [p for p in spots if not any(math.dist(p, a) < apart for a in avoid)]
         spots.sort(key=lambda p: math.dist(p, near))
         floor = self.floors[room.storey]
         for x, z in spots:

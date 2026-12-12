@@ -627,6 +627,9 @@ def clear_of_roads(specs: list[BuildingSpec], roads: Sequence[tuple[float, np.nd
     return out
 
 
+#: The least footprint, in square metres, of a house that is a tavern: its common room needs tables with room to sit at them.
+TAVERN_FOOTPRINT = 34.0
+
 #: A shop's trade, by weight; the smithy and the potter are for the edges of town, the baker and the draper for the middle.
 SHOP_TRADES = (('bakery', 3.0), ('butcher', 2.0), ('chandler', 1.5), ('potter', 1.0), ('draper', 1.5), ('smithy', 1.2))
 
@@ -640,7 +643,7 @@ def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stre
         trade = s.child('trade').choice([t[0] for t in table], [t[1] for t in table])
     elif kind == 'inn':
         trade = 'inn'
-    elif kind in ('house', 'tenement') and on_street and s.child('ale').chance(0.05):
+    elif kind in ('house', 'tenement') and on_street and house.width * house.depth >= TAVERN_FOOTPRINT and s.child('ale').chance(0.1):
         trade = 'tavern'
     if trade:
         house = replace(house, trade=trade)
