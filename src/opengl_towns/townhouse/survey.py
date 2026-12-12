@@ -13,9 +13,8 @@ from dataclasses import dataclass
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.town import Town
-from opengl_towns.townhouse.floorplan import FloorPlan, PlanError, door_landing, plan_floors
+from opengl_towns.townhouse.floorplan import FloorPlan, PlanError, door_landing, plan_house
 from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid
-from opengl_towns.townhouse.shell import shell_of
 
 __all__ = ['Result', 'Survey', 'examine', 'survey']
 
@@ -78,7 +77,7 @@ def examine(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Result:
     """Plan and furnish one building."""
     storeys = len(spec.house.storeys)
     try:
-        plan = plan_floors(spec, shell_of(spec, seed, library))
+        plan = plan_house(spec, seed, library)
     except PlanError as err:
         return Result(spec.id, spec.kind, storeys, 'unplanned', str(err))
     reason = _blocked(plan, furnish(spec, plan, seed))

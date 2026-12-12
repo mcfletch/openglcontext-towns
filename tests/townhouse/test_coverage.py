@@ -4,7 +4,8 @@ import pytest
 from opengl_towns.townhouse.survey import examine
 
 #: Buildings that had no plan under the first rules of the planner: no place for a stair (houses and tenements under 5 m wide, a merchant
-#: of four storeys), a stair that left the ground floor unwalkable, and a cross wing in front of the main block.
+#: of four storeys, a storey under 2.5 m under a stair), a stair that left the ground floor unwalkable, a cross wing in front of the
+#: main block, an arcade in front of the ground floor and a fireplace in the way of the door.
 PLANNED = {
     'pd436a9517f6e': 'house of two storeys 4.8 m wide',
     'pcd5f08542d84': 'house of two storeys 4.9 m wide',
@@ -18,13 +19,22 @@ PLANNED = {
     'p859ab130bb59': 'house with a cross wing',
     'p715046121092': 'merchant with a cross wing',
     'p34eb407a1fa0': 'shop with a cross wing',
+    'p68bd64d7b218': 'house with a newel stair',
+    'p4ffcc21153c6': 'tenement with a newel stair',
+    'p52605bb82b09': 'tenement of three storeys with a newel stair',
+    'p3e09aa4d76ef': 'tenement of three storeys with a newel stair and no back door',
+    'p0d15453b92b4': 'tenement of three storeys with no back door',
+    'p4c1b015ba8b0': 'merchant of four storeys with a cross wing',
+    'p44a213c3264c': 'merchant behind an arcade',
+    'p22074deaf4b7': 'merchant behind an arcade, with a cross wing',
+    'p756452690c9f': 'hovel whose fireplace stands where the door is',
 }
 
 #: Buildings the planner gives no floor plan, with the rule that fails.
 UNPLANNED = {
-    'p4c1b015ba8b0': 'the front door stands behind the cross wing',
-    'p68bd64d7b218': 'no place for a stair',
-    'p8bd27b0d08cd': 'the ground floor cannot be walked round its stair',
+    'p8bd27b0d08cd': 'no place for a stair',
+    'p3000e74e56d0': 'no place for a stair',
+    'p178fe9e28d08': 'no place for a stair',
     'p1c79828b0ce2': 'a carriage arch runs through the ground floor',
 }
 

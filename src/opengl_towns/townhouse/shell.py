@@ -35,7 +35,8 @@ BEAM_DROP = 0.24
 #: The lowest the edge of a roof may come over a door that is walked through, and the least it overhangs its wall.
 EAVE_CLEAR = 2.1
 LEAST_EAVE = 0.08
-#: The least height of the ground floor's walls.
+#: The least height of a storey's walls. A stair rising through lower storeys one above another leaves less than the
+#: headroom a walker needs.
 LEAST_STOREY = 2.5
 #: How far open the front door stands: past square, so the leaf is out of the way of the doorway.
 DOOR_AJAR = 1.15
@@ -115,6 +116,8 @@ class Shell:
     #: house without one. The wing has no inside.
     wing: tuple[float, float] | None = None
     wing_proj: float = 0.0
+    #: Whether the back wall is built without the door the house's spec gives it.
+    no_back_door: bool = False
 
     @property
     def front_door(self) -> Aperture | None:
@@ -126,19 +129,21 @@ def exterior_stream(spec: BuildingSpec, seed: int) -> Stream:
     return Stream(seed, 'townhouse', spec.id)
 
 
-def interior_house(house: HouseSpec) -> HouseSpec:
+def interior_house(house: HouseSpec, back_door: bool = True) -> HouseSpec:
     """The house as it is built with its inside.
 
-    The front door is in the plane of the wall and stands open and every casement is shut. The walls of a hovel are raised to
-    2.5 m, and the eaves of a low house are shortened where they would come down across the doorway.
+    The front door is in the plane of the wall and stands open and every casement is shut. Every storey is raised to at least
+    2.5 m, and the eaves of a low house are shortened where they would come down across the doorway. The back wall has no
+    door where ``back_door`` is false.
     """
-    storeys = (max(house.storeys[0], LEAST_STOREY), *house.storeys[1:])
+    storeys = tuple(max(h, LEAST_STOREY) for h in house.storeys)
     eaves = house.eave_overhang
     if house.ridge_axis == 'x':
         # the underside of the eaves is the wall's height less the roof's thickness and its fall over the overhang
         slope = math.tan(math.radians(house.pitch))
         eaves = min(eaves, max((sum(storeys) - house.roof_thick - EAVE_CLEAR) / slope, LEAST_EAVE))
-    return replace(house, door_ajar=DOOR_AJAR, open_windows=0.0, recess=0.0, storeys=storeys, eave_overhang=eaves)
+    return replace(house, door_ajar=DOOR_AJAR, open_windows=0.0, recess=0.0, storeys=storeys, eave_overhang=eaves,
+                   back_door=house.back_door and back_door)
 
 
 def _aperture(side: str, o: Opening, width: float, depth: float, front: float) -> Aperture:
@@ -153,12 +158,12 @@ def _aperture(side: str, o: Opening, width: float, depth: float, front: float) -
     return Aperture(side, lo, hi, o.t0, o.t1, o.kind)
 
 
-def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Shell:
+def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary, back_door: bool = True) -> Shell:
     """The shell of the house ``spec``: its exterior is built at the middle level of detail and its openings recorded.
 
     A house with a cross wing has the shell of its main block, whose front wall is at ``z = 0``.
     """
-    house = interior_house(spec.house)
+    house = interior_house(spec.house, back_door)
     layout = wing_layout(house)
     stream = exterior_stream(spec, seed)
     span: tuple[float, float] | None = None
@@ -190,4 +195,4 @@ def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Shell:
         side = 'L' if house.ridge_axis == 'x' else 'R'
     else:
         side = None
-    return Shell(width, depth, tuple(storeys), side, chimney_z, span, proj)
+    return Shell(width, depth, tuple(storeys), side, chimney_z, span, proj, not back_door and spec.house.back_door)

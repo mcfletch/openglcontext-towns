@@ -5,8 +5,7 @@ from opengl_towns.biography import BuildingSpec
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.rng import Stream
 from opengl_towns.town import Town
-from opengl_towns.townhouse.floorplan import PlanError, plan_floors
-from opengl_towns.townhouse.shell import shell_of
+from opengl_towns.townhouse.floorplan import PlanError, plan_house
 
 __all__ = ['DEFAULT_ID', 'DEFAULT_STYLE', 'candidates', 'pick']
 
@@ -29,7 +28,7 @@ def pick(town: Town, number: int, library: MaterialLibrary) -> BuildingSpec:
     for attempt in range(200):
         spec = found[stream.child(attempt).integer(0, len(found) - 1)]
         try:
-            plan_floors(spec, shell_of(spec, town.seed, library))
+            plan_house(spec, town.seed, library)
         except PlanError:
             continue
         return spec

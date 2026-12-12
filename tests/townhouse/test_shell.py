@@ -89,3 +89,28 @@ class TestCrossWing:
         shell = shell_of(winged, town.seed, library)
         side = 'L' if winged.house.cross_wing_side < 0 else 'R'
         assert not [a for s in shell.storeys for a in s.on(side)]
+
+
+class TestInteriorHouse:
+    def test_every_storey_is_at_least_2_5_m(self, town):
+        low = [b for b in town.buildings if any(h < 2.5 for h in b.house.storeys)]
+        assert low
+        for b in low[:40]:
+            assert all(h >= 2.5 for h in interior_house(b.house).storeys), b.id
+
+    def test_a_storey_of_2_5_m_or_more_is_as_it_was(self, town):
+        tall = next(b for b in town.buildings if all(h >= 2.5 for h in b.house.storeys))
+        assert interior_house(tall.house).storeys == tall.house.storeys
+
+    def test_the_back_door_is_left_out_on_request(self, town):
+        both = next(b for b in town.buildings if b.house.back_door and len(b.house.storeys) > 1)
+        assert interior_house(both.house).back_door
+        assert not interior_house(both.house, back_door=False).back_door
+
+    def test_a_shell_built_without_the_back_door_has_no_door_on_the_back_wall(self, town, library):
+        spec = town.building('p3e09aa4d76ef')
+        with_door = shell_of(spec, town.seed, library)
+        without = shell_of(spec, town.seed, library, back_door=False)
+        assert [a for a in with_door.storeys[0].on('B') if a.kind == 'door']
+        assert without.no_back_door and not with_door.no_back_door
+        assert not [a for a in without.storeys[0].on('B') if a.kind == 'door']

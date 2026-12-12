@@ -5,11 +5,15 @@ the opening in a floor. Both work from the :class:`~opengl_towns.townhouse.stair
 """
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
+
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.furnishings_base import bar
+from opengl_towns.heroes.furnishings_base import bar, extrude
 from opengl_towns.townhouse.floorplan import FloorPlan
+from opengl_towns.townhouse.newel import POST, RAIL_OUT, TREAD_THICKNESS, Newel
 from opengl_towns.townhouse.rect import Rect
 from opengl_towns.townhouse.stairs import Stair
 
@@ -30,7 +34,7 @@ UNDER = 0.18
 def exposed_sides(plan: FloorPlan, storey: int) -> set[str]:
     """The sides of the stair that no outside wall closes on a storey: ``v0``, ``v1`` (the sides of the flights) and ``end``."""
     stair = plan.stair
-    assert stair is not None
+    assert isinstance(stair, Stair)
     inner = plan.shell.storeys[storey].inner
 
     def walled(edge: Rect) -> bool:
@@ -58,6 +62,10 @@ def _at(stair: Stair, u: float, v: float, y: float) -> np.ndarray:
 def _post(frame: Frame, stair: Stair, u: float, v: float, y0: float, y1: float, thick: float = 0.09) -> None:
     """A newel post with a cap."""
     x, z = stair.point(u, v)
+    _post_at(frame, x, z, y0, y1, thick)
+
+
+def _post_at(frame: Frame, x: float, z: float, y0: float, y1: float, thick: float = 0.09) -> None:
     half = thick / 2
     frame.box('oak_dark', (x - half, y0, z - half), np.eye(3), (thick, y1 - y0, thick), long_axis=1)
     frame.box('oak_mid', (x - half - 0.012, y1, z - half - 0.012), np.eye(3), (thick + 0.024, 0.03, thick + 0.024), long_axis=0)
@@ -66,7 +74,12 @@ def _post(frame: Frame, stair: Stair, u: float, v: float, y0: float, y1: float, 
 
 def _rail(frame: Frame, stair: Stair, a: tuple[float, float, float], b: tuple[float, float, float]) -> None:
     """A handrail on balusters between two points given as ``(u, v, height of the floor or step below)``."""
-    pa, pb = _at(stair, *a[:2], a[2] + RAIL_HEIGHT), _at(stair, *b[:2], b[2] + RAIL_HEIGHT)
+    _rail_between(frame, (*stair.point(a[0], a[1]), a[2]), (*stair.point(b[0], b[1]), b[2]))
+
+
+def _rail_between(frame: Frame, a: tuple[float, float, float], b: tuple[float, float, float]) -> None:
+    """A handrail on balusters between two points given as ``(x, z, height of the floor or step below)``."""
+    pa, pb = np.array([a[0], a[2] + RAIL_HEIGHT, a[1]]), np.array([b[0], b[2] + RAIL_HEIGHT, b[1]])
     run = float(np.hypot(pb[0] - pa[0], pb[2] - pa[2]))
     if run < 0.05:
         return
@@ -85,6 +98,9 @@ def build_stair(frame: Frame, plan: FloorPlan, storey: int) -> None:
     panelling that closes in the space under it."""
     stair = plan.stair
     assert stair is not None
+    if isinstance(stair, Newel):
+        _newel_flight(frame, plan, stair, storey)
+        return
     shell = plan.shell
     y0 = shell.storeys[storey].floor
     rise = shell.storeys[storey + 1].floor - y0
@@ -161,7 +177,7 @@ def build_stair(frame: Frame, plan: FloorPlan, storey: int) -> None:
 def _panelling(frame: Frame, plan: FloorPlan, exposed: set[str], side_of: dict[str, str], rise: float) -> None:
     """Boards closing the space under the ground floor's stair: along its open sides and under the second flight's foot."""
     stair = plan.stair
-    assert stair is not None
+    assert isinstance(stair, Stair)
     floor = plan.shell.storeys[0].floor
     flights = stair.flights(rise)
     width, length = stair.shape.width, stair.length
@@ -207,6 +223,9 @@ def build_balustrade(frame: Frame, plan: FloorPlan, storey: int) -> None:
     """
     stair = plan.stair
     assert stair is not None and storey > 0
+    if isinstance(stair, Newel):
+        _newel_well(frame, plan, stair, storey)
+        return
     floor = plan.shell.storeys[storey].floor
     top = storey == len(plan.shell.storeys) - 1
     exposed = exposed_sides(plan, storey)
@@ -236,3 +255,61 @@ def build_balustrade(frame: Frame, plan: FloorPlan, storey: int) -> None:
         run((-OUTSET, middle), (stair.run - 0.1, middle))
     for u, v in posts:
         _post(frame, stair, u, v, floor, floor + RAIL_HEIGHT + 0.08)
+
+
+#: The angle either side of the walker's way onto a newel stair where no rail stands: 0.45 m of the side the stair is entered from.
+GAP = 0.5
+
+
+def _wedge(frame: Frame, material: str, outline: list[tuple[float, float]], y0: float, y1: float) -> None:
+    """A board with the plan ``outline``, from ``y0`` to ``y1``."""
+    extrude(frame, material, outline, (0.0, y0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, y1 - y0, 0.0))
+
+
+def _newel_flight(frame: Frame, plan: FloorPlan, stair: Newel, storey: int) -> None:
+    """The newel stair from ``storey`` to the one above: a board for each step wound round the post, the board level with the floor
+    above, the post and the rails along the sides of the well that no wall closes."""
+    y0 = plan.shell.storeys[storey].floor
+    rise = plan.shell.storeys[storey + 1].floor - y0
+    treads = stair.treads(rise)
+    for tread in treads[:-1]:
+        _wedge(frame, 'oak_mid', stair.outline(tread.t0, tread.t1), y0 + tread.top - TREAD_THICKNESS, y0 + tread.top)
+    last = treads[-1]
+    _wedge(frame, 'floor_worn', stair.outline(last.t0, last.t1), y0 + last.top - TREAD_THICKNESS, y0 + last.top)
+    cx, cz = stair.centre
+    frame.box('oak_dark', (cx - POST, y0, cz - POST), np.eye(3), (2 * POST, rise + 0.04, 2 * POST), long_axis=1)
+    count, step = stair.steps(rise)
+    turn = 2 * math.pi / count
+    _newel_rails(frame, plan, stair, storey, lambda t: y0 + step * t / turn, GAP, 2 * math.pi - GAP, turn)
+
+
+def _newel_well(frame: Frame, plan: FloorPlan, stair: Newel, storey: int) -> None:
+    """The rails round the well of a newel stair on an upper floor, and on the top floor the post's cap."""
+    floor = plan.shell.storeys[storey].floor
+    _newel_rails(frame, plan, stair, storey, lambda t: floor, GAP, 2 * math.pi - GAP, math.pi / 6)
+    if storey == len(plan.shell.storeys) - 1:
+        cx, cz = stair.centre
+        _post_at(frame, cx, cz, floor, floor + RAIL_HEIGHT + 0.08, 2 * POST)
+
+
+def _newel_rails(frame: Frame, plan: FloorPlan, stair: Newel, storey: int, height: Callable[[float], float], t0: float, t1: float,
+                 turn: float) -> None:
+    """Handrails round the well from angle ``t0`` to ``t1`` at ``height`` of the angle, along the sides no wall closes, with a post at
+    every ``turn`` and corner."""
+    inner = plan.shell.storeys[storey].inner
+    r = stair.rect
+    walled = {'F': inner.z1 - r.z1 < 0.25, 'B': r.z0 - inner.z0 < 0.25, 'L': r.x0 - inner.x0 < 0.25, 'R': inner.x1 - r.x1 < 0.25}
+    half = stair.size / 2.0 + RAIL_OUT
+    stops = (k * turn for k in range(1, int(2 * math.pi / turn) + 1))
+    nodes = sorted({t0, t1, *(t for t in stops if t0 < t < t1), *stair.corners(t0, t1)})
+    posts: set[tuple[float, float, float]] = set()
+    for a, b in zip(nodes, nodes[1:]):
+        dx, dz = stair.direction((a + b) / 2)
+        side = ('F' if dz > 0 else 'B') if abs(dz) >= abs(dx) else ('R' if dx > 0 else 'L')
+        if walled[side]:
+            continue
+        pa, pb = stair.on_square(a, half), stair.on_square(b, half)
+        _rail_between(frame, (*pa, height(a)), (*pb, height(b)))
+        posts.update(((*pa, height(a)), (*pb, height(b))))
+    for x, z, y in sorted(posts):
+        _post_at(frame, x, z, y - 0.12, y + RAIL_HEIGHT + 0.08)

@@ -150,9 +150,14 @@ at the edges of each face and round each opening. It takes about 180,000 triangl
 town generator's, with see-through windows and the front door standing open, on a piece of street. The inside is made by rules from the
 building's `BuildingSpec`:
 
-- the floor plan places a hearth on the chimney's wall, a half-turn stair (1.8 m or 1.6 m wide) with a railed stairwell and, on a
-  wide upper storey, a partition with a door. Every door of an outside wall keeps floor in front of it that a walker reaches;
-- a house with a cross wing is planned as its main block, which stands behind the wing; the wing has no inside;
+- the floor plan places a hearth on the chimney's wall, a stair with a railed stairwell and, on a wide upper storey, a partition with a
+  door. The stair is a half turn 1.8 m or 1.6 m wide or, in a plan too tight for that, a spiral round a post in a well 1.6 m
+  square. Every door of an outside wall keeps floor in front of it that a walker reaches. A house too narrow for a stair and a door in
+  each of its front and back walls is built without the back door, and a hovel whose fireplace leaves no way to its front door has no
+  fireplace;
+- every storey of a house built with its inside is at least 2.5 m, which leaves headroom over a stair one storey above another;
+- a house with a cross wing is planned as its main block, which stands behind the wing, and its front door is placed beside the wing;
+  the wing has no inside;
 - each room is a kitchen, hall, shop, workroom, store, solar, bedchamber, garret or landing, by the storey it is on and what the building is;
 - a furnisher places the furniture of `opengl_towns.heroes.furnishings` by the rules for that kind of room, keeping a way to every room;
 - the walls are timber framed round the openings the outside has.
@@ -165,6 +170,8 @@ Viewing needs an OpenGLContext with clustered lighting (the demonstration house 
 
 Some buildings have no floor plan, and `oglc-townhouse` names the rule that failed: a ruin, a carriage arch through the ground floor, a
 front door that stands behind the cross wing, a storey under 1.98 m, no place for a stair, or a floor that cannot be walked round its stair.
+In the six sample towns (7,040 buildings) 6,810 are planned: all but 25 of the 6,772 houses, tenements, merchants, shops and hovels, and
+46 of 50 civic buildings; 17 of 218 inns, of which 193 have a carriage arch through the ground floor and 8 have no place for a stair.
 A front gable or turret that reaches into the main block is cut away where it is inside a room.
 
 ## Reviewing buildings
