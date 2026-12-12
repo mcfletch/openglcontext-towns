@@ -2,7 +2,8 @@
 
 A walker goes in at one end of the footprint, up one flight to the half landing, turns round and comes back up the other,
 arriving a storey higher at the same end. Stairs of several storeys stand one above another in one footprint. The flights of
-a lower storey have fewer steps and stop short of the entry, on strips of floor that reach into the footprint.
+a lower storey have fewer steps and, unless their steps are deepened (:attr:`Stair.spread`), stop short of the entry, on strips of
+floor that reach into the footprint.
 
 A stair is described in its own ``(u, v)``: ``u`` from the entry end into the footprint and ``v`` across it, the flight going
 up on the walker's left unless ``mirrored``. :class:`Stair` maps that to the building's ``x`` and ``z``.
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 
 from opengl_towns.townhouse.rect import Rect
 
-__all__ = ['StairShape', 'STANDARD', 'COMPACT', 'Tread', 'Flights', 'Stair', 'run_for', 'headroom', 'THICKNESS', 'FLOOR', 'REACH']
+__all__ = ['StairShape', 'STANDARD', 'COMPACT', 'Tread', 'Flights', 'Stair', 'run_for', 'headroom', 'THICKNESS', 'FLOOR', 'REACH', 'MAX_GOING', 'BODY_RADIUS', 'SAMPLE', 'RAILING']
 
 #: How far under a step's top its own underside is: the tread, the carriage and the boards beneath.
 THICKNESS = 0.2
@@ -24,6 +25,12 @@ FLOOR = 0.1
 #: How far past the edge of a floor overhead a walker's head is still under it: a body on a step reaches back its own radius
 #: and the depth of the step it is climbing onto.
 REACH = 0.45
+#: The radius of a walker, which a head reaches over the step beside the one its feet are on.
+BODY_RADIUS = 0.3
+#: How far apart the places a walker is taken along a flight to find the headroom are.
+SAMPLE = 0.05
+#: The deepest tread.
+MAX_GOING = 0.36
 
 
 @dataclass(frozen=True)
@@ -47,6 +54,9 @@ class StairShape:
     def width(self) -> float:
         return 2 * self.flight + self.gap
 
+
+#: How far the rails along a stair's sides stand outside its steps, post included.
+RAILING = 0.1
 
 #: A comfortable stair, 1.8 m wide.
 STANDARD = StairShape(flight=0.85, going=0.25, max_rise=0.2, landing=0.9, approach=0.9)
@@ -103,6 +113,9 @@ class Stair:
     shape: StairShape
     #: The length of the flights, the same for every storey's stair in this footprint.
     run: float
+    #: How far the treads of a storey whose stair has fewer steps than the longest are deepened toward filling the run: 0 keeps the
+    #: shape's going, 1 spreads them over all of it. Deeper treads keep the floor above from reaching out over the flight below.
+    spread: float = 0.0
 
     @property
     def length(self) -> float:
@@ -135,6 +148,11 @@ class Stair:
         return (lo + hi) / 2.0
 
     @property
+    def railed(self) -> Rect:
+        """The floor the stair takes with the rails along its sides."""
+        return self.rect_of(0.0, self.length, -RAILING, self.shape.width + RAILING)
+
+    @property
     def approach(self) -> Rect:
         """The floor before the entry."""
         return self.rect_of(-self.shape.approach, 0.0, 0.0, self.shape.width)
@@ -146,13 +164,22 @@ class Stair:
     def flights(self, rise: float) -> Flights:
         """The steps that climb ``rise`` metres."""
         first, second = _risers(rise, self.shape)
-        step, going = rise / (first + second), self.shape.going
+        step = rise / (first + second)
+        up_going, down_going = self._going(first), self._going(second)
         up_lane, down_lane = self.lane('up'), self.lane('down')
-        start = self.run - (first - 1) * going
-        up = tuple(Tread(start + k * going, start + (k + 1) * going, *up_lane, (k + 1) * step) for k in range(first - 1))
+        start = self.run - (first - 1) * up_going
+        up = tuple(Tread(start + k * up_going, start + (k + 1) * up_going, *up_lane, (k + 1) * step) for k in range(first - 1))
         landing = Tread(self.run, self.length, 0.0, self.shape.width, first * step)
-        down = tuple(Tread(self.run - (k + 1) * going, self.run - k * going, *down_lane, (first + k + 1) * step) for k in range(second - 1))
-        return Flights(up, landing, down, step, start, self.run - (second - 1) * going)
+        down = tuple(Tread(self.run - (k + 1) * down_going, self.run - k * down_going, *down_lane, (first + k + 1) * step)
+                     for k in range(second - 1))
+        return Flights(up, landing, down, step, start, self.run - (second - 1) * down_going)
+
+    def _going(self, risers: int) -> float:
+        """The depth of a tread of a flight of ``risers`` steps: the shape's, deepened by :attr:`spread` toward filling the run."""
+        if risers <= 1:
+            return self.shape.going
+        full = min(max(self.run / (risers - 1), self.shape.going), MAX_GOING)
+        return self.shape.going + self.spread * (full - self.shape.going)
 
     def way_up(self, rise: float) -> list[tuple[float, float, float]]:
         """The path a walker takes up one storey, as ``(x, z, height)``."""
@@ -178,23 +205,42 @@ class Stair:
         return out
 
 
-def headroom(stair: Stair, rises: Sequence[float], ceiling_above_top: float) -> float:
-    """The least clear height over any step of stairs climbing ``rises``, one above another.
+def _feet(treads: Sequence[Tread], landing: Tread, u: float) -> float:
+    """The height a walker whose middle is at ``u`` on a flight stands at: the highest step or landing under its feet."""
+    return max((t.top for t in (*treads, landing) if t.u0 < u + BODY_RADIUS and u - BODY_RADIUS < t.u1), default=0.0)
 
-    ``ceiling_above_top`` is the height of the ceiling over the floor the last stair arrives at.
+
+def headroom(stair: Stair, rises: Sequence[float], ceiling_above_top: float) -> float:
+    """The least clear height over a walker on stairs climbing ``rises``, one above another.
+
+    ``ceiling_above_top`` is the height of the ceiling over the floor the last stair arrives at. A walker is taken along both
+    flights of every stair in steps of :data:`SAMPLE`, standing on the highest step within :data:`BODY_RADIUS` of its middle. What is
+    overhead is the steps of the stair above, the floor that reaches over the first steps and the ceiling; the head is a hemisphere,
+    so a slab at horizontal distance ``d`` from the walker's middle leaves less room only within :data:`BODY_RADIUS`.
     """
     least = math.inf
     for k, rise in enumerate(rises):
         f = stair.flights(rise)
         over = stair.flights(rises[k + 1]) if k + 1 < len(rises) else None
-        for tread in (*f.up, f.landing, *f.down):
-            if over is None:
-                least = min(least, rise + ceiling_above_top - tread.top)
-                continue
-            # the floor the next stair starts from runs from the entry to its first step, over the first flight
-            if over.start > 1e-6 and tread in f.up and tread.u0 < over.start + REACH:
-                least = min(least, rise - FLOOR - tread.top)
-            for above in (*over.up, over.landing, *over.down):
-                if above.u0 < tread.u1 - 1e-6 and tread.u0 < above.u1 - 1e-6 and above.v0 < tread.v1 - 1e-6 and tread.v0 < above.v1 - 1e-6:
-                    least = min(least, rise + above.top - THICKNESS - tread.top)
+        for lane, treads in ((stair.lane('up'), f.up), (stair.lane('down'), f.down)):
+            middle = (lane[0] + lane[1]) / 2.0
+            reach = (middle - BODY_RADIUS, middle + BODY_RADIUS)
+            first, last = (f.start, stair.run) if treads is f.up else (f.arrival, stair.run)
+            for i in range(int(math.floor((last - first) / SAMPLE)) + 1):
+                u = first + i * SAMPLE
+                feet = _feet(treads, f.landing, u)
+                if over is None:
+                    least = min(least, rise + ceiling_above_top - feet)
+                    continue
+                # the floor the next stair starts from runs from the entry to its first step, over the first flight
+                if over.start > 1e-6 and treads is f.up and u - BODY_RADIUS < over.start:
+                    least = min(least, rise - FLOOR - feet)
+                for above in (*over.up, over.landing, *over.down):
+                    if above.v0 >= reach[1] or above.v1 <= reach[0]:
+                        continue
+                    d = max(above.u0 - u, u - above.u1, 0.0)
+                    if d >= BODY_RADIUS:
+                        continue
+                    cap = BODY_RADIUS - math.sqrt(BODY_RADIUS ** 2 - d * d)
+                    least = min(least, rise + above.top - THICKNESS - feet + cap)
     return least

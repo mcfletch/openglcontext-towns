@@ -15,7 +15,7 @@ from opengl_towns.house import HouseSpec, build_house, build_massing
 from opengl_towns.rng import Stream
 from opengl_towns.ruins import SOOT, ruin_spec
 
-__all__ = ['build_building', 'cross_wing_spec', 'main_block_spec']
+__all__ = ['build_building', 'build_volumes', 'cross_wing_spec', 'main_block_spec', 'wing_layout']
 
 #: How far a wing's back and side walls stand inside the main block's, so two walls never lie in one plane.
 INSET = 0.06
@@ -45,22 +45,45 @@ def build_building(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bo
             frame.weathering.soot = max(frame.weathering.soot, SOOT[spec.state])
         if spec.state == 'ruin':
             spec = ruin_spec(spec)
-    result = _volumes(frame, spec, stream, build, massing)
+    result = _volumes(frame, spec, stream, build)
     if spec.annex_depth > 0.8:
         lean_to_annex(frame, spec, stream.child('annex'), massing=massing)
     return result
 
 
-def _volumes(frame: Frame, spec: HouseSpec, stream: Stream, build: Callable[..., dict[str, float]], massing: bool) -> dict[str, float]:
+def wing_layout(spec: HouseSpec) -> tuple[HouseSpec, HouseSpec, float] | None:
+    """The main block, the wing and the wing's left edge ``x`` of a house with a cross wing; None for a house without one.
+
+    The main block is as built behind the wing: with no windows on the side the wing stands against or across its back wall
+    where the wing covers it. A pane there lay in the plane of the wing's wall, or showed through the wing's own window.
+    """
     if spec.cross_wing <= 0.0 or spec.cross_wing_proj < 0.8:
-        return build(frame, spec, stream)
-    placed = Frame(frame.mesh, frame.point((0.0, 0.0, -spec.cross_wing_proj)), frame.yaw, None, detail=frame.detail)
+        return None
     wing = cross_wing_spec(spec)
     x0 = INSET if spec.cross_wing_side < 0 else spec.width - wing.width - INSET
-    # the wing stands against one side of the main block and across its back wall, so neither wall has windows where the wing covers it: a pane there
-    # lay in the plane of the wing's wall, or showed through the wing's own window
     main = replace(main_block_spec(spec), covered_side=spec.cross_wing_side, back_blind=(x0, x0 + wing.width))
-    result = build(placed, main, stream.child('main'))
-    beside = Frame(frame.mesh, frame.point((x0, 0.0, 0.0)), frame.yaw, None, detail=frame.detail)
-    other = build(beside, wing, stream.child('wing'))
+    return main, wing, x0
+
+
+def build_volumes(frame: Frame, spec: HouseSpec, stream: Stream, *, massing: bool = False) -> dict[str, float]:
+    """Build the house and its cross wing, if it has one, into ``frame``; returns the roof's ridge height and the top of its walls."""
+    build = build_massing if massing else build_house
+    return _volumes(frame, spec, stream, build)
+
+
+def _volumes(frame: Frame, spec: HouseSpec, stream: Stream, build: Callable[..., dict[str, float]]) -> dict[str, float]:
+    layout = wing_layout(spec)
+    if layout is None:
+        return build(frame, spec, stream)
+    main, wing, x0 = layout
+    result = build(_beside(frame, (0.0, 0.0, -spec.cross_wing_proj), frame.hollow), main, stream.child('main'))
+    # the wing has no inside: its openings keep their dark backing
+    other = build(_beside(frame, (x0, 0.0, 0.0), False), wing, stream.child('wing'))
     return {'ridge': max(result['ridge'], other['ridge']), 'eave': result['eave']}
+
+
+def _beside(frame: Frame, point: tuple[float, float, float], hollow: bool) -> Frame:
+    """A frame at ``point`` of ``frame`` drawing into the same mesh at the same level of detail."""
+    placed = Frame(frame.mesh, frame.point(point), frame.yaw, None, detail=frame.detail)
+    placed.hollow = hollow
+    return placed

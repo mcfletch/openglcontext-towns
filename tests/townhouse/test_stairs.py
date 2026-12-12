@@ -1,10 +1,11 @@
 """The half-turn stair as arithmetic: its steps, the way up it, and the headroom over every step."""
 import math
+from dataclasses import replace
 
 import pytest
 
 from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.stairs import COMPACT, STANDARD, Stair, headroom, run_for
+from opengl_towns.townhouse.stairs import COMPACT, MAX_GOING, STANDARD, Stair, headroom, run_for
 
 RISES = (2.70, 2.30)
 
@@ -63,28 +64,48 @@ def test_the_way_up_starts_before_the_stair_and_ends_a_storey_higher():
 
 def test_a_flight_above_leaves_headroom():
     s = stair()
-    assert headroom(s, rises=(2.70, 2.30), ceiling_above_top=2.14) >= 1.9
+    assert headroom(s, rises=(2.70, 2.30), ceiling_above_top=2.14) >= 1.75
 
 
 def test_a_very_low_top_storey_is_found_short_of_headroom():
     s = stair()
-    assert headroom(s, rises=(2.70,), ceiling_above_top=1.5) < 1.9
+    assert headroom(s, rises=(2.70,), ceiling_above_top=1.5) < 1.75
 
 
-def test_the_floor_where_the_next_stair_begins_is_over_the_steps_below_it():
-    """A tall storey under a low one: the lower flight starts well before the upper, whose floor then roofs its first steps."""
-    rises = (2.85, 2.35)
-    run = run_for(rises, COMPACT)
-    s = Stair(Rect(0.0, 0.0, run + COMPACT.landing, COMPACT.width), '+x', False, COMPACT, run)
-    assert s.flights(2.35).start > 0.4
-    assert headroom(s, rises=rises, ceiling_above_top=2.2) < 1.9
+def test_deeper_treads_keep_the_floor_above_off_the_steps_below():
+    """Over a tall storey a low one takes fewer steps; deepened to fill the run, its floor does not reach out over the flight below."""
+    rises = (3.0, 2.4, 2.4)
+    run = run_for(rises, STANDARD)
+    classic = Stair(Rect(0.0, 0.0, run + STANDARD.landing, STANDARD.width), '+x', False, STANDARD, run)
+    deeper = replace(classic, spread=1.0)
+    assert classic.flights(2.4).start > 0.2
+    assert deeper.flights(2.4).start < 0.01
+    assert all(t.u1 - t.u0 <= MAX_GOING + 1e-9 for t in (*deeper.flights(2.4).up, *deeper.flights(2.4).down))
+    assert headroom(classic, rises, 2.3) < 1.75 <= headroom(deeper, rises, 2.3)
+
+
+def test_treads_are_no_shallower_than_the_shape_asks():
+    s = Stair(Rect(0.0, 0.0, 4.0, 2.0), '+x', False, STANDARD, run_for((2.9, 2.3), STANDARD), spread=1.0)
+    for rise in (2.9, 2.3):
+        f = s.flights(rise)
+        assert all(t.u1 - t.u0 >= STANDARD.going - 1e-9 for t in (*f.up, *f.down))
+
+
+def test_a_walker_is_stopped_by_steps_overhead_beside_its_feet_not_only_above_them():
+    """The head leads the feet and the body is 0.6 m across: a flight overhead just behind the walker counts."""
+    rises = (2.7, 2.3)
+    run = run_for(rises, STANDARD)
+    s = Stair(Rect(0.0, 0.0, run + STANDARD.landing, STANDARD.width), '+x', False, STANDARD, run, spread=1.0)
+    overlap_only = min(rises[0] + a.top - 0.2 - t.top for t in s.flights(rises[0]).down for a in s.flights(rises[1]).down
+                       if a.u0 < t.u1 and t.u0 < a.u1)
+    assert headroom(s, rises, 2.34) < overlap_only - 0.1
 
 
 def test_the_hole_in_the_floor_above_is_the_stair_less_the_lips_a_walker_stands_on():
     s = stair()
     lips = s.lips(below=2.30, above=2.70)
-    # the lower flight arrives short of the entry when it is shorter than the footprint was made for
     assert all(s.rect.holds(lip) for lip in lips)
-    shorter = s.lips(below=2.30, above=None)
+    # a flight of very few steps stops short of the entry end, whatever the depth of its treads
+    shorter = s.lips(below=1.4, above=None)
     assert shorter and all(lip.area > 0 for lip in shorter)
     assert math.isclose(sum(lip.area for lip in s.lips(below=2.70, above=2.70)), 0.0, abs_tol=1e-9)

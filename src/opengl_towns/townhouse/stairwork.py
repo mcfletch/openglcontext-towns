@@ -21,6 +21,8 @@ RAIL_HEIGHT = 0.98
 BALUSTER = 0.14
 #: How far in from the edge of the stair a rail stands.
 INSET = 0.045
+#: How far outside the treads the rail along an open side stands, so the whole width of a flight is the walker's.
+OUTSET = 0.05
 #: How far under a step's top the wood of the stair ends.
 UNDER = 0.18
 
@@ -116,6 +118,10 @@ def build_stair(frame: Frame, plan: FloorPlan, storey: int) -> None:
     def toward_middle(v: float) -> float:
         return v + INSET if v < width / 2 else v - INSET
 
+    def beyond(v: float) -> float:
+        """The line outside the edge ``v`` of the stair, where the rail along an open side stands."""
+        return v - OUTSET if v < width / 2 else v + OUTSET
+
     # strings: the sloping timbers the treads are housed in
     for v in (outer_up, inner_up):
         bar(frame, 'oak_dark', _at(stair, flights.start, toward_middle(v) if v == outer_up else v, y0 + step - 0.13),
@@ -133,20 +139,21 @@ def build_stair(frame: Frame, plan: FloorPlan, storey: int) -> None:
     _rail(frame, stair, (flights.start + 0.05, middle, y0 + step), (run - 0.02, middle, landing))
     _rail(frame, stair, (run - 0.02, middle, landing), (flights.arrival + 0.05, middle, y0 + rise))
     if side_of['up'] in exposed:
-        v = toward_middle(outer_up)
+        v = beyond(outer_up)
         _post(frame, stair, flights.start + 0.05, v, y0, y0 + step + RAIL_HEIGHT + 0.08)
         _post(frame, stair, run + 0.02, v, y0, landing + RAIL_HEIGHT + 0.08)
         _rail(frame, stair, (flights.start + 0.05, v, y0 + step), (run, v, landing))
-        _rail(frame, stair, (run, v, landing), (length - INSET, v, landing))
+        _rail(frame, stair, (run, v, landing), (length + OUTSET, v, landing))
     if side_of['down'] in exposed:
-        v = toward_middle(outer_down)
+        v = beyond(outer_down)
         _post(frame, stair, flights.arrival + 0.05, v, y0 + rise - 0.3, y0 + rise + RAIL_HEIGHT + 0.08)
         _rail(frame, stair, (run, v, landing), (flights.arrival + 0.05, v, y0 + rise))
-        _rail(frame, stair, (length - INSET, v, landing), (run, v, landing))
+        _rail(frame, stair, (length + OUTSET, v, landing), (run, v, landing))
     if 'end' in exposed:
-        _post(frame, stair, length - INSET, INSET, y0 if storey == 0 else landing - 0.2, landing + RAIL_HEIGHT + 0.08)
-        _post(frame, stair, length - INSET, width - INSET, y0 if storey == 0 else landing - 0.2, landing + RAIL_HEIGHT + 0.08)
-        _rail(frame, stair, (length - INSET, INSET, landing), (length - INSET, width - INSET, landing))
+        low, high = beyond(0.0), beyond(width)
+        _post(frame, stair, length + OUTSET, low, y0 if storey == 0 else landing - 0.2, landing + RAIL_HEIGHT + 0.08)
+        _post(frame, stair, length + OUTSET, high, y0 if storey == 0 else landing - 0.2, landing + RAIL_HEIGHT + 0.08)
+        _rail(frame, stair, (length + OUTSET, low, landing), (length + OUTSET, high, landing))
     if storey == 0:
         _panelling(frame, plan, exposed, side_of, rise)
 
@@ -207,7 +214,8 @@ def build_balustrade(frame: Frame, plan: FloorPlan, storey: int) -> None:
     up, down = stair.lane('up'), stair.lane('down')
     up_side = 'v0' if up[0] < down[0] else 'v1'
     down_side = 'v1' if up_side == 'v0' else 'v0'
-    v_of = {'v0': INSET, 'v1': width - INSET}
+    # the rails stand on the floor just outside the stairwell, the treads of the arriving flight being open to the room
+    v_of = {'v0': -OUTSET, 'v1': width + OUTSET}
     posts: set[tuple[float, float]] = set()
 
     def run(a: tuple[float, float], b: tuple[float, float]) -> None:
@@ -217,14 +225,14 @@ def build_balustrade(frame: Frame, plan: FloorPlan, storey: int) -> None:
     sides = [down_side] + ([up_side] if top else [])
     for side in sides:
         if side in exposed:
-            run((INSET, v_of[side]), (length / 2, v_of[side]))
-            run((length / 2, v_of[side]), (length - INSET, v_of[side]))
+            run((-OUTSET, v_of[side]), (length / 2, v_of[side]))
+            run((length / 2, v_of[side]), (length + OUTSET, v_of[side]))
     if 'end' in exposed:
-        lo, hi = (INSET, width - INSET) if top else (down[0] + INSET, down[1] - INSET)
-        run((length - INSET, lo), (length - INSET, hi))
+        lo, hi = (v_of['v0'], v_of['v1']) if top else (v_of['v0'], down[1] - INSET) if down_side == 'v0' else (down[0] + INSET, v_of['v1'])
+        run((length + OUTSET, lo), (length + OUTSET, hi))
     if top:
-        run((INSET, up[0] + INSET), (INSET, up[1] - INSET))
         middle = width / 2
-        run((INSET, middle), (stair.run - 0.1, middle))
+        run((-OUTSET, v_of[up_side]), (-OUTSET, middle))
+        run((-OUTSET, middle), (stair.run - 0.1, middle))
     for u, v in posts:
         _post(frame, stair, u, v, floor, floor + RAIL_HEIGHT + 0.08)

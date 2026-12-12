@@ -28,11 +28,11 @@ from OpenGLContext.loaders.gltf.writer import (
 )
 
 from opengl_towns.biography import BuildingSpec
+from opengl_towns.compose import build_volumes
 from opengl_towns.engine import MaterialCache
 from opengl_towns.frame import Frame, Weathering
 from opengl_towns.heroes.furnishings import furnishing_model
 from opengl_towns.heroes.model import Model, mesh_primitives, placed
-from opengl_towns.house import build_house
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.meshbuilder import MeshBuilder
 from opengl_towns.rng import Stream
@@ -118,10 +118,11 @@ def _exterior(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, seed: int) -
     mesh = MeshBuilder(meshes.materials, cell=0.6)
     weathering = Weathering(Stream(seed, 'townhouse-age', spec.id), age=min(spec.wear, 0.55), height=sum(house.storeys),
                             size=(house.width, house.depth), irregularity=0.0)
-    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, weathering, detail=0)
+    # the shell's front wall is the main block's, so a cross wing stands in front of z = 0
+    frame = Frame(mesh, (0.0, 0.0, plan.shell.wing_proj), 0.0, weathering, detail=0)
     frame.hollow = True
     with frame.active():
-        build_house(frame, house, exterior_stream(spec, seed))
+        build_volumes(frame, house, exterior_stream(spec, seed))
     return meshes.node(mesh, 'exterior', cut=interior_boxes(plan.shell))
 
 

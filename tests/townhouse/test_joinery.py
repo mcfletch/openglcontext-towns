@@ -16,6 +16,17 @@ def plan(town, spec, hero_lib):
     return plan_floors(spec, shell_of(spec, town.seed, hero_lib))
 
 
+#: A merchant's house whose second storey is much lower than its ground storey: its stair arrives short of the entry end.
+LIPPED = 'p421ba443d8c4'
+
+
+@pytest.fixture(scope='module')
+def lipped(town, hero_lib):
+    spec = town.building(LIPPED)
+    assert spec is not None
+    return spec, plan_floors(spec, shell_of(spec, town.seed, hero_lib))
+
+
 @pytest.fixture(scope='module')
 def materials(hero_lib):
     if GROUND_FLAGS not in hero_lib:
@@ -48,13 +59,15 @@ def covers(triangle, x, z):
     return all(s >= -1e-9 for s in sides) or all(s <= 1e-9 for s in sides)
 
 
-def test_the_demonstration_house_has_floor_reaching_into_its_stairwell(plan):
+def test_a_stair_arriving_short_of_its_entry_end_has_floor_reaching_into_its_stairwell(lipped):
+    _, plan = lipped
     assert lips_of(plan, 1)
     assert lips_of(plan, 0) == []
 
 
 @pytest.mark.parametrize('storey', [1, 2])
-def test_a_strip_of_floor_in_the_stairwell_is_seen_from_below(plan, spec, materials, storey):
+def test_a_strip_of_floor_in_the_stairwell_is_seen_from_below(lipped, materials, storey):
+    spec, plan = lipped
     below = [r for r in plan.rooms if r.storey == storey - 1]
     soffits = [c for room in below for c, n, _ in faces(room_mesh(plan, spec, materials, room))
                if n[1] < -0.99 and abs(c[0][1] - (plan.shell.storeys[storey].floor - FLOOR)) < 0.005]

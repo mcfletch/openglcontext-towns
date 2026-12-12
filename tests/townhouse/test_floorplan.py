@@ -1,7 +1,7 @@
 """The floor planner, on the demonstration house and on a spread of the town's houses."""
 import pytest
 
-from opengl_towns.townhouse.floorplan import PlanError, plan_floors
+from opengl_towns.townhouse.floorplan import LEAST_HEADROOM, PlanError, door_landing, front_door_leaf, plan_floors
 from opengl_towns.townhouse.shell import shell_of
 from opengl_towns.townhouse.stairs import headroom
 
@@ -30,8 +30,10 @@ def check(plan):
         assert plan.stair is not None
         rises = [b.floor - a.floor for a, b in zip(shell.storeys, shell.storeys[1:])]
         top = shell.storeys[-1]
-        assert headroom(plan.stair, rises, top.ceiling - top.floor) >= 1.9
+        assert headroom(plan.stair, rises, top.ceiling - top.floor) >= LEAST_HEADROOM
         assert shell.storeys[0].inner.holds(plan.stair.rect)
+        leaf = front_door_leaf(shell)
+        assert leaf is None or not plan.stair.railed.overlaps(leaf)
     for storey in shell.storeys:
         rooms = plan.rooms_on(storey.index)
         assert rooms, storey.index
@@ -50,8 +52,8 @@ def check(plan):
                 assert not partition.doorway().overlaps(plan.stair.rect)
                 assert not partition.footprint().overlaps(plan.stair.approach)
         for a in storey.apertures:
-            if a.kind == 'door' and plan.stair is not None:
-                assert not plan.door_zone(storey, a).overlaps(plan.stair.rect), a
+            if a.kind == 'door':
+                assert reach.has(*door_landing(storey, a), within=0.15), a
 
 
 def test_the_demonstration_house_has_a_plan(plan):

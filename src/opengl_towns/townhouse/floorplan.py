@@ -3,12 +3,14 @@
 :func:`plan_floors` takes a house's :class:`~opengl_towns.townhouse.shell.Shell` and works from rules alone:
 
 1. the hearth stands on the chimney's side wall, clear of that wall's windows and of the floor inside each door;
-2. the stair takes the place against a wall that covers the fewest windows and no doorway or hearth, with headroom over
-   every step;
+2. the stair takes the place against a wall that covers the fewest windows, clear of every doorway and, where the plan
+   allows, the hearth, with headroom over every step. It is 1.8 m wide or, in a small house, 1.6 m; a short flight takes
+   deeper steps where that keeps the floor above off the steps below;
 3. a storey wide enough for two rooms is divided by one partition with a door in it, clear of every window;
 4. each room is given a use by the storey it is on and what stands in it.
 
-A plan is only returned when a body can walk from the front door into every room and to the stair on every storey.
+A plan is only returned when a body can walk from the front door into every room, to the floor inside every other door and to
+the stair on every storey. A house with a cross wing is planned as its main block, which stands behind the wing.
 """
 from __future__ import annotations
 
@@ -21,7 +23,8 @@ from opengl_towns.townhouse.shell import Aperture, Shell, Storey
 from opengl_towns.townhouse.stairs import COMPACT, STANDARD, Stair, headroom, run_for
 from opengl_towns.townhouse.walkgrid import BODY, WalkGrid
 
-__all__ = ['Hearth', 'Partition', 'Room', 'FloorPlan', 'PlanError', 'plan_floors', 'TRIM', 'PARTITION', 'DOORWAY']
+__all__ = ['Hearth', 'Partition', 'Room', 'FloorPlan', 'PlanError', 'plan_floors', 'TRIM', 'PARTITION', 'DOORWAY', 'door_zone', 'door_landing',
+           'front_door_leaf']
 
 #: How far the timbers and mouldings of a wall stand into the room from its face.
 TRIM = 0.07
@@ -35,8 +38,14 @@ SLACK = 0.04
 DOORWAY = 0.95
 #: The least floor to the ceiling a storey needs for a walker.
 LEAST_CEILING = 1.98
-#: The least clear height over a stair.
-LEAST_HEADROOM = 1.9
+#: The least clear height :func:`~opengl_towns.townhouse.stairs.headroom` finds over a stair. The model puts the walker's feet on the
+#: highest step under them, so it reads lower than a 1.8 m walker has: of the stairs the engine's character controller walks without
+#: touching the steps overhead, the least reads 1.75.
+LEAST_HEADROOM = 1.75
+#: How far the middle of the front door is from the side of a cross wing at least: a walker 0.6 m across passes between the wing and the doorway.
+WING_CLEAR = 0.45
+#: How far a stair deepens the treads of its shorter flights to keep the floor above off the steps below, the least first.
+SPREADS = (0.0, 0.5, 1.0)
 
 FLOOR_NAMES = ('ground', 'first', 'second', 'third', 'fourth', 'fifth')
 
@@ -153,11 +162,11 @@ class FloorPlan:
         return _grid(self.shell, storey, self.stair, self.hearth, self.partition_on(storey))
 
 
-def door_zone(storey: Storey, a: Aperture) -> Rect:
-    """The floor inside an outside door that stays clear."""
+def door_zone(storey: Storey, a: Aperture, depth: float = 1.0, margin: float = 0.05) -> Rect:
+    """The floor inside an outside door that stays clear: ``depth`` times the usual reach into the room and ``margin`` either side."""
     inner = storey.inner
-    deep = 1.15 if a.side == 'F' else 0.85
-    lo, hi = a.lo - 0.05, a.hi + 0.05
+    deep = (1.15 if a.side == 'F' else 0.85) * depth
+    lo, hi = a.lo - margin, a.hi + margin
     if a.side == 'F':
         return Rect(lo, inner.z1 - deep, hi, inner.z1)
     if a.side == 'B':
@@ -165,6 +174,19 @@ def door_zone(storey: Storey, a: Aperture) -> Rect:
     if a.side == 'L':
         return Rect(inner.x0, lo, inner.x0 + deep, hi)
     return Rect(inner.x1 - deep, lo, inner.x1, hi)
+
+
+def door_landing(storey: Storey, a: Aperture) -> tuple[float, float]:
+    """The place just inside an outside door where a walker stands to use it."""
+    inner = storey.inner
+    deep = 0.6
+    if a.side == 'F':
+        return a.centre, inner.z1 - deep
+    if a.side == 'B':
+        return a.centre, inner.z0 + deep
+    if a.side == 'L':
+        return inner.x0 + deep, a.centre
+    return inner.x1 - deep, a.centre
 
 
 def front_door_leaf(shell: Shell) -> Rect | None:
@@ -179,7 +201,7 @@ def _grid(shell: Shell, index: int, stair: Stair | None, hearth: Hearth | None, 
     storey = shell.storeys[index]
     grid = WalkGrid(storey.inner, edge=BODY + TRIM + SLACK)
     if stair is not None:
-        grid.block(stair.rect)
+        grid.block(stair.railed)
     if hearth is not None:
         grid.block(hearth.rect.grown(MANTEL) if index == 0 else _breast(hearth))
     if partition is not None:
@@ -247,13 +269,24 @@ def _steps(lo: float, hi: float, step: float) -> list[float]:
     return sorted({round(lo + (hi - lo) * k / count, 4) for k in range(count + 1)})
 
 
-def _stairs(shell: Shell, hearth: Hearth | None) -> Iterator[tuple[float, Stair]]:
+#: The reason given when no stair stands anywhere.
+NO_PLACE = ('no place for a stair',)
+#: How many distinct stairs are tried at one tier before the next.
+TRIES = 12
+#: How much floor a stair keeps off the doors of a house, from the most to the least: the depth of a door's zone as a part of the usual
+#: and its margin either side. A tight plan takes a stair into the lobby before a door, so long as a walker can still stand inside
+#: every door. The floor the open front door's leaf sweeps stays clear at every tier.
+TIERS: tuple[tuple[float, float], ...] = ((1.0, 0.05), (0.6, 0.0))
+
+
+def _stairs(shell: Shell, hearth: Hearth | None, tier: tuple[float, float] = TIERS[0]) -> Iterator[tuple[float, Stair]]:
     """Every place a stair could stand, with its cost; the lower the better."""
     ground = shell.storeys[0].inner
     area = ground.grown(-(TRIM + 0.01))
     rises = [b.floor - a.floor for a, b in zip(shell.storeys, shell.storeys[1:])]
     top = shell.storeys[-1]
-    doors = [door_zone(s, a) for s in shell.storeys for a in s.apertures if a.kind != 'window' and a.kind != 'oriel']
+    depth, margin = tier
+    doors = [door_zone(s, a, depth, margin) for s in shell.storeys for a in s.apertures if a.kind != 'window' and a.kind != 'oriel']
     leaf = front_door_leaf(shell)
     keep_clear = doors + ([leaf] if leaf is not None else [])
     if hearth is not None:
@@ -281,16 +314,23 @@ def _stairs(shell: Shell, hearth: Hearth | None) -> Iterator[tuple[float, Stair]
                         if wall_gap > 0.05:
                             stair = replace(stair, mirrored=True)
                         approach = stair.approach
+                        if leaf is not None and stair.railed.overlaps(leaf):
+                            continue
                         if not ground.grown(-0.02).holds(approach):
                             continue
                         if hearth is not None and approach.overlaps(hearth.rect, margin=0.05):
                             continue
-                        if headroom(stair, rises, top.ceiling - top.floor) < LEAST_HEADROOM:
+                        for spread in SPREADS:
+                            deeper = replace(stair, spread=spread)
+                            if headroom(deeper, rises, top.ceiling - top.floor) >= LEAST_HEADROOM:
+                                stair = deeper
+                                break
+                        else:
                             continue
                         corners = sum((rect.x0 - area.x0 < 0.05, area.x1 - rect.x1 < 0.05,
                                        rect.z0 - area.z0 < 0.05, area.z1 - rect.z1 < 0.05))
                         cost = 3.0 * _covered(shell, rect) - 1.5 * min(corners, 2)
-                        cost += 5.0 if shape is COMPACT else 0.0
+                        cost += {STANDARD: 0.0, COMPACT: 5.0}[shape] + stair.spread
                         cost += {'B': 0.0, 'L': 0.2, 'R': 0.2, 'F': 3.0}[wall]
                         if hearth is not None and wall == hearth.side:
                             cost += 1.5
@@ -308,6 +348,9 @@ def _walkable(shell: Shell, index: int, stair: Stair | None, hearth: Hearth | No
         start = stair.entry('down')
     reach = grid.reach(start)
     if stair is not None and not all(reach.has(*stair.entry(lane), within=0.15) for lane in ('up', 'down')):
+        return False
+    doors = (door_landing(shell.storeys[index], a) for a in shell.storeys[index].apertures if a.kind not in ('window', 'oriel'))
+    if not all(reach.has(*landing, within=0.15) for landing in doors):
         return False
     return all(reach.area(room) >= 0.8 for room in rooms)
 
@@ -327,7 +370,7 @@ def _partitions(shell: Shell, storey: Storey, stair: Stair | None, hearth: Heart
     door = shell.front_door if storey.index == 0 else None
     solid: list[Rect] = []
     if stair is not None:
-        solid += [stair.rect.grown(0.02), stair.approach]
+        solid += [stair.railed.grown(0.02), stair.approach]
     if hearth is not None:
         solid.append((hearth.rect if storey.index == 0 else _breast(hearth)).grown(0.1))
     leaf = front_door_leaf(shell) if storey.index == 0 else None
@@ -342,7 +385,7 @@ def _partitions(shell: Shell, storey: Storey, stair: Stair | None, hearth: Heart
                 continue
             wall = Rect(at - PARTITION / 2, along_lo, at + PARTITION / 2, along_hi) if axis == 'x' else \
                 Rect(along_lo, at - PARTITION / 2, along_hi, at + PARTITION / 2)
-            if stair is not None and (wall.overlaps(stair.rect, margin=0.02) or wall.overlaps(stair.approach)):
+            if stair is not None and (wall.overlaps(stair.railed, margin=0.02) or wall.overlaps(stair.approach)):
                 continue
             if hearth is not None and wall.overlaps(hearth.rect if storey.index == 0 else _breast(hearth), margin=0.12):
                 continue
@@ -353,7 +396,7 @@ def _partitions(shell: Shell, storey: Storey, stair: Stair | None, hearth: Heart
                     for hinge_low in (True, False):
                         p = Partition(storey.index, axis, at, along_lo, along_hi, (start, start + DOORWAY), swing, hinge_low)
                         passage = p.doorway()
-                        if stair is not None and passage.overlaps(stair.rect):
+                        if stair is not None and passage.overlaps(stair.railed):
                             continue
                         if hearth is not None and passage.overlaps(hearth.rect if storey.index == 0 else _breast(hearth)):
                             continue
@@ -439,37 +482,34 @@ def plan_floors(spec: BuildingSpec, shell: Shell) -> FloorPlan:
         raise PlanError('the house is a ruin')
     if house.arch is not None:
         raise PlanError('a carriage arch runs through the ground floor')
-    if house.cross_wing > 0:
-        raise PlanError('the main block is set back behind a cross wing')
     if shell.front_door is None:
         raise PlanError('no front door')
+    if shell.wing is not None and shell.wing[0] - WING_CLEAR < shell.front_door.centre < shell.wing[1] + WING_CLEAR:
+        raise PlanError('the front door stands behind the cross wing')
     if any(s.ceiling - s.floor < LEAST_CEILING for s in shell.storeys):
         raise PlanError('a storey is too low to stand in')
     hearth = _hearth(shell)
     if len(shell.storeys) == 1:
         partition, floors = _divide(shell, shell.storeys[0], None, hearth)
         return _finish(spec, shell, None, hearth, [(partition, floors)])
-    candidates = sorted(_stairs(shell, hearth), key=lambda found: found[0])
-    if not candidates and hearth is not None:
-        # a small house gives up its fireplace to have a stair
-        hearth = None
-        candidates = sorted(_stairs(shell, hearth), key=lambda found: found[0])
-    if not candidates:
-        raise PlanError('no place for a stair')
-    failure = PlanError('no place for a stair')
-    tried: list[Stair] = []
-    for _, stair in candidates:
-        if any(stair.heading == t.heading and abs(stair.rect.x0 - t.rect.x0) + abs(stair.rect.z0 - t.rect.z0) < 0.4 for t in tried):
-            continue
-        tried.append(stair)
-        try:
-            storeys = [_divide(shell, storey, stair, hearth) for storey in shell.storeys]
-        except PlanError as err:
-            failure = err
-            if len(tried) >= 12:
-                break
-            continue
-        return _finish(spec, shell, stair, hearth, storeys)
+    failure = PlanError(*NO_PLACE)
+    # a house keeps its fireplace and its doors' room for as long as a stair can be had without giving them up
+    for fire in ((hearth, None) if hearth is not None else (None,)):
+        for tier in TIERS:
+            tried: list[Stair] = []
+            for _, stair in sorted(_stairs(shell, fire, tier), key=lambda found: found[0]):
+                if any(stair.heading == t.heading and abs(stair.rect.x0 - t.rect.x0) + abs(stair.rect.z0 - t.rect.z0) < 0.4 for t in tried):
+                    continue
+                tried.append(stair)
+                try:
+                    storeys = [_divide(shell, storey, stair, fire) for storey in shell.storeys]
+                except PlanError as err:
+                    if failure.args == NO_PLACE:
+                        failure = err
+                    if len(tried) >= TRIES:
+                        break
+                    continue
+                return _finish(spec, shell, stair, fire, storeys)
     raise failure
 
 

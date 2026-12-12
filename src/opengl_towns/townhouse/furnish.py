@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.rng import Stream
-from opengl_towns.townhouse.floorplan import FloorPlan, Room, door_zone, front_door_leaf
+from opengl_towns.townhouse.floorplan import FloorPlan, Room, door_landing, door_zone, front_door_leaf
 from opengl_towns.townhouse.footprints import footprint, size_of
 from opengl_towns.townhouse.rect import Rect
 from opengl_towns.townhouse.walkgrid import WalkGrid
@@ -93,13 +93,13 @@ class _Floor:
         self.taken: list[Rect] = []
         stair, partition, hearth = plan.stair, plan.partition_on(index), plan.hearth
         keep = [door_zone(self.storey, a) for a in self.storey.apertures if a.kind != 'window' and a.kind != 'oriel']
-        targets: list[tuple[float, float]] = []
+        targets = [door_landing(self.storey, a) for a in self.storey.apertures if a.kind != 'window' and a.kind != 'oriel']
         if index == 0:
             leaf = front_door_leaf(plan.shell)
             if leaf is not None:
                 keep.append(leaf)
         if stair is not None:
-            keep += [stair.rect, stair.approach]
+            keep += [stair.railed, stair.approach]
             targets += [stair.entry('up'), stair.entry('down')]
         if partition is not None:
             keep += [partition.doorway(0.6), partition.leaf()]
@@ -297,7 +297,7 @@ class _Furnisher:
                     if self._gap_to(room, rect, side) < 0.4 and size_of(p.name, p.scale)[4] > bottom - 0.08:
                         a, b = self._along(rect, side)
                         blocked.append((a - 0.06, b + 0.06))
-            for solid, gap in ((hearth.rect if hearth is not None else None, 0.25), (stair.rect if stair is not None else None, 0.1)):
+            for solid, gap in ((hearth.rect if hearth is not None else None, 0.25), (stair.railed if stair is not None else None, 0.1)):
                 if solid is not None and solid.overlaps(room.rect) and self._gap_to(room, solid, side) < 0.45:
                     a, b = self._along(solid, side)
                     blocked.append((a - gap, b + gap))
@@ -317,7 +317,7 @@ class _Furnisher:
     def rug(self, room: Room, name: str, x: float, z: float, yaw: float = 0.0) -> Placement | None:
         """Lay a rug about ``(x, z)``, moved and shrunk to lie flat inside the room and clear of the stair and the fire."""
         floor = self.floors[room.storey]
-        solid = [r for r in (self.plan.stair.rect if self.plan.stair else None, self.plan.hearth.rect if self.plan.hearth else None)
+        solid = [r for r in (self.plan.stair.railed if self.plan.stair else None, self.plan.hearth.rect if self.plan.hearth else None)
                  if r is not None]
         inside = room.rect.grown(-0.12)
         for scale in (1.0, 0.8, 0.62):

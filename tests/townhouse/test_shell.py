@@ -2,7 +2,7 @@
 import pytest
 
 from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.shell import WALL, shell_of
+from opengl_towns.townhouse.shell import WALL, interior_house, shell_of
 
 
 @pytest.fixture(scope='module')
@@ -64,3 +64,28 @@ class TestShell:
     def test_a_side_chimney_is_known_by_its_side(self, shell, spec):
         assert spec.house.chimney == 'side'
         assert shell.chimney_side in ('L', 'R')
+
+
+@pytest.fixture(scope='module')
+def winged(town):
+    return next(b for b in town.buildings if b.kind == 'house' and b.house.cross_wing > 0 and b.house.cross_wing_proj >= 0.8)
+
+
+class TestCrossWing:
+    def test_a_house_without_a_wing_has_none(self, shell):
+        assert shell.wing is None and shell.wing_proj == 0.0
+
+    def test_the_shell_is_the_main_blocks_with_its_front_wall_at_zero(self, winged, town, library):
+        shell = shell_of(winged, town.seed, library)
+        assert shell.depth == pytest.approx(interior_house(winged.house).depth - winged.house.cross_wing_proj)
+        assert shell.storeys[0].inner.z1 == pytest.approx(-WALL)
+
+    def test_the_wing_stands_within_the_front_and_out_by_its_projection(self, winged, town, library):
+        shell = shell_of(winged, town.seed, library)
+        assert shell.wing_proj == winged.house.cross_wing_proj
+        assert shell.wing is not None and 0.0 <= shell.wing[0] < shell.wing[1] <= shell.width + 0.1
+
+    def test_the_main_block_has_no_windows_on_the_side_the_wing_covers(self, winged, town, library):
+        shell = shell_of(winged, town.seed, library)
+        side = 'L' if winged.house.cross_wing_side < 0 else 'R'
+        assert not [a for s in shell.storeys for a in s.on(side)]

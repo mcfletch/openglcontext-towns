@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass, replace
 
 from opengl_towns.biography import BuildingSpec
+from opengl_towns.compose import wing_layout
 from opengl_towns.frame import Frame
 from opengl_towns.house import HouseSpec, build_house
 from opengl_towns.materials import MaterialLibrary
@@ -110,6 +111,10 @@ class Shell:
     chimney_side: str | None
     #: Where along the depth the chimney's middle is.
     chimney_z: float
+    #: Where a cross wing stands in front of the main block, as the ``x`` of its two sides, and how far it stands out; None for a
+    #: house without one. The wing has no inside.
+    wing: tuple[float, float] | None = None
+    wing_proj: float = 0.0
 
     @property
     def front_door(self) -> Aperture | None:
@@ -149,12 +154,24 @@ def _aperture(side: str, o: Opening, width: float, depth: float, front: float) -
 
 
 def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Shell:
-    """The shell of the house ``spec``: its exterior is built at the middle level of detail and its openings recorded."""
+    """The shell of the house ``spec``: its exterior is built at the middle level of detail and its openings recorded.
+
+    A house with a cross wing has the shell of its main block, whose front wall is at ``z = 0``.
+    """
     house = interior_house(spec.house)
+    layout = wing_layout(house)
+    stream = exterior_stream(spec, seed)
+    span: tuple[float, float] | None = None
+    proj = 0.0
+    if layout is not None:
+        proj = house.cross_wing_proj
+        house, wing, x0 = layout
+        span = (x0, x0 + wing.width)
+        stream = stream.child('main')
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
     frame.openings = []
-    build_house(frame, house, exterior_stream(spec, seed))
+    build_house(frame, house, stream)
     recorded: dict[tuple[str, int], list[Opening]] = {(wall, storey): found for wall, storey, found in frame.openings}
     width, depth = house.width, house.depth
     storeys = []
@@ -165,7 +182,6 @@ def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Shell:
         inner = Rect(WALL, -depth + WALL, width - WALL, front - WALL)
         storeys.append(Storey(i, base, base + height, front, inner, apertures))
         base += height
-    stream = exterior_stream(spec, seed)
     chimney_z = -depth + depth * 0.45
     if house.chimney == 'side':
         side: str | None = 'R' if stream.child('chim').chance(0.5) else 'L'
@@ -174,4 +190,4 @@ def shell_of(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Shell:
         side = 'L' if house.ridge_axis == 'x' else 'R'
     else:
         side = None
-    return Shell(width, depth, tuple(storeys), side, chimney_z)
+    return Shell(width, depth, tuple(storeys), side, chimney_z, span, proj)
