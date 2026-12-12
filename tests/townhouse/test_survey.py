@@ -32,3 +32,18 @@ def test_the_report_gives_the_share_by_kind_and_why_the_rest_fail():
     assert 'house' in text and '1 of 2' in text
     assert 'no place for a stair' in text
     assert found.counts() == pytest.approx({'walkable': 2, 'unplanned': 1, 'blocked': 1})
+
+
+def test_the_report_gives_the_share_by_trade():
+    found = Survey((Result('a', 'shop', 2, 'walkable', '', 'smithy'), Result('b', 'shop', 2, 'blocked', 'cannot reach a door', 'smithy'),
+                    Result('c', 'house', 2, 'walkable', '', 'tavern'), Result('d', 'house', 2, 'walkable', '')))
+    text = found.report()
+    assert 'by trade:' in text
+    assert 'smithy' in text and '1 of 2' in text
+    assert 'tavern' in text
+
+
+def test_a_survey_names_the_trade_of_each_building(town, hero_lib):
+    shops = [b for b in town.buildings if b.house.trade][:4]
+    assert shops
+    assert [r.trade for r in survey(town, hero_lib, shops).results] == [b.house.trade for b in shops]

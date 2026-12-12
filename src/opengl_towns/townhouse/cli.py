@@ -3,6 +3,7 @@
     oglc-townhouse house.glb                      the demonstration house
     oglc-townhouse house.glb --seed 3             another, drawn from the town's houses
     oglc-townhouse house.glb --id p4fd291f4f34a   the building with this id
+    oglc-townhouse smithy.glb --trade smithy      a smithy (--seed picks which); also bakery, butcher, chandler, potter, draper, tavern
     oglc-view house.glb                           starts in the street; press g to walk
 
 ``--survey`` plans and furnishes every building of the town without writing anything, and reports how many come out
@@ -20,6 +21,8 @@ from opengl_towns.townhouse.choose import DEFAULT_ID, DEFAULT_STYLE
 
 __all__ = ['main']
 
+TRADE_CHOICES = ('smithy', 'bakery', 'butcher', 'chandler', 'potter', 'draper', 'tavern')
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='oglc-townhouse', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -27,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     which = parser.add_mutually_exclusive_group()
     which.add_argument('--id', help='the id of the building to write')
     which.add_argument('--seed', type=int, help='write a house drawn by this number: the same number gives the same house')
+    parser.add_argument('--trade', choices=sorted(TRADE_CHOICES), help='write a house of this trade; --seed picks which')
     parser.add_argument('--style', default=DEFAULT_STYLE, help='the style of the sample town (default %(default)s)')
     parser.add_argument('--survey', action='store_true', help='plan and furnish every building of the town and report')
     parser.add_argument('--textures', type=Path, default=None, help='the texture directory (default %s)' % texture_directory())
@@ -51,8 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     from opengl_towns.townhouse.choose import pick
 
     start = time.perf_counter()
-    if args.seed is not None:
-        spec = pick(town, args.seed, library)
+    if args.trade is not None and args.id is not None:
+        parser.error('--trade and --id name a building twice')
+    if args.seed is not None or args.trade is not None:
+        try:
+            spec = pick(town, args.seed or 0, library, args.trade or '')
+        except PlanError as err:
+            print(err, file=sys.stderr)
+            return 1
     else:
         found = town.building(args.id or DEFAULT_ID)
         if found is None:

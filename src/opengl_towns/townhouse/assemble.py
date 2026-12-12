@@ -306,15 +306,15 @@ def _sight(plan: FloorPlan, furnished: Furnished, target: tuple[float, float], h
 
 
 def trade_views(plan: FloorPlan, furnished: Furnished, rooms: Sequence[View]) -> list[View]:
-    """``shopfront``, from inside the door toward the counter or the bar, ``workshop``, toward the piece a trade is worked at, and
+    """``shopfront``, from the shop floor toward the counter or the bar, ``workshop``, toward the piece a trade is worked at, and
     ``upper``, the first room above, taken from ``rooms``, the views of the rooms."""
     tags = dict(furnished.tags)
     views = []
     front = tags.get('counter') or tags.get('bar')
     if front is not None:
-        door = plan.entry(0)
-        storey = plan.shell.storeys[0]
-        views.append(View('shopfront', (door[0], storey.floor + 1.6, door[1]), (front.x, storey.floor + 0.95, front.z), 74.0))
+        view = _sight(plan, furnished, (front.x, front.z), 0.95, 'shopfront', near=(1.8, 3.6))
+        if view is not None:
+            views.append(view)
     work = tags.get('work')
     if work is not None:
         view = _sight(plan, furnished, (work.x, work.z), 1.1, 'workshop')

@@ -4,6 +4,7 @@ import math
 import pytest
 
 from opengl_towns.townhouse.assemble import trade_views
+from opengl_towns.townhouse.choose import pick
 from opengl_towns.townhouse.floorplan import PlanError, plan_floors
 from opengl_towns.townhouse.footprints import SIZES, footprint
 from opengl_towns.townhouse.furnish import furnish, furnished_grid
@@ -254,3 +255,15 @@ def test_a_tavern_takes_its_upper_rooms_for_lodging(houses):
 def test_the_shops_pass_the_walk_survey(town, hero_lib, houses, trade):
     for spec, _, _ in houses[trade]:
         assert examine(spec, town.seed, hero_lib).outcome == 'walkable', spec.id
+
+
+@pytest.mark.parametrize('trade', [*TRADES, 'tavern'])
+def test_a_house_of_a_trade_is_picked_by_name(town, hero_lib, trade):
+    spec = pick(town, 0, hero_lib, trade)
+    assert spec.house.trade == trade
+    assert pick(town, 0, hero_lib, trade).id == spec.id
+
+
+def test_a_trade_the_town_does_not_have_is_an_error(town, hero_lib):
+    with pytest.raises(PlanError):
+        pick(town, 0, hero_lib, 'cooper')

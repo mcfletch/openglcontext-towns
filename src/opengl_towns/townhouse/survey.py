@@ -23,13 +23,17 @@ __all__ = ['Result', 'Survey', 'examine', 'survey']
 
 @dataclass(frozen=True)
 class Result:
-    """One building: ``outcome`` is ``walkable``, ``unplanned`` or ``blocked``, and ``reason`` says why it is not walkable."""
+    """One building: ``outcome`` is ``walkable``, ``unplanned`` or ``blocked``, and ``reason`` says why it is not walkable.
+
+    ``trade`` is the trade of a shop or tavern, empty for other buildings.
+    """
 
     id: str
     kind: str
     storeys: int
     outcome: str
     reason: str
+    trade: str = ''
 
 
 @dataclass(frozen=True)
@@ -43,7 +47,7 @@ class Survey:
         return dict(Counter(r.outcome for r in self.results))
 
     def report(self) -> str:
-        """The figures as text: the whole, then by kind of building and by storeys, then why the rest fail."""
+        """The figures as text: the whole, then by kind of building, by storeys and by trade, then why the rest fail."""
         counts = Counter(r.outcome for r in self.results)
         total = len(self.results)
         lines = ['%d buildings: %d walkable (%.0f%%), %d with no floor plan, %d blocked'
@@ -54,6 +58,13 @@ class Survey:
                 members = [r for r in self.results if key(r) == group]
                 walkable = sum(r.outcome == 'walkable' for r in members)
                 lines.append('  %-10s %4d of %-4d (%.0f%%)' % (group, walkable, len(members), 100.0 * walkable / len(members)))
+        trades = sorted({r.trade for r in self.results if r.trade})
+        if trades:
+            lines.append('by trade:')
+            for trade in trades:
+                members = [r for r in self.results if r.trade == trade]
+                walkable = sum(r.outcome == 'walkable' for r in members)
+                lines.append('  %-10s %4d of %-4d (%.0f%%)' % (trade, walkable, len(members), 100.0 * walkable / len(members)))
         reasons = Counter(r.reason for r in self.results if r.outcome != 'walkable')
         if reasons:
             lines.append('why not:')
@@ -81,9 +92,9 @@ def examine(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Result:
     try:
         plan = plan_floors(spec, shell_of(spec, seed, library))
     except PlanError as err:
-        return Result(spec.id, spec.kind, storeys, 'unplanned', str(err))
+        return Result(spec.id, spec.kind, storeys, 'unplanned', str(err), spec.house.trade)
     reason = _blocked(plan, furnish(spec, plan, seed))
-    return Result(spec.id, spec.kind, storeys, 'blocked' if reason else 'walkable', reason)
+    return Result(spec.id, spec.kind, storeys, 'blocked' if reason else 'walkable', reason, spec.house.trade)
 
 
 def survey(town: Town, library: MaterialLibrary, buildings: Sequence[BuildingSpec] | None = None) -> Survey:

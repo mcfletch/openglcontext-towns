@@ -15,16 +15,18 @@ DEFAULT_ID = 'p4fd291f4f34a'
 DEFAULT_STYLE = 'fantasy'
 
 
-def candidates(town: Town) -> list[BuildingSpec]:
-    """The ordinary houses and shops of two storeys or more with room for a stair."""
+def candidates(town: Town, trade: str = '') -> list[BuildingSpec]:
+    """The ordinary houses and shops of two storeys or more with room for a stair; only those of ``trade`` where one is given."""
     return [b for b in town.buildings
             if b.kind in ('house', 'shop', 'merchant', 'tenement') and len(b.house.storeys) >= 2
-            and b.house.width >= 5.2 and b.house.depth >= 4.4]
+            and b.house.width >= 5.2 and b.house.depth >= 4.4 and (not trade or b.house.trade == trade)]
 
 
-def pick(town: Town, number: int, library: MaterialLibrary) -> BuildingSpec:
-    """The house that ``number`` names: a candidate drawn by it for which a floor plan exists."""
-    found = candidates(town)
+def pick(town: Town, number: int, library: MaterialLibrary, trade: str = '') -> BuildingSpec:
+    """The house that ``number`` names: a candidate, of ``trade`` where one is given, drawn by it for which a floor plan exists."""
+    found = candidates(town, trade)
+    if not found:
+        raise PlanError('the town has no %s to build' % (trade or 'house'))
     stream = Stream(town.seed, 'townhouse-pick', number)
     for attempt in range(200):
         spec = found[stream.child(attempt).integer(0, len(found) - 1)]
