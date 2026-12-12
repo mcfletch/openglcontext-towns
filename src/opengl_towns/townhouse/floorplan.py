@@ -39,9 +39,10 @@ DOORWAY = 0.95
 #: The least floor to the ceiling a storey needs for a walker.
 LEAST_CEILING = 1.98
 #: The least clear height :func:`~opengl_towns.townhouse.stairs.headroom` finds over a stair. The model puts the walker's feet on the
-#: highest step under them, so it reads lower than a 1.8 m walker has: of the stairs the engine's character controller walks without
-#: touching the steps overhead, the least reads 1.75.
-LEAST_HEADROOM = 1.75
+#: highest step under them, so it reads lower than a 1.8 m walker has. Of the stairs the engine's character controller walks, the
+#: least reads 1.75; two stairs of four storeys that read under 1.76 stop it with its head against the steps overhead, and every
+#: stair that reads 1.762 or more has been walked.
+LEAST_HEADROOM = 1.78
 #: How far the middle of the front door is from the side of a cross wing at least: a walker 0.6 m across passes between the wing and the doorway.
 WING_CLEAR = 0.45
 #: How far a stair deepens the treads of its shorter flights to keep the floor above off the steps below, the least first.

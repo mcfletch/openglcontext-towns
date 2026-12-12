@@ -8,7 +8,7 @@ from opengl_towns.townhouse.survey import examine
 PLANNED = {
     'pd436a9517f6e': 'house of two storeys 4.8 m wide',
     'pcd5f08542d84': 'house of two storeys 4.9 m wide',
-    'p25030783715f': 'merchant of four storeys',
+    'pef66965adc2e': 'merchant of four storeys',
     'pc03cb903a2d3': 'shop of three storeys',
     'pa82f15ed5c25': 'tenement of two storeys 3.4 m wide',
     'pdaefbc8839a7': 'tenement of two storeys 3.5 m wide',

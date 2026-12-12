@@ -38,8 +38,8 @@ engine's character controller (a 0.6 m capsule) stalls on one in about half of t
   gives headroom.
 - `stairs.headroom` walks a 0.6 m capsule with a round head along both flights of every stair in 5 cm steps, standing on
   the highest step within its radius. What is overhead is the steps of the stair above, the floor lip and the ceiling. A stair is
-  used when the least reading is at least 1.75 m, which is the least that the controller walks without touching the steps
-  overhead.
+  used when the least reading is at least 1.78 m. Readings from 1.75 to 1.76 include two stairs of four storeys that the
+  controller does not walk, and the stairs that read 1.762 or more are all walked.
 - Rails along an open side stand 5 cm outside the treads, so the whole width of a flight is the walker's. `Stair.railed` is the
   floor the stair and those rails take; the walk grid, the furnisher and the partitions keep off it.
 - Every door of an outside wall has a landing 0.6 m inside it, `door_landing`, that a walker reaches on the unfurnished floor
@@ -61,33 +61,33 @@ wing, as it is in the town's own exterior. The wing is not used as a lobby.
 
 Six sample towns, 2026-12-12: fantasy, english, italian and breton at seed 4, english at seed 9 and italian at seed 11. The
 engine's character controller walks every planned house (`walkcheck`): from the street into every room, up every stair and
-back. 5,768 of 7,040 buildings (81.9%) are planned; the first rules planned 5,324 (75.6%).
+back. 5,721 of 7,040 buildings (81.3%) are planned; the first rules planned 5,324 (75.6%).
 
 | town | buildings | first rules | now |
 |---|---|---|---|
-| fantasy 4 | 1,194 | 948 (79.4%) | 1,012 (84.8%) |
-| english 4 | 1,198 | 921 (76.9%) | 994 (83.0%) |
-| english 9 | 1,138 | 885 (77.8%) | 945 (83.0%) |
-| italian 11 | 1,153 | 857 (74.3%) | 935 (81.1%) |
-| italian 4 | 1,152 | 822 (71.4%) | 915 (79.4%) |
-| breton 4 | 1,205 | 891 (73.9%) | 967 (80.2%) |
+| fantasy 4 | 1,194 | 948 (79.4%) | 1,002 (83.9%) |
+| english 4 | 1,198 | 921 (76.9%) | 984 (82.1%) |
+| english 9 | 1,138 | 885 (77.8%) | 940 (82.6%) |
+| italian 11 | 1,153 | 857 (74.3%) | 930 (80.7%) |
+| italian 4 | 1,152 | 822 (71.4%) | 906 (78.6%) |
+| breton 4 | 1,205 | 891 (73.9%) | 959 (79.6%) |
 
 | kind | buildings | first rules | now |
 |---|---|---|---|
-| house | 3,369 | 2,774 (82%) | 2,972 (88%) |
-| tenement | 1,648 | 1,191 (72%) | 1,257 (76%) |
-| merchant | 920 | 652 (71%) | 768 (83%) |
+| house | 3,369 | 2,774 (82%) | 2,964 (88%) |
+| tenement | 1,648 | 1,191 (72%) | 1,248 (76%) |
+| merchant | 920 | 652 (71%) | 738 (80%) |
 | shop | 728 | 597 (82%) | 657 (90%) |
 | hovel | 107 | 89 (83%) | 93 (87%) |
 | civic | 50 | 21 (42%) | 21 (42%) |
 | inn | 218 | 0 | 0 |
 
-The 1,272 that remain:
+The 1,319 that remain:
 
 | buildings | reason |
 |---|---|
-| 412 | no place for a stair |
-| 359 | the ground floor cannot be walked round its stair |
+| 463 | no place for a stair |
+| 355 | the ground floor cannot be walked round its stair |
 | 308 | the front door stands behind the cross wing |
 | 193 | a carriage arch runs through the ground floor |
 
@@ -96,7 +96,7 @@ Where the rest fail:
 - No place for a stair, and a ground floor that cannot be walked round its stair: mostly tenements and houses 3 to 4 m
   inside, with a door at the middle of the front and the back. The two door zones, the hearth and a 1.6 m by 2.6 m stair leave no
   position from which both doors and every room can be reached. Four-storey merchants whose upper storeys are 2.3 m or lower read
-  under 1.75 m of headroom at every spread.
+  under 1.78 m of headroom at every spread.
 - A cross wing hides the front door of more than half the buildings that have one (308 of 553).
 - Inns have a carriage arch through the ground floor.
 
