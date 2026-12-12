@@ -15,6 +15,7 @@ from opengl_towns.heroes import (
     furnishings_iron,
     furnishings_kitchen,
     furnishings_private,
+    trades,  # noqa: F401 importing registers the trades' props and goods
 )
 from opengl_towns.heroes.furnishings_base import FURNISHINGS, Furnishing
 from opengl_towns.heroes.model import Model, build_model

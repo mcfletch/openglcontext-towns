@@ -53,8 +53,12 @@ class TestRegistry:
         # the family's room and the sleeping loft are furnished with pieces of their own, tested with the rest below and in test_rooms.py
         from opengl_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
         from opengl_towns.heroes.furnishings_family import FAMILY_PIECES
-        assert set(FAMILY_PIECES) | set(DORMITORY_PIECES) <= set(FURNISHINGS)
-        assert len(set(FURNISHINGS) - set(REQUIRED) - iron - set(FAMILY_PIECES) - set(DORMITORY_PIECES)) <= 10
+
+        # the trades' props and goods are tested in test_trade_*.py
+        from opengl_towns.heroes.trades import GOODS, TRADE_PIECES
+        trade = set(TRADE_PIECES) | {g.furnishing for g in GOODS.values()}
+        assert set(FAMILY_PIECES) | set(DORMITORY_PIECES) | trade <= set(FURNISHINGS)
+        assert len(set(FURNISHINGS) - set(REQUIRED) - iron - set(FAMILY_PIECES) - set(DORMITORY_PIECES) - trade) <= 10
 
     def test_each_carries_its_name_a_size_and_notes(self):
         for name, item in FURNISHINGS.items():

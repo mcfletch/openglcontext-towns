@@ -329,16 +329,23 @@ class MeshBuilder:
         if color is None and self.color is not None and self.defer_colors:
             self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
 
-    def surface(self, material: str, points: np.ndarray, normals: np.ndarray, uvs: np.ndarray, *, cells: np.ndarray | None = None) -> None:
+    def surface(self, material: str, points: np.ndarray, normals: np.ndarray, uvs: np.ndarray, *, cells: np.ndarray | None = None,
+                skip_empty: bool = False) -> None:
         """A grid of points its caller has already shaped: ``points`` and ``normals`` (n, m, 3), ``uvs`` (n, m, 2).
 
         Cell (i, j) has the corners (i, j), (i + 1, j), (i + 1, j + 1) and (i, j + 1), counter-clockwise seen from the front,
         and ``cells`` (n - 1, m - 1) says which are drawn. The builder's ``warp`` and ``color`` apply as they do to a quad.
+        ``skip_empty`` leaves out the triangles whose corners are at one point or in one line, as a cell at the pole of a sphere has.
         """
         n, m = points.shape[0], points.shape[1]
         index = np.arange(n * m).reshape(n, m)
         corners = np.stack([index[:-1, :-1], index[1:, :-1], index[1:, 1:], index[:-1, :-1], index[1:, 1:], index[:-1, 1:]], axis=-1)
         triangles = corners.reshape(-1, 6) if cells is None else corners[cells]
+        if skip_empty and triangles.size:
+            flat_points = points.reshape(-1, 3)
+            corner = flat_points[triangles.reshape(-1, 3)]
+            area = np.linalg.norm(cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)
+            triangles = triangles.reshape(-1, 3)[area > 1e-12]
         if not triangles.size:
             return
         used, indices = np.unique(triangles.reshape(-1), return_inverse=True)
