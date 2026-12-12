@@ -76,3 +76,29 @@ def test_tangent_is_perpendicular_to_normal() -> None:
     dots = np.sum(arrays['normals'] * arrays['tangents'][:, :3], axis=1)
     assert np.allclose(dots, 0.0, atol=1e-6)
     assert set(np.abs(arrays['tangents'][:, 3])) == {1.0}
+
+
+def cone_grid() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A cone's lateral surface as a grid whose first row is the apex: 8 columns round, 2 rows up."""
+    angles = np.linspace(0.0, 2 * np.pi, 9)
+    points = np.zeros((9, 3, 3))
+    for j, radius in enumerate((0.0, 0.5, 1.0)):
+        points[:, j] = np.stack([radius * np.cos(angles), np.full(9, 1.0 - j * 0.5), radius * np.sin(angles)], axis=1)
+    return points, np.tile((0.0, 1.0, 0.0), (9, 3, 1)), np.zeros((9, 3, 2))
+
+
+def test_a_surface_keeps_the_empty_triangles_at_a_pole_unless_told_to_skip_them() -> None:
+    points, normals, uvs = cone_grid()
+    kept, skipped = MeshBuilder(MATERIALS), MeshBuilder(MATERIALS)
+    kept.surface('m', points, normals, uvs)
+    skipped.surface('m', points, normals, uvs, skip_empty=True)
+    assert len(triangles(kept)[1]) == 8 * 2 * 2 and len(triangles(skipped)[1]) == 8 * 2 * 2 - 8
+
+
+def test_a_surface_that_skips_empty_triangles_has_none_without_area() -> None:
+    points, normals, uvs = cone_grid()
+    builder = MeshBuilder(MATERIALS)
+    builder.surface('m', points, normals, uvs, skip_empty=True)
+    positions, indices = triangles(builder)
+    area = np.linalg.norm(np.cross(positions[indices[:, 1]] - positions[indices[:, 0]], positions[indices[:, 2]] - positions[indices[:, 0]]), axis=1)
+    assert np.all(area > 1e-9)

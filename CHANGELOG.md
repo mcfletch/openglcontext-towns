@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `heroes.trades`: 62 trade props (smithy, bakery, butcher, chandler, potter, draper, shop) and 151 goods in ten categories as furnishings; `scatter_goods` lays goods on a surface; `oglc-trade-props` writes the rooms; organic models from the generation service.
 - Plan pipeline: fields, streets, blocks, lanes, plots, buildings.
 - Building kit: timber, plaster and stone facades, roofs, windows, doors, balconies, yards, outbuildings.
 - Landmarks: parish church, market square and stalls, walls, gatehouses, keep, town hall, bridges, wharves, covered lanes.

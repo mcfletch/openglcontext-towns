@@ -5,6 +5,8 @@ from pathlib import Path
 
 from opengl_towns.heroes.artwork import artwork_materials, bake_artwork
 from opengl_towns.heroes.stonework import bake_stone, stone_materials
+from opengl_towns.heroes.trades.materials import bake_trade_textures, trade_materials
+from opengl_towns.heroes.trades.organics import install_organics, organic_materials
 from opengl_towns.kit import kit_library
 from opengl_towns.materials import Material, MaterialLibrary
 
@@ -45,4 +47,8 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     library.add(Material('steel_bright', tint=(0.78, 0.8, 0.84), plain_roughness=0.2, plain_metallic=1.0))
     library.add(Material('steel_blued', tint=(0.2, 0.22, 0.3), plain_roughness=0.3, plain_metallic=1.0))
     library.add(Material('rope_silk', tint=(0.74, 0.66, 0.5), plain_roughness=0.45))
+    bake_trade_textures(textures)
+    install_organics(textures)
+    for material in [*trade_materials(), *organic_materials()]:
+        library.add(material)
     return library
