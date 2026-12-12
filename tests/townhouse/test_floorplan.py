@@ -56,8 +56,7 @@ def check(plan):
         if plan.stair is not None:
             for lane in ('up', 'down'):
                 assert reach.has(*plan.stair.entry(lane), within=0.15), (storey.index, lane)
-        partition = plan.partition_on(storey.index)
-        if partition is not None:
+        for partition in plan.partitions_on(storey.index):
             for side in partition.ends():
                 for a in storey.on(side):
                     assert not a.lo - 0.1 < partition.at < a.hi + 0.1, (side, a)

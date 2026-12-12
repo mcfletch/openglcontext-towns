@@ -253,10 +253,9 @@ def _room_view(plan: FloorPlan, furnished: Furnished, room: Room) -> View | None
         spots = [s for s in spots if clear(s)] or spots
 
     # what would fill the picture from close by, the worst first
-    partition = plan.partition_on(room.storey)
-    if partition is not None:
+    for partition, _ in plan.walls_of(room):
         beside = partition.footprint().grown(0.5)
-        prefer(lambda s: not beside.contains(*s))
+        prefer(lambda s, beside=beside: not beside.contains(*s))
     hung = [footprint(p.name, p.x, p.z, p.yaw, p.scale).grown(0.3) for p in here if p.how == 'hung']
     prefer(lambda s: not any(r.contains(*s) for r in hung))
     in_the_way = list(taken)
@@ -292,9 +291,7 @@ def _sight(plan: FloorPlan, furnished: Furnished, target: tuple[float, float], h
     leaf = front_door_leaf(plan.shell)
     if leaf is not None:
         keep_off.append(leaf)
-    partition = plan.partition_on(0)
-    if partition is not None:
-        keep_off.append(partition.footprint())
+    keep_off += [partition.footprint() for partition in plan.partitions_on(0)]
     for margin in (0.9, 0.6, 0.3, 0.0):
         free = [s for s in spots if not any(r.grown(margin).contains(*s) for r in keep_off)]
         if free:

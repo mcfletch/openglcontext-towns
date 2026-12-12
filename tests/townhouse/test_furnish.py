@@ -45,9 +45,9 @@ def check(plan, done):
                 assert not r.overlaps(s), (p, q)
             if plan.stair is not None:
                 assert not r.overlaps(plan.stair.rect) and not r.overlaps(plan.stair.approach), p
-            partition = plan.partition_on(storey.index)
-            if partition is not None:
-                assert not r.overlaps(partition.doorway(0.6)) and not r.overlaps(partition.leaf()), p
+            for partition in plan.partitions_on(storey.index):
+                if partition.door is not None:
+                    assert not r.overlaps(partition.doorway(0.6)) and not r.overlaps(partition.leaf()), p
             for a in storey.apertures:
                 if a.kind not in OPEN_SILLS:
                     assert not r.overlaps(plan.door_zone(storey, a)), (p, a)

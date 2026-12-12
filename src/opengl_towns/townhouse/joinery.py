@@ -48,12 +48,17 @@ UP = np.array([0.0, 1.0, 0.0])
 def room_extent(plan: FloorPlan, room: Room) -> Rect:
     """The room's floor to the faces of the outside walls and the middle of its partition."""
     r = room.rect
-    p = plan.partition_on(room.storey)
-    if p is None:
-        return r
-    if p.axis == 'x':
-        return Rect(r.x0, r.z0, p.at, r.z1) if r.x1 < p.at else Rect(p.at, r.z0, r.x1, r.z1)
-    return Rect(r.x0, r.z0, r.x1, p.at) if r.z1 < p.at else Rect(r.x0, p.at, r.x1, r.z1)
+    x0, z0, x1, z1 = r.x0, r.z0, r.x1, r.z1
+    for p, side in plan.walls_of(room):
+        if side == 'L':
+            x0 = p.at
+        elif side == 'R':
+            x1 = p.at
+        elif side == 'B':
+            z0 = p.at
+        else:
+            z1 = p.at
+    return Rect(x0, z0, x1, z1)
 
 
 def _flat(frame: Frame, material: str, rect: Rect, y: float, up: bool = True, cell: float = 1.0) -> None:
@@ -248,17 +253,18 @@ def _partition_face(frame: Frame, plan: FloorPlan, room: Room, p: Partition, str
     lesser = (room.rect.x1 < p.at) if p.axis == 'x' else (room.rect.z1 < p.at)
     side = -1 if lesser else 1
     y = storey.floor
+    span = p.door or (p.lo, p.lo)
     if p.axis == 'x':
         wall = WallFrame((p.at, y, p.hi), (0, 0, -1)) if side > 0 else WallFrame((p.at, y, p.lo), (0, 0, 1))
-        door = (p.hi - p.door[1], p.hi - p.door[0]) if side > 0 else (p.door[0] - p.lo, p.door[1] - p.lo)
+        door = (p.hi - span[1], p.hi - span[0]) if side > 0 else (span[0] - p.lo, span[1] - p.lo)
     else:
         wall = WallFrame((p.lo, y, p.at), (1, 0, 0)) if side > 0 else WallFrame((p.hi, y, p.at), (-1, 0, 0))
-        door = (p.door[0] - p.lo, p.door[1] - p.lo) if side > 0 else (p.hi - p.door[1], p.hi - p.door[0])
+        door = (span[0] - p.lo, span[1] - p.lo) if side > 0 else (p.hi - span[1], p.hi - span[0])
     length = p.hi - p.lo
     head = min(DOOR_HEIGHT, height - 0.16)
     skin, face = 0.04, PARTITION / 2
-    wall_panel(frame, plaster, wall, length, height, [Opening(door[0], 0.0, door[1], head, 'door')], inset=-skin,
-               reveal=skin, door_reveal=skin)
+    doors = [Opening(door[0], 0.0, door[1], head, 'door')] if p.door is not None else []
+    wall_panel(frame, plaster, wall, length, height, doors, inset=-skin, reveal=skin, door_reveal=skin)
 
     def timber(s: tuple[float, float], t: tuple[float, float], proud: float = face, long_axis: int = 0) -> None:
         _on_wall(frame, 'oak_dark', wall, s, t, (0.0, proud), long_axis)
@@ -280,6 +286,8 @@ def _partition_face(frame: Frame, plan: FloorPlan, room: Room, p: Partition, str
                 up=wall.normal)
     timber((0.0, 0.11), (0.0, height), face + 0.004, 1)
     timber((length - 0.11, length), (0.0, height), face + 0.004, 1)
+    if p.door is None:
+        return
     # the jambs and lintel stand a little into the opening, so their faces cover the plaster's cut edge
     for jamb in ((door[0] - 0.12, door[0] + 0.008), (door[1] - 0.008, door[1] + 0.12)):
         timber(jamb, (0.0, height), face + 0.012, 1)
@@ -481,8 +489,7 @@ def build_room(frame: Frame, plan: FloorPlan, spec: BuildingSpec, room: Room, st
     _floor(frame, plan, room, floor)
     _ceiling(frame, plan, room, s.child('ceiling'))
     _walls(frame, plan, spec, room, s.child('walls'), plaster)
-    p = plan.partition_on(room.storey)
-    if p is not None:
-        _partition_face(frame, plan, room, p, s.child('partition'), plaster)
+    for k, (p, _) in enumerate(plan.walls_of(room)):
+        _partition_face(frame, plan, room, p, s.child('partition', k), plaster)
     if fireplace or room.storey > 0:
         _fireplace(frame, plan, room, s.child('fire'), plaster)

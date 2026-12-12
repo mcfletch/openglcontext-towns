@@ -43,8 +43,7 @@ def test_no_camera_stands_against_a_partition_or_under_a_wall_shelf(town, hero_l
     views = {v.name: v for v in views_of(plan, furnished)}
     for room in plan.rooms:
         x, _, z = views[room.id].eye
-        partition = plan.partition_on(room.storey)
-        if partition is not None:
+        for partition, _ in plan.walls_of(room):
             assert not partition.footprint().grown(0.4).contains(x, z), (room.id, x, z)
         near = [p.name for p in furnished.placements if p.room == room.id and p.how in ('floor', 'hung')
                 and footprint(p.name, p.x, p.z, p.yaw, p.scale).grown(0.2).contains(x, z)]

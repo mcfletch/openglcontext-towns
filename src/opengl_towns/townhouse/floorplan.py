@@ -102,12 +102,12 @@ class Partition:
     at: float
     lo: float
     hi: float
-    #: Where along the wall the doorway is.
-    door: tuple[float, float]
+    #: Where along the wall the doorway is; None for a wall with no door.
+    door: tuple[float, float] | None = None
     #: The side the door leaf swings to: +1 the side of greater ``x`` or ``z``.
-    swing: int
+    swing: int = 1
     #: Whether the leaf hangs on the end of the doorway nearer ``lo``.
-    hinge_low: bool
+    hinge_low: bool = True
 
     def _rect(self, lo: float, hi: float, a: float, b: float) -> Rect:
         """The floor from ``lo`` to ``hi`` along the wall and ``a`` to ``b`` across it."""
@@ -116,18 +116,20 @@ class Partition:
     def segments(self) -> list[Rect]:
         """The solid wall each side of the doorway."""
         half = PARTITION / 2
-        return [self._rect(lo, hi, self.at - half, self.at + half)
-                for lo, hi in ((self.lo, self.door[0]), (self.door[1], self.hi)) if hi - lo > 0.02]
+        spans = ((self.lo, self.hi),) if self.door is None else ((self.lo, self.door[0]), (self.door[1], self.hi))
+        return [self._rect(lo, hi, self.at - half, self.at + half) for lo, hi in spans if hi - lo > 0.02]
 
     def footprint(self) -> Rect:
         return self._rect(self.lo, self.hi, self.at - PARTITION / 2, self.at + PARTITION / 2)
 
     def doorway(self, deep: float = 0.75) -> Rect:
         """The floor a walker passes over: the doorway and ``deep`` metres each side of it."""
+        assert self.door is not None
         return self._rect(self.door[0], self.door[1], self.at - PARTITION / 2 - deep, self.at + PARTITION / 2 + deep)
 
     def leaf(self) -> Rect:
         """The floor the open door leaf stands over, square to the wall."""
+        assert self.door is not None
         hinge = self.door[0] if self.hinge_low else self.door[1]
         inward = 1 if self.hinge_low else -1
         a = self.at + self.swing * PARTITION / 2
@@ -163,8 +165,22 @@ class FloorPlan:
     def rooms_on(self, storey: int) -> list[Room]:
         return [r for r in self.rooms if r.storey == storey]
 
-    def partition_on(self, storey: int) -> Partition | None:
-        return next((p for p in self.partitions if p.storey == storey), None)
+    def partitions_on(self, storey: int) -> list[Partition]:
+        return [p for p in self.partitions if p.storey == storey]
+
+    def walls_of(self, room: Room) -> list[tuple[Partition, str]]:
+        """The partitions that make the sides of ``room``, each with the side of the room it is on: ``F``, ``B``, ``L`` or ``R``."""
+        r, half = room.rect, PARTITION / 2
+        found = []
+        for p in self.partitions_on(room.storey):
+            lo, hi = (r.z0, r.z1) if p.axis == 'x' else (r.x0, r.x1)
+            if min(hi, p.hi) - max(lo, p.lo) < 0.05:
+                continue
+            edges = {'L': r.x0, 'R': r.x1} if p.axis == 'x' else {'B': r.z0, 'F': r.z1}
+            side = next((k for k, edge in edges.items() if abs(edge - (p.at + (half if k in 'LB' else -half))) < 0.02), None)
+            if side is not None:
+                found.append((p, side))
+        return found
 
     def door_zone(self, storey: Storey, a: Aperture) -> Rect:
         """The floor inside an outside door that stays clear."""
@@ -180,7 +196,7 @@ class FloorPlan:
 
     def grid(self, storey: int) -> WalkGrid:
         """The floor of a storey with everything built into it blocked."""
-        return _grid(self.shell, storey, self.stair, self.hearth, self.partition_on(storey))
+        return _grid(self.shell, storey, self.stair, self.hearth, self.partitions_on(storey))
 
 
 def door_zone(storey: Storey, a: Aperture, depth: float = 1.0, margin: float = 0.05) -> Rect:
@@ -219,7 +235,7 @@ def front_door_leaf(shell: Shell) -> Rect | None:
     return Rect(door.lo - 0.28, front - 1.12, door.lo + 0.07, front)
 
 
-def _grid(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth | None, partition: Partition | None) -> WalkGrid:
+def _grid(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth | None, partitions: Sequence[Partition]) -> WalkGrid:
     storey = shell.storeys[index]
     grid = WalkGrid(storey.inner, edge=BODY + TRIM + SLACK)
     if stair is not None:
@@ -229,8 +245,8 @@ def _grid(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth | No
                 grid.block(rail)
     if hearth is not None:
         grid.block(hearth.rect.grown(MANTEL) if index == 0 else _breast(hearth))
-    if partition is not None:
-        for part in (*partition.segments(), partition.leaf()):
+    for partition in partitions:
+        for part in (*partition.segments(), *([partition.leaf()] if partition.door is not None else [])):
             grid.block(part)
     leaf = front_door_leaf(shell)
     if index == 0 and leaf is not None:
@@ -413,10 +429,10 @@ def _newels(shell: Shell, hearth: Hearth | None, tier: tuple[float, float] = TIE
                     yield cost, stair
 
 
-def _walkable(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth | None, partition: Partition | None,
+def _walkable(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth | None, partitions: Sequence[Partition],
               rooms: Sequence[Rect]) -> bool:
     """Whether a body coming onto the storey reaches every room and both sides of the stair."""
-    grid = _grid(shell, index, stair, hearth, partition)
+    grid = _grid(shell, index, stair, hearth, partitions)
     door = shell.front_door
     start = (door.centre + 0.03, shell.storeys[0].inner.z1 - DOORSTEP) if index == 0 and door is not None else None
     if start is None:
@@ -518,12 +534,12 @@ def _divide(shell: Shell, storey: Storey, stair: Staircase | None, hearth: Heart
             rooms = list(_sides(storey, p))
             if side == 1:
                 rooms.reverse()
-            if _walkable(shell, storey.index, stair, hearth, p, rooms):
+            if _walkable(shell, storey.index, stair, hearth, [p], rooms):
                 return p, rooms
             tries += 1
             if tries >= 25:
                 break
-    if not _walkable(shell, storey.index, stair, hearth, None, [storey.inner]):
+    if not _walkable(shell, storey.index, stair, hearth, [], [storey.inner]):
         raise TooTight(f'the {FLOOR_NAMES[min(storey.index, 5)]} floor cannot be walked round its stair')
     return None, [storey.inner]
 
@@ -628,7 +644,7 @@ def _plan_single(spec: BuildingSpec, shell: Shell, hearth: Hearth | None) -> Flo
 def _open(shell: Shell, stair: Staircase, hearth: Hearth | None) -> bool:
     """Whether a body reaches every doorway, both sides of the stair and every part of each undivided storey: a partition only
     takes floor away, so a stair that fails here fails with any."""
-    return all(_walkable(shell, i, stair, hearth, None, [storey.inner]) for i, storey in enumerate(shell.storeys))
+    return all(_walkable(shell, i, stair, hearth, [], [storey.inner]) for i, storey in enumerate(shell.storeys))
 
 
 def _alike(a: Staircase, b: Staircase) -> bool:

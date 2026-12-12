@@ -100,7 +100,7 @@ class Floor:
         self.grid = plan.grid(index)
         self.start = plan.entry(index)
         self.taken: list[Rect] = []
-        stair, partition, hearth = plan.stair, plan.partition_on(index), plan.hearth
+        stair, hearth = plan.stair, plan.hearth
         doors = [a for a in self.storey.apertures if a.kind not in OPEN_SILLS]
         keep = [door_zone(self.storey, a) for a in doors]
         targets = [door_landing(self.storey, a) for a in doors]
@@ -111,7 +111,9 @@ class Floor:
         if stair is not None:
             keep += [stair.railed, stair.approach]
             targets += [stair.entry('up'), stair.entry('down')]
-        if partition is not None:
+        for partition in plan.partitions_on(index):
+            if partition.door is None:
+                continue
             keep += [partition.doorway(0.6), partition.leaf()]
             middle = (partition.door[0] + partition.door[1]) / 2
             for side in (-0.55, 0.55):
@@ -206,10 +208,7 @@ class Furnisher:
         up = storey.floor - storey.base
         if self._outside(room, side):
             return [(a.lo, a.hi, a.sill - up, a.head - up) for a in storey.on(side) if not (self.through_shop and a.kind == 'shop')]
-        p = self.plan.partition_on(room.storey)
-        if p is not None and (p.axis == 'x') == (side in 'LR'):
-            return [(p.door[0] - 0.12, p.door[1] + 0.12, 0.0, 9.0)]
-        return []
+        return [(p.door[0] - 0.12, p.door[1] + 0.12, 0.0, 9.0) for p, at in self.plan.walls_of(room) if at == side and p.door is not None]
 
     @staticmethod
     def _gap_to(room: Room, rect: Rect, side: str) -> float:

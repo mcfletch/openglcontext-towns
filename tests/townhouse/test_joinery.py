@@ -77,7 +77,7 @@ def test_a_strip_of_floor_in_the_stairwell_is_seen_from_below(lipped, materials,
 
 
 def test_the_threshold_of_a_partition_doorway_is_wood(plan, spec, materials):
-    partition = next(p for r in range(len(plan.shell.storeys)) if (p := plan.partition_on(r)) is not None)
+    partition = next(p for p in plan.partitions if p.door is not None)
     floor = plan.shell.storeys[partition.storey].floor
     along = sum(partition.door) / 2.0
     for side in (-0.02, 0.02):
