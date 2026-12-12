@@ -19,10 +19,12 @@ from OpenGLContext.physics.service import Physics
 from OpenGLContext.physics.settings import PhysicsDefinition
 
 from opengl_towns.townhouse.floorplan import FloorPlan, Room
+from opengl_towns.townhouse.footprints import footprint
 from opengl_towns.townhouse.furnish import Furnished, furnished_grid
+from opengl_towns.townhouse.furnisher import Placement
 from opengl_towns.townhouse.walkgrid import WalkGrid
 
-__all__ = ['Leg', 'Walk', 'walk_house', 'room_goal']
+__all__ = ['Leg', 'Walk', 'walk_house', 'room_goal', 'stand_at']
 
 #: Walking pace, metres a second, and the time of one step.
 PACE = 1.4
@@ -56,6 +58,13 @@ class Walk:
         return '\n'.join('%-4s %-28s goal %s reached %s' % ('ok' if leg.arrived else 'STOP', leg.name,
                          tuple(round(float(v), 2) for v in leg.goal), tuple(round(float(v), 2) for v in leg.reached))
                          for leg in self.legs)
+
+
+def stand_at(grid: WalkGrid, plan: FloorPlan, piece: Placement) -> tuple[float, float] | None:
+    """The reachable place nearest to ``piece``, within a pace and a half of its footprint: where a customer or a worker stands."""
+    rect = footprint(piece.name, piece.x, piece.z, piece.yaw, piece.scale)
+    spots = grid.reach(plan.entry(0)).points(rect.grown(1.5))
+    return min(spots, key=lambda s: math.dist(s, (piece.x, piece.z))) if spots else None
 
 
 def room_goal(grid: WalkGrid, plan: FloorPlan, room: Room) -> tuple[float, float] | None:
@@ -150,6 +159,16 @@ def _tour(avatar: _Avatar, plan: FloorPlan, furnished: Furnished, door_x: float)
             if not avatar.go(room.id, way, floor):
                 return
             here = way[-1]
+        if index == 0:
+            for tag, piece in furnished.tags:
+                goal = stand_at(grid, plan, piece)
+                way = grid.reach(here).way_to(*goal) if goal is not None else None
+                if way is None:
+                    avatar.legs.append(Leg(f'no way to the {tag}', False, (0.0, floor, 0.0), avatar.position))
+                    return
+                if not avatar.go(f'the {tag} ({piece.name})', way, floor):
+                    return
+                here = way[-1]
         if index + 1 < count:
             assert stair is not None
             rise = plan.shell.storeys[index + 1].floor - floor

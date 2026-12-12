@@ -15,6 +15,7 @@ from opengl_towns.materials import MaterialLibrary
 from opengl_towns.town import Town
 from opengl_towns.townhouse.floorplan import FloorPlan, PlanError, door_landing, plan_floors
 from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid
+from opengl_towns.townhouse.furnisher import OPEN_SILLS
 from opengl_towns.townhouse.shell import shell_of
 
 __all__ = ['Result', 'Survey', 'examine', 'survey']
@@ -69,7 +70,7 @@ def _blocked(plan: FloorPlan, furnished: Furnished) -> str:
                 return f'cannot reach {room.kind}'
         if plan.stair is not None and not all(reach.has(*plan.stair.entry(lane), within=0.15) for lane in ('up', 'down')):
             return 'cannot reach the stair'
-        if not all(reach.has(*door_landing(storey, a), within=0.15) for a in storey.apertures if a.kind not in ('window', 'oriel')):
+        if not all(reach.has(*door_landing(storey, a), within=0.15) for a in storey.apertures if a.kind not in OPEN_SILLS):
             return 'cannot reach a door'
     return ''
 

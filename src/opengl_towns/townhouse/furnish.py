@@ -11,7 +11,9 @@ import math
 from opengl_towns.biography import BuildingSpec
 from opengl_towns.townhouse.floorplan import FloorPlan, Room
 from opengl_towns.townhouse.footprints import footprint, size_of
-from opengl_towns.townhouse.furnisher import CANDLE, FIRE, INWARD, Furnished, Furnisher, Placement
+from opengl_towns.townhouse.furnisher import CANDLE, INWARD, Furnished, Furnisher, Placement
+from opengl_towns.townhouse.taverns import lodging_recipe, tavern_recipe
+from opengl_towns.townhouse.traderooms import furnish_trade, recipe_for
 from opengl_towns.townhouse.walkgrid import WalkGrid
 
 __all__ = ['furnish', 'furnished_grid', 'Furnished', 'Placement']
@@ -23,26 +25,6 @@ def _centre(room: Room, dx: float = 0.0, dz: float = 0.0) -> tuple[float, float]
 
 
 # -- the rooms --------------------------------------------------------------------------------
-
-
-def _hearth_gear(f: Furnisher, room: Room) -> None:
-    """The iron in the fireplace, the fire's light, and what stands beside it."""
-    hearth = f.plan.hearth
-    if hearth is None or not hearth.rect.overlaps(room.rect):
-        return
-    floor = f.floors[room.storey].storey.floor
-    nx, _, yaw = INWARD[hearth.side]
-    wall = hearth.rect.x0 if hearth.side == 'L' else hearth.rect.x1
-    if room.storey == 0:
-        back = min(0.7, (hearth.width - 0.55) / 1.5)
-        f.add(Placement('fireback', wall + nx * 0.092, floor + 0.07, hearth.z, yaw, room.id, back, 'hearth'))
-        dogs = min(0.66, (hearth.width - 0.6) / 1.3)
-        f.add(Placement('firedogs', wall + nx * (0.16 + 0.29 * dogs), floor + 0.07, hearth.z, yaw, room.id, dogs, 'hearth'))
-        f.light(room, wall + nx * (hearth.depth - 0.12), floor + 0.55, hearth.z, FIRE, 11.0, 6.5)
-    beside = (hearth.side,)
-    if room.storey == 0:
-        f.against(room, 'log_stack', beside, where='middle')
-        f.against(room, 'fire_irons', beside, where='middle')
 
 
 def _table(f: Furnisher, room: Room, near: tuple[float, float], *, long: bool) -> Placement | None:
@@ -75,7 +57,7 @@ def _lay(f: Furnisher, room: Room, table: Placement) -> None:
 
 
 def _kitchen(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     f.against(room, 'dish_dresser', where='corner')
     table = _table(f, room, _centre(room, -0.4, 0.1), long=room.rect.area >= 15.0)
     if table is not None:
@@ -102,7 +84,7 @@ def _kitchen(f: Furnisher, room: Room) -> None:
 
 
 def _hall(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     f.rug(room, 'rug_woven', *_centre(room))
     table = _table(f, room, _centre(room), long=room.rect.area >= 13.0)
     if table is not None:
@@ -133,7 +115,7 @@ def _store(f: Furnisher, room: Room) -> None:
 
 
 def _workroom(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     bench = f.against(room, 'prep_table', where='middle')
     if bench is not None:
         f.candle_on(bench, room, 0.55, -0.1, 0.9)
@@ -149,7 +131,7 @@ def _workroom(f: Furnisher, room: Room) -> None:
 
 
 def _shop(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     # a counter across the room, goods on it, and shelves of stock behind
     counter = f.open(room, 'trestle_table', _centre(room, 0.0, -0.2), (0.0, math.pi / 2), around=0.2) \
         or f.open(room, 'prep_table', _centre(room), (0.0, math.pi / 2))
@@ -173,7 +155,7 @@ def _shop(f: Furnisher, room: Room) -> None:
 
 
 def _solar(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     x, z = _centre(room, -0.2, 0.3)
     f.rug(room, 'rug_woven', x, z, 0.0 if room.rect.width >= room.rect.depth else math.pi / 2)
     table = f.open(room, 'round_table', (x, z), around=0.4) or f.open(room, 'round_table', (x, z))
@@ -201,7 +183,7 @@ def _solar(f: Furnisher, room: Room) -> None:
 
 
 def _bedchamber(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     rich = f.spec.kind in ('merchant', 'inn', 'civic')
     bed = None
     for name in (('bed_fine',) if rich else ()) + ('bed_double', 'bed_plain', 'trundle_bed', 'pallet_straw'):
@@ -232,7 +214,7 @@ def _bedchamber(f: Furnisher, room: Room) -> None:
 
 
 def _garret(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     bed = f.against(room, 'trundle_bed') or f.against(room, 'pallet_straw')
     f.against(room, 'pallet_straw')
     locker = f.against(room, 'footlocker', where='middle')
@@ -251,7 +233,7 @@ def _garret(f: Furnisher, room: Room) -> None:
 
 
 def _landing(f: Furnisher, room: Room) -> None:
-    _hearth_gear(f, room)
+    f.hearth_gear(room)
     chest = f.against(room, 'chest', where='middle')
     if chest is not None:
         f.candle_on(chest, room, 0.25, 0.0, 0.57)
@@ -279,11 +261,21 @@ def furnished_grid(plan: FloorPlan, furnished: Furnished, storey: int) -> WalkGr
 def furnish(spec: BuildingSpec, plan: FloorPlan, seed: int) -> Furnished:
     """The furniture and lights of every room of ``plan``."""
     f = Furnisher(plan, spec, seed)
+    recipe = recipe_for(spec) or tavern_recipe(spec)
+    lodging = lodging_recipe(spec)
+    ground = plan.rooms_on(0)
+    taken = False
+    tags: tuple[tuple[str, Placement], ...] = ()
     for room in plan.rooms:
-        _ROOMS[room.kind](f, room)
+        if lodging is not None and room.kind in ('bedchamber', 'garret'):
+            furnish_trade(f, [room], lodging)
+        elif recipe is None or room.storey > 0:
+            _ROOMS[room.kind](f, room)
+        elif room is ground[0]:
+            taken, tags = furnish_trade(f, ground, recipe)
         f.daylight(room)
         if not any(light.room == room.id for light in f.lights):
             x, z = room.rect.centre
             storey = plan.shell.storeys[room.storey]
             f.light(room, x, storey.floor + 1.8, z, CANDLE, 3.0, 5.0)
-    return Furnished(tuple(f.placements), tuple(f.lights))
+    return Furnished(tuple(f.placements), tuple(f.lights), taken, tags)

@@ -4,6 +4,7 @@ import pytest
 from opengl_towns.townhouse.floorplan import PlanError, plan_floors
 from opengl_towns.townhouse.footprints import footprint, size_of
 from opengl_towns.townhouse.furnish import furnish
+from opengl_towns.townhouse.furnisher import OPEN_SILLS
 from opengl_towns.townhouse.shell import shell_of
 
 BEDS = {'bed_plain', 'bed_double', 'bed_fine', 'pallet_straw', 'trundle_bed'}
@@ -48,7 +49,7 @@ def check(plan, done):
             if partition is not None:
                 assert not r.overlaps(partition.doorway(0.6)) and not r.overlaps(partition.leaf()), p
             for a in storey.apertures:
-                if a.kind not in ('window', 'oriel'):
+                if a.kind not in OPEN_SILLS:
                     assert not r.overlaps(plan.door_zone(storey, a)), (p, a)
                     continue
                 inner = storey.inner

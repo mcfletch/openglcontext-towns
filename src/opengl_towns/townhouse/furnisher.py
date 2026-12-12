@@ -15,7 +15,8 @@ A piece that cannot be placed is left out. The rules for each kind of room are i
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from opengl_towns.biography import BuildingSpec
@@ -24,11 +25,17 @@ from opengl_towns.townhouse.floorplan import FloorPlan, Room, door_landing, door
 from opengl_towns.townhouse.footprints import footprint, size_of
 from opengl_towns.townhouse.rect import Rect
 
-__all__ = ['Placement', 'Light', 'Furnished', 'Floor', 'Furnisher', 'FIRE', 'CANDLE', 'DAYLIGHT', 'GAP', 'HUNG', 'INWARD']
+__all__ = ['Placement', 'Light', 'Furnished', 'Floor', 'Furnisher', 'FIRE', 'CANDLE', 'DAYLIGHT', 'GAP', 'HUNG', 'INWARD', 'OPEN_SILLS']
 
 FIRE = (1.0, 0.56, 0.26)
 CANDLE = (1.0, 0.72, 0.42)
 DAYLIGHT = (0.78, 0.85, 1.0)
+
+#: The kinds of opening that are not walked through: a window, an oriel, and a shop's hatch, whose sill is at counter height.
+OPEN_SILLS = ('window', 'oriel', 'shop')
+
+#: How many cells of floor (a cell is 0.1 m square) a piece may cut off from the way in when the floor is kept whole: a pocket the size of a stool.
+POCKET = 12
 
 #: How far a piece stands off the face of a wall: past the skirting.
 GAP = 0.11
@@ -80,6 +87,10 @@ class Furnished:
 
     placements: tuple[Placement, ...]
     lights: tuple[Light, ...]
+    #: Whether a piece (a forge, an oven) stands where the plan's fireplace is, which is then not built.
+    hearth_taken: bool = False
+    #: The pieces a trade's or a tavern's recipe names: ``counter``, ``bar`` and ``work``, the piece the trade is worked at.
+    tags: tuple[tuple[str, Placement], ...] = ()
 
 
 class Floor:
@@ -92,8 +103,9 @@ class Floor:
         self.start = plan.entry(index)
         self.taken: list[Rect] = []
         stair, partition, hearth = plan.stair, plan.partition_on(index), plan.hearth
-        keep = [door_zone(self.storey, a) for a in self.storey.apertures if a.kind != 'window' and a.kind != 'oriel']
-        targets = [door_landing(self.storey, a) for a in self.storey.apertures if a.kind != 'window' and a.kind != 'oriel']
+        doors = [a for a in self.storey.apertures if a.kind not in OPEN_SILLS]
+        keep = [door_zone(self.storey, a) for a in doors]
+        targets = [door_landing(self.storey, a) for a in doors]
         if index == 0:
             leaf = front_door_leaf(plan.shell)
             if leaf is not None:
@@ -117,6 +129,8 @@ class Floor:
         reach = self.grid.reach(self.start)
         self.targets = [t for t in targets if reach.has(*t, within=0.15)]
         self.rooms = plan.rooms_on(index)
+        #: How many cells of open floor the walk from where a walker comes onto the storey does not reach.
+        self.stranded = self.grid.open.sum() - reach.cells.sum()
 
     @property
     def headroom(self) -> float:
@@ -135,6 +149,31 @@ class Furnisher:
         self.lights: list[Light] = []
         #: What hangs on each wall of each room: ``(room, side) -> [(lo, hi, bottom, top)]``.
         self.hangings: dict[tuple[str, str], list[tuple[float, float, float, float]]] = {}
+        #: The floor a piece must lie wholly inside, while :meth:`confined` holds one.
+        self.limit: Rect | None = None
+        #: Whether a piece may stand in front of the shop openings of the front wall, however tall it is.
+        self.through_shop = False
+        #: Whether a piece may not cut off any floor a walker could reach before it stood there.
+        self.whole_floor = False
+
+    @contextmanager
+    def keeping_floor_whole(self, whole: bool = True) -> Iterator[None]:
+        """Place only what leaves every part of the floor that was reachable still reachable, bar a pocket by a wall."""
+        before, self.whole_floor = self.whole_floor, whole
+        try:
+            yield
+        finally:
+            self.whole_floor = before
+
+    @contextmanager
+    def confined(self, limit: Rect | None, *, through_shop: bool = False) -> Iterator[None]:
+        """Place only what lies wholly inside ``limit`` (anywhere, for None); ``through_shop`` lets a tall piece stand at a shop opening."""
+        before = self.limit, self.through_shop
+        self.limit, self.through_shop = limit, through_shop
+        try:
+            yield
+        finally:
+            self.limit, self.through_shop = before
 
     # -- the rules ----------------------------------------------------------------------------
 
@@ -151,7 +190,7 @@ class Furnisher:
         storey = floor.storey
         up = storey.floor - storey.base
         if self._outside(room, side):
-            return [(a.lo, a.hi, a.sill - up, a.head - up) for a in storey.on(side)]
+            return [(a.lo, a.hi, a.sill - up, a.head - up) for a in storey.on(side) if not (self.through_shop and a.kind == 'shop')]
         p = self.plan.partition_on(room.storey)
         if p is not None and (p.axis == 'x') == (side in 'LR'):
             return [(p.door[0] - 0.12, p.door[1] + 0.12, 0.0, 9.0)]
@@ -170,6 +209,8 @@ class Furnisher:
         floor = self.floors[room.storey]
         if not room.rect.grown(-0.07).holds(rect) or top > floor.headroom - 0.02:
             return False
+        if self.limit is not None and not self.limit.holds(rect):
+            return False
         if any(rect.overlaps(t, margin=0.03) for t in floor.taken) or any(rect.overlaps(k) for k in floor.keep):
             return False
         for side in 'FBLR':
@@ -186,6 +227,8 @@ class Furnisher:
             return False
         if any(reach.area(r.rect) < 0.8 for r in floor.rooms):
             return False
+        if self.whole_floor and grid.open.sum() - reach.cells.sum() > floor.stranded + POCKET:
+            return False
         return top < 0.3 or reach.area(rect.grown(0.55)) > 0.04
 
     # -- the moves ----------------------------------------------------------------------------
@@ -199,6 +242,7 @@ class Furnisher:
         floor = self.floors[room.storey]
         floor.taken.append(rect)
         floor.grid.block(rect)
+        floor.stranded = floor.grid.open.sum() - floor.grid.reach(floor.start).cells.sum()
         return self.add(Placement(name, x, floor.storey.floor, z, yaw, room.id, scale))
 
     def add(self, p: Placement) -> Placement:
@@ -211,29 +255,89 @@ class Furnisher:
         return sorted('FBLR', key=lambda side: len(self._openings(room, side)) + s.child(side).uniform(0.0, 0.9))
 
     def against(self, room: Room, name: str, sides: Sequence[str] | None = None, *, where: str = 'corner',
-                scale: float = 1.0) -> Placement | None:
-        """Stand a piece with its back to a wall: ``where`` is ``corner`` for as near an end of the wall as it goes, ``middle``."""
-        x0, x1, z0, _, _ = size_of(name, scale)
+                scale: float = 1.0, turn: float = 0.0, near: tuple[float, float] | None = None, gap: float = 0.0) -> Placement | None:
+        """Stand a piece flush to a wall: ``where`` is ``corner`` for as near an end of the wall as it goes, ``middle``.
+
+        ``turn`` radians from facing into the room (a quarter turn stands a long piece along the wall, a half turn with its
+        front to the wall); ``near``, a point, puts the piece as near it along the wall as it goes in place of ``where``;
+        ``gap`` metres more between the piece and the wall leave room to walk behind it.
+        """
         r = room.rect
         for side in sides or self.sides(room, name):
-            nx, nz, yaw = INWARD[side]
+            yaw = INWARD[side][2] + turn
+            flat = footprint(name, 0.0, 0.0, yaw, scale)
             lo, hi = (r.x0, r.x1) if side in 'FB' else (r.z0, r.z1)
-            wide = x1 - x0
+            wide = (flat.width if side in 'FB' else flat.depth)
             count = int((hi - lo - wide - 2 * 0.08) / 0.12)
             if count < 0:
                 continue
             spots = [lo + 0.08 + wide / 2 + (hi - lo - wide - 0.16) * k / max(count, 1) for k in range(count + 1)]
-            mid = (lo + hi) / 2
-            spots.sort(key=lambda s: abs(s - mid), reverse=where == 'corner')
-            off = GAP - z0
+            if near is not None:
+                aim = near[0] if side in 'FB' else near[1]
+                spots.sort(key=lambda s: abs(s - aim))
+            else:
+                mid = (lo + hi) / 2
+                spots.sort(key=lambda s: abs(s - mid), reverse=where == 'corner')
             for s in spots:
-                if side in 'FB':
-                    x, z = s - (x0 + x1) / 2 * math.cos(yaw), (r.z0 if side == 'B' else r.z1) + nz * off
+                if side == 'B':
+                    x, z = s - (flat.x0 + flat.x1) / 2, r.z0 + GAP + gap - flat.z0
+                elif side == 'F':
+                    x, z = s - (flat.x0 + flat.x1) / 2, r.z1 - GAP - gap - flat.z1
+                elif side == 'L':
+                    x, z = r.x0 + GAP + gap - flat.x0, s - (flat.z0 + flat.z1) / 2
                 else:
-                    x, z = (r.x0 if side == 'L' else r.x1) + nx * off, s + (x0 + x1) / 2 * math.sin(yaw)
+                    x, z = r.x1 - GAP - gap - flat.x1, s - (flat.z0 + flat.z1) / 2
                 found = self.at(room, name, x, z, yaw, scale)
                 if found is not None:
                     return found
+        return None
+
+    @staticmethod
+    def front_of(p: Placement, depth: float) -> Rect:
+        """The floor ``depth`` metres deep before the face of a piece standing square to the walls."""
+        r = footprint(p.name, p.x, p.z, p.yaw, p.scale)
+        s, c = math.sin(p.yaw), math.cos(p.yaw)
+        if abs(c) >= abs(s):
+            return Rect(r.x0, r.z1, r.x1, r.z1 + depth) if c > 0 else Rect(r.x0, r.z0 - depth, r.x1, r.z0)
+        return Rect(r.x1, r.z0, r.x1 + depth, r.z1) if s > 0 else Rect(r.x0 - depth, r.z0, r.x0, r.z1)
+
+    def reserve(self, room: Room, rect: Rect) -> None:
+        """Keep ``rect`` clear of every piece placed from here on."""
+        self.floors[room.storey].keep.append(rect)
+
+    def require_near(self, room: Room, rect: Rect, centre: tuple[float, float]) -> bool:
+        """Keep the place in ``rect`` nearest ``centre`` that a walker reaches now reachable from here on; False where ``rect`` has none."""
+        floor = self.floors[room.storey]
+        spots = floor.grid.reach(floor.start).points(rect)
+        if not spots:
+            return False
+        floor.targets.append(min(spots, key=lambda s: math.dist(s, centre)))
+        return True
+
+    def take_hearth(self, room: Room, name: str, *, scale: float = 1.0, clear: float = 0.9) -> Placement | None:
+        """Stand a piece where the ground floor's fireplace is, in its place, with ``clear`` metres of floor kept open before it.
+
+        The piece is centred on the hearth as near as the walls allow; where it does not go, the fireplace is left as it was.
+        """
+        hearth = self.plan.hearth
+        if hearth is None or room.storey != 0 or not hearth.rect.overlaps(room.rect):
+            return None
+        floor = self.floors[0]
+        keep, targets = list(floor.keep), list(floor.targets)
+        floor.keep = [k for k in keep if k != hearth.rect and k != hearth.front]
+        floor.targets = [t for t in targets if t != hearth.front.centre]
+        yaw = INWARD[hearth.side][2]
+        flat = footprint(name, 0.0, 0.0, yaw, scale)
+        wall = hearth.rect.x0 if hearth.side == 'L' else hearth.rect.x1
+        x = wall + GAP - flat.x0 if hearth.side == 'L' else wall - GAP - flat.x1
+        for dz in (0.0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45):
+            found = self.at(room, name, x, hearth.z + dz - (flat.z0 + flat.z1) / 2, yaw, scale)
+            if found is not None:
+                front = self.front_of(found, clear)
+                floor.keep += [hearth.rect, front]
+                floor.targets.append(front.centre)
+                return found
+        floor.keep, floor.targets = keep, targets
         return None
 
     def open(self, room: Room, name: str, near: tuple[float, float], yaws: Sequence[float] = (0.0,), *,
@@ -268,8 +372,11 @@ class Furnisher:
                                    base.yaw + turn, base.room, how='top'))
 
     def hung(self, room: Room, name: str, bottom: float, sides: Sequence[str] | None = None, *,
-             scale: float = 1.0) -> tuple[Placement, str] | None:
-        """Hang a thing on a wall with its lowest point ``bottom`` above the floor; gives it and the side it is on."""
+             scale: float = 1.0, aim: float | None = None) -> tuple[Placement, str] | None:
+        """Hang a thing on a wall with its lowest point ``bottom`` above the floor; gives it and the side it is on.
+
+        ``aim`` is the place along the wall to hang it as near as it goes, ``x`` on the front and back walls and ``z`` on the sides.
+        """
         x0, x1, z0, _, top = size_of(name, scale)
         low = size_of(name, scale)[4] * (0.232 if name.startswith('tapestry') else 0.0)
         floor = self.floors[room.storey]
@@ -287,7 +394,7 @@ class Furnisher:
             if count < 0:
                 continue
             spots = [lo + 0.2 + wide / 2 + (hi - lo - wide - 0.4) * k / max(count, 1) for k in range(count + 1)]
-            want = lo + (hi - lo) * self.stream.child(room.id, name, side).uniform(0.25, 0.75)
+            want = aim if aim is not None else lo + (hi - lo) * self.stream.child(room.id, name, side).uniform(0.25, 0.75)
             spots.sort(key=lambda s: abs(s - want))
             blocked = [(a - 0.12, b + 0.12) for a, b, w0, w1 in self._openings(room, side) if w0 < head + 0.08 and w1 > bottom - 0.08]
             blocked += [(a - 0.08, b + 0.08) for a, b, w0, w1 in self.hangings.get((room.id, side), []) if w0 < head and w1 > bottom]
@@ -348,6 +455,25 @@ class Furnisher:
             p, side = found
             nx, nz, _ = INWARD[side]
             self.light(room, p.x + nx * 0.36, p.y + 0.5, p.z + nz * 0.36, CANDLE, 3.2, 5.0)
+
+    def hearth_gear(self, room: Room) -> None:
+        """The iron in the fireplace, the fire's light, and what stands beside it."""
+        hearth = self.plan.hearth
+        if hearth is None or not hearth.rect.overlaps(room.rect):
+            return
+        floor = self.floors[room.storey].storey.floor
+        nx, _, yaw = INWARD[hearth.side]
+        wall = hearth.rect.x0 if hearth.side == 'L' else hearth.rect.x1
+        if room.storey == 0:
+            back = min(0.7, (hearth.width - 0.55) / 1.5)
+            self.add(Placement('fireback', wall + nx * 0.092, floor + 0.07, hearth.z, yaw, room.id, back, 'hearth'))
+            dogs = min(0.66, (hearth.width - 0.6) / 1.3)
+            self.add(Placement('firedogs', wall + nx * (0.16 + 0.29 * dogs), floor + 0.07, hearth.z, yaw, room.id, dogs, 'hearth'))
+            self.light(room, wall + nx * (hearth.depth - 0.12), floor + 0.55, hearth.z, FIRE, 11.0, 6.5)
+        beside = (hearth.side,)
+        if room.storey == 0:
+            self.against(room, 'log_stack', beside, where='middle')
+            self.against(room, 'fire_irons', beside, where='middle')
 
     def daylight(self, room: Room) -> None:
         """A cool light just inside the windows of the walls that have them."""

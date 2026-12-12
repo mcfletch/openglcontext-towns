@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -39,11 +39,12 @@ from opengl_towns.rng import Stream
 from opengl_towns.townhouse.carve import Box, carve, interior_boxes
 from opengl_towns.townhouse.floorplan import FloorPlan, Room, front_door_leaf, plan_floors
 from opengl_towns.townhouse.footprints import footprint
-from opengl_towns.townhouse.furnish import Furnished, furnish
+from opengl_towns.townhouse.furnish import Furnished, furnish, furnished_grid
 from opengl_towns.townhouse.joinery import GROUND_FLAGS, build_room, room_extent
 from opengl_towns.townhouse.rect import Rect
 from opengl_towns.townhouse.shell import exterior_stream, interior_house, shell_of
 from opengl_towns.townhouse.stairwork import build_balustrade, build_stair
+from opengl_towns.townhouse.traderooms import floor_material
 from opengl_towns.views import View
 
 __all__ = ['Townhouse', 'build_townhouse', 'views_of', 'INDOOR_SKY']
@@ -137,13 +138,13 @@ def _ground(meshes: _Meshes, plan: FloorPlan) -> SceneNode:
     return meshes.node(mesh, 'ground')
 
 
-def _rooms(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, seed: int) -> list[SceneNode]:
+def _rooms(meshes: _Meshes, spec: BuildingSpec, plan: FloorPlan, furnished: Furnished, seed: int) -> list[SceneNode]:
     stream = Stream(seed, 'townhouse-rooms', spec.id)
     plaster = stream.child('plaster').choice(PLASTERS)
     nodes = []
     for room in plan.rooms:
         mesh, frame = meshes.builder()
-        build_room(frame, plan, spec, room, stream, plaster)
+        build_room(frame, plan, spec, room, stream, plaster, floor=floor_material(spec, room), fireplace=not furnished.hearth_taken)
         nodes.append(meshes.node(mesh, f'room-{room.id}'))
     if plan.stair is not None:
         # one mesh for every flight and rail: a zone's lights reach a whole mesh, so each room's reach the underside of the
@@ -274,18 +275,74 @@ def _room_view(plan: FloorPlan, furnished: Furnished, room: Room) -> View | None
     return View(room.id, (eye[0], height, eye[1]), (cx, storey.floor + 0.75, cz), 82.0)
 
 
+def _sight(plan: FloorPlan, furnished: Furnished, target: tuple[float, float], height: float, name: str,
+           near: tuple[float, float] = (2.2, 4.2)) -> View | None:
+    """A view of ``target`` from a place in its own room a walker can stand, as far from it as ``near`` allows and with nothing between."""
+    grid = furnished_grid(plan, furnished, 0)
+    here = [room for room in plan.rooms_on(0) if room.rect.contains(*target)] or plan.rooms_on(0)
+    spots = [s for room in here for s in grid.reach(plan.entry(0)).points(room.rect)]
+    solid = [footprint(p.name, p.x, p.z, p.yaw, p.scale) for p in furnished.placements if p.how == 'floor']
+    solid = [r for r in solid if not r.contains(*target)]
+    keep_off = [plan.stair.railed] if plan.stair is not None else []
+    storey0 = plan.shell.storeys[0]
+    keep_off += [plan.door_zone(storey0, a) for a in storey0.apertures if a.kind in ('door', 'arch_way')]
+    leaf = front_door_leaf(plan.shell)
+    if leaf is not None:
+        keep_off.append(leaf)
+    partition = plan.partition_on(0)
+    if partition is not None:
+        keep_off.append(partition.footprint())
+    free = [s for s in spots if not any(r.grown(0.6).contains(*s) for r in keep_off)]
+    spots = free or spots
+    around = [s for s in spots if near[0] <= math.dist(s, target) <= near[1]]
+    clear = [s for s in around if _open_ahead(s, target, solid)]
+    pool = clear or around or spots
+    if not pool:
+        return None
+    middle = (near[0] + near[1]) / 2
+    eye = min(pool, key=lambda s: abs(math.dist(s, target) - middle))
+    storey = plan.shell.storeys[0]
+    return View(name, (eye[0], storey.floor + min(1.62, storey.headroom - 0.3), eye[1]), (target[0], storey.floor + height, target[1]), 78.0)
+
+
+def trade_views(plan: FloorPlan, furnished: Furnished, rooms: Sequence[View]) -> list[View]:
+    """``shopfront``, from inside the door toward the counter or the bar, ``workshop``, toward the piece a trade is worked at, and
+    ``upper``, the first room above, taken from ``rooms``, the views of the rooms."""
+    tags = dict(furnished.tags)
+    views = []
+    front = tags.get('counter') or tags.get('bar')
+    if front is not None:
+        door = plan.entry(0)
+        storey = plan.shell.storeys[0]
+        views.append(View('shopfront', (door[0], storey.floor + 1.6, door[1]), (front.x, storey.floor + 0.95, front.z), 74.0))
+    work = tags.get('work')
+    if work is not None:
+        view = _sight(plan, furnished, (work.x, work.z), 1.1, 'workshop')
+        if view is not None:
+            views.append(view)
+    above = [r.id for r in plan.rooms if r.storey == 1]
+    first = next((v for v in rooms if above and v.name == above[0]), None)
+    if first is not None:
+        views.append(replace(first, name='upper'))
+    return views
+
+
+def _room_views(plan: FloorPlan, furnished: Furnished) -> list[View]:
+    return [v for room in plan.rooms if (v := _room_view(plan, furnished, room)) is not None]
+
+
 def views_of(plan: FloorPlan, furnished: Furnished) -> list[View]:
     """The street, the door, a corner of each room looking into it, and the foot of the stair."""
     door = plan.shell.front_door
     assert door is not None
     top = sum(s.height for s in plan.shell.storeys)
     x = door.centre
-    views = [View('street', (x - 3.2, 1.7, 9.2), (x + 0.7, top * 0.5, -0.5), 56.0),
+    back = 11.2
+    fov = min(80.0, max(62.0, math.degrees(2 * math.atan(top * 0.9 / back))))
+    views = [View('street', (x - back * 0.35, 1.7, back), (x + 0.7, top * 0.7, -0.5), fov),
              View('door', (x + 0.05, 1.68, 1.9), (x + 0.45, 1.15, -2.6), 68.0)]
-    for room in plan.rooms:
-        view = _room_view(plan, furnished, room)
-        if view is not None:
-            views.append(view)
+    rooms = _room_views(plan, furnished)
+    views += rooms + trade_views(plan, furnished, rooms)
     if plan.stair is not None:
         stair = plan.stair
         ex, ez = stair.point(-stair.shape.approach - 0.5, stair.shape.width * 0.9)
@@ -311,7 +368,7 @@ def build_townhouse(spec: BuildingSpec, library: MaterialLibrary, seed: int) -> 
     if GROUND_FLAGS not in library:
         library.add(library['flagstone'].tinted(GROUND_FLAGS, (0.86, 0.8, 0.72), scale=3.2))
     meshes = _Meshes(library)
-    nodes = [_exterior(meshes, spec, plan, seed), _ground(meshes, plan), *_rooms(meshes, spec, plan, seed)]
+    nodes = [_exterior(meshes, spec, plan, seed), _ground(meshes, plan), *_rooms(meshes, spec, plan, furnished, seed)]
     furniture, models = _furniture(meshes, library, furnished)
     nodes += furniture + _lights(plan, furnished)
     return Townhouse(spec, plan, furnished, nodes, views_of(plan, furnished), meshes.triangles, models)

@@ -388,10 +388,13 @@ def _ceiling(frame: Frame, plan: FloorPlan, room: Room, stream: Stream) -> None:
                 _box(frame, 'oak_weathered', soffit, floor - FLOOR, floor - 0.008, 0 if spans_z else 2)
 
 
-def _floor(frame: Frame, plan: FloorPlan, room: Room) -> None:
-    """The boards or flags of a room, to the walls' inner faces: a doorway's threshold is the stone of the outside."""
+def _floor(frame: Frame, plan: FloorPlan, room: Room, material: str | None) -> None:
+    """The boards or flags of a room, to the walls' inner faces: a doorway's threshold is the stone of the outside.
+
+    ``material`` is the floor's own material where it is not the usual flags of a ground floor or boards of an upper one.
+    """
     storey = plan.shell.storeys[room.storey]
-    material = GROUND_FLAGS if room.storey == 0 else 'floor_worn'
+    material = material or (GROUND_FLAGS if room.storey == 0 else 'floor_worn')
     for piece in floor_pieces(plan, room):
         _flat(frame, material, piece, storey.floor)
 
@@ -464,13 +467,19 @@ def _flame(frame: Frame, foot: np.ndarray, radius: float, height: float, turn: f
         frame.polygon('flame', [belly[j], belly[k], tip])
 
 
-def build_room(frame: Frame, plan: FloorPlan, spec: BuildingSpec, room: Room, stream: Stream, plaster: str) -> None:
-    """Draw everything of ``room`` that is part of the building."""
+def build_room(frame: Frame, plan: FloorPlan, spec: BuildingSpec, room: Room, stream: Stream, plaster: str, *,
+               floor: str | None = None, fireplace: bool = True) -> None:
+    """Draw everything of ``room`` that is part of the building.
+
+    ``floor`` is a material for its floor in place of the usual one; ``fireplace`` False leaves the ground floor's fireplace
+    undrawn, where a forge or an oven stands in its place.
+    """
     s = stream.child(room.id)
-    _floor(frame, plan, room)
+    _floor(frame, plan, room, floor)
     _ceiling(frame, plan, room, s.child('ceiling'))
     _walls(frame, plan, spec, room, s.child('walls'), plaster)
     p = plan.partition_on(room.storey)
     if p is not None:
         _partition_face(frame, plan, room, p, s.child('partition'), plaster)
-    _fireplace(frame, plan, room, s.child('fire'), plaster)
+    if fireplace or room.storey > 0:
+        _fireplace(frame, plan, room, s.child('fire'), plaster)
