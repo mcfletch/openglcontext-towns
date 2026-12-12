@@ -214,6 +214,17 @@ def _area(g: Good) -> float:
     return math.pi * g.radius ** 2 if g.circular else g.size[0] * g.size[2]
 
 
+#: How many goods in a row that do not fit the space left end the row.
+_ROW_MISSES = 6
+
+
+def _row_spot(g: Good, x: float, front: float, yaw: float, rect: tuple[float, float, float, float], gap: float) -> _Spot | None:
+    """The spot for ``g`` turned ``yaw`` with its left edge at ``x`` and its front at ``front``, or None when it does not fit the rectangle."""
+    hx, hz = _half(g, yaw)
+    spot = _Spot(g, x + hx, front - hz, yaw)
+    return spot if _fits(spot, rect, gap) else None
+
+
 def _rows(candidates: list[Good], rect: tuple[float, float, float, float], stream: Stream, density: float, gap: float, maximum: int) -> list[_Spot]:
     x0, z0, x1, z1 = rect
     target = density * (x1 - x0) * (z1 - z0)
@@ -224,25 +235,23 @@ def _rows(candidates: list[Good], rect: tuple[float, float, float, float], strea
         x = x0 + gap
         row_depth = 0.0
         placed_in_row = 0
-        while x < x1 - gap and covered < target and len(spots) < maximum:
+        misses = 0
+        while x < x1 - gap and covered < target and len(spots) < maximum and misses < _ROW_MISSES:
             g = _pick(candidates, stream)
-            run = stream.integer(1, 4)
-            for _ in range(run):
+            placed_here = 0
+            for _ in range(stream.integer(1, 4)):
                 yaw = stream.uniform(0.0, 2 * math.pi) if g.circular else _turn(g, stream) if g.aligned else stream.uniform(-0.5, 0.5)
-                hx, hz = _half(g, yaw)
-                if x + 2 * hx > x1 - gap or front - 2 * hz < z0 + gap:
+                spot = _row_spot(g, x, front, yaw, rect, gap) or _row_spot(g, x, front, 0.0, rect, gap)
+                if spot is None:
                     break
-                spot = _Spot(g, x + hx, front - hz, yaw)
-                if not _fits(spot, rect, gap):
-                    break
+                hx, hz = _half(g, spot.yaw)
                 spots.append(spot)
                 x += 2 * hx + gap
                 row_depth = max(row_depth, 2 * hz)
                 covered += _area(g)
-                placed_in_row += 1
-            else:
-                continue
-            break
+                placed_here += 1
+            placed_in_row += placed_here
+            misses = 0 if placed_here else misses + 1
         if not placed_in_row:
             break
         front -= row_depth + gap

@@ -45,15 +45,15 @@ class Spec:
 
 #: Every model the trades' props place, with the proportions of the stand-in drawn until the model is stored.
 ORGANICS: dict[str, Spec] = {
-    'pig_carcass': Spec((0.42, 1.0, 0.3), 'meat_raw', 0.55),
-    'sheep_carcass': Spec((0.45, 1.0, 0.3), 'meat_raw', 0.55),
-    'beef_side': Spec((0.35, 1.0, 0.22), 'meat_raw', 0.55),
-    'ham': Spec((0.55, 1.0, 0.45), 'ham', 0.6),
-    'fowl': Spec((0.7, 0.85, 1.0), 'egg_cream', 0.6),
-    'hare': Spec((0.35, 0.3, 1.0), 'wool_grey', 0.9),
-    'fish_herring': Spec((0.14, 0.3, 1.0), 'fish_silver', 0.3),
-    'fish_trout': Spec((0.2, 0.3, 1.0), 'fish_silver', 0.3),
-    'fish_pike': Spec((0.12, 0.2, 1.0), 'fish_dark', 0.35),
+    'pig_carcass': Spec((0.52, 1.0, 0.57), 'meat_raw', 0.55),
+    'sheep_carcass': Spec((0.67, 1.0, 0.21), 'meat_raw', 0.55),
+    'beef_side': Spec((0.49, 1.0, 0.42), 'meat_raw', 0.55),
+    'ham': Spec((0.25, 1.0, 0.36), 'ham', 0.6),
+    'fowl': Spec((0.75, 0.4, 1.0), 'egg_cream', 0.6),
+    'hare': Spec((0.58, 1.0, 0.38), 'wool_grey', 0.9),
+    'fish_herring': Spec((0.31, 0.21, 1.0), 'fish_silver', 0.3),
+    'fish_trout': Spec((0.22, 0.35, 1.0), 'fish_silver', 0.3),
+    'fish_pike': Spec((0.27, 0.23, 1.0), 'fish_dark', 0.35),
 }
 
 

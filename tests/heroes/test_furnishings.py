@@ -16,7 +16,7 @@ REQUIRED = [
 ]
 
 #: Triangle budgets at detail 0 for the pieces that have their own; the small items share one, every other piece another.
-BUDGETS = {'trestle_table': 2500, 'bench': 900, 'stool': 400, 'settle': 3500, 'armchair': 3000, 'bed_fine': 6000}
+BUDGETS = {'butcher_hook_rail': 6000, 'trestle_table': 2500, 'bench': 900, 'stool': 400, 'settle': 3500, 'armchair': 3000, 'bed_fine': 6000}
 SMALL = [
     'tankards', 'bowls_stack', 'bread_board', 'bread_basket', 'bucket', 'kindling_basket', 'candle_dish', 'sconce', 'lantern_hanging',
     'tripod_pot', 'rug_woven', 'rug_hide', 'candle_stand',

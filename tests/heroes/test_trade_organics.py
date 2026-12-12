@@ -1,10 +1,13 @@
 """The trades' organic models: stored meshes where there are any and stand-ins where there are not."""
+from io import BytesIO
+
 import numpy as np
 import pytest
+from PIL import Image
 
 from opengl_towns.heroes.model import build_model
 from opengl_towns.heroes.trades import organics
-from opengl_towns.heroes.trades.organics import ORGANICS, pending, place_organic, stored
+from opengl_towns.heroes.trades.organics import ORGANICS, load_organic, pending, place_organic, stored
 
 
 def model_of(library, name, **size):
@@ -64,3 +67,59 @@ def test_a_stand_in_is_drawn_in_a_plain_material(hero_lib):
     assert {p.extras['material'] for p in model.levels[0].primitives} == {ORGANICS[pending_names[0]].material}
 
 
+
+
+#: The stored models that hang, so their height is the largest dimension; every other model lies, its length along z.
+HANGING = {'pig_carcass', 'sheep_carcass', 'beef_side', 'ham', 'hare'}
+
+
+@pytest.mark.parametrize('name', stored())
+class TestEachStoredModel:
+    def test_its_levels_shrink(self, name):
+        counts = [len(level.triangles) for level in load_organic(name).levels]
+        assert counts[0] > counts[1] > counts[2] > 0
+
+    def test_its_coarsest_level_is_at_most_sixty_triangles(self, name):
+        assert len(load_organic(name).levels[2].triangles) <= 60
+
+    def test_its_finest_level_wears_a_skin_and_the_others_vertex_colours(self, name):
+        fine, middle, coarse = load_organic(name).levels
+        assert fine.uvs is not None and fine.colours is None
+        assert middle.colours is not None and coarse.colours is not None and middle.uvs is None and coarse.uvs is None
+
+    def test_its_skin_is_a_square_of_the_size_a_material_reads(self, name):
+        skin = Image.open(BytesIO(organics._read(name + '.jpg')))
+        assert skin.width == skin.height and skin.width in (512, 1024)
+
+    def test_its_texture_coordinates_lie_in_the_skin(self, name):
+        uvs = load_organic(name).levels[0].uvs
+        assert uvs.min() >= 0.0 and uvs.max() <= 1.0
+
+    def test_it_stands_on_y_zero_in_every_level(self, name):
+        floors = [level.positions[:, 1].min() for level in load_organic(name).levels]
+        assert floors == pytest.approx([0.0, 0.0, 0.0], abs=1e-5)
+
+    def test_every_level_spans_the_box_of_the_finest(self, name):
+        levels = load_organic(name).levels
+        for level in levels[1:]:
+            assert level.positions.min(axis=0) == pytest.approx(levels[0].positions.min(axis=0), abs=1e-5)
+            assert level.positions.max(axis=0) == pytest.approx(levels[0].positions.max(axis=0), abs=1e-5)
+
+    def test_its_stand_in_has_the_proportions_of_the_model(self, name):
+        assert load_organic(name).extent == pytest.approx(ORGANICS[name].extent, abs=0.01)
+
+    def test_it_is_centred_on_x_and_z(self, name):
+        low, high = (load_organic(name).levels[0].positions.min(axis=0), load_organic(name).levels[0].positions.max(axis=0))
+        assert (low[0] + high[0]) / 2 == pytest.approx(0.0, abs=1e-4) and (low[2] + high[2]) / 2 == pytest.approx(0.0, abs=1e-4)
+
+    def test_its_largest_dimension_is_one(self, name):
+        assert load_organic(name).extent.max() == pytest.approx(1.0, abs=1e-4)
+
+    def test_it_is_tallest_when_it_hangs_and_longest_along_z_when_it_lies(self, name):
+        extent = load_organic(name).extent
+        assert (extent[1] if name in HANGING else extent[2]) == pytest.approx(1.0, abs=1e-4)
+
+    def test_its_triangles_index_its_vertices_and_its_normals_are_unit(self, name):
+        for level in load_organic(name).levels:
+            assert level.triangles.max() < len(level.positions) == len(level.normals)
+            assert np.allclose(np.linalg.norm(level.normals, axis=1), 1.0, atol=1e-3)

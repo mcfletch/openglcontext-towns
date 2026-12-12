@@ -129,6 +129,12 @@ class TestScatter:
         front = max(p.z + GOODS[p.name].size[2] / 2 for p in placed)
         assert front == pytest.approx(self.RECT[3] - 0.015, abs=0.1)
 
+    def test_a_row_is_laid_when_the_first_turn_of_a_good_does_not_fit(self, toys):
+        shallow = (0.0, 0.0, 1.0, 0.14)
+        for seed in range(8):
+            placed = scatter_goods('general', shallow, Stream('t', 'shallow', seed), 0.5, names=['toy_loaf'], arrangement='rows')
+            assert placed, seed
+
     def test_names_limit_the_goods(self, toys):
         assert {p.name for p in scatter_goods('general', self.RECT, Stream('t', 1), 0.5, names=['toy_loaf'])} == {'toy_loaf'}
 
