@@ -1,13 +1,15 @@
 """The floor each furnishing of the library covers, so the furnisher can place it without building it.
 
 A figure is ``(x0, x1, z0, z1, top)`` in the model's own frame: the origin on the floor (or, for a thing hung on a wall,
-at the wall), its front toward ``+z``. The tests hold the table to the models.
+at the wall), its front toward ``+z``. The tests hold the table to the models. The trade props and goods are in
+:mod:`~opengl_towns.townhouse.tradesizes`, which ``tools/townhouse/sizes.py`` writes.
 """
 from __future__ import annotations
 
 import math
 
 from opengl_towns.townhouse.rect import Rect
+from opengl_towns.townhouse.tradesizes import TRADE_SIZES
 
 __all__ = ['SIZES', 'size_of', 'footprint']
 
@@ -56,6 +58,7 @@ SIZES: dict[str, tuple[float, float, float, float, float]] = {
     'trundle_bed': (-0.45, 0.45, -0.80, 0.80, 0.71),
     'washing_trough': (-0.95, 0.95, -0.35, 0.35, 0.98),
     'washstand': (-0.28, 0.36, -0.21, 0.21, 1.10),
+    **TRADE_SIZES,
 }
 
 
