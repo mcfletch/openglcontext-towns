@@ -284,6 +284,8 @@ def _sight(plan: FloorPlan, furnished: Furnished, target: tuple[float, float], h
     solid = [footprint(p.name, p.x, p.z, p.yaw, p.scale) for p in furnished.placements if p.how == 'floor']
     solid = [r for r in solid if not r.contains(*target)]
     keep_off = [plan.stair.railed] if plan.stair is not None else []
+    if plan.hearth is not None:
+        keep_off.append(plan.hearth.rect)
     storey0 = plan.shell.storeys[0]
     keep_off += [plan.door_zone(storey0, a) for a in storey0.apertures if a.kind in ('door', 'arch_way')]
     leaf = front_door_leaf(plan.shell)
@@ -292,8 +294,12 @@ def _sight(plan: FloorPlan, furnished: Furnished, target: tuple[float, float], h
     partition = plan.partition_on(0)
     if partition is not None:
         keep_off.append(partition.footprint())
-    free = [s for s in spots if not any(r.grown(0.6).contains(*s) for r in keep_off)]
-    spots = free or spots
+    for margin in (0.9, 0.6, 0.3, 0.0):
+        free = [s for s in spots if not any(r.grown(margin).contains(*s) for r in keep_off)]
+        if free:
+            spots = free
+            break
+    solid += [plan.stair.railed] if plan.stair is not None else []
     around = [s for s in spots if near[0] <= math.dist(s, target) <= near[1]]
     clear = [s for s in around if _open_ahead(s, target, solid)]
     pool = clear or around or spots

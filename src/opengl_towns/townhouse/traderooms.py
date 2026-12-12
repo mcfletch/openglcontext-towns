@@ -35,6 +35,7 @@ from opengl_towns.heroes.trades.kit import TOP_MARGIN, TRADES, Surface
 from opengl_towns.heroes.trades.kit import surfaces as trade_surfaces
 from opengl_towns.rng import Stream
 from opengl_towns.townhouse.floorplan import Room
+from opengl_towns.townhouse.footprints import footprint
 from opengl_towns.townhouse.furnisher import CANDLE, FIRE, INWARD, Furnisher, Placement
 from opengl_towns.townhouse.rect import Rect
 
@@ -49,6 +50,9 @@ QUARTER = math.pi / 2
 #: The tags of the pieces a customer is served at, and how deep before one the floor a customer stands on is, in metres.
 SERVING = ('counter', 'bar')
 SERVE = 1.6
+
+#: How near a tagged piece a walker must be able to stand, in metres.
+USE = 0.8
 
 #: A flat top of a counter or a table is dressed with goods this thickly unless the want says otherwise.
 DENSITY = 0.4
@@ -456,6 +460,9 @@ class _Fill:
         if want.tag in SERVING:
             # a customer's place before the counter or the bar stays reachable past the stools and tables set round it
             f.require_near(room, f.front_of(found, SERVE), (found.x, found.z))
+        elif want.tag and found.solid:
+            # so does a place beside any other piece the trade is worked at
+            f.require_near(room, footprint(found.name, found.x, found.z, found.yaw, found.scale).grown(USE), (found.x, found.z))
         if want.place not in ('hearth', 'top') and want.clear:
             f.reserve(room, f.front_of(found, want.clear))
         if want.glow is not None:

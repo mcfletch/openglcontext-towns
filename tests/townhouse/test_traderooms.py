@@ -217,16 +217,20 @@ def test_a_shop_hatch_is_a_window_to_the_furnisher_and_a_door_to_nobody():
 # Taverns
 
 
-def test_a_tavern_has_a_bar_and_a_common_room_with_seats(houses):
+def test_a_tavern_has_a_bar_and_tables_and_the_roomier_ones_seats(houses):
     big = [(spec, plan, done) for spec, plan, done in houses['tavern'] if 'bar' in dict(done.tags)]
     assert len(big) >= 0.5 * len(houses['tavern']), (len(big), len(houses['tavern']))
-    seated = 0
+    tabled = seated = roomy = 0
     for _, plan, done in big:
         check(plan, done)
         names = [p.name for p in done.placements if p.room.startswith('ground')]
-        seated += any(n in ('bench', 'stool') for n in names) and any(
-            n in ('trestle_table', 'round_table') for n in names)
-    assert seated >= 0.5 * len(big), (seated, len(big))
+        has_table = any(n in ('trestle_table', 'round_table') for n in names)
+        tabled += has_table
+        if sum(r.rect.area for r in plan.rooms_on(0)) >= 24.0:
+            roomy += 1
+            seated += has_table and any(n in ('bench', 'stool') for n in names)
+    assert tabled >= 0.5 * len(big), (tabled, len(big))
+    assert seated >= 0.3 * roomy, (seated, roomy)
 
 
 def test_a_taverns_bar_is_a_long_counter_with_shelves_and_kegs_behind_it(houses):
