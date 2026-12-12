@@ -23,7 +23,7 @@ from opengl_towns.biography import BuildingSpec
 from opengl_towns.materials import MaterialLibrary
 from opengl_towns.townhouse.newel import NEWEL_SIZE, Newel
 from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.shell import Aperture, Shell, Storey, shell_of
+from opengl_towns.townhouse.shell import OPEN_SILLS, Aperture, Shell, Storey, shell_of
 from opengl_towns.townhouse.stairs import COMPACT, STANDARD, Stair, headroom, run_for
 from opengl_towns.townhouse.walkgrid import BODY, WalkGrid
 
@@ -305,7 +305,7 @@ def _stairs(shell: Shell, hearth: Hearth | None, tier: tuple[float, float] = TIE
     rises = [b.floor - a.floor for a, b in zip(shell.storeys, shell.storeys[1:])]
     top = shell.storeys[-1]
     depth, margin = tier
-    doors = [door_zone(s, a, depth, margin) for s in shell.storeys for a in s.apertures if a.kind != 'window' and a.kind != 'oriel']
+    doors = [door_zone(s, a, depth, margin) for s in shell.storeys for a in s.apertures if a.kind not in OPEN_SILLS]
     leaf = front_door_leaf(shell)
     keep_clear = doors + ([leaf] if leaf is not None else [])
     if hearth is not None:
@@ -367,7 +367,7 @@ def _newels(shell: Shell, hearth: Hearth | None, tier: tuple[float, float] = TIE
     rises = [b.floor - a.floor for a, b in zip(shell.storeys, shell.storeys[1:])]
     top = shell.storeys[-1]
     depth, margin = tier
-    doors = [door_zone(s, a, depth, margin) for s in shell.storeys for a in s.apertures if a.kind != 'window' and a.kind != 'oriel']
+    doors = [door_zone(s, a, depth, margin) for s in shell.storeys for a in s.apertures if a.kind not in OPEN_SILLS]
     leaf = front_door_leaf(shell)
     keep_clear = doors + ([leaf] if leaf is not None else [])
     if hearth is not None:
@@ -409,7 +409,7 @@ def _walkable(shell: Shell, index: int, stair: Staircase | None, hearth: Hearth 
     reach = grid.reach(start)
     if stair is not None and not all(reach.has(*stair.entry(lane), within=0.15) for lane in ('up', 'down')):
         return False
-    doors = (door_landing(shell.storeys[index], a) for a in shell.storeys[index].apertures if a.kind not in ('window', 'oriel'))
+    doors = (door_landing(shell.storeys[index], a) for a in shell.storeys[index].apertures if a.kind not in OPEN_SILLS)
     if not all(reach.has(*landing, within=0.15) for landing in doors):
         return False
     return all(reach.area(room) >= 0.8 for room in rooms)
@@ -584,7 +584,7 @@ def plan_house(spec: BuildingSpec, seed: int, library: MaterialLibrary) -> Floor
     try:
         return plan_floors(spec, shell)
     except TooTight:
-        if not any(a.side == 'B' and a.kind not in ('window', 'oriel') for a in shell.storeys[0].apertures):
+        if not any(a.side == 'B' and a.kind not in OPEN_SILLS for a in shell.storeys[0].apertures):
             raise
     return plan_floors(spec, shell_of(spec, seed, library, back_door=False))
 

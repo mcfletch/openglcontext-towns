@@ -42,6 +42,10 @@ LEAST_STOREY = 2.5
 DOOR_AJAR = 1.15
 
 
+#: The kinds of opening that are open from the sill up and are not walked through: a walker has no landing inside one and no door zone is kept before it.
+OPEN_SILLS = ('window', 'oriel', 'shop')
+
+
 @dataclass(frozen=True)
 class Aperture:
     """An opening in an outside wall: which wall (``F``, ``B``, ``L``, ``R``), where along it and how high.

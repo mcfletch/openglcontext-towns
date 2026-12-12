@@ -169,3 +169,28 @@ def test_a_hovel_gives_up_its_fireplace_where_the_front_door_cannot_be_reached_r
     plan = plan_floors(spec, shell)
     assert plan.hearth is None and plan.stair is None
     check(plan)
+
+
+def test_a_shops_hatch_keeps_no_floor_before_it_for_the_stair_or_the_hearth(town, hero_lib):
+    from opengl_towns.townhouse.floorplan import door_zone
+    from opengl_towns.townhouse.shell import OPEN_SILLS
+
+    assert 'shop' in OPEN_SILLS and 'door' not in OPEN_SILLS
+    over = hatches = 0
+    for b in town.buildings:
+        if b.kind != 'shop':
+            continue
+        try:
+            plan = plan_house(b, town.seed, hero_lib)
+        except PlanError:
+            continue
+        ground = plan.shell.storeys[0]
+        for a in ground.apertures:
+            if a.kind != 'shop':
+                continue
+            hatches += 1
+            zone = door_zone(ground, a)
+            over += (plan.stair is not None and plan.stair.railed.overlaps(zone)) or (plan.hearth is not None and plan.hearth.rect.overlaps(zone))
+        check(plan)
+    assert hatches
+    assert over > 0, (over, hatches)

@@ -24,15 +24,13 @@ from opengl_towns.rng import Stream
 from opengl_towns.townhouse.floorplan import FloorPlan, Room, door_landing, door_zone, front_door_leaf
 from opengl_towns.townhouse.footprints import footprint, size_of
 from opengl_towns.townhouse.rect import Rect
+from opengl_towns.townhouse.shell import OPEN_SILLS
 
 __all__ = ['Placement', 'Light', 'Furnished', 'Floor', 'Furnisher', 'FIRE', 'CANDLE', 'DAYLIGHT', 'GAP', 'HUNG', 'INWARD', 'OPEN_SILLS']
 
 FIRE = (1.0, 0.56, 0.26)
 CANDLE = (1.0, 0.72, 0.42)
 DAYLIGHT = (0.78, 0.85, 1.0)
-
-#: The kinds of opening that are not walked through: a window, an oriel, and a shop's hatch, whose sill is at counter height.
-OPEN_SILLS = ('window', 'oriel', 'shop')
 
 #: How many cells of floor (a cell is 0.1 m square) a piece may cut off from the way in when the floor is kept whole: a pocket the size of a stool.
 POCKET = 12
@@ -155,6 +153,23 @@ class Furnisher:
         self.through_shop = False
         #: Whether a piece may not cut off any floor a walker could reach before it stood there.
         self.whole_floor = False
+
+    def snapshot(self) -> tuple[object, ...]:
+        """What :meth:`restore` needs to put the furnisher back as it is now."""
+        floors = [(list(f.taken), list(f.keep), list(f.targets), f.grid.open.copy(), f.stranded) for f in self.floors]
+        return len(self.placements), len(self.lights), {k: list(v) for k, v in self.hangings.items()}, floors
+
+    def restore(self, state: tuple[object, ...]) -> None:
+        """Take back everything placed since ``state`` was taken with :meth:`snapshot`."""
+        placed, lit, hangings, floors = state
+        assert isinstance(placed, int) and isinstance(lit, int) and isinstance(hangings, dict) and isinstance(floors, list)
+        del self.placements[placed:]
+        del self.lights[lit:]
+        self.hangings = {k: list(v) for k, v in hangings.items()}
+        for floor, (taken, keep, targets, free, stranded) in zip(self.floors, floors):
+            floor.taken, floor.keep, floor.targets = list(taken), list(keep), list(targets)
+            floor.grid.open = free.copy()
+            floor.stranded = stranded
 
     @contextmanager
     def keeping_floor_whole(self, whole: bool = True) -> Iterator[None]:
@@ -341,10 +356,14 @@ class Furnisher:
         return None
 
     def open(self, room: Room, name: str, near: tuple[float, float], yaws: Sequence[float] = (0.0,), *,
-             around: float = 0.0, scale: float = 1.0) -> Placement | None:
-        """Stand a piece in the open as near ``near`` as it goes, with ``around`` metres of floor about it for seats."""
+             around: float = 0.0, scale: float = 1.0, avoid: Sequence[tuple[float, float]] = ()) -> Placement | None:
+        """Stand a piece in the open as near ``near`` as it goes, with ``around`` metres of floor about it for seats.
+
+        Places within 0.2 m of one of ``avoid`` are passed over.
+        """
         r = room.rect
         spots = [(r.x0 + 0.15 * i, r.z0 + 0.15 * k) for i in range(1, int(r.width / 0.15)) for k in range(1, int(r.depth / 0.15))]
+        spots = [p for p in spots if not any(math.dist(p, a) < 0.2 for a in avoid)]
         spots.sort(key=lambda p: math.dist(p, near))
         floor = self.floors[room.storey]
         for x, z in spots:
