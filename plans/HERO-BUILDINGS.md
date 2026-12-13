@@ -190,3 +190,289 @@ Known limits and open items:
 - The pictures are embedded in the file; a version with the pictures beside it, or compressed (`KHR_texture_basisu`), is a smaller file.
 - Interior walls upstairs wear the plaster picture at one scale.
 - Other hero buildings (a smithy, a chapel, a market hall, a guildhall) reuse `masonry`, the artwork module and the furnishing registry.
+
+## The magic shop
+
+A narrow street building opening straight on the pavement: no grounds, a strip of paving 2 m deep in front, party walls left and right. Branch
+`hero-magic-shop`. The building's frame has its origin on the frontage's centre line at ground level, +z toward the street, +x to the right of
+someone facing the door, y up; the ground floor's front wall stands on `z = 0` and the building runs back to `z = -11.5`.
+
+### Site plan
+
+`heroes.shop.plan.ShopPlan` is the data: footprint 7.0 by 11.5 m, party walls 0.5 m, front stone 0.6 m, rear wall 0.5 m.
+
+| Level | What | Heights (from the ground) |
+| --- | --- | --- |
+| 0 | Shop 6.0 by 4.7 m at the front, partition 0.3 m, storeroom 6.0 by 5.4 m behind it | beams at 2.9 |
+| 1 | The workshop and living quarters, one room 6.0 by 11.2 m; the front overhangs 0.45 m | floor 3.3, beams at 6.1 |
+| 2 | Attic in the roof, reached by a hatch and a folding ladder; its front gable overhangs a further 0.4 m | floor 6.3, plate 6.5, ridge 10.4 at 48 degrees |
+
+- Ground floor: dressed ashlar. The front door (1.3 by 2.35 m, centre x = 1.2, runed) and the shop window (centre x = -1.55) stand in it.
+- The shop: the chimney breast on the left wall (fire centre z = -3.85, firebox 1.0 m across, hearth apron 0.95 m out from the breast), the counter across the room from the breast to 1.9, a 1.1 m gap at the right wall for the keeper with a hinged flap, the storeroom door at the left end of the partition (centre x = -1.9, beside the breast), three bays of shelves from the right wall to x = -0.675.
+- The storeroom: shelving along the left wall and the rear wall, two double-sided islands, the chest in the rear-left corner, the cellar hatch in the floor, a barred light-slit in the rear wall. The stair along the right party wall: 17 risers of 0.194 m, treads 0.24 m, foot at z = -6.4, rising toward the rear; at the top a landing 0.76 m deep before the rear wall and the opening in the workshop floor, 2.64 m long, over the treads that would leave less than 2 m under the joists.
+- The workshop: windows in the front wall (three) and the rear (one); bookcases on all four outer walls, tall beside and between windows, low under them; the bed corner at the rear left (2.3 by 2.8 m); the summoning circle at (-0.3, -5.6), radius 1.5; the lanes that stay clear (stair exit to the circle, the fire, the bed, the windows and the attic hatch); drapes on a pole over each window; six lanterns hung from the beams.
+
+The plan holds the hints of the shopkeeper's other work, each with what and where (`heroes.shop.plan.HINTS`).
+
+### History
+
+- Plan first: `ShopPlan` as data with tests for clearances, the stair (17 risers of 0.194 m, 0.24 m treads, 2 m headroom over every tread, the opening in the workshop floor
+  where the joists would cut it), walking routes (a 0.6 m walker reaches the counter, both doors, the stair, every window), and no opening in a party wall.
+- Then the exterior, the ground floor, the workshop shell, 40 kinds of items and their layout, the document with its zones and doors, the CLI and the demo.
+- The workshop's furnishing starts from the plan's bed corner, circle, bookcases, drapes, lanes and hanging lanterns; it is described under "The workshop's furnishing".
+
+### The shop room, the storeroom and the stock
+
+- Lighting: the viewer's automatic exposure brightens a dark room, so the dark is made of light that does not reach: a fire (20 cd, 3.6 m) and three lanterns (4.5 cd, 2.4 to 2.6 m) cover
+  a corner of the shop room and leave another outside every range. The workshop has six hung lanterns (4 cd, 3.2 m), a fire and a glow at the circle.
+- Items: `furnishings_shop` (registry `SHOP_PIECES`, apart from the tavern's `FURNISHINGS` so the tavern's counts do not change) holds the components (eye jars, a shrunken monkey head, four shimmering vials, bat guano, mandrake root, dried frogs, newts, spiders, teeth, feathers,
+  bottled light, crystals, seeds, a jar with something that moves, skull candles, violet candles, a stuffed raven, hanging herbs); `furnishings_shop_store` the stock
+  (wands, a staff, scrolls, potions, rings, amulets, boots, a cloak, a dagger, orbs, a crystal ball, tomes, a lamp, a mask) and the racks, crates, barrels, chest, ladder, barrow and stair gate;
+  `furnishings_shop_pieces` the counter, shelves, cabinet, till, scales, bell, ledger, case, fire, lanterns, rug and stool.
+- Hints, each in `heroes.shop.plan.HINTS` with what and where: the sigil among the leaves of the door's lintel and again over the storeroom door; the stained drain; the blackened workshop windows with a violet seep (bars inside);
+  the scorched pot with a green glow; the scraped cellar hatch in the paving; crows and bones; the odd ashlar; the worn step; the eye knocker; violet and green candles; the jar labelled in another hand
+  (`jar_odd`); the tome bound in pale hide (`tome_skin`); the rug over a scorched ring; the stained stair; the iron chest with a second lock; the cellar hatch's new padlock; the ledger with two columns.
+
+### The workshop's furnishing
+
+The shopkeeper is a dark mage and the workshop is where he works at it. The room reads from the stair as a wizard's cluttered workshop; the signs of the other work are small and
+each has an object of its own. The look is dark: a wall of books, tables of apparatus and dishes, cages, a circle on the floor, and light only from lanterns.
+
+- Layout: `heroes.shop.workshop_layout.workshop_layout(plan)` returns the pieces as `Placement` records (`name`, `x`, `y`, `z`, `yaw`, `node`, `solid`, `support`, `shown`, `window`, `state`; `extras()` gives
+  `{'prop': {name, kind, tags}}` and `OGLC_collides: false` for what is walked through) and `workshop_lamps(plan)` the lights of the plan's workshop lanterns, the fire and the circle's glow. Footprints are read from
+  `furnishings_workshop_bounds.BOUNDS`, the measured extent of every model, so the layout needs no mesh; `tests/heroes/test_workshop_models.py` checks the table against the built models.
+- Counts: 102 nodes (98 shown; each window has its drawn and its open drape and one is hidden) of 80 models. Sixteen bookcase bays (13 models), five tables, a bed, a dresser, a washstand, two mirrors, a rug, a chair, ten apparatus
+  (a still, a rack of flasks, an armillary sphere, an orrery, a crystal, a mortar with smoke, an hourglass, a balance, a bound skull with candles and a coil), six open books and ledgers, two kinds of paper, an inkwell, eight dishes, twelve candles,
+  nine cages, jars and tanks of creatures (two of the cages hang), the circle with its bowl, knife, jar and eleven candles, four drapes and six lanterns, and about sixty small props on the tables, the shelves and the floor.
+- Triangles: 162,000 at the finest level for everything shown (the bookcases are 85,000 of them, 5,000 a bay), 47,000 at the second and 1,300 at the third; the 80 meshes are 138,000, 40,000 and 1,100 triangles in all. A
+  model's budget is in `WORKSHOP` (`furnishings_workshop_shapes`); the second level is at most 0.72 of the first and the third at most 120 triangles. The pictures the workshop adds are 25 texture sets of 7.7 MB.
+- Models: `furnishings_workshop_cases` (bookcases: a bay and its books are drawn once per width and variant), `_bed`, `_tables` (tables, books, paper, inkwell, candles, the drawing, the named jar), `_apparatus`, `_dishes`,
+  `_cages` and `_creatures` (cages, jars, tanks and the ten creatures), `_hangings` (drapes, lanterns), `_circle` (the decal, bowl, knife, sealed jar, strapped chair), `_curios` (skulls, candles, webs, books), `_shapes` (smooth surfaces and the registry
+  `WORKSHOP_PIECES`, apart from the tavern's `FURNISHINGS`). A creature is built from smooth ellipsoids and swept tubes (`skin`: normals averaged across a whole body) under a drawn skin (`ws_fur`, `ws_feather`,
+  `ws_scales`, `ws_toad`, `ws_chitin`, `ws_imp`, `ws_eyeball`, the glowing `ws_jelly`), with glowing eyes; a creature is 0.1 to 0.3 m, stands behind bars and is judged in shadow.
+- Pictures: `artwork_workshop` (specs and painters), `_skins` (wood, cloth, creature hides), `_pages` (open-book spreads of runes, anatomy, stars and a ledger; loose sheets; the street drawing; a jar label; a clouded mirror; the
+  summoning circle with its glow map). Materials that are a colour and a finish are in `library_workshop`: glowing cores and flames in the plan's four light colours (`GLOW_COLOURS`), liquids, glass (a material with `alpha` below 1 is drawn
+  translucent by the vertex alpha of `skin` and of a quad's `fade`), food, wax, book bindings.
+- The circle: a disc of the plan's radius at the plan's centre, drawn on a picture with an emissive map (the glow is violet along the chalk and the dark lines), with five candles at the points of the star, six round the bowl at the
+  centre, a knife and a sealed jar. The plan's `circle-glow` light is above the bowl.
+- Drapes: floor-length velvet on a pole at the plan's height 0.46 m from the wall (the bookcases are 0.4 m deep, so the cloth hangs in front of them), wine at the three front windows and midnight blue at the rear one. Each window has
+  `drape-<window>-drawn` (a pair drawn together in pleats) and `drape-<window>-open` (gathered at the sides with gilt tie-backs). `heroes.shop.drapecontrol.DrapeControl` swaps them in a loaded scene as `DoorControl` swaps a door.
+- Lanterns: a hexagonal iron cage with runes round its foot round a glass globe and a glowing core, on a chain to the ceiling (the plan puts the light 0.51 m under it); violet, teal, green and amber, the plan's colours. Each has a
+  real light of limited range (4 cd, 3.2 m), so the pools of light are separate and the room between them stays dark.
+- Hints in the workshop (`WORKSHOP_HINTS`, each shown by a placed piece): two ledgers, one with a second column in dull red; a drawing of the shop's own street front with the windows and the door crossed in red and a line to a ringed rune;
+  an armchair with leather straps on its arms and tooth marks on their ends at the circle's edge; a book chained to the bench; a jar of amber liquid with a lock of hair and a label bearing a townsman's name; pink water with a darker thread in the
+  washstand's basin; candles of black wax that burn green and violet; a door-sized mirror turned to the wall with a black cloth over a corner; in the mess of the bed corner a tray of instruments laid out clean and parallel; and the cages.
+- The bed corner is dark and a little too tidy in one respect: the instruments. The dresser's drawers are out with clothes hanging from them; a pillow, a pair of boots, a chamber pot, a bowl of stew, cups and a loaf lie on the floor round
+  the bed.
+- Clearances: a 0.6 m walker reaches the bed, the washstand, the dresser, the chair, the mirror, the circle (and its middle), every window, the attic hatch and a side of each table (both long sides of the long bench); nothing stands in the stairwell,
+  on the hatch, on the chimney breast, on the plan's lanes or in front of the drapes; the cages hang with their lowest point 1.75 m or more above the floor.
+
+### The shop room, round 2
+
+The review of the first render said: put the door by the fireplace, because fragile components do not belong beside a fire; make the fireplace opening narrower; lay stone round it; treat the places where beams meet the stack; the bottles look like
+phong-shaded plastic; the glowing things on the top shelves look like hooks built into the boards.
+
+- Door and shelves: `storeroom-door` is at centre x = -1.9 on the partition, its left jamb 2.5 cm from the breast's face line and 0.5 m from the breast's rear end in z. It is hinged at the left jamb and swings into the storeroom. The shelves stand on the right
+  (`ShopPlan.shop_shelf_run`: three bays of 1.225 m from the right wall), 0.75 m of wall between the door jamb and the first bay. `tests/heroes/test_shop_plan.py` holds the distances: the nearest shelf item is 1.5 m or more from the firebox, a walker goes from the counter gap to the door without touching
+  the breast or the counter. The breast keeps its 1.9 m width so the workshop's bookcases are unchanged.
+- Fireplace (`heroes.shop.fireplace`, one function for the shop and the workshop): the firebox is 1.0 m across (`plan.firebox`), the stone lintel stands 0.17 m on each jamb; the soot stain over the opening narrows in three courses; the mantel is an oak beam whose ends enter a stone block each,
+  charred on its underside and front edge; the apron (`plan.hearth`) is flagstone (`hearth_flag`) with a kerb of 0.07 m dressed stones, 6 mm apart on a dark bed, 1.5 cm over the flags (`kerb_stones` is data). The breast has a plinth, quoins up both outer corners and an oak scribe batten where it meets each plaster wall; the left wall is
+  panelled in two lengths so no wall crosses the firebox.
+- Where wood meets stone (`heroes.shop.timbers`, data): at the ceiling the stack has a three-course collar and an iron band; the boards are cut round the collar with a charred margin; the joists beside the stack are doubled trimmers touching the collar and a header across its front, the joists between them bear on the header; each party wall carries an
+  oak wall plate under the joist ends on stone corbels, the left plate stopping at the collar; the summer beam's two ends sit on stepped stone corbels. `ceiling(..., stack=plan.breast)` applies it in the shop and in the workshop.
+- Bottles (`furnishings_shop_glass.vessel`): smooth lathe-turned shells (16 sides at the finest level) with a pushed-in base, a thick lip and an inner wall, in four shapes (apothecary round, tall phial, squat jar, pear flask), a liquid with a meniscus,
+  a cork, a wax seal with drips or crossed iron wire, twine and a curved paper label, and a glint strip on the glass. Ordinary liquids are `murk_*` (a tinted cloud picture, no glow); the shimmering potions are `potion_<colour>`, drawn pictures with their own emissive swirls. Each vessel is 8 to 14 cm tall
+  and 1,500 to 2,100 triangles at the finest level, about 500 at the second and one box at the third; `Vessel.inner_radius(y)` places what floats in a jar.
+- Shelf stock: the horn cup is a drinking horn with brass rim and tip in an oak cradle; the bundle of spiders is a glass-topped oak case with spiders pinned on cork; crystals are six-sided points on a dark stone; the feather cup holds tapered quills. The bottled light is a flask with a flame inside and a halo. Every item stands on a board;
+  the shelf bay has a plinth, a battened back panel and a stepped cornice with dentils, so items do not read as hung on the wall.
+- Hearth fittings: `hearth_fender`, `hearth_irons` and `log_basket` (`furnishings_shop_hearth`) stand on the apron clear of the door's approach; the fire is three round logs on dogs with orange flame tongues, and the workshop's firebox holds the same fire (`workshop-fire-logs`).
+
+Open: the apron and kerb are also built in the workshop, where no piece stands on them; the shelf stock keeps the monkey head, the mandrake root and the skull candle as the first round's faceted models.
+
+### The cellar, the sewer and the stock: round 2
+
+The review of the second render said: build out the cellar the trapdoor leads to; a sewer connection where clandestine visitors come in, with a heavy lock; more treasure-box containers than barrels in the storeroom, small cases with a wand, crates with sigils,
+and vial racks with dozens of component bottles.
+
+- Plan (`heroes.shop.cellar_plan.CellarPlan`, pure data, `ShopPlan.cellar`): a hall under the whole building, x -3 to 3 and z -11 to -1, floor at y = -2.5, crown of the vault at -0.45 (2.05 m clear at the crown, 1.25 m at the springing). Three by five bays of 2 m, each a groin vault: the
+  ceiling is the higher of two arches of equal rise (0.8 m) crossing over the bay (`vault_height`), carried on 8 free piers, pilasters along the walls and posts in the corners. Ribs of dressed stone follow every arch.
+  The crown is 0.45 m under the storeroom's boards. `tests/heroes/test_shop_cellar_plan.py` holds the arithmetic: the bays tile the hall, a walker has 1.75 m under the vault wherever no pier is,
+  every cell of the route from the stair foot to the sewer door has 1.8 m, and the walker grids (`walk.floor(plan, -1)`) reach every bay.
+- Stair: 12 risers of 0.208 m and 11 treads of 0.2 m, 46 degrees, under a stairwell in the storeroom's floor (`ShopPlan.hatches['cellar']`, 0.9 by 2.4 m, in the aisle left of the first island). A shorter hole leaves less than 1.8 m over the lower treads because the
+  vault's crown is only 0.45 m under the boards; `stair_headroom()` is the check and the mesh agrees (`TestTheMeshIsWalkable` casts vertical lines through the built triangles). The ribs stop at the stairwell.
+- The storeroom re-laid for the door at the left end of the partition: the wall shelving is three bays (z -6.9 to -9.9) so the aisle from the door runs straight to the stairwell, the ladder leans on the left wall at the front, the salt barrel is in the front-left corner, the vitrine in the rear-right.
+  Routes door to stair foot, door to the stairwell's near edge and stair foot to stairwell are walker-grid tests in `test_shop_store.py`.
+- Sewer: a brick barrel vault along x under the street (x -4.5 to 4.5, z -0.1 to 1.9) with a 0.8 m dry ledge on the cellar's side, a channel 0.3 m lower with water 0.15 m deep (a flat plane, `sewer_water`: black-green, glossy, a faint green glow in the scum), stepping stones, an outfall in the far wall and iron gratings at both ends.
+  The street hatch (`ShopPlan.cellar_door`, unchanged and drawn by `exterior.build_ground`) is the manhole: a 0.9 by 0.8 m shaft through the vault with an iron ladder to the ledge, a cool light at its foot (`sewer-manhole`). The wall between the hall and the sewer is 0.9 m thick; the door passage is lined in ashlar.
+- Doors (`heroes.shop.cellar_door`): the trapdoor is two leaves hinged on the long edges of the stairwell and stood up on their hinges when open (the `turn(yaw, pitch)` quaternion of the tavern's secret doors); the east leaf has a rusted hasp and a new bright padlock, both have two barrel bolts under them,
+  the coaming and a rebate round the hole hide the seams. The sewer door is one oak leaf 0.93 by 1.78 by 0.1 m hung at the right jamb as seen from the cellar and swinging into the hall; the cellar face has the lock box (iron case, brass escutcheon, keyhole), two barrel bolts, a peephole slot with a shutter and three straps;
+  the sewer face a Z of battens, a lock plate, a hasp over a staple and a blued padlock; the bar brackets are on the jambs and the oak bar (`cellar_door_bar`) stands beside them.
+- Collision: the engine builds its collision mesh once from every node. Both trap leaves are written `OGLC_collides: false`, so the stairwell is open to a walker whatever picture is shown and the cellar is always reachable (a game that wants a solid lid adds its own blocker); the sewer door follows the front door's rule, the shown leaf collides.
+  The cellar group and the stairwell's lining collide always, shown or not.
+- Visibility: `cellar` is a node group shown by `cellar-view` (a camera in the hall or the sewer) and, as children of `cellar-trap-open`, by `cellar-trap-near` (a camera within 1.5 m of the stairwell) and `cellar-trap-below` (a camera on the stair, which also shows the interior so the storeroom is seen from below). The cellar's lights are in the same zones.
+- Cellar pieces (`furnishings_cellar`, `shop.cellar_layout`, 38 nodes): the altar slab with three candle clusters, a chalk ring before it (`cellar_chalk`), a diamond-lattice wine rack with bottles, two salt barrels, three stacks of sigil crates, sacks, a post with a chain and a coil, wall shackles, a trunk with two locks,
+  the loose stone (`extras.stash`: `hidden`, `contents` as item kinds and a `note`) and seven lanterns on brackets (`CellarPlan.brackets`). Every piece carries `extras.prop`; crates and the trunk carry `extras.container`. Nothing in the cellar is for sale.
+- The stock (`shop.store_layout`): each board of the racks holds one group, the number of boards of each group at each height fixed in `TIERS` and the assignment drawn from the seed. Groups: chests (`furnishings_store_boxes`: five makes, `extras.container` with `locked`, `lock`, `holds`), sigil crates (`furnishings_store_crates`: four sigils, `extras.container.sigil`),
+  open crates with their stock showing, glass cases (`furnishings_store_cases`: wand, ring, pendant, dagger, one item each standing on the velvet at `CASE_BED`), bottle racks (`furnishings_store_racks`: two stepped racks of 24 and 40 and a drilled block of 24, eight kinds of `comp_*` bottle drawn by `furnishings_shop_glass.vessel`, each its own node sharing one mesh),
+  and mixed boards of scrolls, tomes, parcels and potions. 435 items stand in the storeroom (264 of them bottles), 604 in the building; three barrels remain, and 34 chests, 57 sigil crates, 21 open crates and 31 cases stand on the boards. A hoist hangs over the stairwell.
+- Pictures (`artwork_cellar`): `cellar_brick` (old brick with rising damp and salt), `sewer_water`, `cellar_chalk` and `crate_sigil_a` to `_d` (planks with a painted or burnt sigil and a line of stencilled runes). Materials in `library_cellar` (damp flags and ashlar, rust, salt, wet stain).
+- Sizes: the document is 77.7 MB (66 MB before the cellar and the stock); the cellar shell is 7,300 triangles at the finest level and 2,600 at the second; a bottle is about 1,900, 500 and one box.
+
+Open: the sewer's ends are barred dark arches, not a network; the water is a plane without flow; the street hatch's cover is drawn by the exterior without a view down through its grate; pieces cannot lean (a pitch is not part of a placement), so crates stand at slight turns; a game that wants the closed lid solid must add a blocker.
+
+### Status
+
+Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`, `cellar_plan`, `cellar`, `cellar_sewer`, `cellar_door`, `cellar_layout`, `store_layout`;
+`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`, `furnishings_cellar`, `furnishings_store_boxes`, `furnishings_store_cases`, `furnishings_store_crates`, `furnishings_store_racks`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`, `heroes.artwork_cellar`, `heroes.library_cellar`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
+tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_shop_cellar_plan`, `test_shop_cellar`, `test_shop_store`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
+
+Open items:
+
+- `engine.appearance_for` passed `alphaMode=BLEND` without the material's alpha, so the kit's translucent materials (glass, stain, light pools) drew opaque; it now sets the engine material's `transparency` to `1 - alpha` (`tests/test_engine_alpha.py`). The shop's jars show their contents since.
+- Cat on the counter and an animated jar are not modelled.
+- Level 2 of an item is one box; a camera more than 9 m from a 0.1 m item sees the box.
+- The door of the storeroom, the front door and the sewer door toggle their picture and zones at run time, not their collider; the trapdoor's leaves never collide.
+- The exterior's party walls are plain plaster and ashlar for as far as the street sees them.
+
+## The cathedral
+
+A marble cathedral of an elvish goddess, with a nunnery and a walled close beside it. Branch `hero-cathedral`, built on `hero-magic-shop`. The package is `opengl_towns.heroes.cathedral`; `oglc-hero cathedral`
+writes it and `demos/walk_cathedral.py` walks it. It has two styles: `elvish`, the default, and `gothic`.
+
+### Styles
+
+The user's verdict on the first build: "The Cathedral is too human looking. Keep that for a non Fantasy setting. For the elvish Cathedral we want parabolic arches looking like intricate tracery. Lace in stone
+with filtered light." The first build is the `gothic` style.
+
+- A style is data (`style.Style`): the arch's exponent, the wall material, the shafts of a pier, the roof and spire materials, the glass, the lamps, the statue pieces, the rail. One set of builders reads it. A part
+  with no gothic counterpart is a builder of its own, behind `look.lace`: `tracery`, `lace`, `dapple`, the door's silver tree, the lantern, `furnishings_elvish`, `furnishings_statuary`.
+- The plan, the nunnery, the close, the doors, the balconies, the collision and the cameras are the same in both.
+
+### The elvish pass
+
+- Tracery is strokes (`tracery.Stroke`: a line on a wall with a width and a rank) drawn as stone ribbons. Figures: the head of an arch, a window, a wheel, a parapet, a tree, the portal's orders, a crest of leaves.
+  Rank 0 carries the figure, 1 fills it, 2 is the cusps and veins. Level 0 draws all three, level 1 the first two in longer pieces, level 2 none; the flat windows then carry a cut-out net (`lace_net`, `alphaMode` MASK) and the apse's windows their glass alone.
+  Tracery seen only from outside (outer windows, the lanterns) uses pieces twice as long, which took the document from 200 MB to 181 MB.
+- Geometry rather than a cut-out picture at close range: a picture of lace on a quad has no thickness and its edges alias. The first attempt, a pierced picture tiled over the walls, read as perforated sheet. The walls
+  carry a carved relief picture (`lace_stone`) and the openings carry geometry. Arch soffits are plain marble; the relief showed its seams there.
+- The gallery's screens hang from 1.75 m over the balcony floor, so someone standing on the balcony looks under them.
+- Light: the dapples are baked decals, an emissive blended net on the floor of five bays (`dapple`). The engine casts shadows from point lights (`castShadows`) and bakes lightmaps; neither is used here. A shadow
+  from each of twelve lamps is a further pass over the nave's tracery per cube face. The lamps are cool and 0.4 of the gothic power, the apse's five 0.55 of that and 2.6 m off the glass (at 0.8 m they burned
+  white spots on the wall), and the zone's sky is 0.65.
+- Glass: pale leaf green, silver blue, rose and amber with thin leading (`glass_*_fine`), emitting less than the gothic pictures.
+- The pinnacles are needles with leaves crossed about their upper halves.
+- The great doors keep their size and wicket: dark oak with a silver tree, boughs, hinge straps and border in geometry.
+- Holes, in both styles, found by renders and then by casting rays from fourteen places inside at the faces that look back at them: the aisle's gable at the east end, the space over the stair's ceiling, 0.6 m of
+  outer wall at each end of each aisle, the sides of the raised choir floor, and the clerestory window under each tower, which looked into the tower. No ray of 3,500 (gothic) or 2,100 (elvish) gets out.
+
+### The statues
+
+The first elvish statues were built by lathe and tube with a hand-modelled head. The user: "trash quality. Why aren't you using the text-to-model service rather than manually constructing the model?" Figures and
+animals now come from the workspace's flux-server: a FLUX picture, then TripoSG geometry, then `opengl_decimate`. `tools/statues/make.py` does it, with the pictures it started from in `tools/statues/pictures/`.
+
+- A whole-body mesh from TripoSG has no face. The head is generated again from a close-up and joined as a blend of distance fields: the whole head for the goddess, the face alone for the hooded attendants.
+- The meshes are `statuary/*.npz`, positions and triangles, in the wheel's package data (1.1 MB for four). The marble's veins are vertex colours made when the piece is built, so the meshes need no texture coordinates.
+- Pieces and their triangles at the three levels, plinth included: the goddess 50,598, 10,299, 1,656; her small image 10,599, 1,900, 656; the priestess 12,599, 3,300, 656; the acolyte 12,599, 3,299, 656; the white stag
+  12,600, 3,300, 656. Every placement of a piece shares one mesh per level (`MSFT_lod`).
+- The gothic statues are unchanged.
+
+### The goddess
+
+The Silver Huntress, Mother of Boughs, Lady of the White Deer. The elves say she was born when the first moon touched the first spring, that she planted the first bough from a seed a falling star
+left in the earth, and that the white deer led her people from the dark wood to the water where the town stands. She is tall and slender with long pointed ears, her hair loose to the knee, a crescent in her crown.
+Her attributes are the crescent moon and star, the flowering bough, the white deer and the bow. She is drawn three ways: in glass (the apse window of the goddess and four windows of her legend, the rose over the doors,
+boughs and stars in the aisles), carved in marble (the tympanum, the statues) and in cloth (the banners). The legend windows tell it in five roundels each: the moon (a night sky, the crescent, a figure rising, a falling
+star, a crowned figure, moonlight on water), the bough (a seed, a sapling, planting, the flowering tree, her people under it), the deer (the deer, deer and goddess, the deer at the spring, antlers and stars, the deer led home) and the
+bow (bow and arrow, the arrow to a star, the star become a flower, the bow raised at the moon, the bow beside a tree). Her ornament is leaf and bough, a curving carved band in place of heavy crockets; `relief_leaves` is that band.
+
+### Site plan
+
+Frame: origin on the centre line of the west front at ground level, +z toward the plaza, +x to the south. `heroes.cathedral.plan.CathedralPlan` is the church as data and `site.SitePlan` places it in the close.
+
+| Part | Numbers |
+| --- | --- |
+| Overall | 51.7 m long, 22 m across the buttresses, vault crown 23 m, ridge 30.9 m, spires 49 m |
+| Across | nave 10 m clear between piers 1 m thick, aisles 3 m, outer wall 0.8 m |
+| Along | west wall 1.6 m, eight bays of 5.4 m between pier lines, piers 1.2 m deep, apse of radius 5.5 m through the centres of the last piers |
+| Heights | lower arcade springs at 3.0 and crowns at 5.7, balcony floor 6.2, balustrade 1.1, upper arcade springs at 7.3 and crowns at 9.8, vault springs at 17 and crowns at 23, cornice 24 |
+| Arch | `y = rise * sqrt(1 - abs(u) ** 1.5)`: vertical jambs and a blunt point; the rise is 0.64 of the span in the arcades and 1.2 of the half span in the clerestory |
+| Windows | aisle windows 1.4 m wide (lower) and 2.0 m (balcony level), clerestory 2.4 m wide above the aisle roof, nine apse lancets of 14 degrees each, 13 m tall, the rose 6 m across |
+| Great doors | opening 5.4 m wide, leaves 8.6 m high, four orders of archivolt stepping 0.42 m, the tympanum 3 m high |
+| Balconies | bays 2 to 7 on both sides, two rows of benches in each bay, 96 seats; the stair of each aisle is 31 risers of 0.2 m with 0.28 m treads along the outer wall of the first two bays |
+| Sanctuary | three risers of 0.18 m at 34.6 m from the doors, two more before the altar, the altar floor 0.9 m |
+
+The nunnery range stands 27.5 to 36.5 m south of the church's centre line and the close's wall from 9.8 to 52 m (`site.SitePlan`: the range, its covered walk, the walk from the church's door across the garth, the
+garth, the kitchen garden, the poultry yard, the gate at x = 18 and the path to the range's door). The church's door to the cloister walk is in the middle of bay 5 of the south aisle wall, where that bay has no lower window.
+
+### Decisions
+
+- Every opening is an outline in the plan (`Opening.outline`) cut from each skin of its wall, so a window is the same size and place inside and out. The skins are drawn by `walls.skin_region`, which cuts a wall of any outline
+  into trapezoids by strips between the corner heights of its openings; a lining joins the two skins and the glass stands between them, with the leaded outside and the picture inside. The apse's windows are angles, not
+  distances, so the same opening on its inner and outer skins is joined by radial linings; where a window spans two facets of the half circle its pieces are cut to each facet and the picture runs on across them
+  (`apse_geometry`).
+- The church is bays, not one mesh: a bay of the arcade, a pier, a vault bay, a transverse rib, a buttress and a bay of the roof are each a model placed at each place that uses them. The north side is the south
+  side turned half a circle about the vertical; the north tower, the north end of the aisle and the north stair are mirror images made by `modelops.mirror_model`.
+- The balcony is over the aisle, open to the nave through the upper arcade behind a pierced marble balustrade. The first two bays hold the stair that climbs to it, so their upper arcade is a blind arch and their aisle has a
+  flat ceiling over the stair; the balcony's floor begins at the third pier.
+- The great doors swing outward, 92 degrees, so they lie clear of the jamb figures. The left leaf has the wicket in it; the wicket nodes are children of `great-door-closed` and the left leaf the open pair carries has the wicket shut in it.
+- Stained glass is drawn at its own proportions: `Art.native` makes a picture `size` pixels wide and `size / aspect` high, so a window 1.4 m by 13 m is not a stretched square. Each window picture glows (an emissive
+  map) and is drawn on the inside of the glass only; the outside is one shared dark leaded picture.
+- Lights follow the shop's budget: 12 point lights for the church (four chandeliers, the altar, the sanctuary lamp, five coloured by the apse glass, one by the rose) in a zone, and two lanterns at the portal; the nunnery has 14.
+- Collision: the shown state of each door pair collides and the hidden one writes `OGLC_collides: false`; the stand-in, the chandeliers, banners, the bell and the sanctuary lamp do not collide.
+- A camera inside the church draws the outside by sector (`sight`). The church's glass is opaque, so the outside shows only through an open door. `beyond`, which no door looks out on, is hidden from anywhere inside; `west`,
+  before the great doors, while they and the wicket are shut; `cloister`, what the cloister door looks out on, while it is shut. The zones are the nave, the aisles and the apse, within the walls, so a camera in a
+  doorway draws everything. The zones of a door's sector are children of its shut node.
+- A hidden wall casts no shadow and takes its windows with it, so each sector has a stand-in shown by the same zones: the windows and doorways, and whatever of a wall reaches into the church (the apse's end piers,
+  the towers' corner shafts), as one mesh for each material; and the walls and roofs at their coarsest level (the buttresses at their middle one), with the windows as they are drawn, as a shadow-only mesh. The stand-ins add 3.9 MB to the document.
+- Nothing is hidden from outdoors that was not already: the interiors have their own zones, and the nunnery's windows are clear, so a nunnery room draws the close. A camera on one nunnery floor hides the other floor,
+  except in the study hall by the foot of the stair and at its head, where both are drawn.
+
+### History
+
+- Plan first: `arches`, `plan`, `site` with tests for the arches and the vault (the groin lies on both arches), the window outlines, the stair (comfort 0.68), the seats, the apse windows (nine, 14 degrees,
+  0.5 m of stone between) and the great doors; then the registry and the door helper.
+- The nunnery and the close were built by two helpers from the plan's rectangles (their own plans, layouts, pieces and assembly: `nunnery_*`, `furnishings_nunnery*`, `yard_*`, `furnishings_yard*`).
+- Then the church: walls and glazing, the exterior bay, buttress, roof, west front, tower and apse; the artwork (marble, the silver-bound door, the tympanum, the windows); the interior bay, pier, vault, floor, west end,
+  apse and stair; the statues, the furnishings, the layout and the lights; the doors and the document.
+- Defects found in renders: the vault webs and the floor faced up so the nave showed the sky and the plaza; the stained glass had its outside sheet double-sided and fought with the picture; the marble's normal
+  map was pebbled because the strength scales to the 95th percentile of a nearly flat picture; the roof and the carpet were too dark.
+- Defects found by rendering from inside with the outside undrawn, where a gap shows the sky: the wicket was narrower than its opening and the opening's lining faced outward; the apse's windows had no sills; the
+  arcade wall stopped short of the apse at the end of each aisle and had no face toward the aisle at either end; the wall over the north stair's ceiling stood at the wrong end of its bay; the east gable crossed the
+  inside of the apse. The sides of the raised floor and the ends of the balcony benches were drawn in one plane with what lay against them.
+
+### Numbers
+
+Triangles at each level of detail (interior shells have two levels):
+
+| Model | gothic | elvish |
+| --- | --- | --- |
+| exterior bay | 3,616, 778, 116 | 21,854, 3,870, 116 |
+| west front | 7,629, 1,733, 117 | 44,243, 12,683, 117 |
+| south tower | 6,355, 2,971, 674 | 51,609, 8,423, 1,022 |
+| apse, outside | 9,606, 4,538, 1,014 | 69,880, 8,710, 1,014 |
+| buttress | 374, 150, 24 | 1,028, 174, 24 |
+| interior bay | 2,904, 1,268 | 73,928, 17,240 |
+| vault bay | 1,560, 596 | 3,560, 1,596 |
+| pier | 880, 424 | 1,920, 904 |
+| apse, inside | 936, 936 | 112,260, 27,186 |
+| apse dome | 2,610, 1,228 | 2,610, 1,228 |
+
+- The gothic great leaf is 2,742, 102, 12 and the gothic statue of the goddess 3,748, 3,033, 24; the chandelier is 7,776, 3,492, 20.
+- The elvish document has 1,956 nodes and 423 meshes and is 186 MB (75 MB pictures, 111 MB geometry). Building it takes 11 to 16 s.
+
+### Status and open items
+
+Modules: `heroes.cathedral.arches`, `plan`, `site`, `walls`, `glazing`, `mouldings`, `exterior_bay`, `buttress`, `nave_roof`, `west_front`, `tower`, `apse_geometry`, `apse_exterior`, `inside_bay`, `inside_pier`, `vault`, `inside_floor`,
+`inside_west`, `inside_apse`, `stair`, `church_doors`, `church_standin`, `layout`, `church_walk`, `church_build`, `build`, `sight`, `furnishings_cathedral`, `furnishings_statues`, and the nunnery's and the yard's modules;
+`heroes.artwork_marble`, `artwork_windows`, `artwork_cathedral`, `library_cathedral`. Tests: `test_cathedral_arches`, `plan`, `walls`, `apse_geometry`, `modelops`, `site`, `layout`, `walk`, `build`, `sight`, `cli`, `pieces`, `nunnery*`, `yard*`.
+
+- The wicket and the cloister door toggle their pictures and zones at run time and not their colliders.
+- The apse windows have no mullions and the glass pictures are the only tracery; the clerestory and aisle windows have a mullion and a hood.
+- The gothic statues are lathe and tube figures without carved faces.
+- Frame time is unmeasured on a GPU. An elvish arcade bay is 73,928 triangles at level 0 and the apse's inner wall 112,260; renders were made offscreen on llvmpipe.
+- The elvish document is 186 MB, 111 MB of it geometry. Tangents and vertex colours are 16 bytes a vertex each; a byte colour needs the tint folded into the material, since tints exceed 1.
+- Dapples are fixed to the floor and the same at every time of day. A lightmap bake (`OpenGLContext.passes.lightmapcapture`) would give light that follows the tracery.
+- The undersides of the balcony's rails and slabs are near black from below: nothing but the sky's lower half lights a face that looks down.
+- The nunnery and the close are the same human buildings in both styles.
+- The balcony ceiling is the underside of the roof and is plain; the stair has no stringer decoration beyond its parapet.
+- The bell has no sound; `extras.prop` is `bell`.

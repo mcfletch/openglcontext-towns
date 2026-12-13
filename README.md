@@ -123,7 +123,7 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 
-The pictures (carved panels, tapestries and floor) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+The pictures (carved panels, tapestries and floor; the shop's ashlar, tile, runed door, sign and jar labels; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
 
 ### Fieldstone
@@ -137,6 +137,95 @@ At level 0 the walls a camera comes close to are built in relief (`opengl_towns.
 common room from the wainscot to 2.4 m above the gallery floor, the alcoves, the front door's passage, the ruined wall upstairs, and the outside
 of the tower from 0.45 m to 3.4 m. Stones stand up to 15 mm proud of the wall and joints sit up to 55 mm behind it. The relief tapers to nothing
 at the edges of each face and round each opening. It takes about 180,000 triangles inside and 60,000 outside. The other levels are flat.
+
+### The Hand and Eye (magic shop)
+
+    oglc-hero shop shop.glb --no-ground
+    oglc-view shop.glb --camera shop
+    python demos/walk_shop.py --camera storeroom
+
+`oglc-hero shop` writes a narrow street building 7 m wide and 11.5 m deep that opens straight on the pavement: a dressed-ashlar ground floor with a
+1.3 by 2.35 m oak door cut with runes (a picture with a glow map, a knocker in the shape of an eye), a barred window of bottle-glass roundels and
+iron lanterns either side of the door; two timber-and-plaster storeys that overhang it on carved bearers and corbels, the first with blackened
+casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, crows and a hanging sign on an iron bracket.
+
+- Ground floor: the shop room (6.0 by 4.7 m, dark, lit by a stone fireplace and three magic lanterns of teal, violet and amber glass as low-range
+  lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, and a plank door to the storeroom at the left end of the back wall beside the fireplace.
+  The fireplace is a stone stack with a 1.0 m firebox under a stone lintel and an oak mantel set in stone sockets, a flagstone apron 0.95 m deep with a kerb of dressed stones, a fender, fire irons and a log basket;
+  the ceiling joists are trimmed round the stack (doubled trimmers and a header) and every joist end bears on an oak wall plate carried on stone corbels. Three bays of shelves with a battened back panel and a stepped cornice
+  stand on the right-hand part of the back wall, at least 1.5 m from the fire, holding blown-glass jars of eyes and newts, phials of shimmering liquid, drinking horns, crystals, shrunken monkey heads, mandrake roots and the like.
+  The storeroom (6.0 by 5.4 m) holds racks of planks on posts with a group of stock on every board: locked treasure chests in five makes (iron-banded, flat-topped with brass corners, studded leather, inlaid, a small coffer),
+  lidded crates with one of four sigils painted or burnt on the front, open crates of wands, scrolls, potions, rings, boots, cloaks, daggers, orbs, tomes and masks, glass-fronted cases of wood and brass with one wand, ring, pendant or dagger each,
+  racks of 24 to 40 component bottles and a drilled block of 24 small ones, scroll cases, tomes and wrapped parcels. Three barrels stand on the floor (one of salt), with a freestanding vitrine, an iron chest, a ladder, a barrow and a hoist on a ceiling beam
+  over the stairwell. The steep stair (17 risers) to the workshop runs along the right wall behind a half-height door, and a trapdoor in the floor, 0.9 by 2.4 m, covers the stair to the cellar.
+- Every item is a node of its own, `item-<kind>-<n>`, with `extras.item` = `{name, kind, price, tags}` for a game that sells and buys; items of one kind
+  are one mesh in three levels, shared by every node that places it. The shop room holds about 170 items and the storeroom about 430, of 55 kinds; the workshop's furnishing (about 100 pieces) is placed from `workshop_layout`.
+- The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by a hatch.
+  The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, and the ceiling with the attic hatch. The plan in `opengl_towns.heroes.shop.plan`
+  holds the places of the bed corner, the summoning circle, the bookcases, the drapes, the hanging lanterns and the lanes that stay clear.
+- The workshop is the shopkeeper's: a dark mage's room that reads as a wizard's clutter. `opengl_towns.heroes.shop.workshop_layout.workshop_layout(plan)` lists about 100 pieces, each a node of its own
+  with `extras.prop` = `{name, kind, tags}` and items of one kind sharing one mesh in three levels: sixteen oak bookcases of books, skulls, jars and clocks round the walls; an unmade bed, a dresser with its
+  drawers hanging out, a washstand with pink water and a clouded mirror in the corner; five stained tables with open books, ledgers, papers, an inkwell and quills, a still, flasks, an orrery, an armillary sphere,
+  a crystal, a mortar and a coil, and dishes with the food left on them; cages and jars of rats, a raven, toads, a two-headed snake, a spider, an imp, bats, an eyeball on legs, a jellyfish and a thing of tentacles; and a
+  summoning circle drawn on the floor with a faint glow. Six magic lanterns hang from the beams with real, short-range lights, so the room stays dark and pooled at night.
+- The workshop's velvet drapes are a pair of nodes for each window, `drape-<window>-drawn` and `-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a `DrapeControl` for each, `--drapes drawn|open` writes them drawn or gathered, and `k` in the demo toggles them.
+- The cellar is a vaulted hall 6 by 10 m under the whole building, its floor 2.5 m below the storeroom's: three bays across and five along under groin vaults of brick on stone piers and pilasters, ribs of dressed stone over every arch, flagged
+  floor, drain channel, iron lanterns on brackets, an altar slab with candle stubs before a chalk ring, a wine rack, barrels of salt, crates with sigils, sacks, a chain post and shackles, a travelling trunk and a loose stone in the right wall over a stash
+  (`extras.stash` lists what is behind it). The stair from the trapdoor is solid oak, 12 risers, steep but within the walker's 50 degrees, with a handrail. The front wall opens through a heavy plank-and-iron door to a sewer: a brick barrel vault under the
+  street, 9 m long and barred at both ends, with a dry ledge on the cellar's side and a channel of dark water 0.3 m below it. The street's hatch is the sewer's manhole, with an iron ladder to the ledge. The sewer door has a lock box with a keyhole, two barrel
+  bolts and a peephole slot on the cellar side, two bar brackets with an oak bar standing beside them, and a hasp, staple and heavy padlock on the sewer side; its sill is scraped in an arc by the swing.
+  The trapdoor is two leaves (`cellar-trap-closed`, `cellar-trap-open`, with a new padlock on an old hasp on the storeroom side and bolts on the cellar side); neither collides, so a walker goes down the stairwell whichever is shown.
+  The sewer door is a pair of nodes, `sewer-door-closed` and `sewer-door-open`, and the shown leaf is the one that collides. `DoorControl.named(scene, 'cellar-trap')` and `DoorControl.named(scene, 'sewer-door')` toggle them, `--cellar open` and
+  `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it or standing at the open trapdoor (within 1.5 m of the stairwell and from the stair under it).
+- Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
+  `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
+  its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.
+- A game that places the shop in a town supplies the sun: the file carries only its own lights, so a viewer that adds a default rig only when a file has none
+  needs `oglc-view --lights on` to light the outside.
+- The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop`, `trapdoor`, `cellar`, `sewer` and `aerial`. `--no-ground` leaves out the strip of paving.
+
+### The Cathedral of the Silver Huntress
+
+    oglc-hero cathedral cathedral.glb --door open --wicket open
+    oglc-view cathedral.glb --camera church-nave
+    oglc-hero cathedral human.glb --style gothic
+    python demos/walk_cathedral.py --camera church-balcony --style elvish
+
+`oglc-hero cathedral` writes a marble church, the nunnery beside it and the walled close they stand in, to one glTF file. `--style elvish` (the default) builds the church of the elves and `--style gothic` a human
+church for a setting without them. Both have the same plan, nunnery, close, doors, balconies and cameras.
+
+The church is 52 m long and 22 m across its buttresses, white marble with fine blue veins, with two towers and a bell in the south one. The great doors are 8.6 m high, two leaves of dark oak with a wicket in the
+left leaf. The nave is 10 m wide and 23 m to the crown of its vault; its parabolic arcades open on aisles below and on a balcony above each aisle, with benches for 96 of the rich, reached by a stair along
+each aisle's outer wall. The main floor has no seat: a runner leads down the processional to a communion rail, three steps to the choir and two more to the altar, which stands in a half-circle apse of nine tall
+lancets of stained glass (the goddess in the middle and four windows of her legend on either side), before her statue. Statues stand on the piers and in the portal; wheel chandeliers, candelabra, votive stands,
+banners and a font furnish the rest.
+
+| | `elvish` | `gothic` |
+| --- | --- | --- |
+| Arches | sharper, with screens of cusped tracery hanging in their heads | blunt, open |
+| Piers and vault | seven slender shafts that fan into a lattice of ribs | three stout shafts, crossed ribs |
+| Walls | carved in a lattice of boughs and flowers | plain fitted slabs |
+| Windows | stone tracery over pale glass, the rose a wheel of twelve petals | a mullion and saturated glass |
+| Balcony and communion rail | pierced screens of crossing boughs | pierced panels and turned balusters |
+| Great doors | a silver tree on each leaf, under a tympanum of silver tracery | silver straps and studs, under a carved tympanum |
+| Towers and roof | needle spires 62 m high over open lanterns, pale blue-green copper, a crest of leaves | verdigris spires 49 m high, blue slate |
+| Light | cool lamps and pools of dappled light on the floor | candle-warm lamps |
+| Statues | a goddess 3.8 m high with a white stag, veiled priestesses and acolytes | carved figures of the goddess and her attendants |
+
+The elvish tracery is geometry at the two nearer levels of detail. At the farthest it is a cut-out picture (`alphaMode` MASK) over the windows, and the apse's windows show their glass alone. The dappled light is a blended, glowing decal on the floor; it does not
+move with the sun. The elvish statues are meshes made from pictures by an image-to-mesh service and packed in `opengl_towns/heroes/cathedral/statuary/`; [tools/statues/README.md](tools/statues/README.md) says
+how to make them again.
+
+- The nunnery is a plain range of limewash and grey slate with a covered walk down its front and a second walk from the church's south door: a study hall, a larger library, a refectory, a small kitchen
+  and larder on the ground floor; two rows of bare cells, the abbess's room, a washroom and an oratory above. The close holds a cloister garth with a fountain and an apple tree, a kitchen garden,
+  a poultry yard with a hen house, a well, a woodpile and a washing line, inside a wall with a gate and a postern.
+- The exterior of each part is three levels of detail (`MSFT_lod`), the interior shells two; a bay, a pier or a bench is one mesh shared by every node that places it. The interiors are drawn to a camera inside,
+  before an open door within 14 m, and (for the church) at the cloister door; a stand-in of the nave shows through the open great doors from there to 140 m.
+- A camera inside the church draws nothing outside it but what an open door looks out on; the windows and the shadow of the walls stay (`opengl_towns.heroes.cathedral.sight`). A camera on one floor of the
+  nunnery draws that floor, and at the stair both.
+- The doors are pairs of nodes, `great-door`, `wicket`, `cloister-door`, `nunnery-door`, `yard-gate` and `yard-postern`, each `<door>-closed` and `<door>-open`; the demo's keys `o`, `w`, `c`, `n`, `g` and `p`
+  drive them with `DoorControl`. `--door`, `--wicket`, `--cloister-door`, `--nunnery-door` and `--gate` write them open.
+- Every node a game reads carries `extras`: seats have `seat` and `reserved`, statues `statue` and `deity`, the `window-*` markers say what each apse window and the rose show.
 
 ## House interiors
 

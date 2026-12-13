@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 __all__ = ['Picture', 'Painter', 'seeded', 'fbm', 'streaks', 'blur', 'smoothstep', 'ramp', 'mix', 'weighted_voronoi',
-           'normal_from_height', 'cavity', 'write_picture', 'Sketch', 'curve', 'ribbon_polygon',
+           'normal_from_height', 'cavity', 'write_picture', 'Sketch', 'curve', 'ribbon_polygon', 'scatter_sites',
            'rune_strokes', 'wrap_lines']
 
 Array = np.ndarray
@@ -37,6 +37,8 @@ class Picture:
     emissive: Array | None = None
     #: Whether the picture repeats, so slopes are taken around the edges.
     wrap: bool = True
+    #: ``(size, size)`` opacity 0 to 1 of a picture with openings in it (a cut-out, or a blend), or ``None`` for an opaque one.
+    alpha: Array | None = None
 
 
 #: Draws one picture at ``size`` pixels square.
@@ -151,6 +153,25 @@ def ramp(t: Array, stops: Sequence[tuple[float, Sequence[float]]]) -> Array:
     return out.reshape(t.shape + (3,)).astype('f4')
 
 
+def scatter_sites(rng: np.random.Generator, radii: Sequence[float], *, gap: float = 0.9, tries: int = 40) -> Array:
+    """Place discs of the given radii (unit square, wrapping) without overlap; returns rows of ``x, y, r``.
+
+    Radii are placed largest first; a disc that finds no room after ``tries`` attempts is dropped.
+    """
+    placed = np.zeros((0, 3), dtype='f8')
+    for r in sorted(radii, reverse=True):
+        for _ in range(tries):
+            p = rng.random(2)
+            if len(placed):
+                d = np.abs(placed[:, :2] - p)
+                d = np.minimum(d, 1.0 - d)
+                if np.any(np.hypot(d[:, 0], d[:, 1]) < (placed[:, 2] + r) * gap):
+                    continue
+            placed = np.vstack([placed, [p[0], p[1], r]])
+            break
+    return placed
+
+
 def weighted_voronoi(size: int, sites: Array, *, buckets: int = 8) -> tuple[Array, Array, Array]:
     """Additively weighted Voronoi cells on a wrapping square.
 
@@ -227,9 +248,12 @@ def _bytes(field: Array) -> Array:
 
 
 def write_picture(directory: Path, name: str, picture: Picture) -> None:
-    """Write ``<name>_diff.png``, ``_nor_gl.jpg``, ``_arm.jpg`` and, if the picture glows, ``_emi.png``."""
+    """Write ``<name>_diff.png`` (with an alpha channel where the picture has openings), ``_nor_gl.jpg``, ``_arm.jpg`` and, if the picture glows, ``_emi.png``."""
     directory = Path(directory)
-    Image.fromarray(_bytes(picture.colour)).save(directory / ('%s_diff.png' % name))
+    colour = _bytes(picture.colour)
+    if picture.alpha is not None:
+        colour = np.concatenate([colour, _bytes(picture.alpha)[..., None]], axis=2)
+    Image.fromarray(colour).save(directory / ('%s_diff.png' % name))
     size = picture.height.shape
     normal = normal_from_height(picture.height, picture.strength, picture.wrap)
     Image.fromarray(normal).save(directory / ('%s_nor_gl.jpg' % name), quality=92, subsampling=0)

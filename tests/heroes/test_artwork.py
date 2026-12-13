@@ -16,9 +16,12 @@ SIDE = 256
 
 #: Standard deviation of the colour map, 0 to 1, that a picture must exceed. The flat stand-ins have none.
 FLOOR = {'velvet_red': 0.02, 'velvet_green': 0.02, 'velvet_blue': 0.02, 'plaster_smoked': 0.03, 'bar_top': 0.03,
-         'floor_worn': 0.04, 'relief_band': 0.03, 'door_glyphs': 0.03, 'tapestry_hunt': 0.08, 'tapestry_dragon': 0.08,
+         'floor_worn': 0.04, 'relief_band': 0.03, 'door_glyphs': 0.03, 'door_runes': 0.03, 'tapestry_hunt': 0.08, 'tapestry_dragon': 0.08,
          'tapestry_arms': 0.1, 'tapestry_meadow': 0.08, 'sign_wyvern': 0.1, 'sign_gate': 0.1, 'glass_dragon': 0.15, 'glass_wyvern': 0.15,
-         'glass_serpent': 0.15, 'glass_wolf': 0.15, 'glass_basilisk': 0.15, 'glass_griffin': 0.15, 'glass_rose': 0.15}
+         'glass_serpent': 0.15, 'glass_wolf': 0.15, 'glass_basilisk': 0.15, 'glass_griffin': 0.15, 'glass_rose': 0.15,
+         'velvet_wine': 0.02, 'velvet_midnight': 0.02, 'ws_feather': 0.02, 'ws_tabletop': 0.03, 'ws_wool_grey': 0.03, 'ws_wool_red': 0.02, 'sewer_water': 0.015,
+         'marble_white': 0.02, 'marble_floor': 0.03, 'relief_goddess': 0.02, 'relief_leaves': 0.02, 'glass_leaded': 0.02,
+         'lace_net': 0.01, 'lace_dapple': 0.01}
 DEFAULT_FLOOR = 0.05
 
 
@@ -45,7 +48,7 @@ def problems(directory: Path, art: Art) -> list[str]:
     if any(not (directory / name).exists() for name in _files(art)):
         return ['missing files']
     diffuse = sets['diff']
-    if diffuse.shape[:2] != (SIDE, SIDE):
+    if diffuse.shape[:2] != (art.height_for(SIDE), SIDE):
         found.append('size')
     if float(diffuse.std(axis=(0, 1)).mean()) <= FLOOR.get(art.name, DEFAULT_FLOOR):
         found.append('flat')
@@ -63,7 +66,7 @@ def problems(directory: Path, art: Art) -> list[str]:
         found.append('normals do not average (128, 128, 255): %s' % np.round(mean))
     if float(sets['nor_gl'][..., 2].std()) < 0.005:
         found.append('normals are flat')
-    if art.glows:
+    if art.glows and art.name.startswith('glass'):
         luminance = diffuse @ np.array([0.3, 0.59, 0.11])
         lead = luminance < 0.11
         glass = luminance > 0.25
@@ -106,7 +109,7 @@ class TestBake:
     def test_sizes_match_the_override(self, baked):
         for art in ARTWORK.values():
             for name in _files(art):
-                assert Image.open(baked / name).size == (SIDE, SIDE), name
+                assert Image.open(baked / name).size == (SIDE, art.height_for(SIDE)), name
 
     def test_a_second_bake_changes_no_file(self, baked):
         before = _digests(baked)

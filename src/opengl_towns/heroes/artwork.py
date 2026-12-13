@@ -15,12 +15,27 @@ from pathlib import Path
 
 from PIL import Image
 
+from opengl_towns.heroes.artwork_cathedral import CATHEDRAL_PAINTERS, CATHEDRAL_SPECS
+from opengl_towns.heroes.artwork_cellar import CELLAR_PAINTERS, CELLAR_SPECS
 from opengl_towns.heroes.artwork_cloth import tapestry_arms, tapestry_dragon, tapestry_hunt, tapestry_meadow
 from opengl_towns.heroes.artwork_core import Painter, Picture, write_picture
 from opengl_towns.heroes.artwork_glass import glass_beast, glass_rose
 from opengl_towns.heroes.artwork_leather import LEATHER_TONES, leather
+from opengl_towns.heroes.artwork_nunnery import NUNNERY_PAINTERS, NUNNERY_SPECS
 from opengl_towns.heroes.artwork_relief import door_glyphs, relief_band, relief_beast
 from opengl_towns.heroes.artwork_rooms import MAP_ASPECT, map_parchment, quilt_patch, rug_braided, rug_rag
+from opengl_towns.heroes.artwork_shop import (
+    DOOR_ASPECT,
+    EYE_ASPECT,
+    LABEL_ASPECT,
+    ashlar,
+    door_runes,
+    label_neat,
+    label_spiky,
+    roundel_glass,
+    sign_eye,
+    tile_red,
+)
 from opengl_towns.heroes.artwork_signs import GATE_ASPECT, WYVERN_ASPECT, notice, sign_gate, sign_wyvern
 from opengl_towns.heroes.artwork_surfaces import (
     bar_top,
@@ -28,6 +43,9 @@ from opengl_towns.heroes.artwork_surfaces import (
     plaster_smoked,
     velvet,
 )
+from opengl_towns.heroes.artwork_vessels import VESSEL_PAINTERS, VESSEL_SPECS
+from opengl_towns.heroes.artwork_workshop import WORKSHOP_PAINTERS, WORKSHOP_SPECS
+from opengl_towns.heroes.artwork_yard import YARD_PAINTERS, YARD_SPECS
 from opengl_towns.materials import Material
 
 __all__ = ['ARTWORK', 'Art', 'bake_artwork', 'artwork_materials']
@@ -53,6 +71,15 @@ class Art:
     double_sided: bool = False
     #: Width over height of a picture drawn once.
     aspect: float = 1.0
+    #: Whether the picture is drawn at its own proportions, ``size`` pixels wide and ``size / aspect`` high, in place of a square that the surface stretches.
+    native: bool = False
+    #: Whether the material draws the picture as a cut-out (openings where its alpha is low), and the constant opacity of a blended one (below 1).
+    mask: bool = False
+    alpha: float = 1.0
+
+    def height_for(self, side: int) -> int:
+        """The height in pixels of the picture drawn ``side`` pixels wide."""
+        return round(side / self.aspect) if self.native else side
 
 
 def _art(name: str, colour: tuple[int, int, int], *, size: int = 1024, scale: float = 1.0, tiled: bool = True, **named: object) -> Art:
@@ -81,6 +108,23 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('velvet_blue', (24, 36, 90), size=256, scale=0.5, double_sided=True),
     _art('sign_wyvern', (120, 90, 60), size=512, scale=0.9, tiled=False, aspect=WYVERN_ASPECT),
     _art('sign_gate', (130, 50, 40), size=512, scale=0.8, tiled=False, aspect=GATE_ASPECT),
+    # the magic shop: ashlar, red clay tiles, the runed door, the sign and bottle-glass roundels
+    _art('ashlar', (122, 116, 104), scale=2.4),
+    _art('tile_red', (150, 70, 44), scale=1.3),
+    _art('door_runes', (52, 34, 20), size=1024, scale=1.2, tiled=False, glows=True, aspect=DOOR_ASPECT),
+    _art('sign_eye', (60, 40, 90), size=512, scale=0.9, tiled=False, aspect=EYE_ASPECT),
+    _art('roundel_glass', (70, 120, 120), size=512, scale=0.6, roughness=0.2, double_sided=True),
+    *(_art(label, (200, 180, 130), size=128, scale=0.08, tiled=False, aspect=LABEL_ASPECT) for label in ('label_neat', 'label_spiky')),
+    # the workshop: stained wood, creature skins, drawn pages, the clouded mirror, the summoning circle and the drapes' velvets
+    *(Art(name, **spec) for name, spec in WORKSHOP_SPECS.items()),
+    # the cellar: old brick, sewer water, the chalk ring and the sigils on the crates
+    *(Art(name, **spec) for name, spec in CELLAR_SPECS.items()),
+    # the cathedral of the Silver Huntress, its nunnery and its close
+    *(Art(name, **spec) for name, spec in CATHEDRAL_SPECS.items()),
+    *(Art(name, **spec) for name, spec in NUNNERY_SPECS.items()),
+    *(Art(name, **spec) for name, spec in YARD_SPECS.items()),
+    # the shop's bottles: glowing potions and cloudy liquids
+    *(Art(name, **spec) for name, spec in VESSEL_SPECS.items()),
     # leathers
     *(_art(name, tone, scale=0.3, roughness=1.0, metallic=1.0) for name, tone in LEATHER_TONES.items()),
     # the living rooms: a patchwork quilt, two rugs and a map
@@ -105,11 +149,22 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
     def plain(painter: Painter) -> Callable[[Art, int], Picture]:
         return lambda art, size: painter(size)
 
+    painter: Painter
     for name, painter in (('floor_worn', floor_worn),
                           ('bar_top', bar_top), ('plaster_smoked', plaster_smoked), ('relief_band', relief_band),
                           ('door_glyphs', door_glyphs), ('glass_rose', glass_rose), ('tapestry_hunt', tapestry_hunt),
                           ('tapestry_dragon', tapestry_dragon), ('tapestry_arms', tapestry_arms),
-                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate)):
+                          ('tapestry_meadow', tapestry_meadow), ('sign_wyvern', sign_wyvern), ('sign_gate', sign_gate),
+                          ('ashlar', ashlar), ('tile_red', tile_red), ('door_runes', door_runes), ('sign_eye', sign_eye),
+                          ('roundel_glass', roundel_glass), ('label_neat', label_neat), ('label_spiky', label_spiky)):
+        table[name] = plain(painter)
+    for name, painter in WORKSHOP_PAINTERS.items():
+        table[name] = plain(painter)
+    for name, painter in CELLAR_PAINTERS.items():
+        table[name] = plain(painter)
+    for name, painter in VESSEL_PAINTERS.items():
+        table[name] = plain(painter)
+    for name, painter in (*CATHEDRAL_PAINTERS.items(), *NUNNERY_PAINTERS.items(), *YARD_PAINTERS.items()):
         table[name] = plain(painter)
     for beast in SIEGE:
         table['relief_' + beast] = plain(partial(relief_beast, name=beast))
@@ -159,4 +214,4 @@ def bake_artwork(directory: Path, size: int | None = None) -> None:
 def artwork_materials() -> list[Material]:
     """The materials that draw each picture."""
     return [Material(art.name, texture=art.name, scale=art.scale, roughness=art.roughness, metallic=art.metallic,
-                     double_sided=art.double_sided) for art in ARTWORK.values()]
+                     double_sided=art.double_sided, mask=art.mask, alpha=art.alpha) for art in ARTWORK.values()]
