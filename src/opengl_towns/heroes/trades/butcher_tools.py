@@ -9,7 +9,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import Point, box, extrude, face, obox, unit
-from opengl_towns.heroes.trades.organics import ORGANICS, load_organic, place_organic, stored
+from opengl_towns.heroes.organics import ORGANICS, load_organic, place_organic, stored
 from opengl_towns.heroes.trades.shapes import lathe, lumpiness, parametric, smooth_path, tube
 from opengl_towns.rng import Stream
 from opengl_towns.vecmath import cross
@@ -242,7 +242,7 @@ def hanger_stand(f: Frame, width: float, height: float, hooks: Sequence[float], 
 
 def place_coarser(f: Frame, name: str, at: Point, *, steps: int = 1, height: float | None = None, width: float | None = None, length: float | None = None,
                   yaw: float = 0.0, pitch: float = 0.0, roll: float = 0.0, anchor: str = 'base') -> None:
-    """:func:`~opengl_towns.heroes.trades.organics.place_organic` drawn ``steps`` levels coarser than the frame's own.
+    """:func:`~opengl_towns.heroes.organics.place_organic` drawn ``steps`` levels coarser than the frame's own.
 
     A prop that holds several organic models spends its triangles on them; each is one level coarser than the prop, which at the
     size of a hung carcass or a fish costs little in looks and keeps the prop in a budget.

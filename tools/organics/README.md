@@ -1,12 +1,13 @@
-# The trades' organic models
+# Organic models
 
-Carcasses, hams, fowl, hares and fish in the butcher's and fishmonger's are meshes generated from pictures, not geometry written in
-code. Each is stored in `src/opengl_towns/heroes/trades/organics/` as `<name>.npz` (three levels of detail) and `<name>.jpg` (the
-skin of the finest), and placed with `opengl_towns.heroes.trades.organics.place_organic`.
+Creatures, specimens, bones, plants and food in the magic shop, and the carcasses, hams, fowl, hares and fish of the butcher's and
+fishmonger's, are meshes generated from pictures, not geometry written in code. Each is stored in `src/opengl_towns/heroes/organics/`
+as `<name>.npz` (three levels of detail) and `<name>.jpg` (the skin of the finest), and placed with
+`opengl_towns.heroes.organics.place_organic`.
 
 ## Making a model
 
-    python tools/organics/make.py ham fowl --work /tmp/organics --service http://172.17.0.1:8000
+    python tools/organics/make.py ham imp --work /tmp/organics --service http://172.17.0.1:8000
 
 `subjects.py` describes each model: the prompt and seed of its picture, the triangles of its finest level, the size of its skin, the
 seed of its mesh, and what turns the generated mesh to stand on y = 0, centred on x and z, facing +z, its largest dimension 1:
@@ -29,9 +30,26 @@ The levels hold about `triangles`, a quarter of that, and at most 60. The servic
 `subjects.py` holds.
 
 Look at every model from several sides before keeping it: a furnishing that calls `place_organic` drawn with
-`python -m opengl_towns.heroes.trades.review`. A poor one wants another seed, `mesh_seed` or prompt.
+`python -m opengl_towns.heroes.trades.review` for the trades' models. A poor one wants another seed, `mesh_seed` or prompt.
 
-## What is stored and what is waiting
+## The magic shop's models
+
+Stored: `imp`, `rat`, `rat_up`, `raven`. The `rat` mesh has a stub for a tail; a picture with the tail lying against the body is
+the thing to try for it.
+
+Every other entry of `subjects.py` has its picture in `pictures/` and no mesh yet. The furnishings that would hold them are drawn
+in code until then, and `wiring.patch` holds the changes that put the models into them:
+
+1. Make the meshes: `python tools/organics/make.py` with the names, or with none for all of them.
+2. `git apply tools/organics/wiring.patch`, which also removes `furnishings_workshop_creatures.py` and the skins and materials only
+   it used. Delete the patch.
+3. In `tests/heroes/test_organics.py`, add each furnishing to `WORN_BY`. In `tests/heroes/test_workshop_models.py`, add
+   `org_jellyfish` to `GLOWING`. In `tests/heroes/test_shop_cli.py`, the material `bone` becomes `org_bone`, and in
+   `tests/heroes/test_artwork.py`, drop `ws_feather` from `FLOOR`.
+4. Run `tests/heroes`. A furnishing's declared size, triangle budget and entry in `furnishings_workshop_bounds.py` follow the mesh
+   it holds, so expect to set them from what the tests measure.
+
+## The trades' models
 
 All nine are stored. The pictures that made them are in `pictures/`; the seeds are the ones `subjects.py` holds.
 

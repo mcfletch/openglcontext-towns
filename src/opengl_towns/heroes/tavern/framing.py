@@ -22,7 +22,10 @@ RELIEF = 0.1
 def timbered_face(frame: Frame, wall: WallFrame, width: float, height: float, openings: Sequence[Opening], stream: Stream, *,
                   plaster: str = 'plaster_cream', style: str = 'panel', dado: float | None = 1.0, skirting: bool = True, cornice: bool = True,
                   damage: bool = True, door_reveal: float = DOOR_REVEAL) -> None:
-    """Draw ``wall`` as a timber-framed face ``width`` by ``height`` with ``openings`` cased, a skirting, a dado rail and a cornice."""
+    """Draw ``wall`` as a timber-framed face ``width`` by ``height`` with ``openings`` cased, a skirting, a dado rail and a cornice.
+
+    ``door_reveal`` is the depth of a door's lining behind the plaster.
+    """
     timber_frame(frame, wall, width, height, list(openings), stream, timber='oak_dark', plaster=plaster, style=style, post=0.2,
                  damage=damage, door_reveal=door_reveal)
     if frame.detail >= 2:

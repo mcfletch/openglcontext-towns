@@ -27,7 +27,7 @@ __all__ = ['TOP', 'BENCH_HEIGHT', 'BOOK_SPREADS']
 TOP = 'ws_tabletop'
 LEG = 'ws_oak_stained'
 #: The height of the working surface of the long bench, the middle table, the side table and the round table.
-BENCH_HEIGHT = {'ws_table_long': 0.86, 'ws_table_mid': 0.8, 'ws_table_side': 0.84, 'ws_table_round': 0.78}
+BENCH_HEIGHT = {'ws_table_long': 0.86, 'ws_table_mid': 0.8, 'ws_table_side': 0.84, 'ws_table_round': 0.78, 'ws_table_work': 0.9}
 #: The picture on each open book's pages.
 BOOK_SPREADS = ('runes', 'anatomy', 'stars')
 
@@ -101,6 +101,11 @@ def table_mid(f: Frame) -> None:
 @workshop('ws_table_side', (1.3, 0.84, 0.5), 'a narrow side table of stained oak with a low shelf', kind='table', budget=1300, tags=('table',))
 def table_side(f: Frame) -> None:
     _bench(f, 1.3, 0.5, BENCH_HEIGHT['ws_table_side'], drawers=0, shelf=True)
+
+
+@workshop('ws_table_work', (1.7, 0.9, 0.59), 'a heavy low work bench of stained oak with two drawers, one pulled out a hand\'s breadth, and a shelf near the floor', kind='table', budget=1500, tags=('table', 'bench'))
+def table_work(f: Frame) -> None:
+    _bench(f, 1.7, 0.5, BENCH_HEIGHT['ws_table_work'], drawers=2, shelf=True)
 
 
 @workshop('ws_table_round', (0.94, 0.78, 0.94), 'a round stained table on a turned pedestal with three feet', kind='table', budget=1000, tags=('table',))

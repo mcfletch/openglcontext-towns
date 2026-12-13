@@ -32,17 +32,23 @@ def software_environment() -> dict[str, str]:
 
 
 def render_glb(glb: str | Path, out_dir: str | Path, cameras: Sequence[str], *, size: str = '1280x720', ibl: float = 0.8,
-               timeout: float = 600.0) -> list[Path]:
-    """Draw each named camera of ``glb`` into ``out_dir`` as ``<stem>_<camera>.png``; returns the files written."""
+               timeout: float = 600.0, anim_time: float | None = None) -> list[Path]:
+    """Draw each named camera of ``glb`` into ``out_dir`` as ``<stem>_<camera>.png``; returns the files written.
+
+    ``anim_time`` pins the document's animation to that many seconds, and the files are ``<stem>_<camera>_t<seconds>.png``.
+    """
     glb = Path(glb)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     viewer = Path(sys.executable).with_name('oglc-view')
     written = []
     for name in cameras:
-        target = out_dir / ('%s_%s.png' % (glb.stem, name))
+        suffix = '' if anim_time is None else '_t%g' % anim_time
+        target = out_dir / ('%s_%s%s.png' % (glb.stem, name, suffix))
         command = [str(viewer), str(glb), '--camera', name, '--size', size, '--ibl-intensity', str(ibl),
                    '--capture-image', str(target)]
+        if anim_time is not None:
+            command += ['--anim-time', repr(float(anim_time))]
         done = subprocess.run(command, env=software_environment(), capture_output=True, text=True, timeout=timeout)  # noqa: S603 the engine's own viewer
         if done.returncode or not target.exists():
             raise RuntimeError('oglc-view failed for camera %s:\n%s' % (name, done.stderr[-2000:]))

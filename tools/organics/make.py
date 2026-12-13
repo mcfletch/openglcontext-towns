@@ -1,9 +1,9 @@
-"""Make the trades' organic models from pictures: a textured mesh from the image-to-3D service, reduced to levels of detail.
+"""Make the organic models from pictures: a textured mesh from the image-to-3D service, reduced to levels of detail.
 
-    python tools/organics/make.py ham fowl --work /tmp/organics --service http://172.17.0.1:8000
+    python tools/organics/make.py ham imp --work /tmp/organics --service http://172.17.0.1:8000
 
 Each model is described by an entry of :data:`subjects.SUBJECTS`. The mesh the service returns is kept in the ``--work`` directory and
-reused while it is there; the run then writes ``<name>.npz`` and ``<name>.jpg`` into ``src/opengl_towns/heroes/trades/organics/``.
+reused while it is there; the run then writes ``<name>.npz`` and ``<name>.jpg`` into ``src/opengl_towns/heroes/organics/``.
 ``README.md`` beside this file says what it needs.
 """
 from __future__ import annotations
@@ -29,7 +29,7 @@ from scipy.spatial import cKDTree
 from subjects import STUDIO, SUBJECTS, Subject
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[1] / 'src' / 'opengl_towns' / 'heroes' / 'trades' / 'organics'
+ASSETS = HERE.parents[1] / 'src' / 'opengl_towns' / 'heroes' / 'organics'
 PICTURES = HERE / 'pictures'
 #: Points taken from the generated surface, with their colours, that the skins and vertex colours are read from.
 SAMPLES = 1_200_000

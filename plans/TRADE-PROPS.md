@@ -12,7 +12,6 @@ Props that a trade's workshop or shop needs, and the small goods they hold and s
 | `kit` | each trade's pieces by role (wall, floor, counter, shelving) and the goods categories it sells; the surfaces of a counter or a shelving unit |
 | `materials` | procedural textures and the materials of cloth, glaze, iron, brick, food and wax, added by `hero_library` |
 | `shapes`, `containers` | smooth parametric surfaces (`blob`, `spindle`, `lathe`, `tube`) and baskets, crates and sacks |
-| `organics`, `organics/` | the stored models of carcasses and fish, and the stand-ins drawn when a model is not stored |
 | `review` | contact sheets of any furnishing or good from several sides, drawn offscreen |
 | `vignette` | the rooms of `oglc-trade-props` |
 
@@ -40,13 +39,13 @@ names the categories each trade sells.
 ## Organic models
 
 Carcasses, ham, fowl, hare and fish come from the generation service (FLUX picture, then a mesh), made by `tools/organics/make.py`
-and stored in `heroes/trades/organics/` as `<name>.npz` (three levels) and `<name>.jpg` (skin); `tools/organics/README.md` has the
+and stored in `heroes/organics/` as `<name>.npz` (three levels) and `<name>.jpg` (skin); `tools/organics/README.md` has the
 procedure. `organics.place_organic(f, name, ...)` draws a stored model, or a plain turned stand-in of the same extent when it is not stored.
 All nine are stored: `pig_carcass`, `sheep_carcass`, `beef_side`, `ham`, `fowl`, `hare`, `fish_herring`, `fish_trout`, `fish_pike`.
 `sheep_carcass` is a split lamb on its shank and `ham` has a red-brown skin; both are candidates for another generation.
 
-The magic-shop branch has its own `heroes/organics` package with the same file format. The two packages do not share a name, and the
-two data directories do not overlap.
+The magic shop's creatures and specimens are stored in the same package and made by the same script; `opengl_towns.heroes.organics`
+holds the models of both, and `tools/organics/subjects.py` describes them.
 
 ## In town houses
 

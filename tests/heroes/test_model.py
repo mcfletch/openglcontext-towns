@@ -1,9 +1,10 @@
 """A model built at several levels of detail is one mesh per level, shared by every node that places it."""
 import numpy as np
+import pytest
 from OpenGLContext.loaders.gltf.writer import GLTFWriter
 
 from opengl_towns.engine import MaterialCache
-from opengl_towns.heroes.model import build_model, placed, quaternion_y
+from opengl_towns.heroes.model import build_model, part_nodes, placed, quaternion_y
 from opengl_towns.parts import beam
 
 
@@ -58,3 +59,57 @@ class TestPlacing:
     def test_a_quarter_turn_is_the_quaternion_of_a_quarter_turn(self):
         x, y, z, w = quaternion_y(np.pi / 2)
         assert (x, z) == (0.0, 0.0) and np.isclose(y, np.sin(np.pi / 4)) and np.isclose(w, np.cos(np.pi / 4))
+
+
+PIVOT = (0.0, 1.0, 0.0)
+
+
+def _pendulum(frame):
+    """A block with a rod hung from the point 1 m up: the rod is a part that turns about it."""
+    frame.box('oak_dark', np.array([-0.5, 0.0, -0.5]), np.eye(3), (1.0, 0.9, 1.0))
+    if frame.detail < 2:
+        rod = frame.split('rod', PIVOT)
+        rod.box('iron', np.array([-0.02, 0.4, -0.02]), np.eye(3), (0.04, 0.6, 0.04))
+
+
+class TestParts:
+    def test_a_part_is_a_model_of_its_own_with_its_origin_at_the_pivot(self, hero_lib):
+        model = build_model(hero_lib, 'pendulum', _pendulum)
+        low, high = model.parts['rod'].bounds()
+        assert np.allclose(low, (-0.02, -0.6, -0.02)) and np.allclose(high, (0.02, 0.0, 0.02))
+        assert model.pivots['rod'] == PIVOT
+
+    def test_the_bounds_hold_the_parts_at_rest(self, hero_lib):
+        low, high = build_model(hero_lib, 'pendulum', _pendulum).bounds()
+        assert float(high[1]) == pytest.approx(1.0) and float(low[1]) == pytest.approx(0.0)
+
+    def test_the_body_leaves_the_part_out(self, hero_lib):
+        model = build_model(hero_lib, 'pendulum', _pendulum)
+        body = np.concatenate([np.asarray(p.positions) for p in model.levels[0].primitives])
+        assert float(body[:, 1].max()) == pytest.approx(0.9) and len(model.levels[0].primitives) == 1
+
+    def test_a_part_has_the_levels_it_was_drawn_at(self, hero_lib):
+        model = build_model(hero_lib, 'pendulum', _pendulum)
+        assert len(model.levels) == 3 and [len(level.primitives) for level in model.parts['rod'].levels] == [1, 1, 0]
+        assert model.triangles(0) > model.body_triangles(0) and model.triangles(2) == model.body_triangles(2)
+
+    def test_a_frame_that_collects_no_parts_draws_one_in_place(self, hero_lib):
+        from opengl_towns.frame import Frame
+        from opengl_towns.meshbuilder import MeshBuilder
+        mesh = MeshBuilder({n: hero_lib[n] for n in hero_lib._materials})
+        _pendulum(Frame(mesh, (0.0, 0.0, 0.0)))
+        points = np.concatenate([np.asarray(p.positions) for p in mesh.mesh('whole').primitives])
+        assert float(points[:, 1].max()) == pytest.approx(1.0)
+
+    def test_a_part_cannot_be_split_at_two_pivots(self, hero_lib):
+        def broken(frame):
+            frame.split('rod', (0.0, 1.0, 0.0))
+            frame.split('rod', (0.0, 2.0, 0.0))
+        with pytest.raises(ValueError, match='pivot'):
+            build_model(hero_lib, 'broken', broken)
+
+    def test_the_part_nodes_sit_at_their_pivots_and_do_not_collide(self, hero_lib):
+        model = build_model(hero_lib, 'pendulum', _pendulum)
+        nodes = part_nodes(model, MaterialCache(hero_lib), 'clock-1')
+        assert [n.name for n in nodes] == ['clock-1-rod'] and nodes[0].translation == PIVOT
+        assert nodes[0].extras == {'OGLC_collides': False}

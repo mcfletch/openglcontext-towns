@@ -65,7 +65,8 @@ def ceiling_timbers(x0: float, x1: float, z0: float, z1: float, *, spacing: floa
 
     ``stack`` is ``(x0, x1, z0, z1)`` of masonry against the ``x0`` wall. A joist that would touch the stack or its trimmers is left out when it
     would cross a trimmer and starts at the header when it lies between the trimmers. A ``hole`` is a rectangle in the ceiling boards (a stair well or a hatch): a joist
-    crossing it stops at its edge. The summer beam runs along z at 0.9 m left of the room's middle.
+    crossing one that reaches the ``x1`` wall stops at its edge. A hole clear of that wall is framed by a header down each side, and every
+    timber crossing it is cut to bear on the two headers. The summer beam runs along z at 0.9 m left of the room's middle.
     """
     out: list[Timber] = []
     count = max(2, int((z1 - z0) / spacing))
@@ -73,11 +74,12 @@ def ceiling_timbers(x0: float, x1: float, z0: float, z1: float, *, spacing: floa
     trim_lo = (sz0 - COLLAR - 2 * TRIMMER[0], sz0 - COLLAR)
     trim_hi = (sz1 + COLLAR, sz1 + COLLAR + 2 * TRIMMER[0])
     header_x = (sx1 + COLLAR, sx1 + COLLAR + HEADER[0])
+    against_wall = hole is not None and hole[1] > x1 - HEADER[0]
     for k in range(count + 1):
         z = z0 + (z1 - z0) * (k + 0.5) / (count + 1)
         half = JOIST[0] / 2.0
         start, end, kind = x0, x1, 'joist'
-        if hole is not None and hole[2] - 0.15 < z < hole[3] + 0.15:
+        if hole is not None and against_wall and hole[2] - 0.15 < z < hole[3] + 0.15:
             end = hole[0]
         if stack is not None:
             if z + half > trim_lo[0] and z - half < trim_lo[1] or z + half > trim_hi[0] and z - half < trim_hi[1]:
@@ -91,10 +93,39 @@ def ceiling_timbers(x0: float, x1: float, z0: float, z1: float, *, spacing: floa
                 z = lo + TRIMMER[0] * (member + 0.5)
                 out.append(Timber('trimmer', (x0, z), (x1, z), *TRIMMER))
         out.append(Timber('header', ((header_x[0] + header_x[1]) / 2.0, trim_lo[1]), ((header_x[0] + header_x[1]) / 2.0, trim_hi[0]), *HEADER))
+    if hole is not None and not against_wall:
+        out = _framed(out, hole, z0, z1)
     if summer:
         xs = (x0 + x1) / 2.0 - 0.9
         out.append(Timber('summer', (xs, z1), (xs, z0), 0.34, 0.32, 0.2))
     return out
+
+
+def _framed(timbers: list[Timber], hole: tuple[float, float, float, float], z0: float, z1: float) -> list[Timber]:
+    """``timbers`` with those crossing ``hole`` cut short, and a header down each side of it from the whole timber before it to the one after."""
+    hx0, hx1, hz0, hz1 = hole
+    low, high = z0, z1
+    cut: list[Timber] = []
+    crossing: list[Timber] = []
+    for t in timbers:
+        _, _, tz0, tz1 = t.footprint
+        along_x = t.a[1] == t.b[1]
+        if along_x and tz0 < hz1 and hz0 < tz1:
+            crossing.append(t)
+            continue
+        cut.append(t)
+        if along_x and tz1 <= hz0:
+            low = max(low, tz1)
+        elif along_x and tz0 >= hz1:
+            high = min(high, tz0)
+    for t in crossing:
+        z = t.a[1]
+        for start, end in ((t.a[0], hx0 - HEADER[0]), (hx1 + HEADER[0], t.b[0])):
+            if end - start > 0.05:
+                cut.append(Timber(t.kind, (start, z), (end, z), t.width, t.depth, t.drop))
+    for x in (hx0 - HEADER[0] / 2.0, hx1 + HEADER[0] / 2.0):
+        cut.append(Timber('header', (x, low), (x, high), *HEADER))
+    return cut
 
 
 def wall_plates(x0: float, x1: float, z0: float, z1: float, *, stack: tuple[float, float, float, float] | None = None) -> list[Plate]:

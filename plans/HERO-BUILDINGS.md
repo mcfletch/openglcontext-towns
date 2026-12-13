@@ -221,6 +221,13 @@ The plan holds the hints of the shopkeeper's other work, each with what and wher
 - Then the exterior, the ground floor, the workshop shell, 40 kinds of items and their layout, the document with its zones and doors, the CLI and the demo.
 - The workshop's furnishing starts from the plan's bed corner, circle, bookcases, drapes, lanes and hanging lanterns; it is described under "The workshop's furnishing".
 
+### What is drawn from where
+
+The ground floor is `interior-shop` and `interior-storeroom` (`heroes.shop.sight`). With the storeroom's door shut each is drawn for a camera in it, and the
+shop also from the street and the window; the zones that look through the door are children of `store-door-open`. The shut door has a seal,
+`store-door-closed-seal`, which closes the gap round the leaf out to the weathered lining. The workshop draws the storeroom under its stair; the cellar is
+drawn from the storeroom while the trapdoor is open.
+
 ### The shop room, the storeroom and the stock
 
 - Lighting: the viewer's automatic exposure brightens a dark room, so the dark is made of light that does not reach: a fire (20 cd, 3.6 m) and three lanterns (4.5 cd, 2.4 to 2.6 m) cover
@@ -320,11 +327,66 @@ and vial racks with dozens of component bottles.
 
 Open: the sewer's ends are barred dark arches, not a network; the water is a plane without flow; the street hatch's cover is drawn by the exterior without a view down through its grate; pieces cannot lean (a pitch is not part of a placement), so crates stand at slight turns; a game that wants the closed lid solid must add a blocker.
 
+### The workshop, round 2
+
+The review of the workshop said: the books are very plain, so make the room read as the lair of an obsessed mad genius and not as a stable, upstanding member of the chamber of commerce. It wanted more strange and exotic machinery, bubbling liquids,
+charts, stacks of old papers, scrolls and small objects.
+
+- Books (`furnishings_workshop_books`): `book(f, spec, pose)` draws one book in its own frame (x across the thickness, y tail to head, z fore-edge to spine) in any `Pose`: standing, leaning, lying (`flat`, `lying`) or tilted. Boards of 3.5 mm
+  overhang the leaves by 3 mm, the spine is a rounded back of 7 columns, the leaves show their lines on the fore-edge, the head and the tail (`ws_page_edge`, 4 cm tiles). Twelve forms (`FORMS`) are models of their own, standing and lying:
+  banded calf with a ribbon, oxblood with brass corners, green with an eye, a clasped grimoire with a hasp, a book of iron plates with straps, scales with a clasp, a swollen vellum tome, a stitched pamphlet, a notebook with loose sheets, a black volume with a great gilt eye and a glass eye set in it, a worn cloth volume, pale skin with a stitched seam.
+  Heights are 14 to 38 cm, thicknesses 0.8 to 9 cm. A quarter of the books on the shelves wear the spine of another form.
+- Two atlases dress every book (`artwork_workshop_books`): `ws_book_spines` (16 spines of 64 by 256 pixels: raised bands as height, gilt panels and titles in runes, flaked gilt, cloth, scales, iron, pale skin, a pamphlet's thread) and `ws_book_covers` (16 covers of 128 pixels: blind tooling, sigils, eyes, plates, scales, snake, cloth, vellum, velvet).
+  `spine_cell` and `cover_cell` give a binding's rectangle, and `skin(..., uv=(u_left, v_top, u_right, v_bottom))` maps a surface into it.
+- Runs: a bay is a bare carcass (`furnishings_workshop_cases`; `shelf_boards(variant, low)` gives each shelf's board, surface and clear height). Each opening takes a run (`ws_shelf_<width>_<clear>_<style>`, 23 models, `SHELF_WIDTHS` by `SHELF_CLEARS` by the styles of `SHELF_STYLES`) placed on its shelf by `workshop_dressing.shelf_runs`, 71 nodes sharing 23 meshes.
+  A run holds books standing close and leaning, a stack lying flat, a volume wedged crosswise over the heads of a row, one pulled half out and gaps with a jar, a candle, scrolls, a box, a crystal or a skull; one book reaches within 2 cm of the shelf above.
+- Paper (`furnishings_workshop_papers`, `artwork_workshop_charts`, `artwork_workshop_ink`): three piles of old sheets (one tied and sealed under a stone), two loose scrolls, a bundle of scrolls, a pigeonhole rack, a bucket of scrolls, a stand of rolled charts, three charts held flat by weights, eleven wall charts (`ws_wall_<chart>`),
+  three cords of charts pegged to a beam, a board of notes joined by red string, a slate of chalk writing, notes pinned on bookcase ends, a quill jar, candle stubs and a spilt inkwell. The eleven charts are ink on aged paper at 288 pixels: stars, anatomy, alchemy, a map with red lines between its towns, an orrery, a palm, a tree of names,
+  a machine in section, the moon, twenty sigils and a plan of the town with one block ringed. Each has a fold, a blot and sometimes a burn. `ws_chalk` is 512 pixels of lettered sums, a triangle, an orbit and boxed runes with the grain and smear of chalk.
+- Apparatus (`furnishings_workshop_machines`, `_engines`, `_dangling`): a copper still with a glass worm and a bubbling receiver, a coil with a Jacob's ladder, a globe of captured smoke, a gimbal gyroscope, a crystal in a brass cradle, a runestone that burns from inside,
+  a pump with a manometer, flasks over spirit burners, a half-built clockwork man with his chest open, a tall clock with its works bare, a jar of a preserved hand wired to a box of dials, a brass telescope, a vice on a half-carved bone rune, bellows, a tray of strange weights, a speaking tube,
+  a stuffed owl, a half skeleton on a hook, bats, herbs and fish dried on strings, a constellation of wire and glass beads, a frame of stacked cages, a work bench. Bubbles are small spheres at different heights in the vessel (`bubbles`); glass is translucent and the liquid inside glows.
+  Hoses and wires (`furnishings_workshop_spans`: `ws_hose_<cm>`, `ws_wire_<cm>`) are models of fixed lengths that sag between two pieces; the layout puts each end inside a fitting.
+- Layout (`workshop_layout`, `workshop_dressing`, `workshop_pieces`): 229 nodes (225 shown) of 146 models. The tables are full: the long bench has a still, a coil wired to a crystal and the crystal to a globe along its back, books, ledgers, a drawing of the street and scrolls along its front, two cages beneath;
+  the middle table a pump hosed to the tank; the side tables a clockwork man with a vice and an armillary sphere, and flasks over burners with the orrery; the work bench along the right wall bellows, weights and the specimen jar. Pieces stand on the tops of the tall cases where the joists above leave room (`joist_free`);
+  charts, the board, the slate and a speaking tube are on the free stretches of wall, facing into the room, and 12 pieces hang from the joists with their tops on the ceiling and their lowest point 1.75 m or more above the floor.
+  Every piece has a node name, a collision flag (only furniture collides) and `extras.prop`. The 0.6 m walker still reaches the bed, the circle, every window, every table and the attic hatch.
+- Lights: four of the strongest glows add a light of their own (`dressing_lamps`, 3 to 3.5 cd over 2.4 to 2.8 m: the still green, the coil violet, the jar amber, the runestone orange), so the room has more colour in it and no brighter pools than the lanterns'.
+- Sizes: the 76 new models that are placed total 106,000 triangles at the finest level, 31,500 at the second and 1,400 at the third. The workshop's meshes are 180,000, 54,000 and 2,400 triangles, and the 225 shown nodes draw 291,000 at the finest level.
+  The new pictures are 18 texture sets of 4.9 MB. The document is 68.0 MB without the new pieces and 84.9 MB with them: 5.8 MB of pictures and 10.4 MB of vertices, 64 bytes each, 16 of them a `COLOR_0` that is white on every furnishing vertex.
+
+Open: the shop room's shelves keep their own stock and do not use `book` or `fill_opening`; a run's books are one mesh, so the books of two neighbouring bays that use the same run are identical; the pictures of the charts are 288 pixels and read at a metre but not at arm's length; pieces cannot lean, so a leaning book is built into its run;
+the clockwork man, the clock and the gyroscope stand still; the bubbles are static spheres (the Motion section below moves them).
+
+### Motion
+
+"Get basic motion happening in the shop." The glTF writer in OpenGLContext writes animation (`Animation`, `AnimationChannel`, `spin`, `swing`, `bob`, `pulse`, `flicker`, `scroll`; `docs/baking.rst`, section Animation); the shop is written with one
+animation of 60 seconds and `--still` writes it without. `oglc-view` plays one animation at a time, wraps its clock by the animation's length (there is no loop flag in glTF) and holds a channel that ends early at its last value, so every channel
+is written to 60 seconds and every period is 60 divided by a whole number: 2, 5, 6, 7.5, 10, 12, 15, 20, 30 s. The helpers write the keys of a whole cycle at a time and each ends where it began.
+
+- Plan: `heroes.shop.motion` is data with no mesh: `motion_plan(plan, seed)` lists a `Move` for each thing that moves (the node or light it names, the channel, the kind, axis, amount, period, phase, flicker seed and rate), a `Hang` for each piece that hangs by a point,
+  and `PARTS` says what each part of each model does. Phases are multiples of the golden ratio within a group, so no two pieces of a kind start together, and the hung pieces swing about axes in different vertical planes. `heroes.shop.motion_build` makes the pivots (`hang`) and the animation.
+- Parts: a model's moving part is a mesh of its own whose origin is its pivot. `Frame.split(name, pivot)` returns a frame that draws into the part with the model's own coordinates; `build_model` collects the parts into `Model.parts` and `Model.pivots`,
+  `part_nodes(model, cache, name)` places them as children of the node that places the model, named `<node>-<part>`, with `OGLC_collides: false`. A part is built at the levels the builder draws it at and is empty at the others, so the coarser levels
+  of a model carry no part; `Model.triangles(level)` counts the body and its parts and `Model.bounds()` holds the parts at rest. 13 models have 32 parts: the sign's board; the balance's beam and its two pans; the fire's five flames; the hoist's tackle;
+  the clock's pendulum and seven wheels; the gyroscope's outer ring and inner rings with the disc; the armillary's rings; the orrery's three arms; the coil's arc; the still's bubbles; the globe's curls; the crystals of the cradle; the automaton's head and three chest wheels.
+- Hanging pieces: 31 pieces (the shop's and storeroom's lanterns and the door lanterns, the herb bundles, the workshop's lanterns, cages, skeleton, dried bats, herbs and fish, the wire constellations) are under a pivot node `<node>-pivot` at the top of the model, 2 to 4 degrees each side
+  in a period of 10 to 20 s; the wire constellations turn about their thread in 30 s.
+- Lights: 34. Fires, the door lanterns, the coil and the cellar's lanterns flicker (depth 0.15 to 0.45, 2 to 8 changes a second, keys from a seed taken from the lamp's name); the magic lanterns pulse 20 per cent in 10 to 30 s; the circle, the still, the jar, the rune and the sewer glow pulse 20 to 35 per cent. A lamp is animated through its own `PunctualLight`
+  (every lamp has a name of its own, since equal lights are one glTF light).
+- Materials: the eight emissive materials of the lantern glass and the workshop glows pulse 20 to 25 per cent in 10 to 20 s, and the sewer water's three textures slide 2 widths in 60 s. A material is shared by every piece drawn with it, so these move together.
+- Still: the raven, the drapes, the furniture and the doors. Nothing that carries a collider moves; the collision mesh is the rest pose and the hung solid pieces (the herb bundles) are above 1.85 m.
+
+Numbers: 110 channels of 16,363 keys over 68 nodes, 34 lights and 9 materials; the animation is 204 KB of the 85.3 MB document (85.05 MB without it). `Player.evaluate` over all channels: 0.5 ms a frame on this machine (4.5 microseconds a channel, most of it the field set); the engine's player took 1.1 ms for the same channels before it sampled in scalar arithmetic and wrote through channels compiled once. `tests/heroes/test_shop_motion.py` holds the plan as arithmetic, the nodes it names, that every channel ends where it began, that nothing jumps where the minute wraps and the cost of a frame.
+
+Open: the player evaluates every channel whatever the camera sees, including those of the workshop while the camera is in the street; skipping the channels of nodes a zone hides would need the player to be told the pass's hidden set. Parts are drawn at every distance their coarsest level reaches (a coarser level is empty, so a distant part is a node with nothing in it);
+the candle flames, the creatures in the cages, the raven's eye and the shelves' stock do not move; the emissive materials pulse together; the hoist's chain is two straight segments that tilt as one, not a chain that bends; a flame scales evenly and does not lick.
+
 ### Status
 
-Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`, `cellar_plan`, `cellar`, `cellar_sewer`, `cellar_door`, `cellar_layout`, `store_layout`;
-`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`, `furnishings_cellar`, `furnishings_store_boxes`, `furnishings_store_cases`, `furnishings_store_crates`, `furnishings_store_racks`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`, `heroes.artwork_cellar`, `heroes.library_cellar`; `heroes.shop.workshop_layout`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
-tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_shop_cellar_plan`, `test_shop_cellar`, `test_shop_store`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`.
+Built on branch `hero-magic-shop`. Modules: `heroes.shop.plan`, `walk`, `exterior`, `inside`, `workshop`, `door`, `sign`, `standin`, `layout`, `build`, `cellar_plan`, `cellar`, `cellar_sewer`, `cellar_door`, `cellar_layout`, `store_layout`, `motion`, `motion_build`, `pieces`;
+`heroes.furnishings_shop`, `furnishings_shop_pieces`, `furnishings_shop_store`, `furnishings_shop_glass`, `furnishings_shop_hearth`, `furnishings_cellar`, `furnishings_store_boxes`, `furnishings_store_cases`, `furnishings_store_crates`, `furnishings_store_racks`; `heroes.shop.fireplace`, `heroes.shop.timbers`; `heroes.artwork_shop`, `heroes.artwork_vessels`, `heroes.library_vessels`, `heroes.artwork_cellar`, `heroes.library_cellar`; `heroes.shop.workshop_layout`, `heroes.shop.workshop_dressing`, `heroes.shop.workshop_pieces`, `heroes.shop.drapecontrol`, `heroes.furnishings_workshop` and its `furnishings_workshop_*` modules, `heroes.artwork_workshop*`, `heroes.library_workshop`;
+tests `test_shop_plan`, `test_shop_layout`, `test_shop_furnishings`, `test_shop_build`, `test_shop_cellar_plan`, `test_shop_cellar`, `test_shop_store`, `test_workshop_layout`, `test_workshop_models`, `test_workshop_drapes`, `test_shop_motion`.
 
 Open items:
 

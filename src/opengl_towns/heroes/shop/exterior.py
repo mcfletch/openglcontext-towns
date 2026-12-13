@@ -13,6 +13,7 @@ import numpy as np
 
 from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import bar
+from opengl_towns.heroes.organics import place_organic
 from opengl_towns.heroes.shop.plan import ShopPlan
 from opengl_towns.heroes.tavern.exterior_trim import (
     CASING,
@@ -446,25 +447,10 @@ def _drain_pipe(frame: Frame, plan: ShopPlan) -> None:
 
 
 def _creatures(frame: Frame, plan: ShopPlan, tan: float) -> None:
-    """Crows on the ridge and the eave and rats on the gutter, small and black."""
+    """Ravens on the ridge and the eave."""
     y_edge = plan.plate - plan.eave_over * tan
     for x, y, z, yaw in ((-1.2, plan.ridge + 0.14, -0.4, 0.4), (0.8, plan.ridge + 0.14, -2.6, -0.8), (-3.5 - plan.eave_over * 0.7, y_edge + 0.18, 0.2, 1.5)):
-        _crow(frame, np.array([x, y, z]), yaw)
-
-
-def _crow(frame: Frame, at: np.ndarray, yaw: float) -> None:
-    """A crow: a black teardrop body, a head with a beak, a tail and a folded wing, perched on ``at``."""
-    c, s = math.cos(yaw), math.sin(yaw)
-    axes = np.array([[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]])
-
-    def part(material: str, x: float, y: float, z: float, sx: float, sy: float, sz: float) -> None:
-        frame.box(material, at + axes.T @ np.array([x - sx / 2, y, z - sz / 2]), axes, (sx, sy, sz))
-
-    part('crow', 0.0, 0.05, 0.0, 0.1, 0.1, 0.24)
-    part('crow', 0.0, 0.1, 0.12, 0.07, 0.08, 0.08)
-    part('bone', 0.0, 0.13, 0.19, 0.02, 0.02, 0.05)
-    part('crow', 0.0, 0.07, -0.18, 0.07, 0.02, 0.18)
-    part('glow_green', 0.0, 0.14, 0.15, 0.085, 0.012, 0.012)
+        place_organic(frame, 'raven', (x, y + 0.04, z), height=0.27, yaw=yaw)
 
 
 # ------------------------------------------------------------------------------------------------- assembly

@@ -10,7 +10,8 @@
 
 The building's interior is drawn only to a camera inside it or in front of the open door; ``--door open`` writes the
 front door standing open, and the cameras of the file stand inside, on the gallery and in the yard. The shop's interior is drawn to a camera inside it,
-at its window and in front of its open door.
+at its window and in front of its open door. The shop is written with one looping animation of 60 seconds, which ``oglc-view`` plays: the sign and the hanging lamps
+swing, the clock's pendulum and the machines of the workshop move, the fire and the lamps flicker and pulse and the sewer water flows. ``--still`` writes it without.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--cellar', choices=('closed', 'open'), default='closed', help='the shop: the trapdoor to the cellar at the start; an application shows cellar-trap-open or cellar-trap-closed')
     parser.add_argument('--sewer-door', choices=('closed', 'open'), default='closed', help="the shop: the cellar's heavy door to the sewer at the start")
     parser.add_argument('--drapes', choices=('drawn', 'open'), default='open', help="the shop: the workshop's velvet drapes at the start, drawn across the windows or gathered at their sides")
+    parser.add_argument('--still', action='store_true', help='the shop: write it without the animation that swings the sign and the hanging lamps, turns the machines, flickers the fire and the lights, and slides the sewer water')
     parser.add_argument('--style', choices=('elvish', 'gothic'), default='elvish',
                         help='the cathedral: elvish (stone tracery, filtered light, the default) or gothic (a human church of solid walls and saturated glass)')
     parser.add_argument('--wicket', choices=('closed', 'open'), default='closed', help='the cathedral: the small door in the left leaf of the great doors at the start')
@@ -60,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.building == 'shop':
         from opengl_towns.heroes.shop.build import write_shop
         shop = write_shop(args.out, library, seed=args.seed, ground=not args.no_ground, door_open=args.door == 'open', store_door_open=args.store_door == 'open', drapes=args.drapes,
-                          cellar_open=args.cellar == 'open', sewer_door_open=args.sewer_door == 'open')
+                          cellar_open=args.cellar == 'open', sewer_door_open=args.sewer_door == 'open', motion=not args.still)
         if shop.missing:
             print('not built (no model): %s' % ', '.join(shop.missing), file=sys.stderr)
         print('wrote %s' % args.out)

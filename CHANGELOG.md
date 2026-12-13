@@ -8,6 +8,9 @@
 - Town houses: floor plans take any number of partitions on a storey, with or without a door; taverns seat their tables; a `shop` opening is treated as a window; a stair keeps off the oven's floor.
 - Town houses: the ground floor of a smithy, bakery, butcher, chandler, potter or draper is that trade's premises, and a tavern has a bar, tables and rooms to let (`townhouse.traderooms`, `townhouse.taverns`); `oglc-townhouse --trade`; cameras `shopfront`, `workshop` and `upper`; the survey reports by trade.
 - `heroes.trades`: 62 trade props (smithy, bakery, butcher, chandler, potter, draper, shop) and 151 goods in ten categories as furnishings; `scatter_goods` lays goods on a surface; `oglc-trade-props` writes the rooms; organic models from the generation service.
+- `oglc-hero shop`: the Hand and Eye, a magic shop with a stocked shop room and storeroom, a workshop, an attic, a cellar and a sewer, doors and drapes an application can switch, and an animation (`--still` writes it without).
+- `oglc-hero cathedral`: the Cathedral of the Silver Huntress, in an elvish or a gothic style, with its nunnery and walled close, doors an application can switch and zones that draw what a camera can see.
+- `heroes.organics`: one package of stored organic models for the magic shop's creatures and specimens and the trades' carcasses and fish, made by `tools/organics/make.py`.
 - Plan pipeline: fields, streets, blocks, lanes, plots, buildings.
 - Building kit: timber, plaster and stone facades, roofs, windows, doors, balconies, yards, outbuildings.
 - Landmarks: parish church, market square and stalls, walls, gatehouses, keep, town hall, bridges, wharves, covered lanes.

@@ -123,7 +123,7 @@ above; an annex of two private rooms and a store; a stable; a woodyard; and a ve
 - `--no-ground` leaves out the grass, forecourt and yard, for a building set in a town. The cameras of the file (`street`, `door`, `hearth`, `bar`,
   `alcoves`, `gallery`, `upstairs`, `annex`, `stable`, `garden`, `aerial`) stand inside and out.
 
-The pictures (carved panels, tapestries and floor; the shop's ashlar, tile, runed door, sign and jar labels; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
+The pictures (carved panels, tapestries and floor; the shop's ashlar, tile, runed door, sign and jar labels; the fire's charred wood and embers; the cellar's brick, sewer water, chalk ring and crate sigils) are drawn in code by `opengl_towns.heroes.artwork` into the texture directory
 the first time a building is written.
 
 ### Fieldstone
@@ -147,7 +147,7 @@ at the edges of each face and round each opening. It takes about 180,000 triangl
 `oglc-hero shop` writes a narrow street building 7 m wide and 11.5 m deep that opens straight on the pavement: a dressed-ashlar ground floor with a
 1.3 by 2.35 m oak door cut with runes (a picture with a glow map, a knocker in the shape of an eye), a barred window of bottle-glass roundels and
 iron lanterns either side of the door; two timber-and-plaster storeys that overhang it on carved bearers and corbels, the first with blackened
-casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, crows and a hanging sign on an iron bracket.
+casements, the second a jettied gable under a steep red clay-tile roof with a stone stack, gutters, ravens and a hanging sign on an iron bracket.
 
 - Ground floor: the shop room (6.0 by 4.7 m, dark, lit by a stone fireplace and three magic lanterns of teal, violet and amber glass as low-range
   lights), a carved counter with the till, scales, bell, ledger and a glass case of rings and amulets, and a plank door to the storeroom at the left end of the back wall beside the fireplace.
@@ -159,15 +159,18 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   racks of 24 to 40 component bottles and a drilled block of 24 small ones, scroll cases, tomes and wrapped parcels. Three barrels stand on the floor (one of salt), with a freestanding vitrine, an iron chest, a ladder, a barrow and a hoist on a ceiling beam
   over the stairwell. The steep stair (17 risers) to the workshop runs along the right wall behind a half-height door, and a trapdoor in the floor, 0.9 by 2.4 m, covers the stair to the cellar.
 - Every item is a node of its own, `item-<kind>-<n>`, with `extras.item` = `{name, kind, price, tags}` for a game that sells and buys; items of one kind
-  are one mesh in three levels, shared by every node that places it. The shop room holds about 170 items and the storeroom about 430, of 55 kinds; the workshop's furnishing (about 100 pieces) is placed from `workshop_layout`.
-- The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by a hatch.
-  The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, and the ceiling with the attic hatch. The plan in `opengl_towns.heroes.shop.plan`
+  are one mesh in three levels, shared by every node that places it. The shop room holds about 170 items and the storeroom about 430, of 55 kinds; the workshop's furnishing (about 230 pieces) is placed from `workshop_layout`.
+- The workshop is the top habitable level (the whole storey, 6.0 by 11.2 m, 2.8 m to the beams), over it an attic in the roof reached by an open-tread ladder pitched at 56 degrees through a hatch 0.9 by 2.1 m, which a walker climbs by walking up it (1.8 m tall, 0.3 m radius, 0.35 m step or more).
+  The shell has the floor with the stair's opening, the chimney breast, windows barred on the inside, the ceiling with the attic hatch, and the attic's floor, knee walls and gables. The plan in `opengl_towns.heroes.shop.plan`
   holds the places of the bed corner, the summoning circle, the bookcases, the drapes, the hanging lanterns and the lanes that stay clear.
-- The workshop is the shopkeeper's: a dark mage's room that reads as a wizard's clutter. `opengl_towns.heroes.shop.workshop_layout.workshop_layout(plan)` lists about 100 pieces, each a node of its own
-  with `extras.prop` = `{name, kind, tags}` and items of one kind sharing one mesh in three levels: sixteen oak bookcases of books, skulls, jars and clocks round the walls; an unmade bed, a dresser with its
-  drawers hanging out, a washstand with pink water and a clouded mirror in the corner; five stained tables with open books, ledgers, papers, an inkwell and quills, a still, flasks, an orrery, an armillary sphere,
-  a crystal, a mortar and a coil, and dishes with the food left on them; cages and jars of rats, a raven, toads, a two-headed snake, a spider, an imp, bats, an eyeball on legs, a jellyfish and a thing of tentacles; and a
-  summoning circle drawn on the floor with a faint glow. Six magic lanterns hang from the beams with real, short-range lights, so the room stays dark and pooled at night.
+- The workshop is the shopkeeper's: the lair of an obsessed mind, crowded and strange. `opengl_towns.heroes.shop.workshop_layout.workshop_layout(plan)` lists about 230 pieces, each a node of its own
+  with `extras.prop` = `{name, kind, tags}` and items of one kind sharing one mesh in three levels. Sixteen oak bookcases hold runs of old books in twelve forms (banded calf, oxblood with brass corners, clasped grimoires, a book of iron plates,
+  scales, an eye, a swollen tome, a stitched pamphlet, a notebook with loose sheets), standing, leaning, stacked flat, wedged crosswise and pulled half out, with jars, candles, scrolls and skulls in the gaps; a stuffed owl, cages and rolled charts
+  stand on the tops. An unmade bed, a dresser with its drawers hanging out and a washstand with pink water fill the bed corner. Six stained tables hold a copper still with a glass worm and a bubbling receiver, an hourglass, a crystal in a cradle wired to a globe of captured smoke,
+  a gyroscope, a pump hosed to a tank, flasks over spirit burners, a half-built clockwork man with his chest open, a vice gripping a half-carved bone rune, bellows, strange weights, a jar of a preserved hand wired to a box of dials, open books, ledgers and stacks of old papers.
+  A tall clock with its works bare, a telescope, a glowing runestone and a frame of stacked cages stand on the floor; a half skeleton, bats, herbs, fish and a constellation of wire and glass beads hang from the beams. Eleven drawn charts (stars, anatomy, alchemy, a map with red lines,
+  an orrery, a palm, a tree of names, a machine, the moon, sigils, a plan of the town) are pinned to the walls and pegged to cords across the beams, beside a board of notes joined by red string and a slate of chalk writing; scrolls lie loose, in a rack, in a bucket and in a stand.
+  A summoning circle is drawn on the floor with a faint glow. Six magic lanterns hang from the beams and three of the strongest glows add a light of their own, all with short ranges, so the room stays dark and pooled at night.
 - The workshop's velvet drapes are a pair of nodes for each window, `drape-<window>-drawn` and `-open`; `opengl_towns.heroes.shop.drapecontrol.drape_controls(scene)` returns a `DrapeControl` for each, `--drapes drawn|open` writes them drawn or gathered, and `k` in the demo toggles them.
 - The cellar is a vaulted hall 6 by 10 m under the whole building, its floor 2.5 m below the storeroom's: three bays across and five along under groin vaults of brick on stone piers and pilasters, ribs of dressed stone over every arch, flagged
   floor, drain channel, iron lanterns on brackets, an altar slab with candle stubs before a chalk ring, a wine rack, barrels of salt, crates with sigils, sacks, a chain post and shackles, a travelling trunk and a loose stone in the right wall over a stash
@@ -176,13 +179,26 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
   bolts and a peephole slot on the cellar side, two bar brackets with an oak bar standing beside them, and a hasp, staple and heavy padlock on the sewer side; its sill is scraped in an arc by the swing.
   The trapdoor is two leaves (`cellar-trap-closed`, `cellar-trap-open`, with a new padlock on an old hasp on the storeroom side and bolts on the cellar side); neither collides, so a walker goes down the stairwell whichever is shown.
   The sewer door is a pair of nodes, `sewer-door-closed` and `sewer-door-open`, and the shown leaf is the one that collides. `DoorControl.named(scene, 'cellar-trap')` and `DoorControl.named(scene, 'sewer-door')` toggle them, `--cellar open` and
-  `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it or standing at the open trapdoor (within 1.5 m of the stairwell and from the stair under it).
-- Zones show the rooms to a camera in them, at the window or at the open door (within 6 m the interior, to 60 m a stand-in of the shop room);
+  `--sewer-door open` write them open, and `t` and `l` in the demo toggle them. The cellar is drawn to a camera in it, in the storeroom while the trapdoor is open, and in the shop while the storeroom's door is open.
+- The two fires (the shop's and the workshop's, one above the other) are charred logs crossed on iron firedogs over a heap of coals, with light maps in their cracks, and flames and sparks drawn as the engine's particles. Each plume is an
+  `OGLC_hook` node of kind `fire` whose sprite sheet of four tongues travels in the file as a `data:` URI (`opengl_towns.heroes.shop.flames`). The viewer's OpenGLContext needs the particle fields `upright`, `sheetColumns`, `sheetRows`
+  and `prewarm`; without them the flames are round glows.
+- The imp, the rats and the ravens (in their cages, stacked, stuffed on a perch and on the roof) are stored meshes with painted skins, generated from pictures: `opengl_towns.heroes.organics` places them, and
+  [tools/organics/README.md](tools/organics/README.md) says how they are made.
+- Zones draw what a camera can see (`opengl_towns.heroes.shop.sight`). The ground floor is two nodes, `interior-shop` and `interior-storeroom`. With the
+  storeroom's door shut, a camera in one room is not drawn the other, and from the street only the shop is drawn; with it open, both are. The workshop draws
+  the storeroom under its stair and not the shop. At the window or the open front door the shop is drawn within 6 m, and a stand-in of it from there to 60 m.
   `door-open`/`door-closed` and `store-door-open`/`store-door-closed` are the doors (`DoorControl` and `DoorControl.named(scene, 'store-door')`). As in the tavern, the engine builds
   its collision mesh once from every node, so the leaf of a door shown when the file is written is the one that collides.
 - A game that places the shop in a town supplies the sun: the file carries only its own lights, so a viewer that adds a default rig only when a file has none
   needs `oglc-view --lights on` to light the outside.
 - The cameras are `street`, `door`, `shop`, `shelves`, `storeroom`, `stairs`, `workshop`, `trapdoor`, `cellar`, `sewer` and `aerial`. `--no-ground` leaves out the strip of paving.
+- Motion: the file carries one animation of 60 seconds, which `oglc-view` and the walk demo play in a loop. The sign's board swings on its bracket; the lamps, cages, herbs, dried bats and fish and the skeleton hang from pivot nodes and sway a few degrees, none in step with another;
+  the embers and the cracks of the burning logs glow brighter and dimmer and the lights of the fires, the door lanterns and the cellar flicker three to eight times a second while the magic lanterns and the workshop's glows pulse slowly; the balance's beam rocks on its pin with its pans level; the
+  workshop's clock has a pendulum (period 2 s) and seven turning wheels, the gyroscope's rings, the armillary's rings, the orrery's three arms, the smoke globe's curls, the crystal on its cradle and the automaton's chest gears turn and its head looks about;
+  the still's bubbles bob, the hoist's chain sways, the emissive glass and glows breathe, and the sewer water flows along its channel. The moving parts are nodes of their own under the node that places the model (`<node>-<part>`, pivot at the point the real part turns on;
+  `Frame.split`, `Model.parts`, `part_nodes`); `opengl_towns.heroes.shop.motion` holds what each does as data and `motion_build` makes the animation. The stuffed raven, the drapes and the furniture stand still, and nothing that collides moves.
+  `--still` (`oglc-hero shop`, `demos/walk_shop.py`) writes the same nodes without the animation.
 
 ### The Cathedral of the Silver Huntress
 
@@ -283,7 +299,7 @@ where it is inside a room.
 and 151 small goods in ten categories: loaves, joints, candles, pots in many glazes, bolts of cloth, horseshoes, baskets of apples and so on. Props and
 goods are furnishings of the hero kit with three levels of detail. `scatter_goods(category, rect, stream, density)` lays goods on a counter or shelf
 without overlaps, and `kit.TRADES` says which props and goods each trade has. `oglc-trade-props` writes seven shop interiors in one file with a
-camera for each. Carcasses and fish are models made with the generation service (`tools/organics/README.md`). The list of props, the goods
+camera for each. Carcasses and fish are models made with the generation service and stored with the shop's in `opengl_towns.heroes.organics` (`tools/organics/README.md`). The list of props, the goods
 API and the limits are in `plans/TRADE-PROPS.md`.
 
 ## Reviewing buildings

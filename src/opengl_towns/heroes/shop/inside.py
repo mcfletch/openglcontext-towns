@@ -17,7 +17,7 @@ from opengl_towns.heroes.trim import ARCHITRAVE, CORNICE, DADO_RAIL, SKIRTING, c
 from opengl_towns.parts import EYE, Opening, WallFrame, beam, wall_panel
 from opengl_towns.rng import Stream
 
-__all__ = ['build_ground_shell', 'shop_faces', 'store_faces', 'fireplace', 'ceiling', 'floor', 'floor_around', 'WAINSCOT']
+__all__ = ['build_shop_room', 'build_storeroom', 'shop_faces', 'store_faces', 'fireplace', 'ceiling', 'floor', 'floor_around', 'WAINSCOT']
 
 #: The height of the shop's wainscot.
 WAINSCOT = 1.1
@@ -145,6 +145,15 @@ def floor_around(frame: Frame, x0: float, x1: float, z0: float, z1: float, y: fl
         floor(frame, a, b, c, d, y)
 
 
+def _threshold(frame: Frame, plan: ShopPlan, face: float) -> None:
+    """The boards of the storeroom's doorway from the room's face of the partition at ``face`` to its middle, lapped 2 cm under the room's floor."""
+    door = plan.opening('storeroom-door')
+    middle = sum(plan.partition_z) / 2.0
+    lap = face + (0.02 if face > middle else -0.02)
+    # 1 mm under the floor, and wider than the doorway, whose lining is weathered up to 2 cm out of true
+    floor(frame, door.x0 - 0.05, door.x1 + 0.05, min(middle, lap), max(middle, lap), 0.019)
+
+
 def _opening_on(plan: ShopPlan, name: str, wall: WallFrame, *, base: float = 0.0, kind: str | None = None) -> Opening:
     """The plan's opening ``name`` as ``wall`` sees it, measured from the wall's origin along its right vector."""
     o = plan.opening(name)
@@ -159,6 +168,7 @@ def _shop(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     xl, xr = plan.inner_left, plan.inner_right
     z_front, z_back = -plan.front_stone, plan.shop_back
     floor(frame, xl, xr, z_back, z_front, 0.02)
+    _threshold(frame, plan, z_back)
     ceiling(frame, plan, xl, xr, z_back, z_front, plan.ground_clear, stream.child('ceiling'), stack=plan.breast)
     height = plan.ground_clear
     wall, width = faces['front']
@@ -195,6 +205,7 @@ def _storeroom(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
     z_front, z_back = plan.partition_z[1], plan.inner_rear
     height = plan.ground_clear
     floor_around(frame, xl, xr, z_back, z_front, 0.02, plan.hatches['cellar'])
+    _threshold(frame, plan, z_front)
     hole = plan.stairwell
     ceiling(frame, plan, xl, xr, z_back, z_front, height, stream.child('ceiling'), hole=hole, spacing=1.3)
     faces = store_faces(plan)
@@ -210,7 +221,8 @@ def _storeroom(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
         wall_panel(frame, 'fieldstone', wall, width, height, [], reveal=0.1)
     wall_f, width_f = faces['front']
     store_door = _opening_on(plan, 'storeroom-door', wall_f)
-    timbered_face(frame, wall_f, width_f, height, [store_door], stream.child('front'), plaster='plaster_smoked', dado=None)
+    # the doorway's lining reaches the middle of the partition, where the shop's lining meets it; the plaster stands 3 cm back from the face
+    timbered_face(frame, wall_f, width_f, height, [store_door], stream.child('front'), plaster='plaster_smoked', dado=None, door_reveal=plan.partition / 2.0 - 0.03)
     wall_b, width_b = faces['back']
     slit = plan.opening('storeroom-slit')
     s0, s1 = slit.x0 - wall_b.origin[0], slit.x1 - wall_b.origin[0]
@@ -264,8 +276,12 @@ def build_stair(frame: Frame, plan: ShopPlan) -> None:
     frame.quad('oak_weathered', (x0, 0.0, stair.foot), (x1, 0.0, stair.foot), (x1, 0.0, stair.top), (x0, 0.0, stair.top))
 
 
-def build_ground_shell(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
-    """The shop, the storeroom and the stair at ``frame.detail``."""
+def build_shop_room(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
+    """The shop at ``frame.detail``, with its side of the partition behind it."""
     _shop(frame, plan, stream.child('shop'))
+
+
+def build_storeroom(frame: Frame, plan: ShopPlan, stream: Stream) -> None:
+    """The storeroom at ``frame.detail``, with its side of the partition and the stair to the workshop."""
     _storeroom(frame, plan, stream.child('store'))
     build_stair(frame, plan)

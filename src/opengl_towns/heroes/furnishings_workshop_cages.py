@@ -10,10 +10,7 @@ from opengl_towns.heroes.furnishings_base import bar, box, chain, nail, obox
 from opengl_towns.heroes.furnishings_workshop_creatures import (
     bat,
     eyeball,
-    imp,
     jellyfish,
-    rat,
-    raven,
     snake_two_headed,
     spider,
     tentacles,
@@ -21,6 +18,7 @@ from opengl_towns.heroes.furnishings_workshop_creatures import (
 )
 from opengl_towns.heroes.furnishings_workshop_curios import spin_y
 from opengl_towns.heroes.furnishings_workshop_shapes import lathe, ring, rough, tube, workshop
+from opengl_towns.heroes.organics import place_organic
 
 IRON = 'ws_iron_black'
 BASE = 'ws_oak_stained'
@@ -28,7 +26,7 @@ BASE = 'ws_oak_stained'
 HANG = 0.45
 
 
-def _box_cage(f: Frame, w: float, h: float, d: float, *, base: float = 0.03, pitch: float = 0.034, lid: bool = True) -> None:
+def box_cage(f: Frame, w: float, h: float, d: float, *, base: float = 0.03, pitch: float = 0.034, lid: bool = True) -> None:
     """A wire cage ``w`` by ``h`` by ``d`` on a wooden tray of ``base`` metres: square iron bars every ``pitch`` metres, a frame, a hinged door in the front and a handle ring."""
     hw, hd = w / 2, d / 2
     top = base + h
@@ -103,14 +101,14 @@ def _perch(f: Frame, radius: float, y: float) -> None:
 # --- cages on tables -----------------------------------------------------------------------------
 
 
-@workshop('ws_cage_rats', (0.38, 0.31, 0.31), 'an iron wire cage on an oak tray with two brown rats with red eyes, one up on its hind legs at the bars, and a gnawed crust', kind='cage', budget=4800,
+@workshop('ws_cage_rats', (0.38, 0.31, 0.31), 'an iron wire cage on an oak tray with two brown rats, one up on its hind legs sniffing, and a gnawed crust', kind='cage', budget=4800,
           tags=('cage', 'creature'))
 def cage_rats(f: Frame) -> None:
-    _box_cage(f, 0.36, 0.22, 0.24)
+    box_cage(f, 0.36, 0.22, 0.24)
     if f.detail >= 2:
         return
-    rat(f, -0.06, 0.03, 0.03, -1.0, 0.8)
-    rat(f, 0.08, 0.03, -0.05, -2.3, 0.72)
+    place_organic(f, 'rat', (-0.055, 0.03, 0.025), length=0.19, yaw=1.2)
+    place_organic(f, 'rat_up', (0.095, 0.03, -0.04), height=0.16, yaw=-0.4)
     if f.detail == 0:
         obox(f, 'ws_crust', (-0.12, 0.04, -0.07), spin_y(0.4), (0.025, 0.01, 0.018))
 
@@ -121,12 +119,12 @@ def cage_raven(f: Frame) -> None:
     if f.detail >= 2:
         return
     _perch(f, 0.15, 0.2)
-    raven(f, 0.0, 0.205, 0.0, -1.2, 0.85)
+    place_organic(f, 'raven', (0.0, 0.205, 0.0), height=0.23, yaw=1.1)
 
 
 @workshop('ws_cage_toads', (0.42, 0.25, 0.3), 'a low wire cage with a water dish, a stone and three warty toads with gold eyes', kind='cage', budget=4000, tags=('cage', 'creature'))
 def cage_toads(f: Frame) -> None:
-    _box_cage(f, 0.4, 0.16, 0.26, pitch=0.04)
+    box_cage(f, 0.4, 0.16, 0.26, pitch=0.04)
     if f.detail >= 2:
         return
     lathe(f, 'ws_oak_stained', (0.1, 0.03, -0.03), [(0.0, 0.0), (0.06, 0.0), (0.065, 0.02), (0.055, 0.02), (0.0, 0.005)], count=12 if f.detail == 0 else 7)
@@ -139,7 +137,7 @@ def cage_toads(f: Frame) -> None:
 @workshop('ws_cage_snake', (0.36, 0.35, 0.37), 'a wire cage with a two-headed snake in a green and black diamond pattern coiled on straw, both heads reared and tasting the air', kind='cage', budget=4800,
           tags=('cage', 'creature'))
 def cage_snake(f: Frame) -> None:
-    _box_cage(f, 0.34, 0.26, 0.34, pitch=0.04)
+    box_cage(f, 0.34, 0.26, 0.34, pitch=0.04)
     if f.detail >= 2:
         return
     snake_two_headed(f, 0.0, 0.03, 0.0, -1.0, 1.0)
@@ -147,7 +145,7 @@ def cage_snake(f: Frame) -> None:
 
 @workshop('ws_cage_spider', (0.32, 0.33, 0.33), 'a small wire cage holding a hand-sized black spider with red eyes in a web strung between the bars', kind='cage', budget=3800, tags=('cage', 'creature'))
 def cage_spider(f: Frame) -> None:
-    _box_cage(f, 0.3, 0.24, 0.3, pitch=0.04)
+    box_cage(f, 0.3, 0.24, 0.3, pitch=0.04)
     if f.detail >= 2:
         return
     spider(f, 0.0, 0.03, 0.02, -1.3, 1.0)
@@ -219,10 +217,10 @@ def cage_bats(f: Frame) -> None:
         bat(f, x, top, z, yaw, s)
 
 
-@workshop('ws_cage_imp', (0.38, 0.96, 0.36), 'a tall domed cage hung from a beam on an iron chain, an imp inside it hanging by its hands from the bars, wings half open, amber eyes bright', kind='cage',
-          budget=5600, rests='hanging', tags=('cage', 'creature', 'hanging'))
+@workshop('ws_cage_imp', (0.38, 0.96, 0.36), 'a tall domed cage hung from a beam on an iron chain, a horned red imp crouched inside it with its tail round its feet, wings half open, glaring out', kind='cage',
+          budget=6000, rests='hanging', tags=('cage', 'creature', 'hanging'))
 def cage_imp(f: Frame) -> None:
     _dome_cage(f, 0.15, 0.4, bars=14, hang=HANG)
     if f.detail >= 2:
         return
-    imp(f, 0.0, 0.035, 0.0, -1.4, 0.95)
+    place_organic(f, 'imp', (0.0, 0.035, 0.0), height=0.27)

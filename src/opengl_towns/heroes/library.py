@@ -1,4 +1,4 @@
-"""The materials a hero building is drawn with: the kit's, the artwork and a few plain ones of its own."""
+"""The materials a hero building is drawn with: the kit's, the artwork, the skins of the organic models and a few plain ones of its own."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,9 +10,9 @@ from opengl_towns.heroes.library_nunnery import add_nunnery_materials
 from opengl_towns.heroes.library_vessels import add_vessel_materials
 from opengl_towns.heroes.library_workshop import add_workshop_materials
 from opengl_towns.heroes.library_yard import add_yard_materials
+from opengl_towns.heroes.organics import install_organics, organic_materials
 from opengl_towns.heroes.stonework import bake_stone, stone_materials
 from opengl_towns.heroes.trades.materials import bake_trade_textures, trade_materials
-from opengl_towns.heroes.trades.organics import install_organics, organic_materials
 from opengl_towns.kit import kit_library
 from opengl_towns.materials import Material, MaterialLibrary
 
@@ -20,14 +20,15 @@ __all__ = ['hero_library']
 
 
 def hero_library(textures: Path, *, artwork_size: int | None = None) -> MaterialLibrary:
-    """The kit's materials with the hero buildings' artwork and fieldstone baked into ``textures`` and added.
+    """The kit's materials with the hero buildings' artwork, the fieldstone and the organic models' skins baked into ``textures`` and added.
 
     ``artwork_size`` draws every picture at that many pixels a side, for a test or a quick look.
     """
     library = kit_library(textures)
     bake_artwork(textures, artwork_size)
     bake_stone(textures)
-    for material in [*artwork_materials(), *stone_materials()]:
+    install_organics(textures)
+    for material in (*artwork_materials(), *stone_materials(), *organic_materials()):
         library.add(material)
     library.add(Material('tavern_ember', tint=(1.0, 0.42, 0.1), emissive=(1.0, 0.32, 0.06), plain_roughness=0.9))
     library.add(Material('stew', tint=(0.28, 0.14, 0.06), plain_roughness=0.35))
@@ -61,15 +62,15 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     add_nunnery_materials(library)
     add_yard_materials(library)
     bake_trade_textures(textures)
-    install_organics(textures)
-    for material in [*trade_materials(), *organic_materials()]:
+    for material in trade_materials():
         library.add(material)
     return library
 
 
 def _dimmed(colour: tuple[float, float, float], share: float) -> tuple[float, float, float]:
-    """``colour`` at ``share`` of its brightness."""
-    return (colour[0] * share, colour[1] * share, colour[2] * share)
+    """``colour`` at ``share`` of its strength."""
+    red, green, blue = colour
+    return (red * share, green * share, blue * share)
 
 
 def _add_shop_materials(library: MaterialLibrary) -> None:

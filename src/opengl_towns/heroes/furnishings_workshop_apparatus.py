@@ -1,4 +1,4 @@
-"""The workshop's apparatus: stills and flasks with bubbling liquids, an armillary sphere, an orrery, a glowing crystal, a smoking mortar, an hourglass, a scale, a bound skull and a coil."""
+"""The workshop's apparatus: stills and flasks with bubbling liquids, an armillary sphere, an orrery, a glowing crystal, a smoking mortar, an hourglass, a scale and a bound skull."""
 from __future__ import annotations
 
 import math
@@ -6,23 +6,24 @@ import math
 import numpy as np
 
 from opengl_towns.frame import Frame
-from opengl_towns.heroes.furnishings_base import bar, box, nail, obox
+from opengl_towns.heroes.furnishings_base import bar, box, obox
 from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y, witch_candle
 from opengl_towns.heroes.furnishings_workshop_shapes import (
     ellipsoid,
     lathe,
     ring,
     rough,
-    spiral,
     tube,
     workshop,
 )
+
+__all__ = ['flask']
 
 BRASS = 'brass'
 DARK_BRASS = 'ws_brass_dark'
 
 
-def _flask(f: Frame, x: float, y: float, z: float, scale: float, liquid: str, *, fill: float = 0.5, bubbles: int = 0, seed: int = 1) -> None:
+def flask(f: Frame, x: float, y: float, z: float, scale: float, liquid: str, *, fill: float = 0.5, bubbles: int = 0, seed: int = 1) -> None:
     """A round-bottomed glass flask standing on ``(x, y, z)``, 0.2 m tall at ``scale`` 1, filled to ``fill`` of its belly with a glowing liquid and ``bubbles`` rising in it."""
     n = 14 if f.detail == 0 else 8
     s = scale
@@ -56,10 +57,10 @@ def alembic(f: Frame) -> None:
     lathe(f, DARK_BRASS, (cx, 0.0, 0.0), [(0.0, 0.0), (0.04, 0.0), (0.05, 0.015), (0.045, 0.04), (0.02, 0.05), (0.018, 0.055)], count=n + 4)
     if f.detail == 0:
         ellipsoid(f, 'ws_flame_violet', (cx, 0.068, 0.0), (0.012, 0.022, 0.012), count=6, rows=4)
-    _flask(f, cx, 0.152, 0.0, 1.0, 'ws_liquid_green', fill=0.8, bubbles=9, seed=7)
+    flask(f, cx, 0.152, 0.0, 1.0, 'ws_liquid_green', fill=0.8, bubbles=9, seed=7)
     neck = [(cx, 0.35, 0.0), (cx + 0.05, 0.4, 0.0), (cx + 0.18, 0.38, 0.0), (cx + 0.27, 0.3, 0.0), (cx + 0.29, 0.22, 0.0)]
     tube(f, 'ws_glass_smoke', neck, 0.009, count=6 if f.detail == 0 else 4)
-    _flask(f, 0.17, 0.0, 0.0, 0.55, 'ws_liquid_teal', fill=0.35)
+    flask(f, 0.17, 0.0, 0.0, 0.55, 'ws_liquid_teal', fill=0.35)
     if f.detail == 0:
         tube(f, 'ws_gem_teal', [(cx + 0.29, 0.2, 0.0), (cx + 0.29, 0.17, 0.0), (cx + 0.29, 0.14, 0.0)], 0.004, count=4)
 
@@ -75,7 +76,7 @@ def flask_rack(f: Frame) -> None:
     box(f, 'ws_oak_stained', (-0.21, 0.04, -0.06), (0.21, 0.07, -0.04), grain=0)
     for k, (colour, scale, fill) in enumerate((('red', 0.8, 0.6), ('violet', 1.0, 0.5), ('teal', 0.9, 0.7), ('amber', 0.75, 0.4))):
         x = -0.15 + k * 0.1
-        _flask(f, x, 0.04, 0.01, scale, 'ws_liquid_' + colour, fill=fill, bubbles=2 if k == 1 else 0, seed=k)
+        flask(f, x, 0.04, 0.01, scale, 'ws_liquid_' + colour, fill=fill, bubbles=2 if k == 1 else 0, seed=k)
         if f.detail == 0:
             lathe(f, 'ws_wax_black', (x, 0.04 + 0.2 * scale, 0.01), [(0.0, 0.0), (0.026 * scale, 0.0), (0.026 * scale, 0.012), (0.0, 0.016)], count=8)
     # a long vial lying across the front
@@ -97,11 +98,13 @@ def armillary(f: Frame) -> None:
         bar(f, DARK_BRASS, (0.04 * math.cos(a), 0.12, 0.04 * math.sin(a)), (0.1 * math.cos(a), 0.0, 0.1 * math.sin(a)), 0.012, 0.012)
     tilt = math.radians(23.5)
     axes = [(0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), (math.sin(tilt), math.cos(tilt), 0.0), (0.0, math.cos(tilt), math.sin(tilt))]
+    # the rings turn together about the polar axis, round the earth
+    rings = f.split('rings', centre)
     for k, axis in enumerate(axes):
-        ring(f, BRASS, centre, 0.15 - 0.012 * k, 0.005 + 0.002 * (k == 0), axis=axis, count=count, sides=sides)
+        ring(rings, BRASS, centre, 0.15 - 0.012 * k, 0.005 + 0.002 * (k == 0), axis=axis, count=count, sides=sides)
     tube(f, BRASS, [(0.0, 0.12, 0.0), (0.0, 0.3, 0.0), (0.0, 0.48, 0.0)], 0.004, count=5)
     ellipsoid(f, 'stone_grey', centre, (0.032, 0.032, 0.032), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4, bumps=lambda n: 1.0 + 0.1 * np.sin(n[:, 0] * 9.0) * np.cos(n[:, 2] * 7.0))
-    ellipsoid(f, 'ws_gem_amber', (0.1, 0.3 + 0.07, 0.1), (0.012, 0.012, 0.012), count=6, rows=4)
+    ellipsoid(rings, 'ws_gem_amber', (0.1, 0.3 + 0.07, 0.1), (0.012, 0.012, 0.012), count=6, rows=4)
 
 
 @workshop('ws_orrery', (0.44, 0.3, 0.44), 'a brass orrery: a glowing amber sun on a pillar, three arms carrying a copper, a blued-steel and a teal planet, geared to a round base', kind='apparatus',
@@ -121,10 +124,11 @@ def orrery(f: Frame) -> None:
     for k, (r, mat, size, height, yaw) in enumerate(((0.1, 'copper', 0.018, 0.255, 0.4), (0.17, 'steel_blued', 0.028, 0.24, 2.4), (0.24 - 0.02, 'ws_gem_teal', 0.022, 0.225, -1.0))):
         a = yaw
         tip = (r * math.cos(a), height, r * math.sin(a))
-        tube(f, BRASS, [(0.0, height, 0.0), (tip[0] / 2, height + 0.005, tip[2] / 2), tip], 0.005, count=5)
-        ellipsoid(f, mat, (tip[0], height - size * 0.4, tip[2]), (size, size, size), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
+        arm = f.split('arm%d' % k, (0.0, height, 0.0))
+        tube(arm, BRASS, [(0.0, height, 0.0), (tip[0] / 2, height + 0.005, tip[2] / 2), tip], 0.005, count=5)
+        ellipsoid(arm, mat, (tip[0], height - size * 0.4, tip[2]), (size, size, size), count=10 if f.detail == 0 else 6, rows=6 if f.detail == 0 else 4)
         if f.detail == 0 and k == 1:
-            ring(f, 'bone', (tip[0], height - size * 0.4, tip[2]), size * 1.6, 0.003, axis=(0.3, 1.0, 0.1), count=12, sides=3)
+            ring(arm, 'bone', (tip[0], height - size * 0.4, tip[2]), size * 1.6, 0.003, axis=(0.3, 1.0, 0.1), count=12, sides=3)
 
 
 @workshop('ws_crystal', (0.2, 0.33, 0.2), 'a cluster of violet crystal that glows from within, held in three brass claws on a round foot', kind='apparatus', budget=600, tags=('apparatus', 'glow'))
@@ -218,26 +222,3 @@ def skull_candles(f: Frame) -> None:
         tube(f, 'ws_wax_black', [(-0.04, 0.2, 0.03), (-0.05, 0.15, 0.06), (-0.045, 0.1, 0.09)], [0.01, 0.006, 0.004], count=5)
     for x, z, h, colour in ((0.0, 0.0, 0.1, 'violet'), (-0.05, 0.03, 0.07, 'green'), (0.05, -0.03, 0.06, 'violet')):
         witch_candle(f, x, 0.19, z, colour=colour, height=h, radius=0.014)
-
-
-@workshop('ws_coil', (0.22, 0.53, 0.2), 'a brass and glass coil: a tube of copper winding round a violet glowing core between a brass crown and a foot, with two brass balls and a thin blue arc between them',
-          kind='apparatus', budget=2000, tags=('apparatus', 'glow'))
-def coil(f: Frame) -> None:
-    if f.detail >= 2:
-        rough(f, BRASS, (0.12, 0.5, 0.12))
-        return
-    n = 14 if f.detail == 0 else 8
-    lathe(f, DARK_BRASS, (0.0, 0.0, 0.0), [(0.0, 0.0), (0.1, 0.0), (0.105, 0.015), (0.06, 0.04), (0.05, 0.07), (0.0, 0.07)], count=n)
-    lathe(f, 'ws_glass', (0.0, 0.07, 0.0), [(0.045, 0.0), (0.045, 0.34)], count=n)
-    tube(f, 'ws_glow_violet', [(0.0, 0.08, 0.0), (0.0, 0.25, 0.0), (0.0, 0.4, 0.0)], 0.012, count=6)
-    turns = 11 if f.detail == 0 else 6
-    path = spiral((0.0, 0.08, 0.0), 0.052, turns, 0.32, turns * (7 if f.detail == 0 else 4))
-    tube(f, 'copper', list(path), 0.0032, count=4 if f.detail == 0 else 3, ends=False)
-    ring(f, DARK_BRASS, (0.0, 0.43, 0.0), 0.075, 0.016, count=16 if f.detail == 0 else 10, sides=6 if f.detail == 0 else 4)
-    lathe(f, DARK_BRASS, (0.0, 0.41, 0.0), [(0.0, 0.0), (0.05, 0.0), (0.05, 0.02), (0.0, 0.02)], count=n)
-    if f.detail == 0:
-        tube(f, DARK_BRASS, [(0.09, 0.2, 0.0), (0.095, 0.3, 0.0), (0.09, 0.4, 0.0)], 0.006, count=5)
-        ellipsoid(f, BRASS, (0.09, 0.41, 0.0), (0.028, 0.028, 0.028), count=10, rows=6)
-        ellipsoid(f, BRASS, (-0.0, 0.5, 0.0), (0.03, 0.03, 0.03), count=10, rows=6)
-        tube(f, 'ws_gem_teal', [(0.07, 0.43, 0.0), (0.05, 0.46, 0.01), (0.035, 0.475, -0.005), (0.015, 0.49, 0.0)], 0.0025, count=3)
-        nail(f, (0.0, 0.03, 0.1), size=0.02)

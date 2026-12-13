@@ -50,6 +50,12 @@ class MaterialCache:
             self._appearances[name] = appearance_for(self.library[name], self)
         return self._appearances[name]
 
+    def appearances_like(self, name: str) -> list[Appearance]:
+        """The appearances made so far that draw the library material ``name``: the ones of materials that join with it (:func:`~opengl_towns.consolidate.merge_key`)."""
+        from opengl_towns.consolidate import merge_key
+        wanted = merge_key(self.library[name])
+        return [appearance for made, appearance in self._appearances.items() if merge_key(self.library[made]) == wanted]
+
 
 def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
     """The engine's appearance for a kit material."""

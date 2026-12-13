@@ -4,10 +4,20 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from PIL import Image, ImageDraw
 
-from opengl_towns.heroes.artwork_core import Picture, fbm, ramp, seeded, smoothstep, streaks, weighted_voronoi
+from opengl_towns.heroes.artwork_core import (
+    Picture,
+    fbm,
+    ramp,
+    rune_strokes,
+    seeded,
+    smoothstep,
+    streaks,
+    weighted_voronoi,
+)
 
-__all__ = ['ws_rug', 'wool', 'ws_tabletop', 'ws_fur', 'ws_feather', 'ws_scales', 'ws_toad', 'ws_chitin', 'ws_imp', 'ws_eyeball', 'ws_jelly']
+__all__ = ['ws_rug', 'wool', 'ws_tabletop', 'ws_fur', 'ws_feather', 'ws_scales', 'ws_toad', 'ws_chitin', 'ws_imp', 'ws_eyeball', 'ws_jelly', 'ws_runestone']
 
 Array = np.ndarray
 
@@ -268,3 +278,25 @@ def ws_rug(size: int) -> Picture:
     colour = colour * (1.0 - 0.45 * wear[..., None]) + wear[..., None] * np.array([0.22, 0.18, 0.12], dtype='f4') * 0.6
     colour = colour * (1.0 - 0.6 * stain[..., None])
     return Picture(np.clip(colour, 0, 1), 0.5 * weave - 0.5 * wear, strength=0.5, ao=0.95, roughness=1.0, wrap=False)
+
+
+def ws_runestone(size: int) -> Picture:
+    """A face of black stone, 0.2 m by 0.36 m, cut with four columns of seven runes that glow orange and green from inside."""
+    rng = seeded('ws_runestone')
+    stone = fbm(size, rng, 2, 40, 0.7)
+    chip = fbm(size, rng, 20, 90, 0.2)
+    colour = np.stack([0.05 + 0.02 * stone, 0.05 + 0.02 * stone, 0.06 + 0.02 * stone], axis=2) * (0.8 + 0.2 * chip[..., None])
+    mask = Image.new('L', (size * 2, size * 2), 0)
+    draw = ImageDraw.Draw(mask)
+    for col in range(4):
+        for row in range(7):
+            x, y = size * 2 * (0.1 + 0.2 * col), size * 2 * (0.06 + 0.13 * row)
+            index = int(rng.integers(0, 24))
+            for stroke in rune_strokes(index):
+                draw.line([(x + px * size * 0.15, y + py * size * 0.19) for px, py in stroke], fill=255, width=max(3, size // 60))
+    lit = np.asarray(mask.resize((size, size), Image.Resampling.LANCZOS), dtype='f4') / 255.0
+    hue = (np.arange(size, dtype='f4')[None, :] // (size // 4)) % 2
+    glow = np.where(hue[..., None] > 0, np.array([0.35, 1.0, 0.4], dtype='f4'), np.array([1.0, 0.5, 0.1], dtype='f4'))
+    emissive = glow * lit[..., None] * (0.7 + 0.3 * fbm(size, rng, 3, 14, 0.5)[..., None])
+    colour = colour + 0.5 * emissive
+    return Picture(np.clip(colour, 0, 1), -0.8 * lit + 0.15 * stone, strength=1.2, ao=0.95, roughness=0.7, emissive=np.clip(emissive, 0, 1), wrap=False)

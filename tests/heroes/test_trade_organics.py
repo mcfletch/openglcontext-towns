@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from opengl_towns.heroes import organics
 from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.trades import organics
-from opengl_towns.heroes.trades.organics import ORGANICS, load_organic, pending, place_organic, stored
+from opengl_towns.heroes.organics import ORGANICS, load_organic, pending, place_organic, stored
 
 
 def model_of(library, name, **size):
@@ -67,13 +67,11 @@ def test_a_stand_in_is_drawn_in_a_plain_material(hero_lib):
     assert {p.extras['material'] for p in model.levels[0].primitives} == {ORGANICS[pending_names[0]].material}
 
 
-
-
 #: The stored models that hang, so their height is the largest dimension; every other model lies, its length along z.
 HANGING = {'pig_carcass', 'sheep_carcass', 'beef_side', 'ham', 'hare'}
 
 
-@pytest.mark.parametrize('name', stored())
+@pytest.mark.parametrize('name', sorted(set(stored()) & set(ORGANICS)))
 class TestEachStoredModel:
     def test_its_levels_shrink(self, name):
         counts = [len(level.triangles) for level in load_organic(name).levels]

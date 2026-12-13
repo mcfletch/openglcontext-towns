@@ -13,11 +13,14 @@ from opengl_towns.frame import Frame
 from opengl_towns.heroes.furnishings_base import bar, obox, revolve
 from opengl_towns.parts import EYE
 
-__all__ = ['build_front_leaf', 'build_store_leaf', 'FRONT_LEAF', 'STORE_LEAF']
+__all__ = ['build_front_leaf', 'build_store_leaf', 'build_store_seal', 'FRONT_LEAF', 'STORE_LEAF', 'SEAL']
 
 #: Width, height and thickness of the front leaf and of the storeroom's.
 FRONT_LEAF = (1.26, 2.3, 0.13)
 STORE_LEAF = (0.93, 2.06, 0.07)
+#: How far the shut storeroom door's seal reaches past the leaf's sides and above its head. The doorway's lining is weathered up to
+#: 2 cm out of true.
+SEAL = (0.05, 0.08)
 
 
 def build_front_leaf(frame: Frame) -> None:
@@ -84,3 +87,13 @@ def build_store_leaf(frame: Frame) -> None:
     revolve(frame, 'plain_dark', (hx, hy, 0.03), [(0.0, 0.0), (0.016, 0.0), (0.016, 0.004), (0.0, 0.004)], 8, axis=(0.0, 0.0, 1.0))
     bar(frame, 'iron', (w * 0.7, 1.05, 0.03), (w * 0.95, 1.05, 0.03), 0.03, 0.03)
     frame.box('iron', np.array([w * 0.8, 1.0, 0.0]), EYE, (0.04, 0.12, 0.04))
+
+
+def build_store_seal(frame: Frame) -> None:
+    """The board that closes the gap round the shut storeroom door, from the leaf into the doorway's lining; its origin is the leaf's.
+
+    The room behind a shut door is not drawn, so nothing of it may be in view past the leaf's edges.
+    """
+    w, h, t = STORE_LEAF
+    side, head = SEAL
+    frame.box('door_oak', np.array([-side, 0.0, -0.6 * t]), EYE, (w + 2.0 * side, h + head, 0.2 * t), long_axis=1)

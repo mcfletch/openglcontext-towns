@@ -92,6 +92,8 @@ class Frame:
         #: no dark backing behind them, and the front door leaves a way a walker fits through. The materials must include
         #: ``glass_clear`` (:func:`opengl_towns.heroes.library.hero_library`).
         self.hollow = False
+        #: When a dict, :meth:`split` collects each part drawn apart from the frame's mesh: its mesh and its pivot in this frame.
+        self.parts: dict[str, tuple[MeshBuilder, tuple[float, ...]]] | None = None
 
     @contextmanager
     def active(self) -> Iterator[Frame]:
@@ -195,6 +197,22 @@ class Frame:
             self.place(component, position, yaw)
         else:
             build(Frame(self.mesh, self.point(position), self.yaw + yaw, None, detail=self.detail))
+
+    def split(self, name: str, pivot: Vec) -> Frame:
+        """A frame for the part ``name``: drawn with this frame's coordinates, collected as a mesh of its own whose origin is at ``pivot``.
+
+        A part is a piece of a model that moves on its own (a pendulum, a ring, a sign's board), so a node of its own places it at its pivot
+        and an animation turns it there. Where the frame collects no parts, the part is drawn into the frame's mesh in place.
+        """
+        if self.parts is None:
+            return self
+        if name not in self.parts:
+            mesh = MeshBuilder(self.mesh.materials, cell=self.mesh.cell)
+            self.parts[name] = (mesh, tuple(float(v) for v in pivot))
+        mesh, stored = self.parts[name]
+        if stored != tuple(float(v) for v in pivot):
+            raise ValueError('part %r has its pivot at %r and %r' % (name, stored, tuple(pivot)))
+        return Frame(mesh, self.point(-np.asarray(pivot, dtype='f8')), self.yaw, None, detail=self.detail)
 
     def direction(self, local: Vec) -> np.ndarray:
         return self.rotation @ np.asarray(local, dtype='f8')
