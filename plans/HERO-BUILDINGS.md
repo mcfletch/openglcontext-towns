@@ -169,11 +169,13 @@ Built on branch `hero-buildings` (this repository) and `hero-writer` (openglcont
 | `heroes.tavern.outlook` | what a camera indoors is drawn of the outdoors: the groups, the zones, and the meshes that stand in for what is hidden |
 | `heroes.furnishings`, `grounds`, `stable` | 49 furnishings, the stable, woodyard, garden and yard pieces, each in three levels |
 | `heroes.court`, `court_models`, `court_wall`, `court_gate`, `court_tack`, `court_signs`, `court_ground` | the court as data (wall pieces, spots, keep-clear patches), the models of the wall, gates, horse furniture and signs, and the ground |
-| `heroes.artwork` | the pictures drawn in code: fieldstone, floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |
+| `heroes.stonework`, `relief` | the fieldstone baked from the photograph, its two materials, and the relief walls are built in |
+| `heroes.artwork` | the pictures drawn in code: floor, bar top, carved reliefs, tapestries, velvet, the wyvern sign and the gate board, notices |
 | `heroes.doorcontrol` | opens and shuts the front door and the hidden doors of a loaded scene |
 | `heroes.tavern.secret`, `secret_nodes`, `heroes.stable_loft` | the hidden stair of the family's room (shaft, steps, corridor, doorway, postern, the bookcase and the stone leaf) and the stable's loft (gable windows, shaft, trapdoor, rear door, beds); the nodes and zones of every hidden door |
 | `heroes.tavern.rooms`, `furnishings_family`, `furnishings_dormitory`, `artwork_rooms` | where the upper rooms' furniture stands; the family's pieces and the loft's; the quilt, rugs and map |
 | `heroes.artwork_leather` | stitched and studded leather in three dyes |
+| `heroes.artwork_rubble` | the rubble stone the close wall's limewash is laid over |
 
 Triangles (finest to coarsest): exterior 56,400 / 21,600 / 3,500; interior shell 63,300 / 32,200; stand-in room 680; stable 10,400 / 4,900 / 78; garden
 116,800 / 18,700 / 270; trestle table 2,000 / 570 / 32. The GLB is 132 MB, about 78 MB of it embedded pictures.
