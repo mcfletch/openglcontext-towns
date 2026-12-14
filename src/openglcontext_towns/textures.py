@@ -44,6 +44,7 @@ SETS = (
     'cobblestone_floor_01', 'patterned_cobblestone', 'cobblestone_large_01', 'mossy_cobblestone',
     'brown_mud', 'cobblestone_floor_08',
     'stone_tiles', 'gravel_ground_01', 'leafy_grass', 'grass_path_2', 'brown_mud_leaves_01', 'forrest_ground_01',
+    'cliff_side', 'marble_cliff_02', 'rock_boulder_dry',
 )
 
 #: variant: (source set, tint, low luma, high luma, saturation)
@@ -88,6 +89,9 @@ VARIANTS: dict[str, tuple[str, tuple[float, float, float], float, float, float]]
     'dirt_dark': ('brown_mud', (0.95, 0.85, 0.75), 0.10, 0.40, 0.7),
     'cobble_warm': ('cobblestone_floor_01', (1.0, 0.95, 0.86), 0.28, 0.66, 0.7),
     'cobble_grey': ('cobblestone_floor_08', (0.96, 0.96, 1.0), 0.30, 0.68, 0.5),
+    'rock_strata': ('cliff_side', (0.88, 0.86, 0.84), 0.28, 0.82, 0.16),
+    'rock_cracked': ('marble_cliff_02', (0.92, 0.88, 0.82), 0.30, 0.80, 0.4),
+    'rock_pale': ('rock_boulder_dry', (0.92, 0.90, 0.86), 0.30, 0.80, 0.7),
 }
 
 
