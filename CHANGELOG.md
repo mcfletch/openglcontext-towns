@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `oglc-herotown` and `openglcontext_towns.herotown`: the hero town, a village of generated buildings round the Wyvern's Nest on a hill with three cliffs and one causeway, inside a timber palisade (`fortifications.palisade_run`, `palisade_tower`, `palisade_gate`) with one gate, a well, a smithy and a bakery, 35 field parcels of ten crops (`farmland`), 92 clumps of five to ten trees, and 31 wayside pieces (`wayside`); commands `build`, `view`, `cameras`, `stats` and `plan`, `walkcheck`; design in `plans/HERO-TOWN.md`.
+- `cliffs.CliffHill`, `rock_face`, `causeway_walls`: a platform with cliff, scree and scarp faces and a graded causeway as one height function, and the strips that draw its faces; `terrain.Calmed` damps another terrain's relief round a centre.
+- `bake_town(keep=)` names the material prefixes whose pictures the walking and far levels keep; the default is `FAR_KEEP`.
+- `biography.derive_building(force_trade=)` names the trade of a forced `shop`.
+- The Wyvern's Nest was an imperial watchtower of the old empire, not a marcher lords' keep (`plans/HERO-BUILDINGS.md`).
 - Town houses: inns have a plan (`townhouse.inns`): a carriage passage kept clear from arch to arch, a taproom, and a kitchen or landlord's room each side of it with a door into the passage, a gallery and guest rooms on each upper storey and a dormitory under the roof; a lantern on a bracket beside the arch; `oglc-townhouse --trade inn`.
 - Town houses: a cross wing has an inside (`Shell.annex`, `plan_annex`): a room on each storey reached by a doorway in the main block's front wall, furnished and walked; the exterior is cut away inside each doorway (`carve.wing_doorways`); cameras `wing-<room>`.
 - Carriage arches stay open: barrels and an outside stair to the first floor are not placed across one.

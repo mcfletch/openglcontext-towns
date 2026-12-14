@@ -54,7 +54,7 @@ in code until then, and `wiring.patch` holds the changes that put the models int
 
 ## The trades' models
 
-All nine are stored. The pictures that made them are in `pictures/`; the seeds are the ones `subjects.py` holds.
+All eleven are stored. The pictures that made them are in `pictures/`; the seeds are the ones `subjects.py` holds.
 
 | name | pose | levels (triangles) | skin |
 | --- | --- | --- | --- |
@@ -65,6 +65,8 @@ All nine are stored. The pictures that made them are in `pictures/`; the seeds a
 | `fowl` | a plucked trussed chicken lying breast up, legs toward +z | 1500, 374, 25 | 512 |
 | `hare` | a hare hung head down by its hind legs, furred back toward +z | 1500, 374, 28 | 512 |
 | `fish_herring`, `fish_trout`, `fish_pike` | a whole fish lying on its side, flank up, head toward +z | 1200, 300, 22 to 24 | 512 |
+| `wyvern_skeleton` | the bones of a wyvern lying on its side, neck and skull toward +z, for the hero town's hilltop (`wayside_memorials`) | 3020 at the finest | 1024 |
+| `eagle_finial` | a weathered stone imperial eagle on a square block, wings half open, for the gate posts (`wayside_kit`) | 2588 at the finest | 1024 |
 
 The far side of `pig_carcass` is the colour of its rim, which is a single pale skin tone with a little banding. A model that hangs
 is hung from its top: `place_organic(..., anchor='top')`.

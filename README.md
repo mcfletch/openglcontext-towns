@@ -243,6 +243,20 @@ how to make them again.
   drive them with `DoorControl`. `--door`, `--wicket`, `--cloister-door`, `--nunnery-door` and `--gate` write them open.
 - Every node a game reads carries `extras`: seats have `seat` and `reserved`, statues `statue` and `deity`, the `window-*` markers say what each apse window and the rose show.
 
+## The hero town
+
+    oglc-herotown build OUT                       # the tile set: land, village, palisade, fields, tree clumps and the tavern's tile
+    oglc-herotown view OUT --camera gate-approach # open it in oglc-view at a named camera
+    oglc-herotown cameras                         # gate-approach, lane, well, path-up, tavern-forecourt, tavern-door, cliff-base, cliff-west, aerial, field, tree-clump
+    oglc-herotown stats OUT                       # draw calls, triangles and instances of each tile and of a view
+    oglc-herotown walkcheck                       # walk the causeway and try each cliff with the engine's character controller
+
+`openglcontext_towns.herotown` composes a village of about forty generated buildings round the Wyvern's Nest, which stands on a hill with
+three cliffs and one way up, inside a timber palisade with one gate, with a well in the middle, a smithy and a bakery, farm fields to about
+400 m beyond the wall, clumps of five to ten trees across the land, and thirty-one kinds of small feature. The layout (`herotown.layout`) is data:
+each building is a plot with a position, a facing, a role and a wealth, and `derive_building` makes the building, so a changed generator
+or a different `--style` changes every building and moves none. `plans/HERO-TOWN.md` has the plan in metres and the counts.
+
 ## House interiors
 
     oglc-townhouse house.glb                      # the demonstration house
