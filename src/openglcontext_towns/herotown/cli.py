@@ -75,7 +75,8 @@ def _build(args: argparse.Namespace) -> int:
     from openglcontext_towns.textures import texture_directory
     started = time.time()
     # the tree cards keep their cut-out pictures at every distance, since a flat colour makes each an opaque panel
-    keep = {1: (*FAR_KEEP[1], 'hero_', 'crop_'), 2: ('hero_',)}
+    # fields keep their crop pictures at every distance: the rows of a crop are what tells a field from meadow
+    keep = {1: (*FAR_KEEP[1], 'hero_', 'crop_', 'headland'), 2: ('hero_', 'crop_', 'headland')}
     textures = args.textures or texture_directory()
     layout = build_layout(args.seed)
     town = HeroTown(layout, style=args.style)

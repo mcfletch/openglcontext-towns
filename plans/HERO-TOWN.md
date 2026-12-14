@@ -16,9 +16,9 @@ adventurer and of the tavern, and built a palisade. The farmers live in the vill
 
 The rear gate and the postern are the tower's old garrison doors. On this hill three sides are cliff, so neither opens onto a path:
 
-- the rear gate at world (0, -46.5) opens onto the platform's north rim, a ledge 8.5 m deep above a sheer drop of 6.8 m. It was the
+- the rear gate at world (0, -46.5) opens onto the platform's north rim, a ledge 8.5 m deep above a drop of 4.5 m to the foot. It was the
   hauling door; stores came up from the track behind the hill on a rope, and no hoist is built;
-- the postern at world (22.4, -15) opens onto the east rim, a ledge 5.6 m deep above a drop of 7.7 m. It is the family's way out
+- the postern at world (22.4, -15) opens onto the east rim, a ledge 5.6 m deep above a drop of 5.4 m. It is the family's way out
   by rope in a siege.
 
 Neither door leads anywhere a walker can go; the walker's way up and down is the causeway.
@@ -31,20 +31,39 @@ holds the ground within 150 m of the village to 28 % of that relief and blends o
 
 ### The hill
 
-`cliffs.CliffHill` is one height function: the platform, its faces, and the causeway. The platform is 56 m east to west and 88 m north to south
-with corners rounded at 14 m, centred on (0, -11), at a height 8.0 m above the surrounding ground (absolute 10.02 m). Its faces are chosen by
-the direction of the outward normal:
+`cliffs.CliffHill` is one height function: the platform, its faces, the flank under them, and the causeway. The platform is a rounded rectangle 56 m
+east to west and 88 m north to south with corners rounded at 14 m, centred on (0, -11), at a height 8.0 m above the surrounding ground (absolute
+10.02 m). `Outline` moves its edge in and out by a field of its own on each side, from 0.6 m inside the rectangle to 6.7 m outside it (7.2 m across
+the platform's whole edge); the standard deviation of the edge's offset is 0.2 m on the south, 1.1 m on the north, 1.4 m on the east and 2.5 m on
+the west, so no side is straight. The tavern's curtain wall and forecourt stand at least 2 m inside the edge. The edge is 284 m long.
 
-| face | bearing | kind | drop | steepest |
-| --- | --- | --- | --- | --- |
-| west | 270 | cliff | 7.7 m | 85 degrees |
-| north | 180 | cliff | 6.8 m | 84 degrees |
-| east | 90 | cliff | 7.7 m | 85 degrees |
-| south | 0 | scarp (masonry), the causeway leaves it | 1.3 m at the road | 9 degrees on the road |
+Each face is `STEPS` (4) ledges: a riser, a tread under it, and the next riser, with a turf lip at the top. The widths and heights of the
+ledges, the vertical joints that cut a face back by up to 0.4 m, and the recesses that cut it back by up to 0.6 m on a noise of about 9 m all vary
+along the edge. The faces blend by the direction of the outward normal:
 
-Between the faces the corners are scree gullies whose slope peaks at 1.45 (55 degrees), steeper than the walker's 50 degree limit. The causeway is a graded
-road on fill, 68.3 m long, 4.6 m wide, falling from 10.02 m at the platform to 2.76 m at its foot, a grade of 10.6 % (6.1 degrees), with a
-revetment wall of dressed stone on each side where the fill is taller than 0.25 m. It starts at (0, 33) and ends at the plaza at (-2, 99.5).
+| face | bearing | kind | length | drop to the foot | run out to the foot | rock |
+| --- | --- | --- | --- | --- | --- | --- |
+| west | 270 | cliff | 88 m | 3.7 m | 1.9 m | strata (`cliff_side`) |
+| north | 180 | cliff | 54 m | 4.5 m | 1.6 m | cracked limestone (`marble_cliff_02`) |
+| east | 90 | cliff | 88 m | 5.4 m | 1.6 m | strata |
+| south | 0 | bank, the causeway leaves it | 50 m | 4.2 m | 2.1 m | cracked limestone |
+
+At the foot of a face the ground eases out as a talus of 31 degrees at its steepest, falling as `(1 - e) ** 1.6` to the base terrain; no part of the flank
+is steeper than 35 degrees (31.6 measured, mean 14.6) and its toe is at most 13.9 m from the edge, inside `network.hill_clearance`'s 14.5 m floor, so
+`HILL_CLEAR` is unchanged. The faces and the first 3.5 m of talus are strips of `cliffs.rock_face`, a grid whose rows lie at the breaks of the ledges and
+every vertex of which is on the height function; some risers are undercut in the mesh by up to 0.55 m. The flank beyond is `hillrock.draw_flank`, on the
+ground's own lattice (2, 4 and 8 m a cell by level of detail) cut into four, scree where it is steep and turf tinted toward soil near the rock, so the
+ground, the flank and the strips cover the plane without a gap. `CliffHill.tuck` sinks the flank under the strips where the lattice would pass above
+the ledges.
+
+`hillrock.HillRock` places 32 boulders and 612 pieces of scree along the foot, once for the whole hill from the seed, from the engine's lumped stone
+(20, 80 or 320 triangles by size and level of detail), and grass tufts and shrubs on the lip, the ledges and the flank. A near tile of the hill is
+about 19,000 triangles, 10,500 of them stones; the walking level is 9,000 and the far level 1,100.
+
+The causeway is a graded road on fill, 73.3 m long, falling from 10.02 m at the platform's edge to 2.76 m at its foot, a grade of 9.9 %, along a line that
+bends 10 m sideways (through (0, 33.7), (5, 55.7), (10, 67.7), (8, 79.7), (0, 88.7) to (-2, 99.5)), 4.0 to 5.6 m wide, with a flagstone surface level across,
+a stone revetment on each side where the fill is taller than 0.25 m, a spur of earth at 24 degrees beside it and flat stones along its edges.
+`terrain_height` is the ground with the spur and `height` the higher of that and the road on it.
 
 Tests (`tests/test_herotown_site.py`, `tests/test_herotown_walk.py`):
 
@@ -52,77 +71,158 @@ Tests (`tests/test_herotown_site.py`, `tests/test_herotown_walk.py`):
 - on the gradient of the height function at 1 m and 0.5 m, with a cell walkable below 50 degrees, the village and the platform are connected,
   and with the causeway's cells removed they are not: exactly one way up;
 - walking the engine's character controller (`herotown.walkcheck`) from the road outside the gate through the gate, round the well, up
-  the causeway to the tavern's gate arrives; walked at the west, north and east cliffs from the ground below it stops at each foot
-  (x = -29.5, z = -57.8, x = 29.8 against feet of -28, -55, 28);
-- three faces drop more than 5 m inside 3 m.
+  the causeway to the tavern's gate arrives; walked at the west, north and east cliffs from the ground below it stops at each foot;
+- three faces drop more than 4 m inside 3 m.
 
 ### Tavern placement
 
 The tavern's tile (`tiles/tavern.glb`, 171 MB, built by `heroes.tavern.build.build_tavern(ground=False)`) is placed with the tower's centre at
 (0, 5) and its ground at the platform's height. Its street gate falls at (0, 28), five metres inside the platform's front edge, so the gate
-faces the causeway, which is the only way down. Its curtain wall spans x -21.8 to 22.4 and z -46.5 to 28 on a platform that spans x -28 to 28 and
+faces the causeway, which is the only way down. Its curtain wall spans x -21.8 to 22.4 and z -46.5 to 28 on a platform whose rectangle spans x -28 to 28 and
 z -55 to 33.
 
 ## The palisade
 
-`fortifications.palisade_run`, `palisade_tower`, `palisade_gate` and `palisade_pieces` draw a palisade round a closed ring. The ring is a
-superellipse of exponent 2.3 with half axes 110 m east to west and 128 m north to south, centred on (0, 28): 768 m round, enclosing 4.6 ha,
-from z -100 to 156. It is made of 115 runs of at most 8 m of peeled stakes with a wall-walk and 20 watch towers, and has one gate-house,
-11.2 m between its tower faces, at the middle of the south edge (0, 155.8). The gate leaves stand open. No tower stands within
-11.6 m of the gate. `tests/test_herotown_layout.py` checks that the runs join end to end with exactly one gap, of the gate's width.
+`fortifications.palisade_run`, `palisade_tower`, `palisade_gate` and `palisade_pieces` draw a palisade round a closed ring. The ring is
+made in two steps, both by `enclosure.grown_outline`. `site.make_site` draws an envelope round the lanes (each lane's reach plus 4.5 m), the room
+the plots are packed into; the envelope is 3.9 ha. Once `place_slots` and `place_yards` have placed the plots and yards, `Site.fitted` draws the
+palisade again round what was placed: 6.5 m beyond each plot, 3.5 m beyond each yard, 5 m beyond each lane, and `HILL_WALL` (13 m) beyond the
+hill's clearance. `make_site(seed).ring` is the envelope and `build_layout(seed).site.ring` is the palisade.
+
+`grown_outline` takes the farthest reach of the places in each direction about the centre (0, 28), part way toward their convex hull, adds a low
+wobble and a few bulges outward only, slides a vertex off ground steeper than 0.35, and straightens it with a tolerance of 0.9 m, so the corners are
+real corners. The palisade has 40 vertices, encloses 3.37 ha (33,665 m2) and is 709 m round. Its distance from its own centroid runs from 71 to
+126 m. The gate edge is straight, 18 m long and faces south, with the wall falling back from it where the ground is steep.
+
+The palisade is made of 103 runs of at most 8 m of peeled stakes with a wall-walk, and 18 watch towers: one at each sharp corner and one at
+least every 48 m (`PALISADE_TOWER_EVERY`) between. It has one gate-house, 11.2 m between its tower faces, at the middle of the south edge
+(0, 155.8). The gate leaves stand open. `tests/test_herotown_layout.py` checks that the runs join end to end with exactly one gap, of the gate's
+width, that the ring is not an oval, and that towers stand at the corners and at most 60 m apart.
 
 ## The village
 
-`herotown.village` lays 12 lanes (the gate lane 3.7 m half width, the ring and the two south streets 2.4 m, the back and link lanes 1.3 m)
-and `place_slots` puts plots along them in 16 rows. A plot is at least 14.5 m from the platform's edge (`HILL_CLEAR`: the cliffs' talus ends
-about 14 m out), clear of the plaza, the causeway, every lane and every other plot, and inside the palisade by at least 4.5 m. The well stands at
-(0, 108) in a paved plaza of 8.5 m radius, the only well. No house stands directly north of the hill, where the palisade comes within 45 m of the platform.
+`herotown.network.lane_network` lays nine lanes from `rim_point` contours about the hill, bent by noise and smoothed, so none is a ring. A branch
+starts on its parent's centre line, so every junction is a point both lanes pass through.
 
-Buildings: 39 and 4 animal pens.
+| lane | kind | half width | length |
+| --- | --- | --- | --- |
+| gate | main | 3.2 m | 39.6 m, from the gate to the plaza |
+| west | street | 2.3 m | 174.8 m, from the plaza round the hill foot |
+| east | street | 2.3 m | 127.2 m |
+| south-west | lane | 1.4 m | 104.5 m, from the gate lane |
+| south-east | lane | 1.4 m | 100.7 m, from the gate lane |
+| link-west | lane | 1.4 m | 57.5 m, between south-west and west |
+| spur-north-west | lane | 1.4 m | 46.3 m, off west |
+| spur-east | lane | 1.4 m | 31.1 m, off east |
+| back-south-east | lane | 1.4 m | 28.9 m, off south-east |
+
+There are 10 junctions: the gate, west and east lanes meet at the plaza, south-west and south-east leave the gate lane, link-west joins
+south-west to west, and each spur leaves its parent. The plaza has an irregular edge of 7.2 to 8.5 m about the well, reaching its full radius
+where a way enters (`network.plaza_radius`).
+
+`place_slots` walks each `Run` (a lane, a side, a stretch of it and a role) and puts a plot beside it. A plot's width and depth come from its
+wealth (width about 4 to 11 m, depth `8.5 + 5.5 w`, for wealth `w`), it stands 0.8 to 2.6 m back from the lane edge, faces the lane normal within 12 degrees, and
+keeps a gap of 1.8 to 3.6 m (`GAP`) to the plot before it. A plot is at least 14.5 m from the platform's edge (`HILL_CLEAR`, more where the
+hill's band reaches farther), clear of the plaza, the causeway, every lane and every other plot, and inside the palisade by at least 4.5 m. The
+well stands at (0, 108), the only well. No house stands directly north of the hill.
+
+`place_yards` puts one or two small structures behind each house or barn, 32 in all: lean-tos, wood sheds, hen houses, garden beds, privies
+(at most three), bee rows, wash lines, wood stacks and dung heaps, taking the kind used least so far on that ring.
+
+Buildings: 38 and 3 animal pens.
 
 | kind | count | where |
 | --- | --- | --- |
-| house | 34 | all rings |
+| house | 33 | all rings |
 | smithy | 1 | west side of the gate lane |
 | bakery | 1 | east side of the gate lane |
-| barn | 3 | the poorest back and south plots |
-| pen (pigs, sheep, cattle or hens; fence, trough, haystack) | 4 | back and south lanes |
+| barn | 3 | the poorest plots at the ends of the south lanes |
+| pen (sheep, cattle or pigs; fence, trough, haystack) | 3 | the outer ends of the south-east, spur-east and spur-north-west lanes |
 
 Wealth falls with distance from the hill, `wealth = clip(0.94 - 0.0095 (d - 14), 0.06, 0.94)` for `d` metres from the platform's edge, so it is
-monotone by construction and each plot carries it to the generator: near 8 buildings (wealth 0.62 and over), middle 21, edge 10. The generator
+monotone by construction and each plot carries it to the generator: near 13 buildings, middle 12, edge 13. The generator
 turns wealth into the building: a merchant's house on the richest ground, a plain house, a hovel on the poorest. The smithy and the bakery are
-the only shops; no market, no other trade. The count of 39 is the number of plots of 5 to 10 m frontage that fit along the lanes between 14.5 m off the hill and the wall inside
-the enclosure of 4.6 ha, within the brief's 25 to 40.
+the only shops; no market, no other trade.
+
+The gap between a building and its nearest neighbour has a median of 2.8 m, a minimum of 1.8 m and a maximum of 9.2 m; four buildings (the
+end of a lane) stand more than 8 m from the next.
 
 ## The road and the fields
 
 The road runs east and west across the land at about 13 m beyond the gate (z = ROAD_Z), winding 11 m over the hills, 6.4 m wide and gravelled, and a
 short stub joins it to the gate. Two cart tracks leave it for the north, one at x = -240 and one at x = 255, so the road has crossings.
 
-`farmland.allocate_parcels` makes 35 field parcels, 25.5 ha, in the ring from 150 m of the middle out to 528 m, which is 400 m beyond the
+`farmland.allocate_parcels` makes 35 field parcels, 24.7 ha, in the ring from 150 m of the middle out to 528 m, which is 400 m beyond the
 palisade where it is farthest from the middle, over ground below a slope of 0.28 and at least 70 m from the hill, away from the road,
-the tracks and the tree clumps. The crops are pasture 9, meadow 6, ploughed 4, barley 4, wheat 3, flax 3, beans 2, oats 2, fallow 1 and
-stubble 1, each a picture with strips of a colour variant, a headland, hedges, walls or fences by slope, and gates (`farmland`). Two
-field paths run from the road outward along parcel boundaries.
+the tracks and the tree clumps. The crops are pasture 13, meadow 5, beans 4, flax 3, ploughed 2, fallow 2, wheat 2, barley 2, oats 1 and
+stubble 1, each a picture with strips of a colour variant (`VARIANTS`: three tints, and drill passes of three bands across the picture), a
+headland and gates (`farmland`). Two field paths run from the road outward along parcel boundaries.
+
+Each parcel is a convex polygon of 3 to 7 sides with an area from `MIN_AREA` to 60 000 m2. Every edge has a style of its own:
+`farmland_alloc.EDGE_STYLES` weights hedge, wall, fence and open by the parcel's style (a stony, high or steep parcel is walled, grass is
+fenced, long thin parcels and one in five of those far out are open). Over the 35 parcels the built edges are wall 65 (3.9 km), hedge 48 (3.4 km), open 56 (3.8 km) and
+fence 7 (0.4 km). A hedge or wall run drops a piece now and then (`GAP_CHANCE`: 5 % and 3 %), and its gate stands on the edge nearest the village or a road. The hedge is a picture of leaves with gaps and blossom (`crop_hedge`), not a flat green.
+
+Where a parcel's mean slope is at least `CONTOUR_SLOPE` (0.05, about 3 degrees) its rows run along the contours, at right angles to the fall
+line (`farmland_alloc.fall_line`); 11 of the 35 parcels are such, with slopes to 0.084. On flatter ground the rows run along the longest side.
+
+### The field's surface
+
+A field's ground is its own mesh, drawn over the cells it fills, and its edge is the parcel's outline, not a staircase of ground cells. The
+outline is displaced by `FieldMap.warp`, a smooth noise of up to `WOBBLE` (2 m) over 36 m, applied to the surface, the hedges, the walls,
+the fences, the gates and the boundary trees alike, so that they bend together and meet. `farmland_surface.parcel_pieces` cuts a parcel into
+a headland ring and strips of one crop variant each, all convex. `cover_cells` finds, for a piece and the ground lattice, the cells inside
+it (drawn as a grid of the ground's own cells) and the polygons the piece's border cuts out of the cells it crosses (drawn as triangles
+by `MeshBuilder.triangles`). `FieldMap.whole_cells` names the cells wholly inside one parcel and more than `WOBBLE` from its outline; the
+village's ground leaves exactly those out, and a cell the outline cuts stays under the field's edge. The surface lies `FIELD_LIFT` above
+the terrain (0.03, 0.08 and 0.2 m by band) with the ground under it 0.03 m below, so the two never share a depth.
+
+### Relief
+
+The ground's own geometry carries the whole relief in every band: its vertices lie on the terrain, and between them the drawn surface is
+within 0.03, 0.05 and 0.12 m of it (bands 0, 1, 2, ground cells 2, 4 and 8 m; vertex spacing about 1.6, 2.9 and 4.9 m beside a field). The
+drawn range of height over an 80 m tile matches the terrain's within 0.06, 0.12 and 0.3 m in bands 0, 1 and 2. The 20 m cells of the apron keep
+the relief to within 0.34 m. The hills are 4 m over an 80 m tile and a 3 degree slope changes the sun's light by 6 %, so light alone does
+not show them. `reliefshade.relief_tint` makes a vertex colour from the terrain: the height against its surroundings at 36 m and 12 m
+(hollows darker, crests lighter) and the slope (steeper darker), with a slight warm shift on crests; the ground, the fields' surfaces and
+the apron wear it (`TownGeometry.apron_tint`, applied once per material through `MeshBuilder.defer_colors`). The normals come from the
+terrain's gradient (`terrain_normals`), so the shading follows the hills between vertices.
 
 ## Tree clumps
 
 `herotown.clumps.clump_centres` throws darts over the allowed ground (outside the village, 90 m from the hill, 18 m from the road,
 slope below 0.3) with a minimum distance of `0.85 * 96 = 82 m`, then adds a clump wherever ground remains more than 130 m from every clump.
-`make_clumps` puts 5 to 10 trees in each, no two closer than 2.6 m, mostly two species, with the tallest at the middle. 92 clumps hold
-696 trees (323 maple, 280 fir, 93 oak); the species are maple (4 forest-demo models), fir and oak from the forest demo's assets.
+`make_clumps` puts 5 to 10 trees in each, no two closer than 2.6 m, mostly two species, with the tallest at the middle. 95 clumps hold
+721 trees (338 maple, 289 fir, 94 oak). The species are maple (four trees: two sugar maples and two red maples), fir (two spruces) and
+oak (two), each grown by `openglcontext-trees` and shipped as data (`herotown/data/trees/`, regenerated by `tools/hero_trees.py`, whose `TREES`
+list records the species and seed of each).
 
 Coverage is measured as the share of 36 ten-degree sectors round a viewpoint that hold a clump between 20 and 400 m away (a clump
-covers the sectors its radius subtends). From the village centre it is 0.97, from the hilltop 0.94, from the gate 0.97, from the east
-field (250, 120) 0.89 and from the west field (-250, 200) 0.86.
+covers the sectors its radius subtends). From (0, 60) in the village it is 0.94, from the hilltop 1.00, from the gate 0.97, from the east
+field (250, 120) 0.89, from the west field (-250, 200) 0.89 and from the north (0, -300) 0.89.
 
-Each tree is the model at its height near a walker (detail 0, 3 to 15 thousand triangles) and a stand-in of crossed leaf cards beyond
-70 m (detail 1 and 2, 12 triangles). Grass is two crossed cards, a picture from the forest demo's grass, 34 tufts for each clump near and 12 at
-walking distance.
+A tree has three levels of detail. Within 70 m it is a mesh of 5 770 to 6 940 triangles (bark in 5-sided tubes, leaf cards each a twig of
+leaves). From 70 to 200 m it is a mesh of 1 150 to 1 500 triangles (4-sided tubes, wood kept to the thickest branches and the highest tip
+and the widest in each of two compass sectors, the leaf cards merged into larger ones). Beyond that it is three crossed cards of two sides, twelve
+triangles, each the picture of the whole tree (cropped to its outline, as wide as the picture is for the tree's height). The models are
+one unit tall and are scaled to each tree's height. `herotown.treeaudit` measures each model and level: the wood is one piece (vertices
+within 0.015 of the height of each other, the shipped models need 0.005 to 0.0125), every leaf card is within 0.40 (near) or 0.55
+(walking) of the height of the wood, the foot is on the ground and no wood within 0.03 of the ground reaches more than 0.09 of the
+height from the trunk. `tools/hero_trees.py` refuses a seed that fails them, and `tests/test_herotown_trees.py` checks every shipped
+model; the forest demo's maples (3 to 10 pieces) and fir (root arms to 0.24) fail it. A tree is set 0.06 m below the lowest ground
+under its foot and four points round it at the foot's radius.
+The trees of the village's yards and squares (`HeroTrees.catalogue`) and of the hedgerows (`HeroTrees.boundary`, set as `FieldMap.tree_planter`)
+are the broadleaf models of the same set, 6 to 11 m tall, under their own materials.
+
+Grass is two crossed cards of a picture from the forest demo's grass (`herotown.meadow`, `HeroTrees.tufts`), chosen on a jittered grid
+numbered over the land, so any tile that asks for a region gets the tufts the whole land has there. Density is tufts per square metre:
+0.35 across the open meadow and 0.9 under a clump's trees falling to the meadow's over 12 m (near tiles), 0.10 and 0.32 at walking
+distance with tufts 2.4 to 4 times the picture's height, none beyond. Tufts keep 4 m from a field's edge, 6 m from the road, 4 m from a
+track, 3 m from a field path, 14 m from the palisade ring and 22 m from the hill. Eight triangles a tuft (the cards are wound both ways).
 
 ## Small features
 
-Thirty-one wayside pieces (`openglcontext_towns.wayside`, a registry of `Wayside(name, build, radius, reason, siting, triangles)`), 39
+Thirty-six wayside pieces (`openglcontext_towns.wayside`, a registry of `Wayside(name, build, radius, reason, siting, triangles)`), 63
 placements by siting:
 
 | siting | pieces |
@@ -132,12 +232,34 @@ placements by siting:
 | roadside | imperial_milestone (2), shrine_niche, paved_road_fragment |
 | gate | gatepost_eagle (a generated eagle model), rut_puddles |
 | field | scarecrow (2), hay_wagon, hay_rick (2), well_head_field, plough, harrow, shepherds_hut, boundary_hedgerow_gap, leaning_barn_ruin, standing_stone |
-| yard | beehive_row (2), washing_line (2), wood_stack (2), dung_heap (2) |
+| yard | beehive_row (4), washing_line (4), wood_stack (4), dung_heap (3), lean_to (3), woodshed (3), privy (3), hen_house (4), garden_bed (4) |
 | village | dovecote, trough_and_pump, swing |
 | edge of wood | charcoal_clamp, fox_den, hunters_hide |
 | cliff foot | stone_cairn (2) |
 
-`herotown.layout._feature_sites` chooses the places from the plan and the siting of each piece.
+`herotown.layout._feature_sites` chooses the places from the plan and the siting of each piece; the yard pieces come from `place_yards`, and the
+village pieces stand on ground `village.open_ground` finds free of buildings, lanes and yards. The yard pieces of the second kind
+(`lean_to`, `woodshed`, `privy`, `hen_house`, `garden_bed`) are in `wayside_yard`.
+
+## Livestock
+
+The pens and farmyards hold living animals. Four generated models (`heroes/organics`, described in `tools/organics/README.md`) stand on
+their feet facing +z: `sheep` (1,200 triangles at the finest level), `pig` (1,200), `hen` (450) and `cow` (2,000), each with a
+quarter-size level and a level of at most 41 triangles. `herotown.animals` is the placement and holds no GL: `stock(pen, seed, ground)`
+returns the animals of a pen and `yard_stock(features, seed, ground)` the loose ones; `HeroGeometry` turns each `Placed` into a
+`place_organic` call, which draws the level that the tile's detail names.
+
+`village.pens_of` gives the kinds by size: the largest pen is cattle, then sheep, pigs and hens, and round again. The number of animals
+follows the pen's area (per head: sheep 22 m2, pigs 35, cattle 60, hens 9), within 3 to 6 sheep, 2 to 4 pigs, 1 to 2 cows and 4 to 8 hens.
+Each stands at a random place inside the fence, at least 0.35 m plus its own radius from the fence, clear of the trough, the hay, the cart
+and a disc of 1.3 m radius just inside the gate, and clear of the others, with a random heading and a height within 8 % of the breed's (sheep 0.7 m, pig 0.8,
+cow 1.4, hen 0.35). A pigs' pen has a wallow of mud and water, 1.1 m in radius, with one pig lying in it. Their feet stand 0.04 m below the
+terrain, on the painted ground. Hens are left out at the farthest detail.
+
+Loose animals gather at the farmyards' dung heaps (2 to 4 hens, and a pig half the time) and wood stacks (1 to 3 hens), 0.4 to 2.2 m
+outside the piece's radius (1.5 m for a heap, 1.7 m for a stack). They come from the placements `layout.features` already holds, so the layout does not change.
+
+Tests: `tests/test_herotown_animals.py`.
 
 ## Performance
 
@@ -148,31 +270,52 @@ cells by band and a field's ground is one surface per crop and parcel. The count
 
 ### Counts
 
-From `oglc-herotown stats` over the built tile set (seed 7, extent 590 m, 337 tiles in 256 cells, 982 MB of tiles, 124 s to build):
+From `oglc-herotown stats` over the built tile set (seed 7, extent 590 m, 337 tiles in 256 cells, 1,539 MB of tiles):
 
 | tiles | count | draw calls (min to max, median) | triangles (min to max, median) |
 |---|---|---|---|
-| full, 80 m cells | 256 | 2 to 47, 11 | 6,400 to 218,430, 13,676 |
-| walking groups | 64 | 2 to 36, 16 | 6,400 to 95,852, 6,746 |
-| far groups | 16 | 7 to 13, 13 | 3,230 to 20,849, 3,955 |
+| full, 80 m cells | 256 | 6 to 49, 12 | 8,996 to 293,522, 34,504 |
+| walking groups | 64 | 6 to 59, 20 | 26,312 to 164,808, 53,252 |
+| far groups | 16 | 4 to 20, 13 | 3,236 to 24,884, 5,252 |
 | apron | 1 | 1 | 27,360 |
 | tavern | 1 | 1,202 | 1,352,414 over three levels, 823 instances |
 
 The tavern tile carries `MSFT_lod` chains: 984,978 triangles at the first level, 198,311 at the second and 12,379 at the third, in 382 chains. A
 viewer draws one level of each chain, so the tavern costs about 1.1 million triangles from the forecourt and about 0.4 million from the village.
 
-From the hilltop, at (0, -20), counting every level of the tavern: full tiles 60 draw calls and 131,242 triangles, walking groups 64 and 45,520, far
-groups 238 and 105,672, apron and tavern 1,203 and 1,379,774; 1,565 draw calls and 1,662,208 triangles. Without the tavern the view is 362 draw calls
-and 282,434 triangles. These counts are upper bounds; no frame time was measured on a GPU.
+From the hilltop, at (0, -20), counting every level of the tavern: full tiles 71 draw calls and 321,488 triangles, walking groups 80 and 220,048, far
+groups 238 and 120,428, apron and tavern 1,203 and 1,379,774; 1,592 draw calls and 2,041,738 triangles. Without the tavern the view is 389 draw calls
+and 661,964 triangles. These counts are upper bounds; no frame time was measured on a GPU.
 
 ## Tests
 
 - `tests/test_herotown_site.py`: platform level, one walkable way up at 1 and 0.5 m, causeway grade, three cliffs, relief 5 to 10 m, no water,
-  the palisade ring, the well.
+  the envelope ring (its size, the hill and every lane inside it, the gate on it, determinism, `fitted`), the well.
+- `tests/test_enclosure.py`: `grown_outline` and `offset_outline`: every place inside by its margin, counter-clockwise and simple, the straight
+  gate edge, not an oval, determinism, roughness and hull weight, sliding off steep ground.
 - `tests/test_herotown_village.py`: 25 to 40 buildings, exactly two trades, pens and barns, no overlap, everything inside the palisade and
-  off the hill and the causeway, wealth falling with distance, the wealth function monotone, determinism.
+  off the hill and the causeway, median gap 1.5 to 4 m and few over 8 m, facing within 15 degrees of the lane normal and varied, lanes that
+  are not rings with at least three junctions, wealth falling with distance, the wealth function monotone, yards and features on free ground,
+  the irregular plaza, the walkers' cameras in the open, determinism.
+- `tests/test_farmland_surface.py`: pieces convex, inside the parcel and covering it, the headland ring and strip counts, cells inside a
+  piece and the cut polygons, fan triangles facing up.
+- `tests/test_herotown_ground.py`: ground vertices on the terrain and the surface within its error between them in each band, the relief
+  of a tile within 20 % in each band, no hole in a tile, a field's surface ending on its warped outline in each band.
+- `tests/test_farmland.py`: the field's footprint, edge and uvs, the warp and the hedges and walls following it, `whole_cells`, per-edge
+  styles and gaps, rows along the contours on a slope, the hedge picture, drill passes, the picture cache's stamp.
 - `tests/test_herotown_clumps.py`: 5 to 10 trees, mixed species and sizes, spacing, gap, direction coverage.
-- `tests/test_herotown_layout.py`: the palisade closed but for one gate, one well, generated buildings and two trades, nicer homes nearer the hill,
-  the road past the gate, fields to 400 m and off steep ground, clump and feature rules, no water, and the contract that a changed styling seed or
+- `tests/test_herotown_layout.py`: the palisade closed but for one gate, irregular and with towers at its corners, one well, generated buildings and two trades, nicer homes nearer the hill,
+  the road past the gate, fields to 400 m and off steep ground, parcels simple and of a sensible area, rows along contours on sloping parcels,
+  a mix of edge styles with open fields, clump and feature rules, no water, and the contract that a changed styling seed or
   style changes the buildings' looks and no building's origin, yaw, kind, trade or plot.
 - `tests/test_herotown_walk.py`: the engine's character walks the causeway and stops at each cliff.
+- `tests/test_herotown_trees.py`: every shipped tree model and level is one piece of wood with its leaves near it and no root off the ground, the
+  forest-demo models fail that audit, triangle budgets, leaf and grass pictures as bright as the fir's, hedgerow trees grown.
+- `tests/test_herotown_meadow.py`: tufts agree across tile seams, are deterministic, keep off fields, roads, the village and the hill, and stay
+  under the band 0 triangle budget.
+- `tests/test_herotown_animals.py`: each stored animal has three levels and the size of its kind, animals stand inside their pen, off the trough,
+  hay and gate, on the ground, deterministic.
+- `tests/test_herotown_hill.py`: the platform's edge irregular and different on each side with the tavern's margin kept, each cliff's own height, lean and run
+  out along its length, each face a stack of near vertical risers and shallow treads, the flank no steeper than 35 degrees and ending inside the village's
+  clearance, the causeway's own line and width, `height` against `terrain_height` and the road, the strips on or under the height function and facing
+  out, boulders and scree at the foot and clear of the causeway, and no gap in the ground, flank, strips or road at any level of detail.

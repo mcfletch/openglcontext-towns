@@ -8,6 +8,7 @@ import pytest
 from scipy import ndimage
 
 from openglcontext_towns.geometry import area, points_in_polygon
+from openglcontext_towns.herotown.network import hill_clearance
 from openglcontext_towns.herotown.site import GATE, PLATFORM_CENTRE, PLATFORM_HALF, WELL, Site, make_site
 
 MAX_SLOPE = math.tan(math.radians(50.0))
@@ -65,7 +66,7 @@ def test_causeway_is_a_gentle_road(site: Site) -> None:
 
 @pytest.mark.parametrize('bearing', [90.0, 180.0, 270.0])
 def test_three_faces_are_cliffs(site: Site, bearing: float) -> None:
-    """Walking out from the platform on the west, north and east, the ground falls at least 5 m inside 3 m."""
+    """Walking out from the platform on the west, north and east, the ground falls at least 4 m inside 3 m: the cliffs are 3.8 to 5.4 m high."""
     a = math.radians(bearing)
     cx, cz = PLATFORM_CENTRE
     direction = np.array([math.sin(a), math.cos(a)])
@@ -79,7 +80,7 @@ def test_three_faces_are_cliffs(site: Site, bearing: float) -> None:
     assert edge is not None
     out = np.array([edge + direction * d for d in np.linspace(0.0, 3.0, 13)])
     h = site.hill.height(out[:, 0], out[:, 1])
-    assert h[0] - h[-1] > 5.0
+    assert h[0] - h[-1] > 4.0
 
 
 def test_the_far_side_of_each_cliff_is_ground(site: Site) -> None:
@@ -108,12 +109,33 @@ def test_no_water_anywhere(site: Site) -> None:
 
 
 def test_palisade_ring_encloses_the_village_and_the_gate_is_on_it(site: Site) -> None:
-    assert area(site.ring) > 40000.0
+    assert 25000.0 < area(site.ring) < 60000.0
     assert points_in_polygon(np.array([WELL]), site.ring).all()
     assert points_in_polygon(np.array([[0.0, PLATFORM_CENTRE[1]]]), site.ring).all()
     middle = (site.ring[0] + site.ring[1]) / 2.0
     assert np.allclose(middle, GATE, atol=0.05)
     assert np.allclose(site.gate, GATE)
+
+
+def test_the_ring_keeps_the_hill_and_every_lane_inside(site: Site) -> None:
+    edge, normals = site.hill.platform.contour(4.0)
+    reach = edge + normals * hill_clearance(site.hill)
+    assert points_in_polygon(reach, site.ring).all()
+    for lane in site.lanes:
+        assert points_in_polygon(lane.points[1:], site.ring).all(), lane.id
+
+
+def test_the_ring_is_the_same_for_the_same_seed(site: Site) -> None:
+    assert np.array_equal(make_site(7).ring, site.ring)
+
+
+def test_a_fitted_ring_stands_round_the_plots_and_is_smaller_than_the_room_for_them(site: Site) -> None:
+    plots = [np.array([[x, z], [x + 8.0, z], [x + 8.0, z + 10.0], [x, z + 10.0]]) for x, z in ((-50.0, 60.0), (44.0, 70.0), (-6.0, 135.0))]
+    fitted = site.fitted(plots)
+    assert area(fitted.ring) < area(site.ring)
+    for plot in plots:
+        assert points_in_polygon(plot, fitted.ring).all()
+    assert np.allclose((fitted.ring[0] + fitted.ring[1]) / 2.0, GATE, atol=0.05)
 
 
 def test_one_well_at_the_middle_of_the_village(site: Site) -> None:

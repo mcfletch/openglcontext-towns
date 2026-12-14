@@ -22,8 +22,9 @@ from openglcontext_towns.tiles import Levels
 __all__ = ['Walked', 'hill_scene', 'walk_up', 'try_cliff', 'CLIFFS']
 
 #: The three cliffs: the point a walker starts from on the ground below and the point on the platform it walks toward.
-CLIFFS = {'west': ((-52.0, PLATFORM_CENTRE[1]), (0.0, PLATFORM_CENTRE[1])), 'north': ((0.0, -88.0), (0.0, PLATFORM_CENTRE[1])),
-          'east': ((52.0, PLATFORM_CENTRE[1]), (0.0, PLATFORM_CENTRE[1]))}
+CLIFFS = {'west': ((-PLATFORM_HALF[0] - 17.0, PLATFORM_CENTRE[1]), (0.0, PLATFORM_CENTRE[1])),
+          'north': ((0.0, PLATFORM_CENTRE[1] - PLATFORM_HALF[1] - 17.0), (0.0, PLATFORM_CENTRE[1])),
+          'east': ((PLATFORM_HALF[0] + 17.0, PLATFORM_CENTRE[1]), (0.0, PLATFORM_CENTRE[1]))}
 #: How far the region written for the walk reaches, metres: the hill, the causeway and the lanes at its foot.
 REGION = (-90.0, -110.0, 90.0, 175.0)
 

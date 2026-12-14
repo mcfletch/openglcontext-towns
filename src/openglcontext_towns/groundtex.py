@@ -40,7 +40,8 @@ class GroundPainter:
     """
 
     def __init__(self, texture_dir: Path, seed: int, ways: np.ndarray, built: Callable[[np.ndarray, np.ndarray], np.ndarray], *,
-                 pixels_per_metre: float = 20.0, crowding: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None) -> None:
+                 pixels_per_metre: float = 20.0, crowding: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+                 litter: float = 1.0, dryness: float = 1.0) -> None:
         self.directory = texture_dir
         self.seed = seed
         self.ways = ways
@@ -48,11 +49,15 @@ class GroundPainter:
         #: ``crowding(x, z)`` in 0 to 1: ground this crowded is trodden earth and gravel, not grass.
         self.crowding = crowding
         self.scale = pixels_per_metre
+        #: Multipliers of the leaf litter and the dry grass; below 1 the open ground is greener.
+        self.litter = litter
+        self.dryness = dryness
         self._detail: dict[str, np.ndarray] = {}
         self._lock = threading.Lock()
 
     def name(self, bx: int, bz: int) -> str:
-        return 'ground_%d_%d_%d' % (self.seed, bx, bz)
+        tuned = '' if self.litter == 1.0 and self.dryness == 1.0 else '_l%dd%d' % (round(self.litter * 100), round(self.dryness * 100))
+        return 'ground_%d_%d_%d%s' % (self.seed, bx, bz, tuned)
 
     def _layer(self, key: str) -> np.ndarray:
         if key not in self._detail:
@@ -98,8 +103,8 @@ class GroundPainter:
             trodden = np.maximum(trodden, 0.95 * crowded ** 1.5)
         earth = _smooth(trodden + 0.25 * (n_small - 0.5), 0.35, 0.8) + 0.2 * _smooth(n_mid, 0.78, 0.95)
         gravel = _smooth(1.0 - np.abs(way - 5.0) / 4.0, 0.2, 0.9) * _smooth(n_small, 0.5, 0.78) + 0.35 * _smooth(n_mid, 0.82, 0.95) * (1 - built)
-        leaves = _smooth(n_hollow, 0.64, 0.84) * (1.0 - 0.7 * trodden) * 0.65
-        dry = _smooth(n_big, 0.62, 0.84) * (1.0 - 0.6 * trodden) * 0.6
+        leaves = _smooth(n_hollow, 0.64, 0.84) * (1.0 - 0.7 * trodden) * 0.65 * self.litter
+        dry = _smooth(n_big, 0.62, 0.84) * (1.0 - 0.6 * trodden) * 0.6 * self.dryness
         grass = np.clip(1.15 - np.maximum(np.maximum(earth, gravel), np.maximum(leaves, dry)), 0.15, 1.0)
         raw = {'grass': grass, 'dry': dry, 'earth': earth, 'gravel': gravel, 'leaves': leaves}
         total = sum(raw.values())

@@ -12,17 +12,22 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from openglcontext_towns.enclosure import offset_outline
 from openglcontext_towns.farmland import FieldMap, Parcel, allocate_parcels, field_paths
 from openglcontext_towns.geometry import distance_to_polyline, points_in_polygon
 from openglcontext_towns.herotown.clumps import Clump, clump_centres, make_clumps
+from openglcontext_towns.herotown.network import rim_point
 from openglcontext_towns.herotown.site import GATE, PALISADE_CENTRE, ROAD_Z, WELL, Site, make_site
 from openglcontext_towns.herotown.village import (
     Lane,
     Pen,
     Slot,
+    Yard,
     assign_roles,
+    open_ground,
     pens_of,
     place_slots,
+    place_yards,
     village_lanes,
 )
 from openglcontext_towns.plan import Feature, Road, TownPlan, World
@@ -41,6 +46,8 @@ LAND_RADIUS = 540.0
 FIELD_START = 150.0
 #: How far a clump stands from the palisade, the road and a field's inside, metres.
 CLUMP_CLEAR = 26.0
+#: The common ground outside the palisade that neither clumps nor fields take, metres.
+COMMON_GROUND = 26.0
 
 
 @dataclass(frozen=True)
@@ -109,7 +116,7 @@ def _tracks(road: Array) -> tuple[Array, ...]:
 
 
 def _feature_sites(layout_seed: int, site: Site, slots: Sequence[Slot], pens: Sequence[Pen], road: Array, tracks: Sequence[Array],
-                   clumps: Sequence[Clump], parcels: Sequence[Parcel]) -> list[Placement]:
+                   clumps: Sequence[Clump], parcels: Sequence[Parcel], yards: Sequence[Yard] = ()) -> list[Placement]:
     """One or more of each wayside piece, set where its siting says: at the crossings, along the road, at the gate, in the fields, in the yards,
     in the village, at a wood's edge, at the cliff's foot and below the tavern."""
     def yaw_of(s: Stream) -> float:
@@ -131,25 +138,21 @@ def _feature_sites(layout_seed: int, site: Site, slots: Sequence[Slot], pens: Se
     out.append(Placement('shrine_niche', -310.0, float(np.interp(-310.0, road[:, 0], road[:, 1])) - 5.5, math.pi))
     out.append(Placement('paved_road_fragment', 330.0, float(np.interp(330.0, road[:, 0], road[:, 1])), 0.0))
     # the tavern's story: bones at the foot of the north cliff, cairns where the stone falls
-    out.append(Placement('wyvern_bones', 6.0, -83.0, 0.4))
-    out.append(Placement('grave_markers', -38.0, -66.0, 0.2))
-    out.append(Placement('stone_cairn', 33.0, -64.0, 1.0))
-    out.append(Placement('stone_cairn', -63.0, -20.0, 0.3))
-    # the village: a dovecote, a trough and pump, a swing by the plaza
-    out.append(Placement('dovecote', -22.0, 122.0, 0.0))
-    out.append(Placement('trough_and_pump', 17.0, 112.0, math.pi / 2))
-    out.append(Placement('swing', 22.0, 98.0, 0.0))
-    # the yards: behind the houses of the middle and the edge
-    houses = [s for s in slots if s.role in ('house', 'barn')]
-    yard_kinds = ['beehive_row', 'washing_line', 'wood_stack', 'dung_heap', 'wood_stack', 'washing_line', 'dung_heap', 'beehive_row']
-    ranked = sorted(houses, key=lambda s: s.wealth)
-    for k, name in enumerate(yard_kinds):
-        s = ranked[(k * 3 + 1) % len(ranked)]
-        back = np.array(s.polygon.mean(axis=0)) + s.inward * (s.depth * 0.5 + 1.8)
-        # beside the house when behind it is the palisade
-        if not points_in_polygon(back[None, :], site.ring)[0]:
-            back = np.array(s.polygon.mean(axis=0)) + s.along * (s.width * 0.5 + 2.6)
-        out.append(Placement(name, float(back[0]), float(back[1]), math.atan2(s.out[0], s.out[1])))
+    hill = site.hill
+    foot = [rim_point(hill, bearing, offset) for bearing, offset in ((178.0, 15.5), (-146.0, 17.0), (152.0, 16.0), (-95.0, 15.5))]
+    for name, point, yaw in zip(('wyvern_bones', 'grave_markers', 'stone_cairn', 'stone_cairn'), foot, (0.4, 0.2, 1.0, 0.3)):
+        out.append(Placement(name, float(point[0]), float(point[1]), yaw))
+    # the village: a dovecote, a trough and pump, a swing by the plaza, each on the free ground nearest where it belongs
+    taken = [s.polygon for s in slots] + [y.outline for y in yards]
+    for name, (x, z), half, yaw in (('trough_and_pump', (17.0, 114.0), 1.6, math.pi / 2), ('swing', (26.0, 100.0), 2.4, 0.0),
+                                   ('dovecote', (-24.0, 120.0), 2.2, 0.0)):
+        spot = open_ground(site, site.lanes, taken, (x, z), half)
+        if spot is not None:
+            taken.append(np.array([[spot[0] - half, spot[1] - half], [spot[0] + half, spot[1] - half], [spot[0] + half, spot[1] + half],
+                                   [spot[0] - half, spot[1] + half]]))
+            out.append(Placement(name, spot[0], spot[1], yaw))
+    # the yards: sheds, coops and gardens behind the houses
+    out.extend(Placement(y.kind, y.x, y.z, y.yaw) for y in yards)
     # the fields: one of each piece in a parcel of its own, at the headland
     field_kinds = ['scarecrow', 'hay_wagon', 'hay_rick', 'well_head_field', 'plough', 'harrow', 'shepherds_hut', 'boundary_hedgerow_gap',
                    'leaning_barn_ruin', 'standing_stone', 'scarecrow', 'hay_rick']
@@ -176,12 +179,13 @@ def build_layout(seed: int = 7) -> HeroLayout:
     site = make_site(seed)
     lanes = village_lanes(site)
     slots = assign_roles(place_slots(site, lanes, seed), site, seed)
+    yards = place_yards(site, lanes, slots, seed)
+    site = site.fitted([s.polygon for s in slots], [y.outline for y in yards])
     pens = pens_of(slots, seed)
     road = _road_line()
     tracks = _tracks(road)
     centre = np.array(PALISADE_CENTRE)
-    ring_wide = np.array(site.ring)
-    ring_wide = centre + (ring_wide - centre) * 1.22
+    ring_wide = offset_outline(np.array(site.ring), COMMON_GROUND)
 
     def slope_ok(x: Array, z: Array, limit: float) -> Array:
         h = site.terrain.height
@@ -214,7 +218,7 @@ def build_layout(seed: int = 7) -> HeroLayout:
     parcels = allocate_parcels(centre, FIELD_START, 528.0, seed=seed, allowed=field_ground,
                                keep_out=[ring_wide], roads=[road, *tracks], height=site.terrain.height)
     paths = field_paths(parcels, centre, (GATE[0], GATE[1] + 13.0), seed=seed, sectors=12)
-    features = _feature_sites(seed, site, slots, pens, road, tracks, clumps, parcels)
+    features = _feature_sites(seed, site, slots, pens, road, tracks, clumps, parcels, yards)
     return HeroLayout(site, tuple(lanes), tuple(slots), tuple(pens), road, tracks, tuple(clumps), tuple(parcels), tuple(paths), tuple(features), seed)
 
 

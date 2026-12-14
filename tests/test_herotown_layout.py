@@ -7,11 +7,21 @@ import numpy as np
 import pytest
 
 from openglcontext_towns.biography import footprints
+from openglcontext_towns.enclosure import outline_roughness
+from openglcontext_towns.farmland_alloc import CONTOUR_SLOPE, MIN_AREA, fall_line
 from openglcontext_towns.fortifications import palisade_pieces
-from openglcontext_towns.geometry import area, clip_convex, distance_to_polyline, points_in_polygon
+from openglcontext_towns.geometry import (
+    area,
+    clip_convex,
+    distance_to_polyline,
+    is_convex,
+    points_in_polygon,
+    polygon_bounds,
+    segment_intersection,
+)
 from openglcontext_towns.herotown.clumps import direction_coverage
 from openglcontext_towns.herotown.layout import FIELD_REACH, HeroLayout, build_layout, feature_kinds
-from openglcontext_towns.herotown.site import GATE, PLATFORM_CENTRE, WELL
+from openglcontext_towns.herotown.site import GATE, PALISADE_TOWER_EVERY, PLATFORM_CENTRE, WELL
 from openglcontext_towns.herotown.town import HeroTown
 from openglcontext_towns.herotown.village import HILL_CLEAR, ring_of
 from openglcontext_towns.wayside import WAYSIDE
@@ -37,12 +47,51 @@ def test_the_layout_is_the_same_for_the_same_seed(layout: HeroLayout) -> None:
 
 def test_the_palisade_is_closed_but_for_one_gate(layout: HeroLayout) -> None:
     ring = layout.site.ring
-    pieces, towers = palisade_pieces(ring, 0, 5.6)
+    pieces, towers = palisade_pieces(ring, 0, 5.6, tower_every=PALISADE_TOWER_EVERY)
     gaps = [float(np.linalg.norm(b0 - a1)) for (_a0, b0), (a1, _b1) in zip(pieces, pieces[1:] + pieces[:1])]
     open_gaps = [g for g in gaps if g > 0.05]
     assert len(open_gaps) == 1
     assert open_gaps[0] == pytest.approx(11.2, abs=0.2)
     assert towers
+    assert np.allclose((ring[0] + ring[1]) / 2.0, GATE, atol=0.05)
+
+
+def test_the_palisade_follows_the_village_and_is_not_an_oval(layout: HeroLayout) -> None:
+    ring = layout.site.ring
+    assert area(ring) > 0.0
+    assert 20000.0 <= area(ring) <= 45000.0
+    centre = ring.mean(axis=0)
+    radius = np.hypot(*(ring - centre).T)
+    assert float(radius.max() - radius.min()) > 30.0
+    assert outline_roughness(ring) > 10.0
+    # no stretch of it is longer than a long wall of a village this size
+    edges = np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1)
+    assert float(edges[1:].max()) < 75.0
+
+
+def test_the_palisade_has_a_tower_at_every_corner_and_one_at_most_every_60_metres(layout: HeroLayout) -> None:
+    ring = layout.site.ring
+    _pieces, towers = palisade_pieces(ring, 0, 5.6, tower_every=PALISADE_TOWER_EVERY)
+    assert len(towers) >= 10
+    closed = np.vstack([ring, ring[:1]])
+    seg = np.linalg.norm(np.diff(closed, axis=0), axis=1)
+    arcs = np.concatenate([[0.0], np.cumsum(seg)])
+
+    def arc_of(p: np.ndarray) -> float:
+        best, where = math.inf, 0.0
+        for k in range(len(ring)):
+            a, b = closed[k], closed[k + 1]
+            ab = b - a
+            t = float(np.clip(((p - a) @ ab) / max(float(ab @ ab), 1e-9), 0.0, 1.0))
+            d = float(np.linalg.norm(p - (a + ab * t)))
+            if d < best:
+                best, where = d, float(arcs[k] + t * seg[k])
+        return where
+
+    marks = sorted(arc_of(t) for t in towers)
+    gate_arc = float(seg[0] / 2.0)
+    marks = [gate_arc + 11.6] + marks + [float(arcs[-1]) + gate_arc - 11.6]
+    assert max(b - a for a, b in zip(marks, marks[1:])) <= 60.0
 
 
 def test_exactly_one_well_at_the_middle_of_the_village(layout: HeroLayout, town: HeroTown) -> None:
@@ -118,6 +167,63 @@ def test_fields_are_not_on_steep_ground(layout: HeroLayout) -> None:
         gx = (h(c[0] + 3.0, c[1]) - h(c[0] - 3.0, c[1])) / 6.0
         gz = (h(c[0], c[1] + 3.0) - h(c[0], c[1] - 3.0)) / 6.0
         assert math.hypot(float(gx), float(gz)) < 0.5
+
+
+def test_every_field_is_a_simple_polygon_of_a_workable_size(layout: HeroLayout) -> None:
+    for p in layout.parcels:
+        poly = p.polygon
+        assert 3 <= len(poly) <= 12 and area(poly) > 0.0 and is_convex(poly), p.id
+        assert MIN_AREA <= abs(area(poly)) <= 60000.0, p.id
+        n = len(poly)
+        for i in range(n):
+            for j in range(i + 2, n):
+                if i == 0 and j == n - 1:
+                    continue
+                hit = segment_intersection(poly[i], poly[(i + 1) % n], poly[j], poly[(j + 1) % n])
+                assert hit is None, (p.id, i, j)
+
+
+def test_no_field_lies_on_ground_steeper_than_the_limit(layout: HeroLayout) -> None:
+    h = layout.site.terrain.height
+    for p in layout.parcels:
+        x0, z0, x1, z1 = polygon_bounds(p.polygon)
+        gx, gz = np.meshgrid(np.arange(x0, x1, 6.0), np.arange(z0, z1, 6.0))
+        pts = np.stack([gx.ravel(), gz.ravel()], axis=1)
+        pts = pts[points_in_polygon(pts, p.polygon)]
+        if not len(pts):
+            continue
+        dx = (h(pts[:, 0] + 2.0, pts[:, 1]) - h(pts[:, 0] - 2.0, pts[:, 1])) / 4.0
+        dz = (h(pts[:, 0], pts[:, 1] + 2.0) - h(pts[:, 0], pts[:, 1] - 2.0)) / 4.0
+        slope = np.hypot(dx, dz)
+        assert float(slope.mean()) < 0.2, p.id
+        assert float(slope.max()) < 0.35, p.id
+
+
+def test_rows_follow_the_contours_where_the_ground_slopes(layout: HeroLayout) -> None:
+    h = layout.site.terrain.height
+    sloping = 0
+    for p in layout.parcels:
+        fall = fall_line(p.polygon, h)
+        slope = float(np.hypot(*fall))
+        rows = np.array([math.cos(p.angle), math.sin(p.angle)])
+        if slope >= CONTOUR_SLOPE:
+            sloping += 1
+            between = math.degrees(math.acos(min(1.0, abs(float(rows @ fall)) / slope)))
+            assert abs(between - 90.0) < 10.0, (p.id, between)
+        assert 0.0 <= p.angle < math.pi
+    assert sloping >= 5
+
+
+def test_fields_have_hedges_walls_fences_and_open_edges(layout: HeroLayout) -> None:
+    fields = layout.fields()
+    length: dict[str, float] = {}
+    for e in fields._edges:
+        length[e.style] = length.get(e.style, 0.0) + e.length
+    total = sum(length.values())
+    assert set(length) == {'hedge', 'wall', 'fence', 'open'}
+    assert 0.2 < length['hedge'] / total < 0.5 and 0.2 < length['wall'] / total < 0.5 and 0.1 < length['open'] / total < 0.4
+    assert any(p.boundary == 'open' for p in layout.parcels)
+    assert all(p.edges is not None and len(p.edges) == len(p.polygon) for p in layout.parcels)
 
 
 def test_clumps_have_five_to_ten_trees_and_every_direction_has_trees(layout: HeroLayout) -> None:

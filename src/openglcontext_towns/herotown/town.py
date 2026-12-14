@@ -15,23 +15,36 @@ import numpy as np
 from opengl_extrusions import Mesh
 
 from openglcontext_towns.biography import BuildingSpec, _apply_override, derive_building
-from openglcontext_towns.cliffs import causeway_walls, rock_face
 from openglcontext_towns.farmland import add_crop_materials, bake_crops
 from openglcontext_towns.fortifications import palisade_gate, palisade_pieces, palisade_run, palisade_tower
 from openglcontext_towns.frame import Frame
 from openglcontext_towns.groundtex import BLOCK
+from openglcontext_towns.herotown.animals import (
+    draw,
+    furniture,
+    gate_side,
+    livestock_materials,
+    stock,
+    wallow,
+    yard_stock,
+)
+from openglcontext_towns.herotown.hillrock import draw_hill, hill_materials
 from openglcontext_towns.herotown.layout import HeroLayout
-from openglcontext_towns.herotown.site import GATE, PLAZA_RADIUS, WELL
+from openglcontext_towns.herotown.meadow import Meadow
+from openglcontext_towns.herotown.network import plaza_entries, plaza_radius
+from openglcontext_towns.herotown.site import GATE, PALISADE_TOWER_EVERY, WELL
 from openglcontext_towns.herotown.trees import HeroTrees
 from openglcontext_towns.herotown.village import HALF_WIDTH, Pen, Slot
 from openglcontext_towns.materials import Material, MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.plots import Plot
+from openglcontext_towns.reliefshade import relief_tint, terrain_normals
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.streets import StreetNetwork
 from openglcontext_towns.tiles import Focus, Levels, TownGeometry, _distance, _join
 from openglcontext_towns.town import Town
 from openglcontext_towns.wayside import place_wayside
+from openglcontext_towns.wayside_kit import disc
 from openglcontext_towns.yard import cart, fence, haystack, trough, well
 
 __all__ = ['HeroTown', 'HeroGeometry', 'hero_materials']
@@ -40,14 +53,24 @@ Array = np.ndarray
 Bounds = tuple[float, float, float, float]
 
 #: How far from the middle of the village, metres, the ground is painted as a patchwork; beyond it is meadow.
-PAINTED_REACH = 190.0
+PAINTED_REACH = 150.0
+#: The factor on the painted ground's colour that matches it to the meadow.
+PAINTED_TINT = (0.78, 1.0, 0.9)
+#: How much of the engine's leaf litter and dry grass the painted ground keeps.
+PAINTED_LITTER = 0.3
+PAINTED_DRYNESS = 0.3
+#: The tint of the meadow's grass picture.
+MEADOW_TINT = (0.78, 1.12, 0.92)
 #: The cell of the ground at each detail, metres.
 GROUND_CELL = (2.0, 4.0, 8.0)
+#: How far a field's surface lies above the ground at each detail, metres: the ground under it is drawn 0.03 m below the terrain, and the lift
+#: covers the difference between the two surfaces' triangles and the depth buffer's resolution at the distance the detail is seen from.
+FIELD_LIFT = (0.03, 0.08, 0.2)
 #: A way's material and its half width in metres, by kind.
 WAY_MATERIAL = {'main': ('village_gravel', 3.6), 'street': ('village_gravel', 2.4), 'lane': ('lane_dirt', 1.3), 'road': ('gravel', 3.2),
                 'track': ('lane_dirt', 1.6), 'path': ('lane_dirt', 0.9)}
-#: The hill's faces as walls: material name and the kit material it copies.
-ROCK_SOURCE = {'wall_cliff': 'stone_grey', 'wall_scree': 'stone_rubble', 'wall_scarp': 'stone_blocks'}
+#: How many steps of 1 cm a village way lies above the lowest, by kind: the wider ways lie over the narrower ones that join them.
+WAY_RANK = {'lane': 0, 'street': 1, 'main': 2}
 #: The stakes of the palisade stand this tall; the gate-house spans PALISADE_GATE_HALF either side of the gate.
 GATE_HALF = 5.6
 
@@ -118,7 +141,7 @@ class HeroTown(Town):
 
 
 def hero_materials(textures: object, *, crop_size: int = 1024) -> tuple[MaterialLibrary, HeroTrees]:
-    """The kit's materials with the crops', the tree models' and the grass cards', and the tree models; ``crop_size`` is the crop pictures' side in pixels."""
+    """The kit's materials with the crops', the tree models' and the grass cards', the livestock models' skins, and the tree models; ``crop_size`` is the crop pictures' side in pixels."""
     from pathlib import Path
 
     from openglcontext_towns.kit import kit_library
@@ -126,13 +149,13 @@ def hero_materials(textures: object, *, crop_size: int = 1024) -> tuple[Material
     library = kit_library(directory)
     bake_crops(directory, size=crop_size)
     add_crop_materials(library)
+    # the meadow's picture is olive; the land round the village reads as grass when it leans green
+    library.add(replace(library['grass'], tint=MEADOW_TINT))
     library.add(replace(library['gravel'], name='lane_dirt', tint=(0.92, 0.80, 0.62)))
     library.add(replace(library['gravel'], name='village_gravel', tint=(1.0, 0.94, 0.82)))
-    # named as walls so the walking level of detail keeps their pictures (``bake.FAR_KEEP``)
-    for name, source in ROCK_SOURCE.items():
-        library.add(replace(library[source], name=name))
-    # the cliff's picture is large and warm so a face reads as rock rather than as a built wall
-    library.add(replace(library['wall_cliff'], scale=3.4, tint=(1.35, 1.2, 1.05)))
+    hill_materials(library)
+    for material in livestock_materials(directory):
+        library.add(material)
     return library, HeroTrees(library)
 
 
@@ -143,8 +166,18 @@ class HeroGeometry(TownGeometry):
         super().__init__(town, library, **kwargs)  # type: ignore[arg-type]
         self.layout = town.layout
         self.site = town.layout.site
+        # open ground between the lanes is grass, with litter and dry patches only here and there, so the painted ground meets the meadow without a seam
+        self.painter.litter = PAINTED_LITTER
+        self.painter.dryness = PAINTED_DRYNESS
         self.fieldmap = town.layout.fields()
         self.hero_trees = trees
+        if trees:
+            self.trees = trees.catalogue(library)
+            self.fieldmap.tree_planter = trees.boundary
+        self.meadow = Meadow(self.layout)
+        #: The vertex colour of ground that shows its relief: darker in hollows and lighter on crests (:func:`~openglcontext_towns.reliefshade.relief_tint`).
+        self.relief = relief_tint(self.height)
+        self.apron_tint = self.relief
 
     # the ground is the terrain: no road grading, since the layout's lanes lie on the hills as they are
     def height(self, x: float | np.ndarray, z: float | np.ndarray) -> np.ndarray:
@@ -153,7 +186,7 @@ class HeroGeometry(TownGeometry):
     # -- ground ---------------------------------------------------------------------------------------------------
 
     def hero_ground(self, mesh: MeshBuilder, bounds: Bounds, cell: float) -> None:
-        """Ground over ``bounds``: painted near the village, meadow beyond, none where a field, the hill's faces or the causeway are."""
+        """Ground over ``bounds``: painted near the village, meadow beyond, none where a field or the hill's faces and flank are."""
         x0, z0, x1, z1 = bounds
         i0, i1 = math.ceil(x0 / cell - 0.5), math.ceil(x1 / cell - 0.5)
         j0, j1 = math.ceil(z0 / cell - 0.5), math.ceil(z1 / cell - 0.5)
@@ -162,17 +195,16 @@ class HeroGeometry(TownGeometry):
         xs, zs = (i0 + np.arange(i1 - i0 + 1)) * cell, (j0 + np.arange(j1 - j0 + 1)) * cell
         cx, cz = np.meshgrid((xs[:-1] + xs[1:]) / 2.0, (zs[:-1] + zs[1:]) / 2.0)
         hill = self.site.hill
-        cells = ~(hill.in_band(cx, cz) | hill.on_causeway(cx, cz, 1.0) | self.fieldmap.covers(cx, cz))
+        # a field's own surface covers the cells it fills whole; the cells its outline cuts stay, under the field's edge
+        cells = ~(hill.in_band(cx, cz) | self.fieldmap.whole_cells(xs, zs))
         if not cells.any():
             return
         gx, gz = np.meshgrid(xs, zs)
-        heights = self.height(gx, gz) - 0.03
-        dz, dx = np.gradient(heights, cell)
-        normals = np.stack([-dx, np.ones_like(dx), -dz], axis=2)
-        normals /= np.linalg.norm(normals, axis=2, keepdims=True)
+        heights = hill.bed_height(gx, gz) - 0.03
+        normals = terrain_normals(self.height, gx, gz)
         points = np.stack([gx, heights, gz], axis=2)
         saved = mesh.color
-        mesh.color = None
+        mesh.color = self.relief
         centre = np.array(self.town.plan.world.centre)
         painted = np.hypot(cx - centre[0], cz - centre[1]) < PAINTED_REACH
         meadow = cells & ~painted
@@ -181,6 +213,8 @@ class HeroGeometry(TownGeometry):
             scale = self._materials['grass'].scale
             mesh.surface('grass', points, normals, np.stack([gx / scale, gz / scale], axis=2), cells=meadow)
         if (cells & painted).any():
+            # the painted blocks run yellower than the meadow's picture; this brings the two to one green
+            mesh.color = lambda p, m: np.asarray(self.relief(p, m)) * np.asarray(PAINTED_TINT)
             bx, bz = np.floor(cx / BLOCK).astype(int), np.floor(cz / BLOCK).astype(int)
             for key in {(int(a), int(b)) for a, b in zip(bx[cells & painted], bz[cells & painted])}:
                 name = self.painter.paint(*key)
@@ -194,10 +228,17 @@ class HeroGeometry(TownGeometry):
                 mesh.surface(name, points, normals, np.stack([u, v], axis=2), cells=cells & painted & (bx == key[0]) & (bz == key[1]))
         mesh.color = saved
 
+    def land(self, mesh: MeshBuilder, bounds: Bounds, detail: int) -> None:
+        """The ground of ``bounds`` at ``detail`` (0 near to 2 far): meadow and village ground in cells of ``GROUND_CELL[detail]`` metres, with each
+        field's surface laid over it ending on the field's outline."""
+        cell = GROUND_CELL[detail]
+        self.hero_ground(mesh, bounds, cell)
+        self.fieldmap.ground(mesh, bounds, self.height, cell=cell, lift=FIELD_LIFT[detail], library=self.library, shade=self.relief)
+
     def ribbon(self, mesh: MeshBuilder, material: str, line: Array, half: float, bounds: Bounds, lift: float = 0.05, step: float = 3.0,
-               surface: Callable[[Array, Array], Array] | None = None) -> None:
+               surface: Callable[[Array, Array], Array] | None = None, warp: Callable[[Array, Array], tuple[Array, Array]] | None = None) -> None:
         """A flat strip of ``material`` along ``line`` (n, 2), ``half`` metres each side of it, lying on ``surface`` (the ground by default),
-        for the part inside ``bounds``."""
+        for the part inside ``bounds``; ``warp(x, z)`` moves the stations of the line to where they are drawn."""
         x0, z0, x1, z1 = bounds
         pts = np.asarray(line, dtype='f8')
         seg = np.hypot(*np.diff(pts, axis=0).T)
@@ -205,6 +246,8 @@ class HeroGeometry(TownGeometry):
         n = max(2, int(s[-1] / step) + 1)
         t = np.linspace(0.0, s[-1], n)
         x, z = np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])
+        if warp is not None:
+            x, z = warp(x, z)
         tx, tz = np.gradient(x), np.gradient(z)
         norm = np.maximum(np.hypot(tx, tz), 1e-9)
         nx, nz = -tz / norm, tx / norm
@@ -222,43 +265,34 @@ class HeroGeometry(TownGeometry):
             for k in (i, i + 1):
                 for side in (-1.0, 1.0):
                     px, pz = x[k] + nx[k] * half * side, z[k] + nz[k] * half * side
-                    y = float(centre[k]) if centre is not None else float(self.height(px, pz))
+                    # a way follows the ground, not the causeway's raised road beside it
+                    y = float(centre[k]) if centre is not None else float(self.site.hill.terrain_height(px, pz))
                     corners.append(np.array([px, y + lift, pz]))
             a, b, c, d = corners   # the corners at -side and +side of this station, then of the next
             uv = [(t[i] / scale, -half / scale), (t[i] / scale, half / scale), (t[i + 1] / scale, half / scale), (t[i + 1] / scale, -half / scale)]
             mesh.quad(material, a, b, d, c, cell=40.0, uv=uv)
         mesh.color = saved
 
-    def ways_of_the_land(self, mesh: MeshBuilder, bounds: Bounds) -> None:
+    def ways_of_the_land(self, mesh: MeshBuilder, bounds: Bounds, detail: int = 0) -> None:
         lay = self.layout
         for lane in lay.lanes:
             material, half = WAY_MATERIAL[lane.kind]
-            self.ribbon(mesh, material, lane.points, HALF_WIDTH[lane.kind], bounds)
+            # a wider way lies above the narrower ones that join it, so a branch's square end does not show across the street
+            self.ribbon(mesh, material, lane.points, HALF_WIDTH[lane.kind], bounds, lift=0.05 + 0.01 * WAY_RANK[lane.kind])
         material, half = WAY_MATERIAL['road']
         self.ribbon(mesh, material, lay.road, half, bounds)
         self.ribbon(mesh, material, np.array([[GATE[0], GATE[1]], [GATE[0], lay.road[:, 1][np.argmin(abs(lay.road[:, 0]))]]]), half, bounds)
         for track in lay.tracks:
             self.ribbon(mesh, WAY_MATERIAL['track'][0], track, WAY_MATERIAL['track'][1], bounds)
         for path in lay.paths:
-            self.ribbon(mesh, WAY_MATERIAL['path'][0], path, WAY_MATERIAL['path'][1], bounds, lift=0.06)
+            self.ribbon(mesh, WAY_MATERIAL['path'][0], path, WAY_MATERIAL['path'][1], bounds, lift=FIELD_LIFT[detail] + 0.03, warp=self.fieldmap.warp)
 
     # -- the hill ---------------------------------------------------------------------------------------------------
 
-    def hill_parts(self, mesh: MeshBuilder, bounds: Bounds) -> None:
-        """The faces, the causeway's surface and its revetment walls, and the plaza paving, inside ``bounds``."""
-        hill = self.site.hill
-        for name in ROCK_SOURCE:
-            mesh.materials[name] = self._materials[name]
-        rock_face(mesh, hill, bounds, materials={'cliff': 'wall_cliff', 'scree': 'wall_scree', 'scarp': 'wall_scarp'}, skip=lambda x, z: hill.on_causeway(x, z, 0.3))
+    def hill_parts(self, mesh: MeshBuilder, bounds: Bounds, detail: int = 0) -> None:
+        """The hill (:func:`~openglcontext_towns.herotown.hillrock.draw_hill`) and the plaza paving inside ``bounds``."""
+        draw_hill(self, mesh, bounds, detail, GROUND_CELL[detail])
         x0, z0, x1, z1 = bounds
-        self.ribbon(mesh, 'flagstone', _causeway_line(hill), hill.causeway.width / 2.0, bounds, lift=0.0, step=1.5, surface=hill.road_level)
-        for a_top, a_foot, b_top, b_foot in causeway_walls(hill):
-            mid = (a_top + b_top) / 2.0
-            if not (x0 <= mid[0] < x1 and z0 <= mid[2] < z1):
-                continue
-            mesh.materials['stone_blocks'] = self._materials['stone_blocks']
-            mesh.quad('stone_blocks', a_foot, b_foot, b_top, a_top, cell=40.0, uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
-            mesh.quad('stone_blocks', a_top, b_top, b_foot, a_foot, cell=40.0, uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])
         if x0 <= WELL[0] < x1 and z0 <= WELL[1] < z1:
             self.plaza(mesh)
 
@@ -267,11 +301,13 @@ class HeroGeometry(TownGeometry):
         mesh.materials['flagstone'] = self._materials['flagstone']
         saved = mesh.color
         mesh.color = None
-        for k in range(32):
-            a0, a1 = math.tau * k / 32.0, math.tau * (k + 1) / 32.0
-            r0, r1 = 0.8, PLAZA_RADIUS
-            pts = [(WELL[0] + r0 * math.cos(a0), WELL[1] + r0 * math.sin(a0)), (WELL[0] + r1 * math.cos(a0), WELL[1] + r1 * math.sin(a0)),
-                   (WELL[0] + r1 * math.cos(a1), WELL[1] + r1 * math.sin(a1)), (WELL[0] + r0 * math.cos(a1), WELL[1] + r0 * math.sin(a1))]
+        entries = plaza_entries(self.layout.lanes, self.site.hill)
+        for k in range(48):
+            a0, a1 = math.tau * k / 48.0, math.tau * (k + 1) / 48.0
+            r0 = 0.8
+            e0, e1 = (float(plaza_radius(a, entries, self.seed)) for a in (a0, a1))
+            pts = [(WELL[0] + r0 * math.cos(a0), WELL[1] + r0 * math.sin(a0)), (WELL[0] + e0 * math.cos(a0), WELL[1] + e0 * math.sin(a0)),
+                   (WELL[0] + e1 * math.cos(a1), WELL[1] + e1 * math.sin(a1)), (WELL[0] + r0 * math.cos(a1), WELL[1] + r0 * math.sin(a1))]
             ring = [np.array([x, float(self.height(x, z)) + 0.07, z]) for x, z in pts]
             mesh.quad('flagstone', ring[0], ring[3], ring[2], ring[1], cell=40.0,
                       uv=[((p[0] - WELL[0]) / 1.5, (p[2] - WELL[1]) / 1.5) for p in (ring[0], ring[3], ring[2], ring[1])])
@@ -284,7 +320,7 @@ class HeroGeometry(TownGeometry):
 
     def palisade(self, mesh: MeshBuilder, bounds: Bounds, detail: int) -> None:
         x0, z0, x1, z1 = bounds
-        pieces, towers = palisade_pieces(self.site.ring, 0, GATE_HALF)
+        pieces, towers = palisade_pieces(self.site.ring, 0, GATE_HALF, tower_every=PALISADE_TOWER_EVERY)
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
         for k, (a, b) in enumerate(pieces):
             mid = (a + b) / 2.0
@@ -311,15 +347,17 @@ class HeroGeometry(TownGeometry):
                 x, z = clump.x + tree.dx, clump.z + tree.dz
                 if not (x0 <= x < x1 and z0 <= z < z1):
                     continue
-                y = float(self.height(x, z)) - 0.1
                 variant = int(Stream(self.seed, 'variant', clump.id, k).integer(0, 7))
-                if detail == 0:
-                    trees.place(mesh, tree.species, x, y, z, tree.yaw, tree.height, variant)
-                else:
-                    trees.place_far(mesh, tree.species, x, y, z, tree.yaw, tree.height, Stream(self.seed, 'far', clump.id, k), variant)
-            if detail <= 1:
-                trees.tufts(mesh, self.height, clump.x, clump.z, clump.radius + 9.0, bounds, Stream(self.seed, 'grass', clump.id),
-                            count=34 if detail == 0 else 12)
+                trees.plant(mesh, self.height, tree.species, x, z, tree.yaw, tree.height, variant, detail)
+        if detail <= 1:
+            self.meadow_in(mesh, bounds, detail)
+
+    def meadow_in(self, mesh: MeshBuilder, bounds: Bounds, detail: int) -> None:
+        """The grass tufts of the meadow in ``bounds``: thick under and round the clumps, thinner across the open ground."""
+        tufts = self.meadow.tufts(bounds, detail)
+        if len(tufts):
+            ground = self.height(tufts.x, tufts.z) - 0.03
+            self.hero_trees.tufts(mesh, tufts.x, ground, tufts.z, tufts.scale, tufts.yaw, tufts.pick)
 
     def waysides(self, mesh: MeshBuilder, bounds: Bounds, detail: int) -> None:
         x0, z0, x1, z1 = bounds
@@ -336,16 +374,16 @@ class HeroGeometry(TownGeometry):
                 self.pen(mesh, pen, detail)
 
     def pen(self, mesh: MeshBuilder, pen: Pen, detail: int) -> None:
-        """A fenced pen with its gate toward the lane, a trough and a rick or a wallow."""
+        """A fenced pen with its gate toward the lane, a trough, a rick, a wallow for pigs and the animals of its kind."""
         poly = pen.polygon
         c = poly.mean(axis=0)
         ground = float(self.height(c[0], c[1]))
         frame = Frame(mesh, (0.0, ground, 0.0), 0.0, None, detail=detail)
         s = Stream(self.seed, 'pen', pen.id)
-        gate_side = int(np.argmin([np.hypot(*((poly[i] + poly[(i + 1) % 4]) / 2.0 - (c + np.array([math.sin(pen.gate), math.cos(pen.gate)]) * 20.0))) for i in range(4)]))
+        gate = gate_side(pen)
         for i in range(4):
             a, b = poly[i], poly[(i + 1) % 4]
-            if i == gate_side:
+            if i == gate:
                 m = (a + b) / 2.0
                 u = (b - a) / max(float(np.linalg.norm(b - a)), 1e-9)
                 fence(frame, a, m - u * 0.9, stream=s)
@@ -354,10 +392,27 @@ class HeroGeometry(TownGeometry):
                 fence(frame, a, b, stream=s)
         if pen.kind in ('pigs', 'hens'):
             mesh.materials['yard_mud'] = self._materials['yard_mud']
-        trough(frame, float(c[0]), float(c[1]), 1.8, s.uniform(0.0, math.pi))
-        haystack(frame, float(c[0]) + 1.6, float(c[1]) - 1.2, 1.1, 1.5, s.child('hay'))
+        things = furniture(pen)
+        trough(frame, things[0][0], things[0][1], 1.8, s.uniform(0.0, math.pi))
+        haystack(frame, things[1][0], things[1][1], 1.1, 1.5, s.child('hay'))
         if pen.kind == 'cattle':
-            cart(frame, float(c[0]) - 1.5, float(c[1]) + 1.5, s.uniform(0.0, math.pi), s.child('cart'))
+            cart(frame, things[2][0], things[2][1], s.uniform(0.0, math.pi), s.child('cart'))
+        mud = wallow(pen)
+        if mud is not None:
+            y = float(self.height(mud[0], mud[1])) - ground
+            disc(frame, 'yard_mud', (mud[0], y + 0.05, mud[1]), mud[2], sides=12, stream=s.child('wallow'), wobble=0.12)
+            disc(frame, 'puddle', (mud[0], y + 0.06, mud[1]), mud[2] * 0.6, sides=10, stream=s.child('wet'), wobble=0.15)
+        draw(frame, stock(pen, self.seed, self._ground), ground)
+
+    def _ground(self, x: float, z: float) -> float:
+        """The height an animal's feet are at: the painted ground lies 0.03 m under the terrain, and the feet sink a little into it."""
+        return float(self.height(x, z)) - 0.04
+
+    def yard_animals(self, mesh: MeshBuilder, bounds: Bounds, detail: int) -> None:
+        """The hens and pigs loose in the farmyards that fall in ``bounds``."""
+        x0, z0, x1, z1 = bounds
+        yards = [p for p in self.layout.features if x0 <= p.x < x1 and z0 <= p.z < z1]
+        draw(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail), yard_stock(yards, self.seed, self._ground))
 
     # -- the region ----------------------------------------------------------------------------------------------------
 
@@ -382,17 +437,16 @@ class HeroGeometry(TownGeometry):
         detail = 0 if reach < levels.near else 1 if reach < levels.mid else 2
         builder = (near, mid, far)[detail]
         self.palisade(builder, bounds, detail)
-        self.hill_parts(builder, bounds)
+        self.hill_parts(builder, bounds, detail)
         self.waysides(builder, bounds, detail)
         self.pens_in(builder, bounds, detail)
+        self.yard_animals(builder, bounds, detail)
         self.trees_in(builder, bounds, detail, focus, levels)
         if ground:
-            cell = GROUND_CELL[detail]
-            self.hero_ground(far, bounds, cell)
-            self.fieldmap.ground(far, bounds, self.height, cell=cell, library=self.library)
+            self.land(far, bounds, detail)
             if props and detail <= 1:
                 self.fieldmap.furniture(builder, bounds, self.height, detail=detail, stream_seed=self.seed)
-            self.ways_of_the_land(far, bounds)
+            self.ways_of_the_land(far, bounds, detail)
             if apron:
                 self.apron(far, bounds)
         if cloths is not None:
