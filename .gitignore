@@ -19,3 +19,6 @@ textures/
 !src/openglcontext_towns/heroes/cathedral/statuary/*.glb
 samples/tiles-*/
 samples/gallery/
+
+# Review renders are not kept in the repository.
+docs/review/
