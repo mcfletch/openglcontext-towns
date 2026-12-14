@@ -7,7 +7,7 @@ field of scarecrows costs one build.
 """
 from __future__ import annotations
 
-from openglcontext_towns import wayside_country, wayside_farm, wayside_memorials  # noqa: F401  (importing a module registers its pieces)
+from openglcontext_towns import wayside_country, wayside_farm, wayside_memorials, wayside_yard  # noqa: F401  (importing a module registers its pieces)
 from openglcontext_towns.frame import Frame
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.wayside_registry import SITINGS, WAYSIDE, Wayside

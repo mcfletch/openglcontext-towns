@@ -14,7 +14,7 @@ __all__ = [
     'area', 'ensure_ccw', 'centroid', 'point_in_polygon', 'points_in_polygon', 'clip_convex',
     'split_polygon', 'inset_polygon', 'oriented_box', 'polyline_length', 'resample_polyline',
     'chaikin', 'segment_intersection', 'distance_to_polyline', 'rotate', 'is_convex',
-    'polygon_bounds', 'simplify_polyline', 'offset_polyline',
+    'polygon_bounds', 'simplify_polyline', 'offset_polyline', 'convex_hull',
 ]
 
 Array = np.ndarray
@@ -270,6 +270,11 @@ def _hull(points: Array) -> Array:
             upper.pop()
         upper.append(p)
     return np.array(lower[:-1] + upper[:-1])
+
+
+def convex_hull(points: Array) -> Array:
+    """The convex hull of ``points`` (n, 2) as a counter-clockwise polygon (positive signed area)."""
+    return _hull(np.asarray(points, dtype='f8'))
 
 
 def polyline_length(line: Array) -> float:

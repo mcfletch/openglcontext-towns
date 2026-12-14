@@ -113,3 +113,12 @@ def test_segment_intersection() -> None:
     hit = g.segment_intersection(np.array([0.0, 0]), np.array([10.0, 10]), np.array([0.0, 10]), np.array([10.0, 0]))
     assert hit == pytest.approx((0.5, 0.5))
     assert g.segment_intersection(np.array([0.0, 0]), np.array([1.0, 0]), np.array([0.0, 1]), np.array([1.0, 1])) is None
+
+
+def test_convex_hull_is_counter_clockwise_and_holds_every_point() -> None:
+    rng = np.random.default_rng(1)
+    pts = np.vstack([SQUARE, rng.uniform(1.0, 9.0, (30, 2))])
+    hull = g.convex_hull(pts)
+    assert np.allclose(sorted(map(tuple, hull)), sorted(map(tuple, SQUARE)))
+    assert g.area(hull) == pytest.approx(100.0)
+    assert g.points_in_polygon(pts[4:], hull).all()
