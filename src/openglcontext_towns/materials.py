@@ -33,6 +33,8 @@ class Material:
     mask: bool = False
     alpha: float = 1.0
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    #: What the emitted light is multiplied by, to make a lamp or a window brighter than a lit wall.
+    emissive_strength: float = 1.0
     #: Colour for a material with no texture; ``roughness`` and ``metallic`` are then plain factors.
     plain_roughness: float = 0.8
     plain_metallic: float = 0.0

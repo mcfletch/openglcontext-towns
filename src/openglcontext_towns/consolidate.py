@@ -3,7 +3,9 @@
 The engine pays for each primitive a viewer draws, in matrices, state changes and a draw call, whatever its size, and a tile of
 the town uses several dozen materials of which most are one texture in another colour: eight plaster tones, four oaks, the roof
 tiles in three reds. :func:`consolidate` joins all primitives that have one texture, one set of surface factors and one kind of
-edge into a single primitive whose vertex colours are the vertex colours it had times the tint of the material it came from.
+edge into a single primitive whose vertex colours are the vertex colours it had times the tint of the material it came from. A
+material whose colour map has a glow picture beside it (``<name>_emi.png``) is joined only with materials of that same map, which
+the joined material keeps.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import numpy as np
 from opengl_extrusions import Mesh, Primitive
 from PIL import Image
 
+from openglcontext_towns.elevation import emissive_path
 from openglcontext_towns.materials import Material, MaterialLibrary
 
 __all__ = ['consolidate', 'merge_key']
@@ -36,7 +39,8 @@ def merge_key(m: Material) -> tuple[Any, ...]:
     The tint and the graded colour map are not in it (the tint goes to the vertex colours), nor are the scale and grain, which went into
     the UVs when the mesh was built, or whether a surface is two-sided: a group of both is drawn two-sided.
     """
-    return (m.texture, _roughness(m), round(m.metallic, 2) if m.texture else 0.0, m.mask, m.alpha, m.emissive, round(m.plain_metallic, 1))
+    return (m.texture, _roughness(m), round(m.metallic, 2) if m.texture else 0.0, m.mask, m.alpha, m.emissive, m.emissive_strength,
+            round(m.plain_metallic, 1))
 
 
 _MEANS: dict[Path, np.ndarray] = {}
@@ -61,6 +65,13 @@ def effective_tint(m: Material, library: MaterialLibrary) -> tuple[float, float,
     ratio = np.clip(_mean_colour(graded) / np.maximum(_mean_colour(base), 1e-3), 0.0, 2.0)
     tint = np.asarray(m.tint) * ratio
     return (float(tint[0]), float(tint[1]), float(tint[2]))
+
+
+def _glow_map(m: Material, library: MaterialLibrary) -> str | None:
+    """The name of ``m``'s colour map where a glow picture goes with it, else None."""
+    if m.texture is None or not emissive_path(library.colour_path(m)).exists():
+        return None
+    return m.diffuse or m.texture
 
 
 def _tint_on(m: Material, base: Material, library: MaterialLibrary) -> tuple[float, float, float]:
@@ -88,7 +99,7 @@ def consolidate(mesh: Mesh, library: MaterialLibrary) -> Mesh:
     for primitive in mesh.primitives:
         name = primitive.extras['material']
         material = library[SIMILAR.get(name, name)] if SIMILAR.get(name, name) in library else library[name]
-        key = merge_key(material)
+        key = (*merge_key(material), _glow_map(material, library))
         groups.setdefault(key, []).append(primitive)
         names.setdefault(key, material.name)
         two_sided[key] = two_sided.get(key, False) or material.double_sided
@@ -96,14 +107,16 @@ def consolidate(mesh: Mesh, library: MaterialLibrary) -> Mesh:
     materials: list[dict[str, str]] = []
     for index, (key, primitives) in enumerate(groups.items()):
         first = library[names[key]]
+        glow = key[-1]
         name = 'joined:' + first.name + (':two-sided' if two_sided[key] else '')
         if name not in library:
-            library.add(replace(first, name=name, tint=(1.0, 1.0, 1.0), diffuse=None, double_sided=two_sided[key]))
+            library.add(replace(first, name=name, tint=(1.0, 1.0, 1.0), diffuse=glow, double_sided=two_sided[key]))
         parts: dict[str, list[np.ndarray]] = {k: [] for k in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TANGENT', 'COLOR_0')}
         indices: list[np.ndarray] = []
         count = 0
         for p in primitives:
-            tint = np.array([*_tint_on(library[p.extras['material']], library[names[key]], library), 1.0], dtype='f4')
+            source = library[p.extras['material']]
+            tint = np.array([*(source.tint if glow else _tint_on(source, first, library)), 1.0], dtype='f4')
             colours = p.attributes['COLOR_0'] if 'COLOR_0' in p.attributes else np.ones((len(p.positions), 4), dtype='f4')
             parts['COLOR_0'].append((colours * tint).astype('f4'))
             for k in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'TANGENT'):

@@ -77,6 +77,8 @@ def appearance_for(material: Material, cache: MaterialCache) -> Appearance:
     glow = emissive_path(library.colour_path(material)) if material.texture else None
     if glow is not None and glow.exists():
         settings.update(emissiveTexture=cache.image(glow), emissiveColor=(1.0, 1.0, 1.0))
+    if material.emissive_strength != 1.0:
+        settings['emissiveStrength'] = material.emissive_strength
     appearance_settings: dict[str, Any] = {}
     if material.mask:
         appearance_settings.update(alphaMode='MASK', alphaCutoff=ALPHA_CUTOFF)

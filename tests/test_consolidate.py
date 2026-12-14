@@ -1,11 +1,17 @@
 """Materials that differ only in tint, drawn as one."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
+from PIL import Image
 
 from openglcontext_towns.consolidate import consolidate, merge_key
+from openglcontext_towns.engine import MaterialCache, appearance_for
 from openglcontext_towns.frame import Frame
+from openglcontext_towns.kit import kit_library
 from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.textures import synthetic
 
 
 def build(library) -> MeshBuilder:
@@ -141,3 +147,31 @@ def test_single_and_double_sided_surfaces_of_one_texture_are_one_primitive_drawn
     granite = [p for p in joined.primitives if library[p.extras['material']].texture == base.texture]
     assert len(granite) == 1 and library[granite[0].extras['material']].double_sided
     assert len(granite[0].indices) == sum(len(p.indices) for p in built.primitives if library[p.extras['material']].texture == base.texture)
+
+
+def test_a_material_whose_picture_glows_keeps_it_and_is_joined_with_nothing_darker(tmp_path) -> None:
+    synthetic(tmp_path)
+    library = kit_library(tmp_path)
+    for kind, colour in (('diff', (90, 60, 30)), ('emi', (200, 120, 40))):
+        Image.new('RGB', (4, 4), colour).save(tmp_path / ('pane_%s.png' % kind))
+    library.add(replace(library['glass'], name='pane', diffuse='pane', tint=(0.5, 0.5, 0.5)))
+    mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
+    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+    for k, name in enumerate(('glass', 'pane')):
+        frame.box(name, np.array([k * 2.0, 0.0, 0.0]), np.eye(3), (1.0, 1.0, 1.0))
+    joined = consolidate(mesh.mesh(), library)
+    pictures = [library[p.extras['material']].diffuse for p in joined.primitives]
+    assert len(joined.primitives) == 2 and 'pane' in pictures
+    lit = joined.primitives[pictures.index('pane')]
+    assert np.allclose(lit.attributes['COLOR_0'][:, :3], 0.5)
+
+
+def test_materials_glowing_at_different_strengths_are_kept_apart(library) -> None:
+    lamp = library['lamp']
+    assert merge_key(lamp) != merge_key(replace(lamp, emissive_strength=3.0))
+
+
+def test_the_engine_material_glows_as_strongly_as_the_kit_material_says(library) -> None:
+    library.add(replace(library['lamp'], name='bright_lamp', emissive_strength=3.0))
+    drawn = appearance_for(library['bright_lamp'], MaterialCache(library)).material
+    assert float(drawn.emissiveStrength) == 3.0
