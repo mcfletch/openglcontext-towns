@@ -1,0 +1,72 @@
+{
+  "maple": [
+    {
+      "stem": "sugar_maple_2",
+      "species": "sugar maple",
+      "seed": 2,
+      "cardWidth": 0.8237704918032787,
+      "nearTriangles": 6384,
+      "walkTriangles": 1380
+    },
+    {
+      "stem": "sugar_maple_3",
+      "species": "sugar maple",
+      "seed": 3,
+      "cardWidth": 0.8795918367346939,
+      "nearTriangles": 6084,
+      "walkTriangles": 1372
+    },
+    {
+      "stem": "red_maple_4",
+      "species": "red maple",
+      "seed": 4,
+      "cardWidth": 1.0446808510638297,
+      "nearTriangles": 5894,
+      "walkTriangles": 1252
+    },
+    {
+      "stem": "red_maple_3",
+      "species": "red maple",
+      "seed": 3,
+      "cardWidth": 0.8709016393442623,
+      "nearTriangles": 5774,
+      "walkTriangles": 1228
+    }
+  ],
+  "fir": [
+    {
+      "stem": "spruce_2",
+      "species": "spruce",
+      "seed": 2,
+      "cardWidth": 0.6448979591836734,
+      "nearTriangles": 6744,
+      "walkTriangles": 1476
+    },
+    {
+      "stem": "spruce_3",
+      "species": "spruce",
+      "seed": 3,
+      "cardWidth": 0.6365503080082136,
+      "nearTriangles": 6944,
+      "walkTriangles": 1492
+    }
+  ],
+  "oak": [
+    {
+      "stem": "oak_3",
+      "species": "oak",
+      "seed": 3,
+      "cardWidth": 1.0851063829787233,
+      "nearTriangles": 6154,
+      "walkTriangles": 1148
+    },
+    {
+      "stem": "oak_4",
+      "species": "oak",
+      "seed": 4,
+      "cardWidth": 1.068888888888889,
+      "nearTriangles": 6414,
+      "walkTriangles": 1244
+    }
+  ]
+}

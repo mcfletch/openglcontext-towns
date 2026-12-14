@@ -1,0 +1,20 @@
+{
+  "name": "oak_4",
+  "mesh": "oak_4.npz",
+  "solidTexture": "oak_4_bark.png",
+  "foliageTexture": "oak_4_leaf.png",
+  "impostor": "oak_4_card.png",
+  "solid": [
+    "oP",
+    "oN",
+    "oU",
+    "oI"
+  ],
+  "foliage": [
+    "bP",
+    "bN",
+    "bU",
+    "bI"
+  ],
+  "cardWidth": 1.068888888888889
+}

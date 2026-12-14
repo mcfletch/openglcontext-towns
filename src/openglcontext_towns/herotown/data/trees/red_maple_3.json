@@ -1,0 +1,20 @@
+{
+  "name": "red_maple_3",
+  "mesh": "red_maple_3.npz",
+  "solidTexture": "red_maple_3_bark.png",
+  "foliageTexture": "red_maple_3_leaf.png",
+  "impostor": "red_maple_3_card.png",
+  "solid": [
+    "oP",
+    "oN",
+    "oU",
+    "oI"
+  ],
+  "foliage": [
+    "bP",
+    "bN",
+    "bU",
+    "bI"
+  ],
+  "cardWidth": 0.8709016393442623
+}

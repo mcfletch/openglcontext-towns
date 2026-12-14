@@ -65,7 +65,7 @@ version = {attr = "openglcontext_towns.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-openglcontext_towns = ["py.typed", "data/*.json", "heroes/data/*.png", "heroes/data/*.txt", "heroes/organics/*.glb", "heroes/cathedral/statuary/*.glb"]
+openglcontext_towns = ["py.typed", "data/*.json", "heroes/data/*.png", "heroes/data/*.txt", "heroes/organics/*.glb", "heroes/cathedral/statuary/*.glb", "herotown/data/trees/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]

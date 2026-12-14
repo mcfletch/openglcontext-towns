@@ -1,0 +1,20 @@
+{
+  "name": "sugar_maple_2",
+  "mesh": "sugar_maple_2.npz",
+  "solidTexture": "sugar_maple_2_bark.png",
+  "foliageTexture": "sugar_maple_2_leaf.png",
+  "impostor": "sugar_maple_2_card.png",
+  "solid": [
+    "oP",
+    "oN",
+    "oU",
+    "oI"
+  ],
+  "foliage": [
+    "bP",
+    "bN",
+    "bU",
+    "bI"
+  ],
+  "cardWidth": 0.8237704918032787
+}

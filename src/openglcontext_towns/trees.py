@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import math
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,16 +14,20 @@ from opengl_extrusions import Primitive
 from openglcontext_towns.materials import Material, MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
 
-__all__ = ['TreeCatalogue', 'trees_directory', 'place_tree']
+__all__ = ['TreeCatalogue', 'Tree', 'trees_directory', 'place_tree']
 
 #: The four maple meshes of the forest demo, 1 m tall, trunk on the origin.
 MAPLES = 4
 
 
 @dataclass(frozen=True)
-class _Tree:
+class Tree:
+    """A tree model one unit tall with its trunk on the origin: the wood and the leaf cards, and the names of their materials."""
+
     bark: Primitive
     leaves: Primitive
+    bark_material: str = 'tree_maple_bark'
+    leaf_material: str = 'tree_maple_leaves'
 
 
 def trees_directory() -> Path | None:
@@ -39,17 +44,20 @@ def trees_directory() -> Path | None:
 
 
 class TreeCatalogue:
-    """The maples found under a folder, with bark and leaf pictures registered as materials.
+    """The maples found under a folder, with bark and leaf pictures registered as materials, or the ``trees`` given.
 
     The catalogue is empty when no folder holds them, and callers then build a simple lump of
-    foliage instead.
+    foliage instead. ``trees`` are models whose materials are already in the library; the folder is then not read.
     """
 
     BARK = 'tree_maple_bark'
     LEAVES = 'tree_maple_leaves'
 
-    def __init__(self, library: MaterialLibrary, directory: Path | None = None) -> None:
-        self.trees: list[_Tree] = []
+    def __init__(self, library: MaterialLibrary, directory: Path | None = None, trees: Sequence[Tree] | None = None) -> None:
+        self.trees: list[Tree] = []
+        if trees is not None:
+            self.trees.extend(trees)
+            return
         folder = directory if directory is not None else trees_directory()
         if folder is None or not (folder / 'maple0.npz').is_file():
             return
@@ -64,7 +72,7 @@ class TreeCatalogue:
         library.add(Material(self.LEAVES, texture=self.LEAVES, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
         for k in range(MAPLES):
             data = np.load(folder / ('maple%d.npz' % k))
-            self.trees.append(_Tree(self._primitive(data, 'b', self.BARK), self._primitive(data, 'c', self.LEAVES)))
+            self.trees.append(Tree(self._primitive(data, 'b', self.BARK), self._primitive(data, 'c', self.LEAVES)))
 
     @staticmethod
     def _primitive(data: np.lib.npyio.NpzFile, prefix: str, material: str) -> Primitive:
@@ -85,5 +93,5 @@ def place_tree(mesh: MeshBuilder, catalogue: TreeCatalogue, kind: int, x: float,
     tree = catalogue.trees[kind % len(catalogue.trees)]
     c, s = math.cos(yaw) * height, math.sin(yaw) * height
     matrix = np.array([[c, 0.0, s, x], [0.0, height, 0.0, y], [-s, 0.0, c, z], [0.0, 0.0, 0.0, 1.0]])
-    mesh.add_primitive(TreeCatalogue.BARK, tree.bark, matrix)
-    mesh.add_primitive(TreeCatalogue.LEAVES, tree.leaves, matrix)
+    mesh.add_primitive(tree.bark_material, tree.bark, matrix)
+    mesh.add_primitive(tree.leaf_material, tree.leaves, matrix)

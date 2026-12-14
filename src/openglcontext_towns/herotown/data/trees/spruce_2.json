@@ -1,0 +1,20 @@
+{
+  "name": "spruce_2",
+  "mesh": "spruce_2.npz",
+  "solidTexture": "spruce_2_bark.png",
+  "foliageTexture": "spruce_2_leaf.png",
+  "impostor": "spruce_2_card.png",
+  "solid": [
+    "oP",
+    "oN",
+    "oU",
+    "oI"
+  ],
+  "foliage": [
+    "bP",
+    "bN",
+    "bU",
+    "bI"
+  ],
+  "cardWidth": 0.6448979591836734
+}
