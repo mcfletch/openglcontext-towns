@@ -72,7 +72,7 @@ def clump_centres(bounds: tuple[float, float, float, float], allowed: Predicate,
     # then every allowed point is brought within the gap of a clump, widest open ground first
     nearest = _nearest(candidates, taken)
     while float(nearest.max()) > max_gap:
-        far = candidates[int(nearest.argmax())]
+        far = candidates[int(np.argmax(nearest))]
         taken = np.vstack([taken, far])
         nearest = np.minimum(nearest, np.hypot(candidates[:, 0] - far[0], candidates[:, 1] - far[1]))
     return taken[len(fixed):] if len(fixed) else taken
