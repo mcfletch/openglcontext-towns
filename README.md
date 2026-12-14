@@ -327,7 +327,6 @@ repeats.
 `demos/walk_trades.py` builds a street lined with the first of each kind of building the town has (`openglcontext_towns.tradestreet`): a civic
 hall, an arcaded merchant's house, an inn, a tavern, a bakery, a smithy, a butcher, a chandler, a potter, a draper and the plain kinds, each with
 its sign and front facing a cobbled street, and walks it from one end (`--fly` to fly, `--no-view` to write `trade-street.glb` only).
-`docs/review/trade_street_start.png` is the view from the start.
 
 ## Squalor and darkness
 
@@ -336,9 +335,9 @@ town and a sooty one (`plans/2026-11-07-squalor-and-darkness.md`). Squalor raise
 darkness darkens every colour of a building's walls, roofs and beams toward a third of itself (`Weathering.soot`), lamps and glass excepted.
 The ground and the streets darken and squalor browns them with mud, and the cloth of stalls and awnings is darkened and dusted (`openglcontext_towns.grime`, applied to each
 tile's vertex colours). Market stalls stand crooked and unevenly spaced, with crates and barrels left in the aisles, as the setting rises (`landmarks.stall_layout`,
-`jumble` = the larger of squalor and 0.6 of darkness; `docs/review/market_tidy_and_jumbled.png` compares a tidy market with one at 1).
+`jumble` = the larger of squalor and 0.6 of darkness).
 The draped cloth of a stall's awning, the sky and haze, props and the unbuilt lots do not follow either setting yet. `demos/walk_trades.py --darkness 1 --squalor 0.8` shows
-it; `docs/review/trade_street_dark.png` is the street of the first picture with darkness 1.
+it.
 
 ## Gorge towns
 
@@ -349,7 +348,6 @@ it; `docs/review/trade_street_dark.png` is the street of the first picture with 
 better than 45 degrees from the rim, and the river runs at the bottom, a fifth of the gorge's depth, in a channel a quarter of the width
 between the rims. Plots are built on the lips, none on the walls; a plot is refused where the ground under any corner passes the world's
 slope limit. Roads that descend the wall are laid as flights of steps, the bridges cross at the lip and the quays stand at the bottom.
-`docs/review/gorge_town.png` is the town of that command from the air.
 
 ## Coast towns
 
@@ -361,7 +359,7 @@ that; a value inside the wall, such as 50 in a town of radius 230, makes a harbo
 (`bin.town.sea_course`), so the engine's moving water, reflections, boats and the wharf and quay code apply to it. A building with any corner of
 its footprint under water is left out, and the wall is built in pieces of at most 8 m that stop where either end is over open water (all of the
 points 20 m to each side wet), so it ends at the shore. Wharves are laid only where the bank stands more than a metre over the water; the flat
-bank at the shore of this sea (1.3 m) has boats and a small jetty and no quay wall yet. `docs/review/coast_town.png` is the town of that command.
+bank at the shore of this sea (1.3 m) has boats and a small jetty and no quay wall yet.
 
 ## Hillside towns
 
@@ -370,9 +368,8 @@ bank at the shore of this sea (1.3 m) has boats and a small jetty and no quay wa
 `--tilt` raises the ground toward +z by that much for each metre (0.5 is 27 degrees) and `--max-slope` (`World.max_slope`, 0.45 by default, held
 to 0.1 to 1.5) is the steepest ground a plot is built on; at the default a slope of 0.6 has no buildings. On a 27 degree slope a town of
 520 buildings has footings of 2.0 m at the median and 6.2 m at most, and roads graded at 33% at the median and 99% at most, and a stretch of a way that falls more than 20% is laid as
-steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm; `docs/review/mountain_steps.png`) with a timber handrail 95 cm high along each side
-(`docs/review/mountain_handrails.png`)
-(`plans/2026-11-07-story-toybox.md`, section 1). `docs/review/mountainside_town.png` is the town of that command.
+steps (`roadmesh.STEP_GRADE`, `RISE` 19 cm, `TREAD` 34 cm) with a timber handrail 95 cm high along each side
+(`plans/2026-11-07-story-toybox.md`, section 1).
 
 ## Telling a story to a town
 
@@ -394,9 +391,7 @@ edit to the world or its zones can change the plots, so the edits that name a bu
 draws nothing. `story.tell(state, edit, tiles, node)` applies an edit to a running world: `TownTiles.retell` builds from the new plan from then on and
 `GeneratedTiles.invalidate` drops the tiles the edit touches, which are made again as the camera is near them while every other tile stays
 (`TownGeometry.retold` shares the built parts, so buildings that did not change are not made again). `walk_town.py --story-every 20` tells
-the built-in story one edit each 20 seconds while you walk (`viewer.view_town(story=, story_every=)`). `demos/tell_story.py` plays a log, prints each edit's area and tiles, and exports the town before and after;
-`docs/review/story_before_after.png` is the market before and after the built-in story (dusk with darkness 0.3, which darkens the town and
-jumbles the stalls).
+the built-in story one edit each 20 seconds while you walk (`viewer.view_town(story=, story_every=)`). `demos/tell_story.py` plays a log, prints each edit's area and tiles, and exports the town before and after.
 
 ## A town as 3D Tiles
 
@@ -550,7 +545,7 @@ outside) or tavern (a table and benches, barrels), each with a blade board on an
 street: 0.7 m across and 0.8 m tall, with the trade's picture on both faces (`trades.pictogram`: a loaf, cleaver, candle, pot, anvil, bolts of cloth,
 a mug or, for an inn, a key), and goods on the footpath. A painted board 0.6 m tall and up to 1.6 m across (`trades.trade_board`, the same
 picture on the trade's colour) faces the street, on the wall above the jetty beam, under the eaves of a one-storey front or, where a balcony covers the upper wall,
-hung between the balcony's posts. `docs/review/trade_signs.png` shows the eight; `walk_trades.py --camera bakery` stands across the street from one
+hung between the balcony's posts. `walk_trades.py --camera bakery` stands across the street from one
 front of the trade street. `walk_town.py --camera inn` stands in front of the
 nearest inn.
 `openglcontext_towns.compose` builds a building from its volumes and `biography.footprints` lists them, so clearance from roads, overlap
