@@ -375,6 +375,46 @@ class MeshBuilder:
         if self.color is not None and self.defer_colors:
             self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
 
+    def triangles(self, material: str, positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray, indices: np.ndarray) -> None:
+        """Triangles a caller has already shaped: ``positions`` and ``normals`` (n, 3), ``uvs`` (n, 2) and ``indices`` (t, 3) into them.
+
+        Tangents come from how the texture coordinates grow across each triangle. The builder's ``warp`` and ``color`` apply as they do to
+        a quad.
+        """
+        if not len(indices):
+            return
+        used, flat = np.unique(indices.reshape(-1), return_inverse=True)
+        corner = positions[indices]
+        tex = uvs[indices]
+        e1, e2 = corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]
+        t1, t2 = tex[:, 1] - tex[:, 0], tex[:, 2] - tex[:, 0]
+        determinant = t1[:, 0] * t2[:, 1] - t2[:, 0] * t1[:, 1]
+        sign = np.where(determinant < 0, -1.0, 1.0)[:, None]
+        # the directions in which u and v grow across each triangle, summed at its corners
+        along_u = (e1 * t2[:, 1:2] - e2 * t1[:, 1:2]) * sign
+        along_v = (e2 * t1[:, 0:1] - e1 * t2[:, 0:1]) * sign
+        sum_u, sum_v = np.zeros_like(positions), np.zeros_like(positions)
+        for k in range(3):
+            np.add.at(sum_u, indices[:, k], along_u)
+            np.add.at(sum_v, indices[:, k], along_v)
+        points, flat_normals = positions[used], normals[used]
+        sum_u, sum_v = sum_u[used], sum_v[used]
+        tangent = sum_u - flat_normals * np.sum(flat_normals * sum_u, axis=1, keepdims=True)
+        tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+        handed = np.sign(np.sum(cross(flat_normals, tangent) * -sum_v, axis=1, keepdims=True))
+        handed[handed == 0] = 1.0
+        if self.warp is not None:
+            points = self.warp(points)
+        mat = self.materials[material]
+        if self.color is not None and not self.defer_colors:
+            colors = np.concatenate([self.color(points, mat), np.ones((len(points), 1))], axis=1)
+        else:
+            colors = np.ones((len(points), 4))
+        batch = self._chunks.setdefault(material, _Batch())
+        batch.add(points, flat_normals, uvs[used], np.concatenate([tangent, handed], axis=1), colors, flat)
+        if self.color is not None and self.defer_colors:
+            self._deferred.append((self.color, material, batch, len(batch.colors) - 1))
+
     @staticmethod
     def _grid_normals(grid: np.ndarray, reference: np.ndarray) -> np.ndarray:
         du = np.gradient(grid, axis=0)

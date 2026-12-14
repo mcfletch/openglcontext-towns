@@ -35,9 +35,12 @@ from openglcontext_towns.farmland_furniture import (
     stook,
     wall_run,
 )
+from openglcontext_towns.farmland_surface import Piece, cover_cells, fan_triangles, parcel_pieces
 from openglcontext_towns.geometry import distance_to_polyline, points_in_polygon, polygon_bounds
 from openglcontext_towns.materials import MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.noise import fractal_noise
+from openglcontext_towns.reliefshade import terrain_normals
 from openglcontext_towns.rng import Stream, hash_u64
 
 __all__ = ['Parcel', 'FieldMap', 'CROPS', 'allocate_parcels', 'parcel_neighbours', 'field_paths', 'bake_crops', 'add_crop_materials',
@@ -51,8 +54,24 @@ RANK = {'open': 0, 'fence': 1, 'hedge': 2, 'wall': 3}
 GRASS_STRIP = 3.0
 #: Distance between stooks along a row and between their lines across the strip, metres.
 STOOK_ALONG, STOOK_LINES = 4.0, 3
+#: How far a drawn field edge strays from the straight line between the parcel's corners, metres, and the width of the bends.
+WOBBLE = 2.0
+WOBBLE_SCALE = 36.0
+#: The chance that a piece of a boundary is missing (a gap in a hedge, a fallen stretch of wall), by style.
+GAP_CHANCE = {'hedge': 0.05, 'wall': 0.03}
 #: The width of the hedgerow tree spacing: one piece in this many holds a tree.
 TREE_EVERY = 14
+
+
+def _tinted(tint: tuple[float, float, float], shade: Callable[[Array, object], Array] | None) -> Callable[[Array, object], Array]:
+    """A vertex colour function: ``tint`` times what ``shade`` makes of the points."""
+    factor = np.asarray(tint, dtype='f8')
+
+    def colour(points: Array, material: object) -> Array:
+        base = np.ones((len(points), 3)) if shade is None else shade(points, material)
+        return base * factor
+
+    return colour
 
 
 class _Edge:
@@ -77,19 +96,26 @@ class FieldMap:
 
     ``headland`` is the width in metres of the grass and earth strip inside each boundary and ``strip`` the width of the
     parallel strips a crop is divided into across its rows, each with its own colour variant (``crop_wheat_a``, ``_b``, ``_c``).
+    ``wobble`` is how far in metres a drawn edge strays from the straight line between a parcel's corners (see :meth:`warp`).
     """
 
-    def __init__(self, parcels: Sequence[Parcel], seed: int, *, headland: float = 3.0, strip: float = 11.0) -> None:
+    #: Draws a hedgerow tree in place of :func:`~openglcontext_towns.farmland_furniture.boundary_tree`, with the same arguments.
+    tree_planter: Callable[[MeshBuilder, Ground, float, float, Stream, int], None] | None = None
+
+    def __init__(self, parcels: Sequence[Parcel], seed: int, *, headland: float = 3.0, strip: float = 11.0, wobble: float = WOBBLE) -> None:
         self.parcels = list(parcels)
         self.seed = seed
         self.headland = headland
         self.strip = strip
+        self.wobble = wobble
         self._boxes = [polygon_bounds(p.polygon) for p in self.parcels]
         self._rings = [np.vstack([p.polygon, p.polygon[:1]]) for p in self.parcels]
         self._axes = [(np.array([math.cos(p.angle), math.sin(p.angle)]), np.array([-math.sin(p.angle), math.cos(p.angle)])) for p in self.parcels]
         self._strips: list[tuple[float, float, list[str], list[bool]]] = []
         for i, p in enumerate(self.parcels):
             self._strips.append(self._plan_strips(i, p))
+        self._pieces = [parcel_pieces(p.polygon, headland=headland, across=self._axes[i][1], origin=self._strips[i][0], width=self._strips[i][1],
+                                      count=len(self._strips[i][2])) for i, p in enumerate(self.parcels)]
         self._edges = self._plan_edges()
 
     # -- planning -------------------------------------------------------------------------------------------------
@@ -118,7 +144,7 @@ class FieldMap:
         edges: dict[tuple[int, int], _Edge] = {}
         for i, p in enumerate(self.parcels):
             for k in range(len(p.polygon)):
-                edges[(i, k)] = _Edge(p.polygon[k], p.polygon[(k + 1) % len(p.polygon)], p.boundary, i, k)
+                edges[(i, k)] = _Edge(p.polygon[k], p.polygon[(k + 1) % len(p.polygon)], p.boundary if p.edges is None else p.edges[k], i, k)
                 edges[(i, k)].gated = p.gate == k
         skipped: set[tuple[int, int]] = set()
         for i, p in enumerate(self.parcels):
@@ -208,14 +234,53 @@ class FieldMap:
 
     # -- ground ---------------------------------------------------------------------------------------------------
 
-    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], height: Ground, *, cell: float = 2.0,
-               lift: float = 0.02, library: MaterialLibrary | None = None) -> None:
-        """Quads of field ground draped on ``height`` for every ``cell``-metre cell inside ``bounds`` whose centre is covered.
+    def warp(self, x: Array | float, z: Array | float) -> tuple[Array, Array]:
+        """Where the point (x, z) of the parcels' plan is drawn: moved by a smooth displacement of up to :attr:`wobble` metres.
 
-        Cells lie on a lattice at multiples of ``cell``, and a cell belongs to ``bounds`` when its centre does, so the tiles of a
-        grid share no cell and leave none out. Each quad is two triangles facing up, ``lift`` metres above the surface. Texture
-        coordinates are the world position turned so the picture's rows run along ``Parcel.angle``. ``library`` supplies any
-        material the mesh does not hold yet.
+        The displacement is one function of position, so two parcels that share an edge draw it as one bent line, and the surface, the strips,
+        the hedges and the walls all bend together. It varies over about ``WOBBLE_SCALE`` metres and is the same for every tile.
+        """
+        x, z = np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')
+        if self.wobble <= 0.0:
+            return x, z
+        dx = (fractal_noise(self.seed + 211, x, z, WOBBLE_SCALE, 2) - 0.5) * 2.0 * self.wobble
+        dz = (fractal_noise(self.seed + 223, x, z, WOBBLE_SCALE, 2) - 0.5) * 2.0 * self.wobble
+        return x + dx, z + dz
+
+    def warp_points(self, xz: Array) -> Array:
+        """:meth:`warp` of points (n, 2)."""
+        x, z = self.warp(xz[:, 0], xz[:, 1])
+        return np.stack([x, z], axis=1)
+
+    def outline(self, parcel: int, spacing: float = 0.25) -> Array:
+        """The drawn outline of parcel ``parcel`` as a closed polyline (n, 2): its edges cut every ``spacing`` metres and warped."""
+        ring = self._rings[parcel]
+        pts = [ring[k] + (ring[k + 1] - ring[k]) * (np.arange(max(1, int(math.ceil(float(np.hypot(*(ring[k + 1] - ring[k]))) / spacing)))) /
+                                                       max(1, int(math.ceil(float(np.hypot(*(ring[k + 1] - ring[k]))) / spacing))))[:, None]
+               for k in range(len(ring) - 1)]
+        return self.warp_points(np.vstack([*pts, ring[:1]]))
+
+    def whole_cells(self, xs: Array, zs: Array) -> Array:
+        """A bool array (len(zs) - 1, len(xs) - 1), true for each cell of the lattice between the lines ``xs`` and ``zs`` that lies wholly inside one parcel
+        and more than :attr:`wobble` metres from its outline, so no cell lies where a drawn edge may bend in across it."""
+        gx, gz = np.meshgrid(xs, zs)
+        index = self.parcel_at(gx, gz)
+        for i in np.unique(index[index >= 0]):
+            near = (index == i) & (self.distance_to_boundary(int(i), gx, gz) < self.wobble)
+            index[near] = -1
+        corner = index[:-1, :-1]
+        return (corner >= 0) & (index[:-1, 1:] == corner) & (index[1:, :-1] == corner) & (index[1:, 1:] == corner)
+
+    def ground(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float], height: Ground, *, cell: float = 2.0,
+               lift: float = 0.02, library: MaterialLibrary | None = None, shade: Callable[[Array, object], Array] | None = None) -> None:
+        """The surface of every parcel inside ``bounds``, draped on ``height`` and ending exactly on each parcel's outline.
+
+        The surface is made of the ``cell``-metre cells of a lattice at multiples of ``cell``, a cell belonging to ``bounds`` when its centre
+        does, so the tiles of a grid share no cell and leave none out. A cell a parcel's piece (its headland, or one strip of its crop) fills is
+        two triangles facing up, and a cell the outline or a strip's edge cuts holds the part of the piece inside it, so the parcel's edges
+        are straight lines and not steps of the lattice. The surface lies ``lift`` metres above ``height``. Texture coordinates are the world
+        position turned so the picture's rows run along ``Parcel.angle``. The strips of a crop are tinted by vertex colour (``VARIANTS``)
+        and ``shade(points, material)`` multiplies a colour factor (n, 3) on top. ``library`` supplies any material the mesh does not hold yet.
         """
         x0, z0, x1, z1 = bounds
         i0, i1 = math.ceil(x0 / cell - 0.5), math.ceil(x1 / cell - 0.5)
@@ -225,30 +290,45 @@ class FieldMap:
             return
         xs = (i0 + np.arange(nx + 1)) * cell
         zs = (j0 + np.arange(nz + 1)) * cell
-        cx, cz = np.meshgrid((xs[:-1] + xs[1:]) / 2.0, (zs[:-1] + zs[1:]) / 2.0)
-        index, names = self._classify(cx, cz)
-        if not (index >= 0).any():
-            return
+        lattice = (float(xs[0]), float(zs[0]), float(xs[-1]), float(zs[-1]))
         gx, gz = np.meshgrid(xs, zs)
-        heights = np.asarray(height(gx, gz), dtype='f8') + lift
-        dz, dx = np.gradient(heights, cell)
-        normals = np.stack([-dx, np.ones_like(dx), -dz], axis=2)
-        normals /= np.linalg.norm(normals, axis=2, keepdims=True)
-        points = np.stack([gx, heights, gz], axis=2)
+        wx, wz = self.warp(gx, gz)
+        points = np.stack([wx, np.asarray(height(wx, wz), dtype='f8') + lift, wz], axis=2)
+        normals = terrain_normals(height, wx, wz)
         saved = mesh.color
-        mesh.color = None
         try:
-            keys = {(int(i), str(n)) for i, n in zip(index.ravel(), names.ravel()) if i >= 0}
-            for parcel, name in sorted(keys):
-                if name not in mesh.materials:
-                    if library is None:
-                        raise KeyError('the mesh has no material %r; pass library= or build it from the library of add_crop_materials' % name)
-                    mesh.materials[name] = library[name]
-                scale = mesh.materials[name].scale
-                u, v = self.texture_coordinates(parcel, gx, gz, scale)
-                mesh.surface(name, points, normals, np.stack([u, v], axis=2), cells=(index == parcel) & (names == name))
+            for i in range(len(self.parcels)):
+                bx0, bz0, bx1, bz1 = self._boxes[i]
+                if bx1 < lattice[0] or bx0 > lattice[2] or bz1 < lattice[1] or bz0 > lattice[3]:
+                    continue
+                u, v = self.texture_coordinates(i, gx, gz, 1.0)
+                for piece in self._pieces[i]:
+                    name, tint = self._look(i, piece)
+                    if name not in mesh.materials:
+                        if library is None:
+                            raise KeyError('the mesh has no material %r; pass library= or build it from the library of add_crop_materials' % name)
+                        mesh.materials[name] = library[name]
+                    scale = mesh.materials[name].scale
+                    whole, cut = cover_cells(piece.polygon, xs, zs)
+                    mesh.color = _tinted(tint, shade)
+                    if whole.any():
+                        mesh.surface(name, points, normals, np.stack([u / scale, v / scale], axis=2), cells=whole)
+                    if cut:
+                        corner, triangles = fan_triangles(cut)
+                        s, t = self.texture_coordinates(i, corner[:, 0], corner[:, 1], scale)
+                        cx, cz = self.warp(corner[:, 0], corner[:, 1])
+                        y = np.asarray(height(cx, cz), dtype='f8') + lift
+                        mesh.triangles(name, np.stack([cx, y, cz], axis=1), terrain_normals(height, cx, cz), np.stack([s, t], axis=1), triangles)
         finally:
             mesh.color = saved
+
+    def _look(self, parcel: int, piece: Piece) -> tuple[str, tuple[float, float, float]]:
+        """The material name and vertex tint of a piece of parcel ``parcel``."""
+        if piece.strip is None:
+            return HEADLAND, (1.0, 1.0, 1.0)
+        p = self.parcels[parcel]
+        _origin, _width, letters, reaped = self._strips[parcel]
+        return CROPS['stubble' if reaped[piece.strip] else p.crop].material, VARIANTS[letters[piece.strip]]
 
     # -- furniture ------------------------------------------------------------------------------------------------
 
@@ -295,21 +375,27 @@ class FieldMap:
             keep[k] = not clear(float(mid[0]), float(mid[1]))
         pid = self.parcels[edge.parcel].id
         seed = hash_u64(self.seed, stream_seed, pid, edge.index) & 0x7FFFFFFF
+        # a hedge or a wall has a gap or a fallen stretch here and there
+        gaps = Stream(self.seed, 'gaps', pid, edge.index)
+        for k in range(count):
+            if gaps.chance(GAP_CHANCE.get(edge.style, 0.0)):
+                keep[k] = False
         if keep.any():
             if edge.style == 'hedge':
                 mesh.color = foliage_colour(seed) if detail < 2 else None
-                hedge_run(mesh, height, edge.a, edge.b, keep, seed, detail)
+                hedge_run(mesh, height, edge.a, edge.b, keep, seed, detail, warp=self.warp_points)
                 mesh.color = None
                 self._trees(mesh, edge, mids, keep, height, detail, seed)
             elif edge.style == 'wall':
                 mesh.color = None
-                wall_run(mesh, height, edge.a, edge.b, keep, seed, detail)
+                wall_run(mesh, height, edge.a, edge.b, keep, seed, detail, warp=self.warp_points)
             elif edge.style == 'fence':
                 mesh.color = None
-                fence_run(mesh, height, edge.a, edge.b, keep, seed, detail)
+                fence_run(mesh, height, edge.a, edge.b, keep, seed, detail, warp=self.warp_points)
         if edge.opening is not None:
             ends = [edge.a + direction * edge.opening[0], edge.a + direction * edge.opening[1]]
             middle = (ends[0] + ends[1]) / 2.0
+            ends = list(self.warp_points(np.array(ends)))
             if x0 <= middle[0] < x1 and z0 <= middle[1] < z1 and not clear(float(middle[0]), float(middle[1])):
                 mesh.color = None
                 gate(mesh, height, ends[0], ends[1], edge.kind if edge.style != 'fence' else 'gate', detail, stone=edge.style == 'wall')
@@ -321,7 +407,8 @@ class FieldMap:
             s = Stream(seed, 'tree', int(k))
             if s.integer(0, TREE_EVERY - 1) != 0 or (detail == 1 and s.chance(0.5)):
                 continue
-            boundary_tree(mesh, height, float(mids[k][0]), float(mids[k][1]), s, detail)
+            x, z = self.warp(float(mids[k][0]), float(mids[k][1]))
+            (self.tree_planter or boundary_tree)(mesh, height, float(x), float(z), s, detail)
 
     def _anchor(self, i: int, inset: float) -> Array:
         """A point inside parcel ``i`` ``inset`` metres in from the middle of its gate edge, or its centroid when it has none."""

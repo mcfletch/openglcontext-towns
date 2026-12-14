@@ -133,6 +133,9 @@ CELLS = (1.0, 4.0, 40.0)
 class TownGeometry:
     """Builds the geometry of a town, by region."""
 
+    #: A vertex colour function for the apron's grass (points, material) -> factors (n, 3), or None for the picture as it is.
+    apron_tint: Callable[[np.ndarray, object], np.ndarray] | None = None
+
     def __init__(self, town: Town, library: MaterialLibrary, plants: PlantCatalogue | None = None,
                  trees: TreeCatalogue | None = None, component_directory: Path | None = None) -> None:
         self.town = town
@@ -411,7 +414,9 @@ class TownGeometry:
         xs, zs = axis(x0, x1), axis(z0, z1)
         gx, gz = np.meshgrid(xs, zs)
         heights = self.height(gx, gz)
-        saved = mesh.color
+        saved, saved_defer = mesh.color, mesh.defer_colors
+        # the tint is a function of a vertex's position, made once for every cell's vertices at the end
+        mesh.defer_colors = self.apron_tint is not None
         mesh.color = meadow_color(self.seed + 13)
         far = self.painter.paint_far(FAR_EXTENT)
         if far not in self._materials:
@@ -435,9 +440,10 @@ class TownGeometry:
                 a, b, c, d = [np.array([xs[i], heights[j, i] - 0.8, zs[j]]) for i, j in corner]
                 uv = [(float(np.clip((p[0] + FAR_EXTENT) / (2 * FAR_EXTENT), 0, 1)), float(np.clip((p[2] + FAR_EXTENT) / (2 * FAR_EXTENT), 0, 1)))
                       for p in (a, d, c, b)]
-                mesh.color = None
+                mesh.color = self.apron_tint
                 mesh.quad(far, a, d, c, b, cell=40.0, uv=uv)
-        mesh.color = saved
+        mesh.flush_colors()
+        mesh.color, mesh.defer_colors = saved, saved_defer
 
     def ways(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float]) -> None:
         """The surface of every street and lane that passes through ``bounds``: crowned, with kerb stones along the borders, trimmed

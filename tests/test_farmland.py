@@ -18,6 +18,7 @@ from openglcontext_towns.farmland import (
     field_paths,
     parcel_neighbours,
 )
+from openglcontext_towns.farmland_alloc import BOUNDARIES
 from openglcontext_towns.farmland_crops import HEADLAND, VARIANTS
 from openglcontext_towns.farmland_furniture import hedge_run
 from openglcontext_towns.geometry import (
@@ -172,6 +173,43 @@ def test_parcel_areas_and_their_variety(parcels: list[Parcel]) -> None:
     assert max(aspect(p) for p, r in zip(parcels, radius) if r < 300.0) >= 2.0
 
 
+def steep(x: np.ndarray, z: np.ndarray) -> np.ndarray:
+    """A hillside rising 0.15 toward +x and 0.1 toward +z: a slope of 12 degrees."""
+    return 0.15 * x + 0.1 * z
+
+
+def test_rows_run_along_the_contours_on_a_slope_and_along_the_longest_side_on_the_flat() -> None:
+    on_slope = allocate_parcels(CENTRE, INNER, OUTER, seed=7, allowed=allowed, keep_out=[VILLAGE], roads=[ROAD], height=steep)
+    fall = np.array([0.15, 0.1])
+    assert len(on_slope) > 20
+    for p in on_slope:
+        rows = np.array([math.cos(p.angle), math.sin(p.angle)])
+        assert abs(float(rows @ fall)) < 1e-6 * float(np.hypot(*fall)), p.id
+    level = allocate_parcels(CENTRE, INNER, OUTER, seed=7, allowed=allowed, keep_out=[VILLAGE], roads=[ROAD], height=flat)
+    for p in level:
+        edges = np.roll(p.polygon, -1, axis=0) - p.polygon
+        longest = edges[int(np.argmax(np.hypot(*edges.T)))]
+        c = p.polygon - p.polygon.mean(axis=0)
+        axis = np.linalg.eigh(c.T @ c)[1][:, 1]
+        rows = np.array([math.cos(p.angle), math.sin(p.angle)])
+        along = max(abs(float(rows @ longest)) / float(np.hypot(*longest)), abs(float(rows @ axis)))
+        assert along > 0.999, p.id
+
+
+def test_each_edge_of_a_parcel_has_a_style_and_the_mix_is_varied(parcels: list[Parcel]) -> None:
+    assert all(p.edges is not None and len(p.edges) == len(p.polygon) and set(p.edges) <= set(BOUNDARIES) for p in parcels)
+    seen = {style for p in parcels for style in p.edges or ()}
+    assert seen == set(BOUNDARIES)
+    assert any(p.boundary == 'open' and set(p.edges or ()) == {'open'} for p in parcels)
+
+
+def test_a_walled_parcel_is_walled_on_most_edges_and_a_hedged_one_hedged() -> None:
+    from openglcontext_towns.farmland_alloc import EDGE_STYLES
+    for style, weights in EDGE_STYLES.items():
+        assert math.isclose(sum(weights), 1.0, abs_tol=1e-9)
+        assert max(zip(weights, BOUNDARIES))[1] == style
+
+
 def test_neighbours_do_not_share_an_arable_crop(parcels: list[Parcel]) -> None:
     links = parcel_neighbours(parcels)
     assert sum(len(n) for n in links) > 40
@@ -252,16 +290,32 @@ def test_neighbouring_strips_take_different_colour_variants() -> None:
 
 # -- ground ---------------------------------------------------------------------------------------------------------
 
-def test_ground_has_a_quad_for_each_covered_cell_above_the_terrain_and_facing_up(field_map: FieldMap, farm_library: MaterialLibrary) -> None:
+def footprint(tris: np.ndarray) -> float:
+    """The area the triangles cover seen from above, square metres."""
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    return float(np.abs((b[:, 0] - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (b[:, 2] - a[:, 2])).sum() / 2.0)
+
+
+def outline_edges(tris: np.ndarray) -> np.ndarray:
+    """The edges (n, 2, 2) in (x, z) that belong to one triangle only, after welding vertices that lie within a millimetre."""
+    keys = np.round(tris[:, :, [0, 2]] * 1000.0).astype(np.int64)
+    counts: dict[tuple, int] = {}
+    for tri in keys:
+        for k in range(3):
+            edge = tuple(sorted((tuple(tri[k]), tuple(tri[(k + 1) % 3]))))
+            counts[edge] = counts.get(edge, 0) + 1
+    return np.array([edge for edge, n in counts.items() if n == 1], dtype='f8').reshape(-1, 2, 2) / 1000.0
+
+
+def test_ground_fills_each_parcel_exactly_above_the_terrain_and_facing_up(field_map: FieldMap, parcels: list[Parcel], farm_library: MaterialLibrary) -> None:
     bounds = (-192.0, 128.0, -128.0, 192.0)
     mesh = mesh_for(farm_library)
-    field_map.ground(mesh, bounds, hill)
+    FieldMap(parcels, 7, wobble=0.0).ground(mesh, bounds, hill)
     tris = triangles(mesh)
-    cells = 32 * 32
-    cx, cz = np.meshgrid(np.arange(32) * 2.0 - 192.0 + 1.0, np.arange(32) * 2.0 + 128.0 + 1.0)
-    expected = int(field_map.covers(cx, cz).sum())
-    assert 0 < expected <= cells
-    assert len(tris) == 2 * expected
+    box = np.array([[bounds[0], bounds[1]], [bounds[2], bounds[1]], [bounds[2], bounds[3]], [bounds[0], bounds[3]]])
+    expected = sum(abs(area(clip_convex(p.polygon, box))) for p in parcels if len(clip_convex(p.polygon, box)) >= 3)
+    assert expected > 1000.0
+    assert math.isclose(footprint(tris), expected, rel_tol=1e-6)
     normals = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
     assert (normals[:, 1] > 0).all()
     ground = hill(tris[:, :, 0], tris[:, :, 2])
@@ -269,6 +323,81 @@ def test_ground_has_a_quad_for_each_covered_cell_above_the_terrain_and_facing_up
     assert (tris[:, :, 1] - ground).max() < 0.1
     low, high = (tris[:, :, 0].min(), tris[:, :, 0].max()), (tris[:, :, 2].min(), tris[:, :, 2].max())
     assert low[0] >= bounds[0] - 1e-6 and high[1] <= bounds[3] + 1e-6
+
+
+@pytest.mark.parametrize('cell', [2.0, 8.0])
+def test_the_edge_of_a_field_is_its_outline_and_not_a_step_of_the_cells(cell: float, farm_library: MaterialLibrary) -> None:
+    polygon = np.array([[-40.0, -30.0], [38.0, -42.0], [52.0, 14.0], [10.0, 47.0], [-31.0, 21.0]])
+    parcel = Parcel('p', polygon, 'wheat', 0.3, 'hedge', None)
+    ring = np.vstack([polygon, polygon[:1]])
+    # with the headland and the strips drawn, no vertex lies outside the outline
+    dressed = mesh_for(farm_library)
+    FieldMap([parcel], 3, wobble=0.0).ground(dressed, (-64.0, -64.0, 64.0, 64.0), flat, cell=cell)
+    verts = triangles(dressed)[:, :, [0, 2]].reshape(-1, 2)
+    assert (points_in_polygon(verts, polygon) | (distance_to_polyline(verts, ring) < 0.05)).all()
+    assert math.isclose(footprint(triangles(dressed)), abs(area(polygon)), rel_tol=1e-6)
+    # with one strip and no headland the surface's own edge is the outline
+    fm = FieldMap([parcel], 3, headland=0.0, strip=1000.0, wobble=0.0)
+    mesh = mesh_for(farm_library)
+    fm.ground(mesh, (-64.0, -64.0, 64.0, 64.0), flat, cell=cell)
+    tris = triangles(mesh)
+    assert math.isclose(footprint(tris), abs(area(polygon)), rel_tol=1e-6)
+    edges = outline_edges(tris)
+    ends = edges.reshape(-1, 2)
+    assert float(distance_to_polyline(ends, ring).max()) < 0.05
+    middles = edges.mean(axis=1)
+    assert float(distance_to_polyline(middles, ring).max()) < 0.05
+    length = float(np.hypot(*(edges[:, 1] - edges[:, 0]).T).sum())
+    assert math.isclose(length, float(np.hypot(*(np.roll(polygon, -1, axis=0) - polygon).T).sum()), rel_tol=1e-3)
+    direction = edges[:, 1] - edges[:, 0]
+    slanted = np.abs(direction[:, 0] * direction[:, 1]) > 0.05 * (direction ** 2).sum(axis=1)
+    assert slanted.sum() >= 4                         # slanted edges, not the horizontal and vertical steps of a lattice
+
+
+def test_a_field_edge_bends_and_the_surface_ends_on_the_bent_outline(farm_library: MaterialLibrary) -> None:
+    polygon = np.array([[-40.0, -30.0], [38.0, -42.0], [52.0, 14.0], [10.0, 47.0], [-31.0, 21.0]])
+    parcel = Parcel('p', polygon, 'wheat', 0.3, 'hedge', None)
+    fm = FieldMap([parcel], 3, headland=0.0, strip=1000.0, wobble=2.0)
+    mesh = mesh_for(farm_library)
+    fm.ground(mesh, (-64.0, -64.0, 64.0, 64.0), flat, cell=1.0)
+    tris = triangles(mesh)
+    outline = fm.outline(0)
+    straight = np.vstack([polygon, polygon[:1]])
+    # the drawn outline strays from the straight edge by up to the wobble and by metres along some stretch
+    stray = distance_to_polyline(outline, straight)
+    assert 0.8 < float(stray.max()) <= 2.0 * 1.45 and float(np.median(stray)) > 0.1
+    edges = outline_edges(tris)
+    assert float(distance_to_polyline(edges.reshape(-1, 2), outline).max()) < 0.05
+    assert float(distance_to_polyline(edges.mean(axis=1), outline).max()) < 0.05
+    assert math.isclose(footprint(tris), abs(area(outline[:-1])), rel_tol=2e-3)
+
+
+def test_the_hedges_and_walls_bend_with_the_fields(farm_library: MaterialLibrary) -> None:
+    polygon = np.array([[0.0, 0.0], [120.0, 0.0], [120.0, 90.0], [0.0, 90.0]])
+    parcel = Parcel('p', polygon, 'wheat', 0.0, 'hedge', None, ('hedge', 'wall', 'fence', 'hedge'))
+    mesh = mesh_for(farm_library)
+    fm = FieldMap([parcel], 3, wobble=2.0)
+    fm.furniture(mesh, (-20.0, -20.0, 140.0, 110.0), flat, detail=0)
+    hedge = material_of(mesh, 'hedge')
+    crown = hedge[(hedge[:, :, 2] < 6.0).all(axis=1) & (hedge[:, :, 1] > 1.2).all(axis=1)].reshape(-1, 3)
+    drawn = fm.outline(0)
+    centres = crown[:, [0, 2]]
+    assert len(centres) > 20
+    assert float(distance_to_polyline(centres, drawn).max()) < 0.9         # on the bent line, within a hedge's half width
+    assert float(np.ptp(centres[:, 1])) > 0.8                              # and it is not the straight one
+
+
+def test_cells_wholly_inside_a_parcel_are_found(field_map: FieldMap) -> None:
+    xs = np.arange(-192.0, -128.0 + 1.0, 4.0)
+    zs = np.arange(128.0, 192.0 + 1.0, 4.0)
+    whole = field_map.whole_cells(xs, zs)
+    assert (whole <= FieldMap(field_map.parcels, 7, wobble=0.0).whole_cells(xs, zs)).all()
+    assert whole.shape == (len(zs) - 1, len(xs) - 1) and whole.any() and not whole.all()
+    j, i = np.nonzero(whole)
+    for jj, ii in zip(j[::7], i[::7]):
+        corners = np.array([[xs[ii], zs[jj]], [xs[ii + 1], zs[jj]], [xs[ii + 1], zs[jj + 1]], [xs[ii], zs[jj + 1]]])
+        index = field_map.parcel_at(corners[:, 0], corners[:, 1])
+        assert index[0] >= 0 and (index == index[0]).all()
 
 
 def test_neighbouring_tiles_share_no_cell_and_leave_none_out(field_map: FieldMap, farm_library: MaterialLibrary) -> None:
@@ -281,7 +410,7 @@ def test_neighbouring_tiles_share_no_cell_and_leave_none_out(field_map: FieldMap
 
 def test_ground_uvs_turn_so_rows_run_along_the_parcel_angle(farm_library: MaterialLibrary) -> None:
     angle = 0.6
-    fm = FieldMap([square(120.0, angle)], 1)
+    fm = FieldMap([square(120.0, angle)], 1, wobble=0.0)
     mesh = mesh_for(farm_library)
     fm.ground(mesh, (-20.0, -20.0, 20.0, 20.0), flat)
     prim = next(p for p in mesh.mesh().primitives if len(p.indices) and p.extras['material'].startswith('crop_wheat'))
@@ -359,6 +488,38 @@ def test_baking_twice_keeps_the_files(crop_dir: Path) -> None:
     assert target.stat().st_mtime_ns == before
 
 
+def test_the_hedge_has_a_picture_of_leaves_with_gaps_and_blossom(crop_dir: Path) -> None:
+    for kind in ('diff', 'nor_gl', 'arm'):
+        assert (crop_dir / ('crop_hedge_%s.jpg' % kind)).exists()
+    diff = np.asarray(Image.open(crop_dir / 'crop_hedge_diff.jpg').convert('RGB'), dtype='f8')
+    green = diff[..., 1] - 0.5 * (diff[..., 0] + diff[..., 2])
+    assert green.mean() > 15.0 and diff.mean(axis=2).std() > 15.0
+    assert (diff.mean(axis=2) < 30.0).mean() > 0.01           # dark gaps between the clumps
+    assert (diff.min(axis=2) > 170.0).mean() > 0.0005         # a little white blossom
+
+
+def test_pictures_drawn_by_another_size_or_version_are_drawn_again(tmp_path: Path) -> None:
+    bake_crops(tmp_path, 64)
+    target = tmp_path / 'crop_wheat_diff.jpg'
+    first = target.stat().st_mtime_ns
+    bake_crops(tmp_path, 64)
+    assert target.stat().st_mtime_ns == first
+    bake_crops(tmp_path, 96)
+    assert target.stat().st_mtime_ns > first and Image.open(target).size == (96, 96)
+    (tmp_path / 'crop_pictures.stamp').write_text('0 96\n')
+    again = target.stat().st_mtime_ns
+    bake_crops(tmp_path, 96)
+    assert target.stat().st_mtime_ns > again
+
+
+def test_a_row_crop_has_bands_of_passes_that_survive_blurring(crop_dir: Path) -> None:
+    image = np.asarray(Image.open(crop_dir / 'crop_wheat_diff.jpg').convert('L'), dtype='f8')
+    rows = image.mean(axis=1)
+    smooth = np.convolve(np.tile(rows, 3), np.ones(24) / 24.0, mode='same')[len(rows):2 * len(rows)]
+    spectrum = np.abs(np.fft.rfft(smooth - smooth.mean()))
+    assert int(np.argmax(spectrum[1:20])) + 1 == 3             # three passes of the drill across the picture's height
+
+
 def test_crop_materials_are_registered_with_their_textures(farm_library: MaterialLibrary) -> None:
     for crop in CROPS.values():
         base = farm_library[crop.material]
@@ -368,6 +529,7 @@ def test_crop_materials_are_registered_with_their_textures(farm_library: Materia
             assert m.texture == crop.material and m.scale == crop.tile and m.roughness > 0.9
         assert (farm_library.textures / (crop.material + '_diff.jpg')).exists()
     assert farm_library[HEADLAND].texture == 'crop_headland'
+    assert farm_library['hedge'].texture == 'crop_hedge' and farm_library['hedge'].scale == 2.0
     tints = {farm_library['crop_wheat_%s' % v].tint for v in VARIANTS}
     assert len(tints) == len(VARIANTS)
 

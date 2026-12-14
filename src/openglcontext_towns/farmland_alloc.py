@@ -17,7 +17,7 @@ from openglcontext_towns.geometry import area, distance_to_polyline, points_in_p
 from openglcontext_towns.noise import fractal_noise
 from openglcontext_towns.rng import Stream, hash_u64, unit_array
 
-__all__ = ['Parcel', 'allocate_parcels', 'parcel_neighbours', 'MIN_AREA', 'ROAD_CLEARANCE', 'BOUNDARIES']
+__all__ = ['Parcel', 'allocate_parcels', 'parcel_neighbours', 'fall_line', 'MIN_AREA', 'ROAD_CLEARANCE', 'BOUNDARIES', 'CONTOUR_SLOPE']
 
 Array = np.ndarray
 Predicate = Callable[[Array, Array], Array]
@@ -33,6 +33,15 @@ STEP = 4.0
 #: A gap in the parcels gets a seed of its own when it is this fraction of the local seed spacing from every seed.
 GAP_FILL = 0.55
 BOUNDARIES = ('hedge', 'wall', 'fence', 'open')
+#: From this slope (rise over run, 3 degrees) a parcel's rows follow the contours; on gentler ground they follow its longest side.
+CONTOUR_SLOPE = 0.05
+#: The style of each edge of a parcel, drawn by the parcel's own style: the weights of ``BOUNDARIES`` in order.
+EDGE_STYLES: dict[str, tuple[float, float, float, float]] = {
+    'wall': (0.12, 0.74, 0.04, 0.10),
+    'hedge': (0.52, 0.14, 0.10, 0.24),
+    'fence': (0.18, 0.04, 0.64, 0.14),
+    'open': (0.0, 0.0, 0.0, 1.0),
+}
 CEREALS = ('wheat', 'barley', 'oats')
 #: The crops each year of the three-field rotation sows, with weights: winter corn, spring corn and pulse, and the resting field.
 ROTATION: tuple[tuple[tuple[str, float], ...], ...] = (
@@ -57,7 +66,8 @@ class Parcel:
     """One field: a convex counter-clockwise polygon in metres, its crop, the direction its rows run and what bounds it.
 
     ``angle`` is the direction of the rows in radians from +x toward +z. ``boundary`` is ``'hedge'``, ``'wall'``, ``'fence'``
-    or ``'open'``; ``gate`` is the index of the edge (polygon[i] to polygon[i + 1]) that has a gate or gap, or None.
+    or ``'open'``, the style most of its edges have; ``edges`` is the style of each edge (polygon[i] to polygon[i + 1]), or None where
+    every edge has ``boundary``; ``gate`` is the index of the edge that has a gate or gap, or None.
     """
 
     id: str
@@ -66,6 +76,7 @@ class Parcel:
     angle: float
     boundary: str
     gate: int | None
+    edges: tuple[str, ...] | None = None
 
 
 # -- ground the fields may take ----------------------------------------------------------------------------------------
@@ -419,7 +430,7 @@ def _dress(polygons: list[Array], c: Array, inner: float, outer: float, seed: in
         s = Stream(seed, 'fields', 'edge', k)
         u, _n, length, width = _axes(poly)
         t, slope = info[k].t, info[k].slope
-        angle = _row_angle(poly, u, length / max(width, 1.0))
+        angle = _row_angle(poly, u, length / max(width, 1.0), fall_line(poly, height))
         crop = crops[k]
         stony = float(fractal_noise(seed + 37, np.array([info[k].centre[0]]), np.array([info[k].centre[1]]), 120.0, 2)[0]) > 0.68
         grass = crop in ('pasture', 'meadow')
@@ -427,12 +438,13 @@ def _dress(polygons: list[Array], c: Array, inner: float, outer: float, seed: in
             boundary = 'wall'
         elif grass and t < 0.5 and s.chance(0.85):
             boundary = 'fence'
-        elif length / max(width, 1.0) >= 3.0 and t < 0.4 and s.chance(0.35):
+        elif (length / max(width, 1.0) >= 3.0 and t < 0.4 and s.chance(0.35)) or (t > 0.5 and s.chance(0.22)):
             boundary = 'open'
         else:
             boundary = 'hedge'
+        edges = tuple(_edge_style(boundary, s.child('style', e)) for e in range(len(poly)))
         gate = None if boundary == 'open' or s.chance(0.1) else _gate_edge(poly, c, roads)
-        result.append(Parcel('f%d' % k, poly, crop, angle, boundary, gate))
+        result.append(Parcel('f%d' % k, poly, crop, angle, boundary, gate, edges))
     return result
 
 
@@ -471,8 +483,27 @@ def _mean_height(poly: Array, height: Callable[[Array, Array], Array] | None) ->
     return float(np.mean(height(p[:, 0], p[:, 1])))
 
 
-def _row_angle(poly: Array, axis: Array, aspect: float) -> float:
-    """The direction of the longest edge, or of the long axis for an elongated strip, folded into [0, pi)."""
+def _edge_style(boundary: str, stream: Stream) -> str:
+    """The style of one edge of a parcel whose own style is ``boundary``."""
+    return stream.choice(list(BOUNDARIES), list(EDGE_STYLES[boundary]))
+
+
+def fall_line(poly: Array, height: Callable[[Array, Array], Array] | None) -> Array:
+    """The mean gradient (dh/dx, dh/dz) of the ground over a polygon, which points up the slope; zero without a ``height`` function."""
+    if height is None:
+        return np.zeros(2)
+    p = _interior_samples(poly)
+    d = 4.0
+    dx = (np.asarray(height(p[:, 0] + d, p[:, 1])) - np.asarray(height(p[:, 0] - d, p[:, 1]))) / (2 * d)
+    dz = (np.asarray(height(p[:, 0], p[:, 1] + d)) - np.asarray(height(p[:, 0], p[:, 1] - d))) / (2 * d)
+    return np.array([float(np.mean(dx)), float(np.mean(dz))])
+
+
+def _row_angle(poly: Array, axis: Array, aspect: float, fall: Array | None = None) -> float:
+    """The direction rows run, folded into [0, pi): along the contours where the ground's slope (``fall``) is :data:`CONTOUR_SLOPE` or more,
+    else along the longest edge, or the long axis for an elongated strip."""
+    if fall is not None and float(np.hypot(*fall)) >= CONTOUR_SLOPE:
+        return float(math.atan2(fall[0], -fall[1]) % math.pi)
     if aspect >= 2.0:
         direction = axis
     else:

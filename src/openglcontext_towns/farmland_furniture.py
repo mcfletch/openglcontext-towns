@@ -16,7 +16,6 @@ from openglcontext_towns.materials import Material
 from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.noise import fractal_noise, value_noise
 from openglcontext_towns.parts import beam
-from openglcontext_towns.props import blob
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.vecmath import cross
 from openglcontext_towns.yard import haystack, tree
@@ -25,6 +24,8 @@ __all__ = ['PIECE', 'hedge_run', 'wall_run', 'fence_run', 'gate', 'boundary_tree
 
 Array = np.ndarray
 Ground = Callable[[Array, Array], Array]
+#: Moves points (n, 2) of a straight edge to where the field's edge is drawn.
+Warp = Callable[[Array], Array]
 
 #: The length of one piece of a boundary, metres: the unit tiles cut a run by, and the distance between rows of a hedge or wall.
 PIECE = 3.0
@@ -94,12 +95,13 @@ def _runs(keep: Array) -> list[tuple[int, int]]:
     return out
 
 
-def hedge_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array, seed: int, detail: int, *, material: str = 'hedge') -> None:
+def hedge_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array, seed: int, detail: int, *, material: str = 'hedge',
+              warp: Warp | None = None) -> None:
     """A hedge along the edge a to b, in the pieces ``keep`` (a bool per piece, counted from ``a``).
 
     The hedge is a swept surface 1.1 to 1.8 m wide and 1.4 to 2.2 m high whose width and height wander with the noise at each
-    station and whose crown and flanks are roughened by it; consecutive kept pieces are one surface. At ``detail`` 0 tufts of
-    leaf cards stand along the top, at 2 the hedge is a low three-point mound.
+    station and whose crown and flanks are roughened by it; consecutive kept pieces are one surface. At ``detail`` 2 the hedge is a
+    low three-point mound.
     """
     length = float(np.hypot(*(b - a)))
     for first, last in _runs(keep):
@@ -111,6 +113,7 @@ def hedge_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array
             rows = np.append(rows[:-1:2], rows[-1])
         direction = (b - a) / max(length, 1e-9)
         xz = a + direction * rows[:, None]
+        xz = xz if warp is None else warp(xz)
         ground = np.asarray(height(xz[:, 0], xz[:, 1]), dtype='f8')
         base = np.stack([xz[:, 0], ground - 0.1, xz[:, 1]], axis=1)
         side = np.tile(np.array([-direction[1], direction[0]]), (len(rows), 1))
@@ -130,21 +133,10 @@ def hedge_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array
         across = across + (shag - 0.5) * 0.30 * grow * np.sign(across)
         up = up + (value_noise(seed + 6, px, pz, 0.9) - 0.5) * 0.45 * grow
         _sweep(mesh, material, base, side, across, up, 2.0, (detail < 2, detail < 2))
-        if detail == 0:
-            _tufts(mesh, base, side, half, tall, seed)
 
 
-def _tufts(mesh: MeshBuilder, base: Array, side: Array, half: Array, tall: Array, seed: int) -> None:
-    """Crossed leaf cards along the crown of a hedge, one every few metres, to break the outline."""
-    frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
-    for k in range(1, len(base) - 1, 3):
-        lateral = (value_noise(seed + 9, base[k, 0:1], base[k, 2:3], 3.1)[0] - 0.5) * half[k] * 1.1
-        centre = (base[k, 0] + side[k, 0] * lateral, base[k, 1] + tall[k] * 0.96, base[k, 2] + side[k, 1] * lateral)
-        name = ('leaf', 'leaf_light', 'leaf_dark')[int(value_noise(seed + 10, base[k, 0:1], base[k, 2:3], 2.3)[0] * 2.999)]
-        blob(frame, name, centre, 0.34 + 0.14 * float(value_noise(seed + 11, base[k, 0:1], base[k, 2:3], 2.0)[0]), squash=0.9)
-
-
-def wall_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array, seed: int, detail: int, *, material: str = 'stone_rubble') -> None:
+def wall_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array, seed: int, detail: int, *, material: str = 'stone_rubble',
+             warp: Warp | None = None) -> None:
     """A dry-stone wall along the edge a to b in the pieces ``keep``: tapering faces, a coping whose height wavers, rows following the ground."""
     length = float(np.hypot(*(b - a)))
     for first, last in _runs(keep):
@@ -153,6 +145,7 @@ def wall_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array,
             rows = np.append(rows[:-1:2], rows[-1])
         direction = (b - a) / max(length, 1e-9)
         xz = a + direction * rows[:, None]
+        xz = xz if warp is None else warp(xz)
         ground = np.asarray(height(xz[:, 0], xz[:, 1]), dtype='f8')
         base = np.stack([xz[:, 0], ground - 0.15, xz[:, 1]], axis=1)
         side = np.tile(np.array([-direction[1], direction[0]]), (len(rows), 1))
@@ -163,7 +156,8 @@ def wall_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array,
         _sweep(mesh, material, base, side, across, up, 1.8, (detail < 2, detail < 2))
 
 
-def fence_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array, seed: int, detail: int, *, wood: str = 'oak_weathered') -> None:
+def fence_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array, seed: int, detail: int, *, wood: str = 'oak_weathered',
+              warp: Warp | None = None) -> None:
     """A post-and-rail fence along the edge a to b in the pieces ``keep``: a post at each end of a piece, two rails between."""
     if detail >= 2:
         return
@@ -173,6 +167,7 @@ def fence_run(mesh: MeshBuilder, height: Ground, a: Array, b: Array, keep: Array
     for first, last in _runs(keep):
         steps = np.minimum(np.arange(first, last + 2) * PIECE, length)
         xz = a + direction * steps[:, None]
+        xz = xz if warp is None else warp(xz)
         ground = np.asarray(height(xz[:, 0], xz[:, 1]), dtype='f8')
         post_height = 1.15 + (value_noise(seed + 31, xz[:, 0], xz[:, 1], 5.0) - 0.5) * 0.12
         for k in range(len(steps)):

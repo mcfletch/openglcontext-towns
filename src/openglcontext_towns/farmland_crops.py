@@ -14,14 +14,19 @@ from PIL import Image
 
 from openglcontext_towns.materials import Material, MaterialLibrary
 
-__all__ = ['Crop', 'CROPS', 'HEADLAND', 'VARIANTS', 'TILE', 'bake_crops', 'add_crop_materials', 'crop_material']
+__all__ = ['Crop', 'CROPS', 'HEADLAND', 'HEDGE', 'VARIANTS', 'TILE', 'bake_crops', 'add_crop_materials', 'crop_material']
 
 #: The side of the picture of a crop with rows, metres.
 TILE = 4.0
 #: The suffixes of the colour variants a field's strips take, and the tint each multiplies the picture by.
-VARIANTS: dict[str, tuple[float, float, float]] = {'a': (1.0, 1.0, 1.0), 'b': (0.90, 0.95, 0.86), 'c': (1.07, 1.03, 0.94)}
+VARIANTS: dict[str, tuple[float, float, float]] = {'a': (1.0, 1.0, 1.0), 'b': (0.80, 0.88, 0.74), 'c': (1.14, 1.07, 0.88)}
 #: The name of the trodden grass and earth round the edge of a field.
 HEADLAND = 'headland'
+#: The name of the hedge's leaf picture, which repeats every :data:`HEDGE_TILE` metres along and up the hedge.
+HEDGE = 'hedge'
+HEDGE_TILE = 2.0
+#: The version of the drawing code: pictures written by another version are drawn again.
+PICTURES_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -112,6 +117,10 @@ def _row_crop(rng: np.random.Generator, size: int, k: float, name: str) -> tuple
     if spec.flower_amount > 0.0:
         flower = _smooth(_noise(rng, size, 2.0 * k, 2.0 * k), 3.0 - 3.0 * spec.flower_amount, 3.4 - 3.0 * spec.flower_amount)
         colour = colour * (1.0 - (flower * plant)[..., None]) + np.asarray(spec.flower, 'f4') / 255.0 * (flower * plant)[..., None]
+    # the passes of the drill: bands a third of the picture wide that stay readable from far enough off for the rows themselves to blur
+    v = np.arange(size, dtype='f4')[:, None] / size
+    passes = np.tanh(2.5 * np.cos(2.0 * np.pi * (3.0 * v + 0.07 * _noise(rng, size, size / 3.0, size / 24.0))))
+    colour = colour * (1.0 + 0.10 * passes)[..., None]
     height = plant * (0.55 + 0.25 * n_fine) + 0.1 * ridge
     return colour, height
 
@@ -197,6 +206,24 @@ def _cover(rng: np.random.Generator, size: int, k: float, name: str) -> tuple[np
     return colour, height
 
 
+def _hedge(rng: np.random.Generator, size: int, k: float) -> tuple[np.ndarray, np.ndarray]:
+    """Leaves of a hedge: dark gaps between clumps, mid and light green leaves over them, and a little blossom."""
+    n_big = _noise(rng, size, 14.0 * k, 14.0 * k)
+    n_mid = _noise(rng, size, 4.0 * k, 4.0 * k)
+    n_leaf = _noise(rng, size, 1.1 * k, 1.1 * k)
+    n_fine = _noise(rng, size, 0.6 * k, 0.6 * k)
+    lit = np.clip(0.5 + 0.22 * n_big + 0.22 * n_mid + 0.18 * n_leaf, 0.0, 1.0)
+    colour = _mix((16, 40, 14), (112, 146, 52), lit ** 1.2)
+    gap = _smooth(0.5 * n_big + 0.5 * n_mid + 0.25 * n_leaf, 0.5, 1.4)
+    colour = colour * (1.0 - 0.8 * gap[..., None])
+    twig = _smooth(n_fine, 1.6, 2.4)
+    colour = colour * (1.0 - 0.5 * twig[..., None]) + np.asarray((70, 52, 30), 'f4') / 255.0 * 0.5 * twig[..., None]
+    blossom = _smooth(_noise(rng, size, 1.0 * k, 1.0 * k), 2.2, 2.8)
+    colour = colour * (1.0 - 0.8 * blossom[..., None]) + np.asarray((238, 232, 220), 'f4') / 255.0 * 0.8 * blossom[..., None]
+    height = np.clip(0.55 + 0.2 * n_mid + 0.2 * n_leaf - 0.4 * gap, 0.0, 1.0)
+    return colour, height
+
+
 def _normal_and_arm(colour: np.ndarray, height: np.ndarray, size: int, tile: float, relief: float) -> tuple[np.ndarray, np.ndarray]:
     """A tangent-space normal map from the periodic height picture and an ambient, roughness and metal map."""
     h = height * relief * (size / tile)         # pixels of height per metre of ground: relief is the metres the field varies by
@@ -212,7 +239,7 @@ def _normal_and_arm(colour: np.ndarray, height: np.ndarray, size: int, tile: flo
 
 #: How far a crop's height picture stands proud of the ground, metres, for the normal map.
 _RELIEF = {'wheat': 0.05, 'barley': 0.05, 'oats': 0.05, 'beans': 0.08, 'flax': 0.05, 'ploughed': 0.14, 'stubble': 0.04,
-           'fallow': 0.08, 'pasture': 0.03, 'meadow': 0.06, HEADLAND: 0.04}
+           'fallow': 0.08, 'pasture': 0.03, 'meadow': 0.06, HEADLAND: 0.04, HEDGE: 0.3}
 
 
 def _write(directory: Path, name: str, colour: np.ndarray, normal: np.ndarray, arm: np.ndarray) -> None:
@@ -223,32 +250,47 @@ def _write(directory: Path, name: str, colour: np.ndarray, normal: np.ndarray, a
         partial.replace(target)
 
 
-def bake_crops(directory: Path, size: int = 1024) -> None:
-    """Write ``crop_<name>_diff.jpg``, ``_nor_gl.jpg`` and ``_arm.jpg`` for each crop and for ``crop_headland``, where they are absent.
+def _stamped(directory: Path, size: int) -> bool:
+    """Whether the pictures in ``directory`` were drawn by this version of the drawing code at ``size``."""
+    marker = directory / 'crop_pictures.stamp'
+    return marker.exists() and marker.read_text().strip() == '%d %d' % (PICTURES_VERSION, size)
 
-    ``size`` is the side of each picture in pixels. The pictures depend only on the crop's name, so every run draws the same ones.
+
+def bake_crops(directory: Path, size: int = 1024) -> None:
+    """Write ``crop_<name>_diff.jpg``, ``_nor_gl.jpg`` and ``_arm.jpg`` for each crop, for ``crop_headland`` and for ``crop_hedge``, where they are absent.
+
+    ``size`` is the side of each picture in pixels. The pictures depend only on the crop's name, so every run draws the same ones; pictures drawn
+    at another size or by an earlier version of the drawing code (``crop_pictures.stamp`` records which) are drawn again.
     """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     k = size / 512.0
-    for index, name in enumerate([*CROPS, HEADLAND]):
-        material = CROPS[name].material if name in CROPS else 'crop_' + HEADLAND
-        if all((directory / ('%s_%s.jpg' % (material, kind))).exists() for kind in ('diff', 'nor_gl', 'arm')):
+    current = _stamped(directory, size)
+    for index, name in enumerate([*CROPS, HEADLAND, HEDGE]):
+        material = CROPS[name].material if name in CROPS else 'crop_' + name
+        if current and all((directory / ('%s_%s.jpg' % (material, kind))).exists() for kind in ('diff', 'nor_gl', 'arm')):
             continue
         rng = np.random.default_rng(1000 + index)
         if name in _ROWS:
             colour, height = _row_crop(rng, size, k, name)
         elif name == 'ploughed':
             colour, height = _ploughed(rng, size, k)
+        elif name == HEDGE:
+            colour, height = _hedge(rng, size, k)
         else:
             colour, height = _cover(rng, size, k, name)
-        tile = CROPS[name].tile if name in CROPS else 6.0
+        tile = CROPS[name].tile if name in CROPS else HEDGE_TILE if name == HEDGE else 6.0
         normal, arm = _normal_and_arm(colour, height, size, tile, _RELIEF[name])
         _write(directory, material, colour, normal, arm)
+    if not current:
+        partial = directory / 'crop_pictures.part'
+        partial.write_text('%d %d\n' % (PICTURES_VERSION, size))
+        partial.replace(directory / 'crop_pictures.stamp')
 
 
 def add_crop_materials(library: MaterialLibrary) -> None:
-    """Register ``crop_<name>`` and its three strip variants ``crop_<name>_a`` to ``_c`` for every crop, and ``headland``.
+    """Register ``crop_<name>`` and its three strip variants ``crop_<name>_a`` to ``_c`` for every crop, ``headland``, and ``hedge`` (leaves, in place
+    of a plain green).
 
     The pictures are read from ``library.textures``; :func:`bake_crops` writes them.
     """
@@ -258,3 +300,4 @@ def add_crop_materials(library: MaterialLibrary) -> None:
             library.add(Material('%s_%s' % (crop.material, variant), texture=crop.material, scale=crop.tile, tint=tint,
                                  metallic=0.0, roughness=0.95))
     library.add(Material(HEADLAND, texture='crop_' + HEADLAND, scale=6.0, metallic=0.0, roughness=0.95))
+    library.add(Material(HEDGE, texture='crop_' + HEDGE, scale=HEDGE_TILE, metallic=0.0, roughness=0.9))

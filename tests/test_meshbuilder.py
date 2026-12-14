@@ -102,3 +102,23 @@ def test_a_surface_that_skips_empty_triangles_has_none_without_area() -> None:
     positions, indices = triangles(builder)
     area = np.linalg.norm(np.cross(positions[indices[:, 1]] - positions[indices[:, 0]], positions[indices[:, 2]] - positions[indices[:, 0]]), axis=1)
     assert np.all(area > 1e-9)
+
+
+def test_given_triangles_keep_their_indices_and_get_tangents_along_u() -> None:
+    builder = MeshBuilder(MATERIALS)
+    positions = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 2.0], [2.0, 0.0, 0.0], [2.0, 0.0, 2.0], [9.0, 9.0, 9.0]])
+    normals = np.tile([0.0, 1.0, 0.0], (5, 1))
+    uvs = positions[:, [0, 2]] / 2.0
+    builder.triangles('m', positions, normals, uvs, np.array([[0, 1, 3], [0, 3, 2]]))
+    arrays = builder.chunks['m'].arrays()
+    assert len(arrays['positions']) == 4
+    assert len(arrays['indices']) == 6
+    np.testing.assert_allclose(arrays['tangents'][:, :3], np.tile([1.0, 0.0, 0.0], (4, 1)), atol=1e-6)
+
+
+def test_given_triangles_take_the_builders_colour_function() -> None:
+    builder = MeshBuilder(MATERIALS)
+    builder.color = lambda points, material: np.tile([0.5, 0.25, 1.0], (len(points), 1))
+    corner = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    builder.triangles('m', corner, np.tile([0.0, 1.0, 0.0], (3, 1)), corner[:, [0, 2]], np.array([[0, 2, 1]]))
+    np.testing.assert_allclose(builder.chunks['m'].arrays()['colors'][0], [0.5, 0.25, 1.0, 1.0])
