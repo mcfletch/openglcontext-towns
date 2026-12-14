@@ -9,10 +9,20 @@ and `derive_building` makes the `BuildingSpec`, so a new generator changes every
 
 ## Story
 
-The tavern began as an imperial watchtower of the old empire, a drum tower built to watch the road. The garrison left when the empire
-withdrew and wyverns nested in the broken top. A sellsword, Torvald Hask, cleared them out with his wife Mirelle and made the tower his home;
-he then made the home a tavern (the history is in `plans/HERO-BUILDINGS.md`). Farmers came to live under the protection of a retired
-adventurer and of the tavern, and built a palisade. The farmers live in the village and work the fields round it.
+The empire raised the stronghold on the hill: the fortified walls and the tower, a round drum tower built to watch the road, massive
+dressed and fieldstone work that stands over everything round it. The empire's resources went no further than the stronghold. The garrison
+left when the empire withdrew, and wyverns nested in the broken top of the tower.
+
+A sellsword, Torvald Hask, cleared them out with his wife Mirelle and retired there, because it was a solid stronghold to put to his own
+use. Years later, long out of adventuring and with his fortune squandered, he made the ground floor a tavern, which earns him a modest
+income. The floors above are kept up modestly, and a few trophies are what is left of the fortune (the history is in
+`plans/HERO-BUILDINGS.md`).
+
+The village and its palisade are the work of common folk, refugees among them, who came to be safe near the adventurer's home. They work
+the fields round it. Their houses are cheap timber, wattle and daub, thatch and shingle, with reused and salvaged material, patched,
+added to as more people arrived, and built in whatever gaps were left. The palisade is their own timber work. None of it is imperial: what
+the empire left below the hill is the old paved road, and now and then a fallen dressed block reused in a footing or a step. The houses
+nearer the hill are the better ones and those by the palisade the poorer; all their owners are ordinary people.
 
 The rear gate and the postern are the tower's old garrison doors. On this hill three sides are cliff, so neither opens onto a path:
 

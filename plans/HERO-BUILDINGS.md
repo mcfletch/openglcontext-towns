@@ -9,13 +9,17 @@ The code is `openglcontext_towns.heroes`; `heroes.tavern` is the first building.
 
 ### History
 
-An imperial watchtower of the old empire, built to watch the road below it: a round drum tower with walls 2.5 m thick at the
-foot, built of fieldstone gathered from the river meadows. The garrison left when the empire withdrew. Wyverns broke the top
-of the tower and nested in the stump; the country round let it stand empty. Torvald Hask, a sellsword who had come home with a bad knee, cleared the nest
-with his wife Mirelle, a thief by her first trade, and bought the ruin for the price of the work. They roofed the stump,
-made the old great hearth the tavern's hearth, the fallen beams its ceiling timbers and the fallen stone its
-chimney, and rebuilt the upper tower in timber with large windows where the broken wall let the weather in. Their
-son Pip was born in the tower. The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
+An imperial stronghold of the old empire, built to watch the road below it: a round drum tower with walls 2.5 m thick at the
+foot, built of fieldstone gathered from the river meadows, inside a fortified curtain wall with its gate. The garrison left
+when the empire withdrew. Wyverns broke the top of the tower and nested in the stump; the country round let it stand empty.
+Torvald Hask, a sellsword who had come home with a bad knee, cleared the nest with his wife Mirelle, a thief by her first
+trade, bought the ruin for the price of the work and retired there, a solid stronghold for his own use. They roofed the stump
+and rebuilt the upper tower in timber with large windows where the broken wall let the weather in. Their son Pip was born in
+the tower. Long out of adventuring and with his fortune squandered, Torvald made the ground floor a tavern for the modest
+income it brings: the old great hearth is the tavern's hearth, the fallen beams its ceiling timbers and the fallen stone its
+chimney. The floors above are kept up modestly, and a few trophies are what is left of the fortune. Common folk and refugees
+have since built a village and a palisade of their own at the foot of the hill, to live near him (`plans/HERO-TOWN.md`).
+The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
 a wyvern's skull hangs over the door, and the glyphs cut into the door are the wards the wyverns' last survivor
 is said to have been afraid of. The family's room upstairs and the dormitory in the stable's loft each have a way out that the guests do not know about: the thick old wall
 still holds the stair the watchtower's garrison used, and a shaft in the stable's corner leads from under the eaves of the loft to a low door in its rear wall.
