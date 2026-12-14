@@ -62,7 +62,7 @@ from openglcontext_towns.materials import MaterialLibrary
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.views import View
 
-__all__ = ['Tavern', 'build_tavern', 'write_tavern', 'coverage', 'VIEWS']
+__all__ = ['Tavern', 'build_tavern', 'build_tavern_outside', 'write_tavern', 'coverage', 'VIEWS']
 
 log = logging.getLogger(__name__)
 
@@ -304,6 +304,56 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
                                  *lights, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone,
                                  *[sight_node(sight, areas) for sight in indoor_sights(plan)], *hidden_ways.nodes, *outlook.nodes]
     root = SceneNode(name='wyverns-nest', children=children, extras={'title': "The Wyvern's Nest", 'kind': 'tavern'})
+    return Tavern(root, nodes, missing, models)
+
+
+def build_tavern_outside(library: MaterialLibrary, plan: TavernPlan | None = None, *, seed: int = 7) -> Tavern:
+    """The tavern as it is seen from the village below: its walls and roofs, its curtain wall and court and the lamps out of doors,
+    with the windows showing the stand-ins of its rooms and the front door shut. It has no inside, no zones and no hidden ways.
+    """
+    plan = plan or TavernPlan()
+    cache = MaterialCache(library)
+    missing: list[str] = []
+    models: dict[str, Model] = {}
+
+    def lay(name: str, builder: Callable[[Frame], None], levels: tuple[int, ...], cell: float | tuple[float, ...] = 1.0,
+            weathering: Callable[[], Weathering | None] | None = None) -> Model:
+        models[name] = build_model(library, name, builder, levels=levels, cell=cell, weathering=weathering)
+        return models[name]
+
+    def outside(frame: Frame) -> None:
+        build_exterior(frame, plan, Stream(seed, 'ext'))
+        annex.build_annex_exterior(frame, Stream(seed, 'annex'))
+        secret.build_postern(frame, plan)
+
+    exterior = lay('exterior', outside, (0, 1, 2), (1.0, 2.5, 8.0), _weathering(seed))
+    upper = lay('upper-standin', lambda f: upstairs.build_upstairs(f, plan, Stream(seed, 'up')), (1,))
+    standin = lay('standin', lambda f: build_standin(f, plan), (0,))
+    lay('door-leaf', build_door_leaf, (0,))
+    lay('door-leaf-right', partial(build_door_leaf, hand=-1), (0,))
+    exterior_node = placed(exterior, cache, (0.0, 0.0, 0.0), 0.0, name='exterior', coverage=coverage(17.0, 70.0, 170.0))
+    upper_node = placed(upper, cache, (0.0, 0.0, 0.0), 0.0, name='upper-standin', extras={'OGLC_collides': False})
+    standin_node = placed(standin, cache, (0.0, 0.0, 0.0), 0.0, name='standin', extras={'OGLC_collides': False})
+    hinge = plan.door_width / 2.0
+    door = SceneNode(name='door-closed', children=[
+        placed(models['door-leaf'], cache, (-hinge, 0.0, plan.front_door_z), 0.0, name='door-closed-leaf'),
+        placed(models['door-leaf-right'], cache, (hinge, 0.0, plan.front_door_z), 0.0, name='door-closed-leaf-right')])
+    nodes: dict[str, SceneNode] = {'exterior': exterior_node, 'upper-standin': upper_node, 'standin': standin_node, 'door-closed': door}
+    outdoors: list[SceneNode] = []
+    for name, x, z, yaw in YARD:
+        if name not in GROUNDS:
+            missing.append(name)
+            continue
+        model = models[name] = grounds_model(library, name)
+        nodes[name] = placed(model, cache, (x, 0.0, z), yaw, name=name, coverage=_model_coverage(model, *COURT_REACH['wall']))
+        outdoors.append(nodes[name])
+    outdoors += _court_nodes(library, cache, models, nodes, missing)
+    lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)
+              if lamp.room == 'outside']
+    lights += [SceneNode(name='light-%s' % name, translation=(x, y, z), light=_lamp_light(Lamp(name, x, y, z, FIRE, 36.0, 10.0, 'outside')))
+               for name, x, y, z in court_lamps()]
+    root = SceneNode(name='wyverns-nest', children=[exterior_node, upper_node, standin_node, door, *outdoors, *lights],
+                     extras={'title': "The Wyvern's Nest", 'kind': 'tavern'})
     return Tavern(root, nodes, missing, models)
 
 

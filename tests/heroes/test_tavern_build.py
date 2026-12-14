@@ -328,3 +328,17 @@ class TestTheHiddenWays:
         placed = layout(TavernPlan())
         loft = [p for p in placed if p.room == 'outside' and p.y > 2.0 and p.z < -9.0 and p.x < -11.0]
         assert sum(p.name in ('bed_plain', 'pallet_straw') for p in loft) == 6
+
+
+def test_the_tavern_seen_from_outside_has_no_inside(hero_lib, tavern):
+    from openglcontext_towns.heroes.tavern.build import build_tavern_outside
+    shell = build_tavern_outside(hero_lib)
+    names = {node.name for node in shell.root.children}
+    assert {'exterior', 'standin', 'upper-standin', 'door-closed'} <= names and 'interior' not in names
+
+    def triangles(node):
+        meshes = node.mesh if isinstance(node.mesh, list) else [node.mesh] if node.mesh is not None else []
+        return sum(len(m.indices) // 3 for m in meshes) + sum(triangles(child) for child in node.children or [])
+
+    assert triangles(shell.root) < 0.6 * triangles(tavern.root)
+    assert any(node.light is not None for node in shell.root.children)
