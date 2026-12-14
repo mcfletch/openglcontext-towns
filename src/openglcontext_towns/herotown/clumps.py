@@ -20,7 +20,7 @@ Array = np.ndarray
 Predicate = Callable[[Array, Array], Array]
 
 #: The kinds of tree a clump draws from, each with its share and its usual height range in metres.
-SPECIES = {'maple': (0.46, (8.0, 15.0)), 'fir': (0.24, (9.0, 17.0)), 'oak': (0.22, (7.0, 13.0)), 'birch': (0.08, (6.0, 10.0))}
+SPECIES = {'maple': (0.58, (8.0, 15.0)), 'fir': (0.30, (9.0, 17.0)), 'oak': (0.12, (8.0, 14.0))}
 
 
 @dataclass(frozen=True)

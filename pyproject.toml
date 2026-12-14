@@ -51,6 +51,7 @@ oglc-town = "openglcontext_towns.bin.town:main"
 oglc-hero = "openglcontext_towns.heroes.cli:main"
 oglc-trade-props = "openglcontext_towns.heroes.trades.vignette:main"
 oglc-townhouse = "openglcontext_towns.townhouse.cli:main"
+oglc-herotown = "openglcontext_towns.herotown.cli:main"
 oglc-towns-textures = "openglcontext_towns.textures:main"
 
 [project.urls]
