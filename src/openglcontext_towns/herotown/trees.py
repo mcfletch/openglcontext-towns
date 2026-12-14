@@ -29,6 +29,13 @@ SPECIES_MODELS: dict[str, tuple[tuple[str, str, str, str, str], ...]] = {
 CARDS = ('grass_medium_01_large_a_card.png', 'grass_medium_01_large_c_card.png', 'grass_medium_02_b_card.png', 'grass_medium_02_d_card.png')
 
 
+#: The pictures of the maples' leaves and of the grass are dark green; these factors bring them up to the level of the fir's.
+LEAF_TINT = {'maple': (1.9, 1.9, 1.9), 'oak': (1.4, 1.4, 1.4)}
+CARD_TINT = (1.9, 1.9, 1.9)
+#: Light the side of a leaf card away from the sun still shows, so that foliage in shade is dark green and not black.
+SHADE_FLOOR = (0.035, 0.055, 0.02)
+
+
 @dataclass(frozen=True)
 class _Model:
     bark: Primitive
@@ -64,7 +71,7 @@ class HeroTrees:
             if (folder / picture).is_file():
                 name = 'hero_' + picture.rsplit('.', 1)[0]
                 _install(folder / picture, library, name)
-                library.add(Material(name, texture=name, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
+                library.add(Material(name, texture=name, mask=True, double_sided=True, metallic=0.0, roughness=0.9, tint=CARD_TINT, emissive=SHADE_FLOOR))
                 self.cards.append(name)
         for species, entries in SPECIES_MODELS.items():
             for file, bark_keys, leaf_keys, bark_picture, leaf_picture in entries:
@@ -75,7 +82,7 @@ class HeroTrees:
                 for name, picture in ((bark_name, bark_picture), (leaf_name, leaf_picture)):
                     _install(folder / picture, library, name)
                 library.add(Material(bark_name, texture=bark_name, scale=1.0, metallic=0.0, roughness=0.95))
-                library.add(Material(leaf_name, texture=leaf_name, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
+                library.add(Material(leaf_name, texture=leaf_name, mask=True, double_sided=True, metallic=0.0, roughness=0.9, tint=LEAF_TINT.get(species, (1.0, 1.0, 1.0)), emissive=SHADE_FLOOR))
                 data = np.load(folder / file)
                 bark = TreeCatalogue._primitive(data, bark_keys, bark_name)
                 leaves = TreeCatalogue._primitive(data, leaf_keys, leaf_name)
