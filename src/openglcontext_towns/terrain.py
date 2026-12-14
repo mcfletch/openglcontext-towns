@@ -9,7 +9,7 @@ import numpy as np
 from openglcontext_towns.geometry import distance_to_polyline, points_in_polygon
 from openglcontext_towns.noise import fractal_noise
 
-__all__ = ['Ground', 'Terrain', 'FlatTerrain', 'RollingTerrain', 'GridTerrain']
+__all__ = ['Ground', 'Terrain', 'FlatTerrain', 'RollingTerrain', 'GridTerrain', 'Calmed']
 
 Array = np.ndarray
 
@@ -113,6 +113,35 @@ class RollingTerrain:
         # standing water is the river's own channel; a hollow elsewhere stays dry
         in_channel = (distance_to_polyline(pts, self.river) < self.river_width).reshape(shape)
         return in_channel & (self.height(x, z) < self.water_level)
+
+
+class Calmed:
+    """``base`` with its hills flattened toward the level at ``centre``: ground that carries a village.
+
+    Within ``inner`` metres of ``centre`` the height is ``keep`` of the way from that level to the base terrain's, and it rises to the
+    base terrain's own height by ``outer`` metres. ``keep`` 0 is a level plain and 1 changes nothing.
+    """
+
+    def __init__(self, base: Terrain, centre: tuple[float, float], inner: float, outer: float, keep: float = 0.3) -> None:
+        self.base = base
+        self.centre = centre
+        self.inner = inner
+        self.outer = outer
+        self.keep = keep
+        self.level = float(base.height(np.array([centre[0]]), np.array([centre[1]]))[0])
+
+    def weight(self, x: Array, z: Array) -> Array:
+        """How much of the base terrain's rise over :attr:`level` is kept at each point: ``keep`` inside, 1 outside, a smooth blend between."""
+        d = np.hypot(np.asarray(x, dtype='f8') - self.centre[0], np.asarray(z, dtype='f8') - self.centre[1])
+        t = np.clip((d - self.inner) / max(self.outer - self.inner, 1e-6), 0.0, 1.0)
+        return self.keep + (1.0 - self.keep) * t * t * (3.0 - 2.0 * t)
+
+    def height(self, x: Array, z: Array) -> Array:
+        base = np.asarray(self.base.height(x, z), dtype='f8')
+        return self.level + (base - self.level) * self.weight(x, z)
+
+    def water(self, x: Array, z: Array) -> Array:
+        return self.base.water(x, z)
 
 
 class GridTerrain:
