@@ -84,8 +84,9 @@ def _pick(stream: Stream, table: tuple) -> Any:
     return stream.choice([t[0] for t in table], [t[1] for t in table])
 
 
-def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: bool = True, force_kind: str | None = None) -> BuildingSpec | None:
-    """The building on ``plot``, or None where the plot is left as a yard."""
+def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: bool = True, force_kind: str | None = None,
+                    force_trade: str | None = None) -> BuildingSpec | None:
+    """The building on ``plot``, or None where the plot is left as a yard; ``force_trade`` names the trade of a ``shop`` (one of :data:`SHOP_TRADES`)."""
     year = plan.world.year
     style = STYLES.get(plan.world.style, STYLES['english'])
     s = Stream(seed, 'building', plot.id)
@@ -231,7 +232,7 @@ def derive_building(plot: Plot, plan: TownPlan, seed: int, *, with_override: boo
                         wing_side=(0 if (kind == 'merchant' and width >= 7.0 and s.child('wing', 'u').chance(0.5)) else 1 if s.child('wing', 's').chance(0.5) else -1),
                         wing_depth=wing_depth, wing_storeys=1 if len(heights) < 3 or s.child('wing', 'h').chance(0.6) else 2,
                         back_door=False)
-    house = _specialise(house, kind, plot, plan, s, c, w, storeys_n)
+    house = _specialise(house, kind, plot, plan, s, c, w, storeys_n, force_trade)
     cross_chance = {'merchant': 0.55, 'house': 0.5, 'inn': 0.45, 'shop': 0.4, 'tenement': 0.3}.get(kind, 0.0) * (1.3 if fantasy else 1.0) * (1.0 - 0.6 * crowd)
     if (plot.kind != 'wall' and house.depth >= 6.4 and width >= 5.6 and house.front_gable <= 0.0 and house.turret == 0 and house.arch is None
             and s.child('xwing').chance(cross_chance)):
@@ -634,13 +635,14 @@ TAVERN_FOOTPRINT = 34.0
 SHOP_TRADES = (('bakery', 3.0), ('butcher', 2.0), ('chandler', 1.5), ('potter', 1.0), ('draper', 1.5), ('smithy', 1.2))
 
 
-def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stream, c: float, w: float, storeys_n: int) -> HouseSpec:
+def _specialise(house: HouseSpec, kind: str, plot: Plot, plan: TownPlan, s: Stream, c: float, w: float, storeys_n: int,
+                force_trade: str | None = None) -> HouseSpec:
     """The features that give a kind of building its look: a civic hall's stone and steps, an arcade, a trade's front, a porch."""
     on_street = plot.kind in ('main', 'street')
     trade = ''
     if kind == 'shop':
         table = [(name, weight * (0.35 if (name == 'smithy' and c > 0.5) or (name == 'draper' and c < 0.3) else 1.0)) for name, weight in SHOP_TRADES]
-        trade = s.child('trade').choice([t[0] for t in table], [t[1] for t in table])
+        trade = force_trade or s.child('trade').choice([t[0] for t in table], [t[1] for t in table])
     elif kind == 'inn':
         trade = 'inn'
     elif kind in ('house', 'tenement') and on_street and house.width * house.depth >= TAVERN_FOOTPRINT and s.child('ale').chance(0.1):
