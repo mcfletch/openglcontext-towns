@@ -243,17 +243,16 @@ def test_houses_on_a_bridge_keep_off_a_road_across_its_ends(library) -> None:
 
 
 def test_a_towns_river_has_waves_a_viewer_on_the_bank_can_see() -> None:
-    """The engine's FLOWING style is crests of 9 cm over 4.5 m with an 11 m ripple, a mirror from the bank; the town's river is steeper and tighter."""
-    from OpenGLContext.scenegraph.water import FLOWING
-
+    """Crests of 12 cm or more every few metres, tilted enough to break up a reflection, running downstream."""
     from openglcontext_towns.engine import RIVER_STYLE, river_mesh
     from openglcontext_towns.terrain import RollingTerrain
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
     assert mesh is not None and mesh.waveStyle.name == 'river'
     style = RIVER_STYLE
-    assert style.amplitude >= 1.4 * FLOWING.amplitude and style.steepness >= 1.5 * FLOWING.steepness
-    assert style.ripple <= FLOWING.ripple / 2.5 and style.speed >= FLOWING.speed and style.moving()
+    assert style.amplitude >= 0.12 and 2.0 <= style.wavelength <= 4.5
+    assert style.steepness >= 0.09 and style.ripple <= 4.0
+    assert style.speed >= 1.5 and style.moving()
 
 
 def test_the_river_is_written_as_water_with_its_style_and_loads_moving() -> None:
@@ -270,8 +269,9 @@ def test_the_river_is_written_as_water_with_its_style_and_loads_moving() -> None
     bodies = scene.hook_data['water']
     assert len(bodies) == 1
     style = bodies[0].style
-    assert style.amplitude == pytest.approx(RIVER_STYLE.amplitude) and style.ripple == pytest.approx(RIVER_STYLE.ripple)
-    assert style.speed == pytest.approx(RIVER_STYLE.speed) and style.moving()
+    for name in ('amplitude', 'wavelength', 'speed', 'steepness', 'ripple'):
+        assert getattr(style, name) == pytest.approx(getattr(RIVER_STYLE, name)), name
+    assert tuple(style.flow) == pytest.approx(tuple(RIVER_STYLE.flow)) and style.moving()
 
 
 def test_the_rivers_reflection_of_the_town_can_be_left_out() -> None:

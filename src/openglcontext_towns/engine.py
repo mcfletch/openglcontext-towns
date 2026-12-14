@@ -189,15 +189,16 @@ def cloth_shapes(sheets: Sequence[Any], cache: MaterialCache, *, simulate: bool 
     return nodes
 
 
-#: The wave style of a town's river: the engine's ``FLOWING`` with crests half again as high, a ripple a few metres across instead
-#: of eleven, and faster, so a river seen from its bank reads as moving water.
 #: The fewest frames the river's reflection of the town goes without a draw: each draw is a second draw of the town.
 RIVER_REFLECTION_REST = 3
 #: How far from the viewer a stretch of river may be for it to reflect the town, and the length of the stretches the river is made of, metres.
 #: Beyond the range a stretch is flat water showing the sky: only the river near the viewer pays for a second draw of the town.
 RIVER_REFLECTION_RANGE = 150.0
 SEGMENT = 100.0
-RIVER_STYLE = FLOWING.varied(name='river', amplitude=0.15, wavelength=3.4, speed=2.0, steepness=FLOWING.steepness * 1.8, ripple=3.0)
+#: The wave style of a town's river, so that a river seen from its bank reads as moving water: crests of ``amplitude`` metres every
+#: ``wavelength`` metres running along ``flow`` at ``speed`` metres a second, ``steepness`` for how sharply they tilt the surface, and a
+#: finer ``ripple`` a few metres across. Every value a viewer sees is set here; the engine's ``FLOWING`` supplies the rest.
+RIVER_STYLE = FLOWING.varied(name='river', amplitude=0.15, wavelength=3.4, speed=2.0, steepness=0.1134, ripple=3.0, flow=(1.0, 0.0))
 
 
 def _river_ribbon(points: np.ndarray, widths: np.ndarray, reflect: bool) -> PBRMesh | None:
@@ -218,9 +219,8 @@ def _river_ribbon(points: np.ndarray, widths: np.ndarray, reflect: bool) -> PBRM
 def river_mesh(terrain: object, bounds: tuple[float, float, float, float], *, reflect: bool = True) -> PBRMesh | None:
     """The engine's moving river surface over ``bounds`` as one sheet, or None for terrain with no river.
 
-    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in the town's ``river`` style (``FLOWING`` with
-    higher, tighter, faster waves), meshed flat with the wave left to the card, drawn with the engine's water material: reflective,
-    transparent over a bed that the ground draws, and moving. With ``reflect`` false it shows the sky and not the town: a reflection is a
+    It is ``OpenGLContext.scenegraph.water.water_ribbon`` along the river's course in :data:`RIVER_STYLE`, meshed flat with the wave
+    left to the card, drawn with the engine's water material: reflective, transparent over a bed that the ground draws, and moving. With ``reflect`` false it shows the sky and not the town: a reflection is a
     second draw of the town, which is about half of a frame spent beside a river. :func:`river_meshes` is the river as it is baked.
     """
     from openglcontext_towns.rivers import river_course
