@@ -99,7 +99,8 @@ def make_clumps(centres: Array, *, seed: int, trees: tuple[int, int] = (5, 10), 
         count = s.integer(trees[0], trees[1])
         reach = s.uniform(*radius) * (0.7 + 0.3 * count / trees[1])
         lead = s.choice(names, [SPECIES[n][0] for n in names])
-        second = s.child('second').choice([n for n in names if n != lead])
+        others = [n for n in names if n != lead]
+        second = s.child('second').choice(others, [SPECIES[n][0] for n in others])
         placed: list[Tree] = []
         for t in range(count):
             for attempt in range(40):
@@ -111,7 +112,7 @@ def make_clumps(centres: Array, *, seed: int, trees: tuple[int, int] = (5, 10), 
             else:
                 continue
             roll = s.child('kind', t).uniform()
-            species = lead if t == 0 else second if t == 1 else lead if roll < 0.55 else second if roll < 0.85 else s.child('kind', t, 'other').choice(names)
+            species = lead if t == 0 else second if t == 1 else lead if roll < 0.55 else second if roll < 0.85 else s.child('kind', t, 'other').choice(names, [SPECIES[n][0] for n in names])
             lo, hi = SPECIES[species][1]
             # the trees at the middle of a clump are the tallest, as in a stand that has grown up together
             lift = 1.0 - 0.45 * (r / max(reach, 1e-6))

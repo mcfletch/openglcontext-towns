@@ -213,7 +213,7 @@ def build_layout(seed: int = 7) -> HeroLayout:
 
     parcels = allocate_parcels(centre, FIELD_START, 528.0, seed=seed, allowed=field_ground,
                                keep_out=[ring_wide], roads=[road, *tracks], height=site.terrain.height)
-    paths = field_paths(parcels, centre, (GATE[0], GATE[1] + 13.0), seed=seed)
+    paths = field_paths(parcels, centre, (GATE[0], GATE[1] + 13.0), seed=seed, sectors=12)
     features = _feature_sites(seed, site, slots, pens, road, tracks, clumps, parcels)
     return HeroLayout(site, tuple(lanes), tuple(slots), tuple(pens), road, tracks, tuple(clumps), tuple(parcels), tuple(paths), tuple(features), seed)
 

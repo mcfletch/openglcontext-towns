@@ -46,6 +46,8 @@ GROUND_CELL = (2.0, 4.0, 8.0)
 #: A way's material and its half width in metres, by kind.
 WAY_MATERIAL = {'main': ('village_gravel', 3.6), 'street': ('village_gravel', 2.4), 'lane': ('lane_dirt', 1.3), 'road': ('gravel', 3.2),
                 'track': ('lane_dirt', 1.6), 'path': ('lane_dirt', 0.9)}
+#: The hill's faces as walls: material name and the kit material it copies.
+ROCK_SOURCE = {'wall_cliff': 'stone_grey', 'wall_scree': 'stone_rubble', 'wall_scarp': 'stone_blocks'}
 #: The stakes of the palisade stand this tall; the gate-house spans PALISADE_GATE_HALF either side of the gate.
 GATE_HALF = 5.6
 
@@ -126,6 +128,11 @@ def hero_materials(textures: object, *, crop_size: int = 1024) -> tuple[Material
     add_crop_materials(library)
     library.add(replace(library['gravel'], name='lane_dirt', tint=(0.92, 0.80, 0.62)))
     library.add(replace(library['gravel'], name='village_gravel', tint=(1.0, 0.94, 0.82)))
+    # named as walls so the walking level of detail keeps their pictures (``bake.FAR_KEEP``)
+    for name, source in ROCK_SOURCE.items():
+        library.add(replace(library[source], name=name))
+    # the cliff's picture is large and warm so a face reads as rock rather than as a built wall
+    library.add(replace(library['wall_cliff'], scale=4.2, tint=(1.35, 1.2, 1.05)))
     return library, HeroTrees(library)
 
 
@@ -191,7 +198,6 @@ class HeroGeometry(TownGeometry):
                surface: Callable[[Array, Array], Array] | None = None) -> None:
         """A flat strip of ``material`` along ``line`` (n, 2), ``half`` metres each side of it, lying on ``surface`` (the ground by default),
         for the part inside ``bounds``."""
-        level = surface if surface is not None else self.height
         x0, z0, x1, z1 = bounds
         pts = np.asarray(line, dtype='f8')
         seg = np.hypot(*np.diff(pts, axis=0).T)
@@ -202,6 +208,8 @@ class HeroGeometry(TownGeometry):
         tx, tz = np.gradient(x), np.gradient(z)
         norm = np.maximum(np.hypot(tx, tz), 1e-9)
         nx, nz = -tz / norm, tx / norm
+        # with a ``surface`` the strip is level across: both edges take the surface's height at the line
+        centre = None if surface is None else np.asarray(surface(x, z), dtype='f8')
         mesh.materials[material] = self._materials[material]
         scale = self._materials[material].scale
         saved = mesh.color
@@ -214,7 +222,8 @@ class HeroGeometry(TownGeometry):
             for k in (i, i + 1):
                 for side in (-1.0, 1.0):
                     px, pz = x[k] + nx[k] * half * side, z[k] + nz[k] * half * side
-                    corners.append(np.array([px, float(level(np.array([px]), np.array([pz]))[0]) + lift, pz]))
+                    y = float(centre[k]) if centre is not None else float(self.height(px, pz))
+                    corners.append(np.array([px, y + lift, pz]))
             a, b, c, d = corners   # the corners at -side and +side of this station, then of the next
             uv = [(t[i] / scale, -half / scale), (t[i] / scale, half / scale), (t[i + 1] / scale, half / scale), (t[i + 1] / scale, -half / scale)]
             mesh.quad(material, a, b, d, c, cell=40.0, uv=uv)
@@ -238,9 +247,9 @@ class HeroGeometry(TownGeometry):
     def hill_parts(self, mesh: MeshBuilder, bounds: Bounds) -> None:
         """The faces, the causeway's surface and its revetment walls, and the plaza paving, inside ``bounds``."""
         hill = self.site.hill
-        for name in ('stone_grey', 'stone_rubble', 'stone_blocks'):
+        for name in ROCK_SOURCE:
             mesh.materials[name] = self._materials[name]
-        rock_face(mesh, hill, bounds, skip=lambda x, z: hill.on_causeway(x, z, 0.3))
+        rock_face(mesh, hill, bounds, materials={'cliff': 'wall_cliff', 'scree': 'wall_scree', 'scarp': 'wall_scarp'}, skip=lambda x, z: hill.on_causeway(x, z, 0.3))
         x0, z0, x1, z1 = bounds
         self.ribbon(mesh, 'flagstone', _causeway_line(hill), hill.causeway.width / 2.0, bounds, lift=0.0, step=1.5, surface=hill.road_level)
         for a_top, a_foot, b_top, b_foot in causeway_walls(hill):
