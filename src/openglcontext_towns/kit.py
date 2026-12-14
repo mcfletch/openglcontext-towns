@@ -164,6 +164,15 @@ def kit_library(textures: Path) -> MaterialLibrary:
     for colour in ('red', 'blue', 'green', 'ochre'):
         library.add(Material('awning_' + colour, texture='awning_' + colour, diffuse='awning_' + colour,
                              scale=0.9, double_sided=True, roughness=1.0, metallic=0.0))
+    # wayside pieces: weathered bone, dyed and undyed cloth hung out or worn by a scarecrow, and rope
+    library.add(Material('bone_weathered', tint=(0.74, 0.69, 0.55), plain_roughness=0.75))
+    library.add(Material('cloth_linen', tint=(0.72, 0.68, 0.58), plain_roughness=1.0, double_sided=True))
+    library.add(Material('cloth_madder', tint=(0.50, 0.15, 0.11), plain_roughness=1.0, double_sided=True))
+    library.add(Material('cloth_woad', tint=(0.16, 0.24, 0.42), plain_roughness=1.0, double_sided=True))
+    library.add(Material('cloth_weld', tint=(0.66, 0.54, 0.16), plain_roughness=1.0, double_sided=True))
+    library.add(Material('cloth_russet', tint=(0.34, 0.22, 0.12), plain_roughness=1.0, double_sided=True))
+    library.add(Material('rope', tint=(0.42, 0.33, 0.20), plain_roughness=1.0))
+    library.add(Material('stone_monolith', texture='stone_wall', diffuse='stone_granite', scale=4.5))
     return library
 
 

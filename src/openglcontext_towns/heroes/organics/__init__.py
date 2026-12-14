@@ -60,7 +60,7 @@ LOOKS: dict[str, Look] = {
     'shrunken_head': _DRY, 'hand': _SKIN, 'pale_thing': _WET, 'apple': Look(0.4), 'loaf': Look(0.9), 'bone': _BONE, 'fang': Look(0.4),
     'root_claw': Look(0.7), 'mask': Look(0.25), 'feathers': Look(0.5), 'quills': Look(0.6), 'horn': Look(0.4), 'teeth_dish': Look(0.5),
     'pig_carcass': _MEAT, 'sheep_carcass': _MEAT, 'beef_side': _MEAT, 'ham': Look(0.6), 'fowl': Look(0.6), 'hare': Look(0.9),
-    'fish_herring': Look(0.3), 'fish_trout': Look(0.3), 'fish_pike': Look(0.35),
+    'fish_herring': Look(0.3), 'fish_trout': Look(0.3), 'fish_pike': Look(0.35), 'wyvern_skeleton': _BONE, 'eagle_finial': Look(0.85),
 }
 
 #: Materials that draw a model's skin in another tint: name to (model, tint).
@@ -79,7 +79,7 @@ class Spec:
     material: str
 
 
-#: The models the trades' props place, with the proportions of the stand-in drawn until the model is stored.
+#: The models the trades' props and the wayside pieces place, with the proportions of the stand-in drawn until the model is stored.
 ORGANICS: dict[str, Spec] = {
     'pig_carcass': Spec((0.52, 1.0, 0.57), 'meat_raw'),
     'sheep_carcass': Spec((0.67, 1.0, 0.21), 'meat_raw'),
@@ -90,6 +90,8 @@ ORGANICS: dict[str, Spec] = {
     'fish_herring': Spec((0.31, 0.21, 1.0), 'fish_silver'),
     'fish_trout': Spec((0.22, 0.35, 1.0), 'fish_silver'),
     'fish_pike': Spec((0.27, 0.23, 1.0), 'fish_dark'),
+    'wyvern_skeleton': Spec((0.986, 0.446, 1.0), 'bone_weathered'),
+    'eagle_finial': Spec((0.59, 1.0, 0.901), 'stone_warm'),
 }
 
 

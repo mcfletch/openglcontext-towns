@@ -88,6 +88,11 @@ SUBJECTS: dict[str, Subject] = {
     'horn': Subject('An old curved drinking horn, cream shading to dark brown, with a chased brass rim and a brass tip, lying on a small carved oak cradle. Side view.', 3, 900),
     'quills': Subject('A brown glazed stoneware pot holding five quill pens with ragged white, grey and black feathers standing upright and leaning apart, ink stains at the rim. Front view.', 3, 1400),
     'teeth_dish': Subject('A small shallow brass dish heaped with yellowed animal teeth, knucklebones and two tiny bird skulls. Three quarter view from above.', 4, 1600),
+    'wyvern_skeleton': Subject('The complete weathered skeleton of a wyvern lying on its side on bare dry earth, seen from directly above: a long thin neck ending in a horned skull with a long toothed jaw, '
+                               'a barrel ribcage of curved ribs, one folded wing made only of bare long finger bones and arm bones with no skin and no membrane, '
+                               'two hind legs and a long tapering tail, old yellowed bone with brown stains.', 3, 2800, 1024),
+    'eagle_finial': Subject('A weathered carved stone imperial eagle statue on a small square block, wings half open, head turned to the side, hooked beak, '
+                            'sandstone worn smooth by rain, patches of green lichen and moss. Three quarter front view.', 2, 1200, 1024),
     'pig_carcass': Subject('A side of pork: a dressed pig carcass split lengthwise, one half hanging head down from a steel hook through the hind trotter, the cut face toward the camera showing '
                            'red meat, white fat, ribs and the backbone, pale pink skin along the outer edge, a small trotter at the bottom. Front view.', 1, 5000, 1024, pitch=-90, turn=180, wrap=True),
     'sheep_carcass': Subject('A side of lamb: a dressed lamb carcass cut in half lengthwise, one half hanging from a steel hook through the hind leg, shown as a flat pod with the cut face toward the camera: '

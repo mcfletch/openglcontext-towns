@@ -67,8 +67,8 @@ def test_a_stand_in_is_drawn_in_a_plain_material(hero_lib):
     assert {p.extras['material'] for p in model.levels[0].primitives} == {ORGANICS[pending_names[0]].material}
 
 
-#: The stored models that hang, so their height is the largest dimension; every other model lies, its length along z.
-HANGING = {'pig_carcass', 'sheep_carcass', 'beef_side', 'ham', 'hare'}
+#: The stored models whose height is the largest dimension, those that hang and the statue that stands; every other model lies, its length along z.
+HANGING = {'pig_carcass', 'sheep_carcass', 'beef_side', 'ham', 'hare', 'eagle_finial'}
 
 
 @pytest.mark.parametrize('name', sorted(set(stored()) & set(ORGANICS)))
