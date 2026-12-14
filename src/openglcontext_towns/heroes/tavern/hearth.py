@@ -1,6 +1,6 @@
 """The double-sided hearth in the middle of the room, the stack above it, and the bar that rings the kitchen.
 
-The hearth is the great hearth of the old keep: a stone block with a fire opening on each side, a stepped breast
+The hearth is the great hearth of the old watchtower: a stone block with a fire opening on each side, a stepped breast
 that narrows to the octagonal stack, and a carved oak mantel. Round it the floor of the kitchen is flagged, and round that
 runs the bar, a counter with rounded corners and a flap at each end for the staff.
 """

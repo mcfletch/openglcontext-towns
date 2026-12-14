@@ -1,4 +1,4 @@
-"""Walk the Wyvern's Nest, a tavern in an old keep, and open its door.
+"""Walk the Wyvern's Nest, a tavern in an old watchtower, and open its door.
 
     python demos/walk_tavern.py                 # write the tavern if needed and walk it, starting in the street
     python demos/walk_tavern.py --camera hearth # start by the hearth; PageUp and PageDown step through the cameras

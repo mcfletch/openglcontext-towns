@@ -9,16 +9,16 @@ The code is `openglcontext_towns.heroes`; `heroes.tavern` is the first building.
 
 ### History
 
-A border keep of the old marcher lords: a round drum tower with walls 2.5 m thick at the foot, built of fieldstone
-gathered from the river meadows. Wyverns broke the top of the tower in a siege a generation back and then nested in
-the stump; the town let it stand empty. Torvald Hask, a sellsword who had come home with a bad knee, cleared the nest
+An imperial watchtower of the old empire, built to watch the road below it: a round drum tower with walls 2.5 m thick at the
+foot, built of fieldstone gathered from the river meadows. The garrison left when the empire withdrew. Wyverns broke the top
+of the tower and nested in the stump; the country round let it stand empty. Torvald Hask, a sellsword who had come home with a bad knee, cleared the nest
 with his wife Mirelle, a thief by her first trade, and bought the ruin for the price of the work. They roofed the stump,
 made the old great hearth the tavern's hearth, the fallen beams its ceiling timbers and the fallen stone its
 chimney, and rebuilt the upper tower in timber with large windows where the broken wall let the weather in. Their
 son Pip was born in the tower. The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
 a wyvern's skull hangs over the door, and the glyphs cut into the door are the wards the wyverns' last survivor
 is said to have been afraid of. The family's room upstairs and the dormitory in the stable's loft each have a way out that the guests do not know about: the thick old wall
-still holds the stair the keep's garrison used, and a shaft in the stable's corner leads from under the eaves of the loft to a low door in its rear wall.
+still holds the stair the watchtower's garrison used, and a shaft in the stable's corner leads from under the eaves of the loft to a low door in its rear wall.
 
 What carries the story:
 
@@ -28,8 +28,8 @@ What carries the story:
   at the second storey, where stone gives way to timber and plaster, and a scorched streak runs up the outside from the
   break;
 - the doors are a pair of oak leaves, iron-banded, with a ward glyph cut into each, under a carved tympanum in the porch arch (`door_glyphs`);
-- the ceiling timbers are the fallen beams of the keep, relief carved and runed (`relief_*`, `relief_band`);
-- the hearth is the keep's great hearth; its lintel is a single stone with the lord's arms worn nearly smooth;
+- the ceiling timbers are the fallen beams of the watchtower, relief carved and runed (`relief_*`, `relief_band`);
+- the hearth is the watchtower's great hearth; its lintel is a single stone with the empire's arms worn nearly smooth;
 - the floor is worn to a trough along the route from the bar to the door and round the hearth;
 - the stair treads are dished, the bar top is polished along its front edge and ring-stained, the settles' arms
   are darkened by hands, the door's lower rail is scuffed by boots.
