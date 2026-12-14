@@ -168,4 +168,6 @@ def test_a_furnishing_draws_its_creature_from_the_stored_model(hero_lib, piece):
 
 
 def test_every_stored_model_the_trades_do_not_place_is_used_somewhere():
-    assert set().union(*WORN_BY.values()) == set(stored()) - set(ORGANICS)
+    from openglcontext_towns.herotown.animals import BREEDS
+    livestock = {breed.model for breed in BREEDS.values()}  # the hero town's pens place these
+    assert set().union(*WORN_BY.values()) == set(stored()) - set(ORGANICS) - livestock

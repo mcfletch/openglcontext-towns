@@ -1,7 +1,7 @@
 # Organic models
 
-Creatures, specimens, bones, plants and food in the magic shop, and the carcasses, hams, fowl, hares and fish of the butcher's and
-fishmonger's, are meshes generated from pictures, not geometry written in code. Each is stored in `src/openglcontext_towns/heroes/organics/`
+Creatures, specimens, bones, plants and food in the magic shop, the carcasses, hams, fowl, hares and fish of the butcher's and
+fishmonger's, and the sheep, pigs, hens and cows of the hero town's pens, are meshes generated from pictures, not geometry written in code. Each is stored in `src/openglcontext_towns/heroes/organics/`
 as `<name>.glb`, and placed with `openglcontext_towns.heroes.organics.place_organic`. A model file is a standard glTF binary: one root node
 whose mesh is the finest level, the two coarser levels as its `MSFT_lod` alternatives, and the skin of the finest level embedded as a JPEG
 base-colour texture. The coarser levels carry their colour in `COLOR_0` and share one plain material. `oglc-view` opens a model
@@ -70,3 +70,18 @@ All eleven are stored. The pictures that made them are in `pictures/`; the seeds
 
 The far side of `pig_carcass` is the colour of its rim, which is a single pale skin tone with a little banding. A model that hangs
 is hung from its top: `place_organic(..., anchor='top')`.
+
+## The farm animals
+
+Four living animals are stored for the hero town's pens and farmyards (`openglcontext_towns.herotown.animals` chooses where they stand).
+Each stands on its feet facing +z, its head up as the picture shows it.
+
+| name | pose | levels (triangles) | skin | height placed |
+| --- | --- | --- | --- | --- |
+| `sheep` | a woolly cream sheep with a dark grey face and legs, standing | 1200, 300, 24 | 512 | 0.7 m |
+| `pig` | a pink pig with black spots, standing, flopped ears and a curled tail | 1200, 300, 23 | 512 | 0.8 m |
+| `hen` | a rust-brown hen with a red comb, standing on both feet | 450, 112, 15 | 512 | 0.35 m |
+| `cow` | a brown and white cow with short horns and an udder, standing | 2000, 500, 41 | 1024 | 1.4 m |
+
+The meshes of `pig` and `cow` come out of the mesher lying at an angle to +z, so their entries carry `turn=-43` and `turn=90`. The pig's
+ears and tail are single thin shells whose back faces show the colour of their rims.

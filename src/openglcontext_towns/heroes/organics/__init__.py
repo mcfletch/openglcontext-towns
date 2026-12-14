@@ -14,6 +14,7 @@ proportions in a plain material, and :func:`pending` names it.
 from __future__ import annotations
 
 import functools
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
@@ -61,6 +62,7 @@ LOOKS: dict[str, Look] = {
     'root_claw': Look(0.7), 'mask': Look(0.25), 'feathers': Look(0.5), 'quills': Look(0.6), 'horn': Look(0.4), 'teeth_dish': Look(0.5),
     'pig_carcass': _MEAT, 'sheep_carcass': _MEAT, 'beef_side': _MEAT, 'ham': Look(0.6), 'fowl': Look(0.6), 'hare': Look(0.9),
     'fish_herring': Look(0.3), 'fish_trout': Look(0.3), 'fish_pike': Look(0.35), 'wyvern_skeleton': _BONE, 'eagle_finial': Look(0.85),
+    'sheep': _FUR, 'pig': _SKIN, 'hen': Look(0.8), 'cow': Look(0.75),
 }
 
 #: Materials that draw a model's skin in another tint: name to (model, tint).
@@ -134,24 +136,29 @@ def load_organic(name: str) -> Organic:
     return Organic(name, model.levels, model.skin)
 
 
-def organic_materials() -> list[Material]:
-    """A material for each stored model's skin and for each tinted variant of one, and :data:`FAR`."""
+def organic_materials(names: Iterable[str] | None = None) -> list[Material]:
+    """A material for each stored model's skin and for each tinted variant of one, and :data:`FAR`.
+
+    ``names`` limits the list to those models, their variants and :data:`FAR`.
+    """
     def skin(material: str, model: str, tint: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> Material:
         look = LOOKS[model]
         return Material(material, texture='organic_' + model, tint=tint, roughness=look.roughness, metallic=0.0, alpha=look.alpha,
                         emissive=look.emissive, double_sided=look.alpha < 1.0)
 
-    present = stored()
+    wanted = None if names is None else set(names)
+    present = tuple(name for name in stored() if wanted is None or name in wanted)
     return ([skin('org_' + name, name) for name in present]
             + [skin(variant, model, tint) for variant, (model, tint) in VARIANTS.items() if model in present]
             + [Material(FAR, plain_roughness=0.7)])
 
 
-def install_organics(textures: Path) -> None:
-    """Write each stored model's skin into the texture folder ``textures``, where a material reads it."""
+def install_organics(textures: Path, names: Iterable[str] | None = None) -> None:
+    """Write each stored model's skin into the texture folder ``textures``, where a material reads it; ``names`` limits it to those models."""
     textures = Path(textures)
     textures.mkdir(parents=True, exist_ok=True)
-    for name in stored():
+    wanted = None if names is None else set(names)
+    for name in (n for n in stored() if wanted is None or n in wanted):
         skin = load_organic(name).skin
         path = textures / ('organic_%s_diff.jpg' % name)
         if not path.exists() or path.read_bytes() != skin:

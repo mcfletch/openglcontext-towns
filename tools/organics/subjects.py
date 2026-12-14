@@ -1,4 +1,4 @@
-"""What each organic model is drawn from and how much of it is kept: the magic shop's creatures, specimens and stock, and the trades' meats, fowl and fish."""
+"""What each organic model is drawn from and how much of it is kept: the magic shop's creatures, specimens and stock, and the trades' meats, fowl and fish, and the hero town's farm animals."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -109,4 +109,12 @@ SUBJECTS: dict[str, Subject] = {
                           'tail fin at the right.', 1, 1200),
     'fish_pike': Subject('A single fresh pike photographed from the side, lying horizontal on a white surface with its head to the left and its tail to the right, flank facing the camera, long body with a flat duck-bill snout, olive green with pale yellow bars and spots, '
                          'fins far back near the tail.', 1, 1200, mesh_seed=3),
+    'sheep': Subject('A live domestic sheep standing on all four legs in a side view with its head to the left, thick woolly cream-white fleece, a dark grey face and dark legs, small ears, '
+                     'a short tail. Full side view of the whole animal with all four legs and hooves.', 1, 1200),
+    'pig': Subject('A live domestic pig standing on all four legs in a side view with its head to the left, pink skin with a few large black spots and sparse bristles, flopped ears, a short snout, '
+                   'a small curly tail. Full side view of the whole animal with all four legs and trotters.', 1, 1200, turn=-43),
+    'hen': Subject('A live brown farmyard hen standing on both feet in a side view with her head to the left, rust-brown and buff feathers, a small red comb and wattle, a yellow beak, '
+                   'yellow legs, a short fanned tail. Full side view of the whole bird with its legs and feet.', 1, 450),
+    'cow': Subject('A live dairy cow standing on all four legs in a side view with its head to the left, a brown and white patched hide, short horns, a pink nose, a full udder, '
+                   'a tail hanging down. Full side view of the whole animal with all four legs and hooves.', 1, 2000, 1024, turn=90),
 }
