@@ -277,7 +277,7 @@ class CliffHill:
 # -- meshes ------------------------------------------------------------------------------------------------------------
 
 #: The material of each kind of face.
-FACE_MATERIAL = {'cliff': 'stone_dark', 'scree': 'stone_rubble', 'scarp': 'stone_warm'}
+FACE_MATERIAL = {'cliff': 'stone_grey', 'scree': 'stone_rubble', 'scarp': 'stone_blocks'}
 
 
 def rock_face(mesh: MeshBuilder, hill: CliffHill, bounds: tuple[float, float, float, float], *, spacing: float = 1.25,
@@ -310,16 +310,17 @@ def rock_face(mesh: MeshBuilder, hill: CliffHill, bounds: tuple[float, float, fl
         xs = points[k, 0] + normals[k, 0] * d
         zs = points[k, 1] + normals[k, 1] * d
         ys = hill.height(xs, zs)
-        rows.append((np.stack([xs, ys, zs], axis=1), kinds[k]))
+        rows.append((np.stack([xs, ys, zs], axis=1), kinds[k], np.abs(d)))
     for k in range(count):
-        a, kind_a = rows[k]
-        b, kind_b = rows[(k + 1) % count]
+        a, kind_a, out_a = rows[k]
+        b, _kind_b, out_b = rows[(k + 1) % count]
         mid_x, mid_z = (a[:, 0].mean() + b[:, 0].mean()) / 2.0, (a[:, 2].mean() + b[:, 2].mean()) / 2.0
         if not (x0 - 25.0 <= mid_x <= x1 + 25.0 and z0 - 25.0 <= mid_z <= z1 + 25.0):
             continue
         s0 = float(along[k])
         s1 = float(along[k + 1]) if k + 1 < count else float(along[k] + spacing)
         name = material[str(kind_a)]
+        scale = mesh.materials[name].scale if name in mesh.materials else 1.6
         for j in range(len(unit) - 1):
             if skip is not None and bool(skip(np.array([a[j, 0], b[j, 0], a[j + 1, 0], b[j + 1, 0]]),
                                               np.array([a[j, 2], b[j, 2], a[j + 1, 2], b[j + 1, 2]])).any()):
@@ -329,7 +330,9 @@ def rock_face(mesh: MeshBuilder, hill: CliffHill, bounds: tuple[float, float, fl
             cz = sum(p[2] for p in inside) / 4.0
             if not (x0 <= cx < x1 and z0 <= cz < z1):
                 continue
-            uv = [(s0 / 3.0, a[j, 1] / 3.0), (s1 / 3.0, b[j, 1] / 3.0), (s1 / 3.0, b[j + 1, 1] / 3.0), (s0 / 3.0, a[j + 1, 1] / 3.0)]
+            # up the face the picture follows the height; across the talus, where the ground is nearly level, it follows the distance out
+            uv = [(s0 / scale, (a[j, 1] + out_a[j]) / scale), (s1 / scale, (b[j, 1] + out_b[j]) / scale), (s1 / scale, (b[j + 1, 1] + out_b[j + 1]) / scale),
+                  (s0 / scale, (a[j + 1, 1] + out_a[j + 1]) / scale)]
             # wound so the face looks outward: the outward normal points the way the strip's rows run
             mesh.quad(name, inside[3], inside[2], inside[1], inside[0], cell=40.0, uv=[uv[3], uv[2], uv[1], uv[0]])
             added += 1

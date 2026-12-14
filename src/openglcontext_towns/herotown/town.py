@@ -7,6 +7,7 @@ the ground, the hill's faces, the causeway, the palisade, the well, the fields, 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import replace
 from functools import cached_property
 
@@ -114,14 +115,14 @@ class HeroTown(Town):
         return out
 
 
-def hero_materials(textures: object) -> tuple[MaterialLibrary, HeroTrees]:
-    """The kit's materials with the crops', the tree models' and the grass cards', and the tree models."""
+def hero_materials(textures: object, *, crop_size: int = 1024) -> tuple[MaterialLibrary, HeroTrees]:
+    """The kit's materials with the crops', the tree models' and the grass cards', and the tree models; ``crop_size`` is the crop pictures' side in pixels."""
     from pathlib import Path
 
     from openglcontext_towns.kit import kit_library
     directory = Path(str(textures))
     library = kit_library(directory)
-    bake_crops(directory)
+    bake_crops(directory, size=crop_size)
     add_crop_materials(library)
     library.add(replace(library['gravel'], name='lane_dirt', tint=(0.92, 0.80, 0.62)))
     library.add(replace(library['gravel'], name='village_gravel', tint=(1.0, 0.94, 0.82)))
@@ -186,8 +187,11 @@ class HeroGeometry(TownGeometry):
                 mesh.surface(name, points, normals, np.stack([u, v], axis=2), cells=cells & painted & (bx == key[0]) & (bz == key[1]))
         mesh.color = saved
 
-    def ribbon(self, mesh: MeshBuilder, material: str, line: Array, half: float, bounds: Bounds, lift: float = 0.05, step: float = 3.0) -> None:
-        """A flat strip of ``material`` along ``line`` (n, 2), ``half`` metres each side of it, lying on the ground, for the part inside ``bounds``."""
+    def ribbon(self, mesh: MeshBuilder, material: str, line: Array, half: float, bounds: Bounds, lift: float = 0.05, step: float = 3.0,
+               surface: Callable[[Array, Array], Array] | None = None) -> None:
+        """A flat strip of ``material`` along ``line`` (n, 2), ``half`` metres each side of it, lying on ``surface`` (the ground by default),
+        for the part inside ``bounds``."""
+        level = surface if surface is not None else self.height
         x0, z0, x1, z1 = bounds
         pts = np.asarray(line, dtype='f8')
         seg = np.hypot(*np.diff(pts, axis=0).T)
@@ -210,7 +214,7 @@ class HeroGeometry(TownGeometry):
             for k in (i, i + 1):
                 for side in (-1.0, 1.0):
                     px, pz = x[k] + nx[k] * half * side, z[k] + nz[k] * half * side
-                    corners.append(np.array([px, float(self.height(px, pz)) + lift, pz]))
+                    corners.append(np.array([px, float(level(np.array([px]), np.array([pz]))[0]) + lift, pz]))
             a, b, c, d = corners   # the corners at -side and +side of this station, then of the next
             uv = [(t[i] / scale, -half / scale), (t[i] / scale, half / scale), (t[i + 1] / scale, half / scale), (t[i + 1] / scale, -half / scale)]
             mesh.quad(material, a, b, d, c, cell=40.0, uv=uv)
@@ -234,9 +238,11 @@ class HeroGeometry(TownGeometry):
     def hill_parts(self, mesh: MeshBuilder, bounds: Bounds) -> None:
         """The faces, the causeway's surface and its revetment walls, and the plaza paving, inside ``bounds``."""
         hill = self.site.hill
+        for name in ('stone_grey', 'stone_rubble', 'stone_blocks'):
+            mesh.materials[name] = self._materials[name]
         rock_face(mesh, hill, bounds, skip=lambda x, z: hill.on_causeway(x, z, 0.3))
         x0, z0, x1, z1 = bounds
-        self.ribbon(mesh, 'flagstone', _causeway_line(hill), hill.causeway.width / 2.0, bounds, lift=0.0, step=1.5)
+        self.ribbon(mesh, 'flagstone', _causeway_line(hill), hill.causeway.width / 2.0, bounds, lift=0.0, step=1.5, surface=hill.road_level)
         for a_top, a_foot, b_top, b_foot in causeway_walls(hill):
             mid = (a_top + b_top) / 2.0
             if not (x0 <= mid[0] < x1 and z0 <= mid[2] < z1):
@@ -254,11 +260,10 @@ class HeroGeometry(TownGeometry):
         mesh.color = None
         for k in range(32):
             a0, a1 = math.tau * k / 32.0, math.tau * (k + 1) / 32.0
-            ring = []
-            for r0, r1 in ((0.0, PLAZA_RADIUS),):
-                pts = [(WELL[0] + r0 * math.cos(a0), WELL[1] + r0 * math.sin(a0)), (WELL[0] + r1 * math.cos(a0), WELL[1] + r1 * math.sin(a0)),
-                       (WELL[0] + r1 * math.cos(a1), WELL[1] + r1 * math.sin(a1)), (WELL[0] + r0 * math.cos(a1), WELL[1] + r0 * math.sin(a1))]
-                ring = [np.array([x, float(self.height(x, z)) + 0.07, z]) for x, z in pts]
+            r0, r1 = 0.8, PLAZA_RADIUS
+            pts = [(WELL[0] + r0 * math.cos(a0), WELL[1] + r0 * math.sin(a0)), (WELL[0] + r1 * math.cos(a0), WELL[1] + r1 * math.sin(a0)),
+                   (WELL[0] + r1 * math.cos(a1), WELL[1] + r1 * math.sin(a1)), (WELL[0] + r0 * math.cos(a1), WELL[1] + r0 * math.sin(a1))]
+            ring = [np.array([x, float(self.height(x, z)) + 0.07, z]) for x, z in pts]
             mesh.quad('flagstone', ring[0], ring[3], ring[2], ring[1], cell=40.0,
                       uv=[((p[0] - WELL[0]) / 1.5, (p[2] - WELL[1]) / 1.5) for p in (ring[0], ring[3], ring[2], ring[1])])
         mesh.color = saved
@@ -281,7 +286,7 @@ class HeroGeometry(TownGeometry):
             if x0 <= tx < x1 and z0 <= tz < z1:
                 palisade_tower(frame, float(tx), float(tz), float(self.height(tx, tz)), stream=Stream(self.seed, 'tower', k))
         if x0 <= GATE[0] < x1 and z0 <= GATE[1] < z1:
-            palisade_gate(frame, GATE[0], GATE[1], float(self.height(GATE[0], GATE[1])), np.array([0.0, -1.0]), Stream(self.seed, 'gate'))
+            palisade_gate(frame, GATE[0], GATE[1], float(self.height(GATE[0], GATE[1])), np.array([0.0, -1.0]), Stream(self.seed, 'gate'), open_leaves=math.pi / 2)
 
     # -- the fields, trees and small features -------------------------------------------------------------------------
 
@@ -390,8 +395,11 @@ class HeroGeometry(TownGeometry):
 
 
 def _causeway_line(hill: object) -> Array:
-    """The causeway's centre line (n, 2), sampled every 1.5 m so the strip follows the hill's own height there."""
+    """The causeway's centre line (n, 2), sampled every 1.5 m, with 4 m more at each end so its surface meets the ground cells left out beside it."""
     path = np.asarray(hill.causeway.points, dtype='f8')  # type: ignore[attr-defined]
+    head = path[0] + (path[0] - path[1]) / max(float(np.linalg.norm(path[0] - path[1])), 1e-9) * 4.0
+    tail = path[-1] + (path[-1] - path[-2]) / max(float(np.linalg.norm(path[-1] - path[-2])), 1e-9) * 4.0
+    path = np.vstack([head, path, tail])
     seg = np.hypot(*np.diff(path, axis=0).T)
     s = np.concatenate([[0.0], np.cumsum(seg)])
     t = np.linspace(0.0, s[-1], max(2, int(s[-1] / 1.5)))

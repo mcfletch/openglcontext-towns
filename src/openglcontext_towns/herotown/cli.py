@@ -4,6 +4,8 @@
     oglc-herotown view OUT --camera gate-approach
     oglc-herotown cameras         list the named viewpoints
     oglc-herotown plan            print the layout's numbers
+    oglc-herotown stats OUT       draw calls, triangles and instances of each tile and of the view from a point
+    oglc-herotown walkcheck       walk an avatar from the gate up the causeway and at each cliff with the engine's physics
 """
 from __future__ import annotations
 
@@ -45,6 +47,15 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_parser('cameras', help='list the named viewpoints')
     plan = sub.add_parser('plan', help="print the layout's numbers")
     plan.add_argument('--seed', type=int, default=7)
+    stats = sub.add_parser('stats', help='what a built tile set costs to draw')
+    stats.add_argument('out', type=Path)
+    stats.add_argument('--eye', default='0,-20', help='x,z of the view to count (default: the hilltop)')
+    stats.add_argument('--cell', type=float, default=80.0)
+    stats.add_argument('--near', type=float, default=70.0)
+    stats.add_argument('--mid', type=float, default=200.0)
+    walk = sub.add_parser('walkcheck', help="walk the hill with the engine's character controller")
+    walk.add_argument('--seed', type=int, default=7)
+    walk.add_argument('--textures', type=Path, default=None)
     return parser
 
 
@@ -107,8 +118,8 @@ def _view(args: argparse.Namespace) -> int:
         print('no camera %r; the cameras are %s' % (args.camera, ', '.join(cameras)), file=sys.stderr)
         return 2
     eye, target = cameras[args.camera]['eye'], cameras[args.camera]['target']
-    command = [shutil.which('oglc-view') or 'oglc-view', str(args.out / 'tileset.json'), '--eye', ','.join('%.2f' % v for v in eye),
-               '--look-at', ','.join('%.2f' % v for v in target), *[a for a in args.viewer_args if a != '--']]
+    command = [shutil.which('oglc-view') or 'oglc-view', str(args.out / 'tileset.json'), '--eye=' + ','.join('%.2f' % v for v in eye),
+               '--look-at=' + ','.join('%.2f' % v for v in target), *[a for a in args.viewer_args if a != '--']]
     os.execv(command[0], command)
     return 0  # pragma: no cover - exec does not return
 
@@ -123,13 +134,53 @@ def _plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _stats(args: argparse.Namespace) -> int:
+    from openglcontext_towns.herotown.stats import tile_stats, view_stats
+    each = tile_stats(args.out)
+    for name, group in (('full tiles', [v for k, v in each.items() if k.endswith('_full.glb')]),
+                        ('walking groups', [v for k, v in each.items() if k.startswith('g1_')]),
+                        ('far groups', [v for k, v in each.items() if k.startswith('g2_')])):
+        if group:
+            calls, tris = sorted(v.draw_calls for v in group), sorted(v.triangles for v in group)
+            print('%-15s %3d  draw calls %d..%d (median %d)  triangles %d..%d (median %d)'
+                  % (name, len(group), calls[0], calls[-1], calls[len(calls) // 2], tris[0], tris[-1], tris[len(tris) // 2]))
+    for name in ('apron.glb', 'tavern.glb'):
+        if name in each:
+            print('%-15s      draw calls %d  triangles %d  instances %d' % (name, each[name].draw_calls, each[name].triangles, each[name].instances))
+    x, z = (float(v) for v in args.eye.split(','))
+    view = view_stats(args.out, (x, z), cell=args.cell, near=args.near, mid=args.mid)
+    total = sum(v.triangles for v in view.values())
+    print('view from (%g, %g): %s; %d triangles, %d draw calls'
+          % (x, z, '; '.join('%s %d draw calls %d triangles' % (k, v.draw_calls, v.triangles) for k, v in view.items()), total, sum(v.draw_calls for v in view.values())))
+    return 0
+
+
+def _walkcheck(args: argparse.Namespace) -> int:
+    from openglcontext_towns.herotown.layout import build_layout
+    from openglcontext_towns.herotown.town import HeroGeometry, HeroTown, hero_materials
+    from openglcontext_towns.herotown.walkcheck import CLIFFS, hill_scene, try_cliff, walk_up
+    from openglcontext_towns.textures import texture_directory
+    layout = build_layout(args.seed)
+    library, trees = hero_materials(args.textures or texture_directory(), crop_size=256)
+    scene = hill_scene(HeroGeometry(HeroTown(layout), library, trees))
+    height = layout.site.terrain.height
+    up = walk_up(scene, layout, lambda x, z: float(height(x, z)))
+    print('gate to the tavern gate: %s, stopped at %s' % ('arrived' if up.arrived else 'did not arrive', tuple(round(v, 1) for v in up.reached)))
+    failed = not up.arrived
+    for face in CLIFFS:
+        walked = try_cliff(scene, layout, lambda x, z: float(height(x, z)), face)
+        print('%s cliff: %s at %s' % (face, 'CLIMBED' if walked.arrived else 'stopped', tuple(round(v, 1) for v in walked.reached)))
+        failed = failed or walked.arrived
+    return 1 if failed else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
     if args.command == 'cameras':
         for name, (eye, target) in _cameras(7).items():
             print('%-18s eye %s  looks at %s' % (name, ','.join('%.0f' % v for v in eye), ','.join('%.0f' % v for v in target)))
         return 0
-    return {'build': _build, 'view': _view, 'plan': _plan}[args.command](args)
+    return {'build': _build, 'view': _view, 'plan': _plan, 'stats': _stats, 'walkcheck': _walkcheck}[args.command](args)
 
 
 if __name__ == '__main__':

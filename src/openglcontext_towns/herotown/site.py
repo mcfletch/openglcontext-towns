@@ -99,6 +99,6 @@ def make_site(seed: int = 7) -> Site:
              Face(-math.pi / 2.0, quarter, 'cliff'))
     front = PLATFORM_CENTRE[1] + PLATFORM_HALF[1]
     way = Causeway(((0.0, front), (0.0, front + 12.0), (4.0, front + 28.0), (3.0, front + 44.0), (-3.0, front + 58.0), (-2.0, WELL[1] - PLAZA_RADIUS)), 4.6)
-    hill = CliffHill(calmed, platform, faces, way, seed=seed)
+    hill = CliffHill(calmed, platform, faces, way, seed=seed, crag=1.8)
     well = np.array(WELL)
     return Site(seed, base, calmed, hill, palisade_ring(), np.array(GATE), well)
