@@ -1,0 +1,262 @@
+"""The gate lane written as a 3D Tiles set: one tile each for the lane, the houses behind it, the wall, the watch fires, the land and the tavern.
+
+Each tile carries the point lights of its windows, lanterns and flames and the ``fire`` and ``smoke`` hooks the engine draws
+particles for. ``tileset.json`` names the night the set opens in (:data:`NIGHT`): a painted sky, a low moon, a haze that
+lies along the ground, and wet paving. The viewer's cameras are :func:`cameras`.
+"""
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from OpenGLContext import atomicfiles
+
+from openglcontext_towns.bake import SharedTextures, _write
+from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
+from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.textures import texture_directory
+
+__all__ = ['NIGHT', 'GLOWS', 'bake_gatelane', 'cameras', 'TileCost']
+
+#: The hour the set is seen at (``asset.extras.environment``).
+NIGHT: dict[str, Any] = {
+    'dusk': {'night': 0.72, 'cloud': 0.42, 'brightness': 0.8, 'haze': 0.5, 'sunAzimuth': 0.25, 'width': 2048},
+    'light': {'direction': [0.45, -0.55, 0.42], 'color': [0.36, 0.52, 1.0], 'intensity': 0.9},
+    'fog': {'color': [0.10, 0.14, 0.26], 'range': 320.0, 'extinction': 0.008, 'heightFalloff': 0.05, 'baseHeight': 3.0,
+            'ambientIntensity': 0.35, 'anisotropy': 0.35},
+    'weather': {'wetness': 0.45, 'puddles': 0.2, 'overcast': 0.2, 'puddleScale': 2.2},
+}
+
+#: The light each lit material throws.
+GLOWS = {
+    'glass_lit': Glow((1.0, 0.52, 0.18), 0.55, 3.5, stand=0.5, cell=2.6),
+    'lamp': Glow((1.0, 0.6, 0.25), 2.4, 5.0, stand=0.0, cell=0.8),
+    FLAME: Glow((1.0, 0.45, 0.13), 11.0, 9.0, stand=0.0, cell=1.2),
+}
+
+#: The finial of the tavern's tower.
+TOWER = gl.TOWER_SEEN
+#: Eye height, metres.
+EYE_HEIGHT = 1.65
+#: How far from the middle of the village the dark wood closes the horizon, metres, and how far it goes on.
+WOOD_FROM, WOOD_TO = 120.0, 300.0
+
+
+@dataclass
+class TileCost:
+    """What one tile costs: its draw calls (one for each material), its triangles and its lights."""
+
+    name: str
+    draws: int
+    triangles: int
+    lights: int
+
+
+def cameras(land: Callable[[float, float], float]) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]]:
+    """The named views, each the eye and the point looked at; all but ``outside`` at standing height in the lane."""
+    def at(x: float, z: float, up: float = EYE_HEIGHT) -> tuple[float, float, float]:
+        return (x, round(land(x, z) + PAVING_LIFT + up, 2), z)
+
+    return {
+        'gate': (at(0.2, 153.8), at(-0.4, 130.0, 3.0)),
+        'lane': (at(-0.1, 136.5), at(0.0, 100.0, 5.0)),
+        'yard': (at(-0.6, 118.0), at(0.8, 100.0, 4.2)),
+        'well': (at(5.0, 103.2), at(-2.2, 112.0, 2.4)),
+        'back': (at(-0.6, 108.5), at(0.2, 140.0, 3.6)),
+        'tavern': (at(*gl.YARD_VIEW), (TOWER[0], TOWER[1] - 12.0, TOWER[2])),
+        'outside': ((-24.0, round(land(-24.0, 205.0) + 9.0, 2), 205.0), (0.0, 12.0, 80.0)),
+    }
+
+
+#: What the stronghold's watch fires throw, which are larger than any fire in the village.
+WATCH = Glow((1.0, 0.45, 0.14), 130.0, 34.0, stand=0.0, cell=2.0)
+
+
+def _lights(mesh: Any, glows: dict[str, Glow]) -> list[Any]:
+    """The point lights of the lit materials in ``mesh``."""
+    from OpenGLContext.loaders.gltf.writer import PunctualLight, SceneNode
+    nodes = []
+    for primitive in mesh.primitives:
+        glow = glows.get(primitive.extras['material'])
+        if glow is None:
+            continue
+        for light in glow_lights(primitive.attributes['POSITION'], primitive.attributes['NORMAL'], primitive.indices, glow):
+            nodes.append(SceneNode(name='light', translation=list(light.position),
+                                   light=PunctualLight('point', light.color, light.intensity, light.range)))
+    return nodes
+
+
+def _hooks(spots: Sequence[Spot]) -> list[Any]:
+    from OpenGLContext.loaders.gltf.writer import SceneNode
+    return [SceneNode(name=spot.kind, translation=list(spot.position), hook={'kind': spot.kind, 'scale': spot.scale}) for spot in spots]
+
+
+def _box(mesh: Any) -> list[float]:
+    """The 3D Tiles bounding box (z up) of a y-up mesh."""
+    positions = np.concatenate([p.attributes['POSITION'] for p in mesh.primitives])
+    low, high = positions.min(axis=0), positions.max(axis=0)
+    centre, half = (low + high) / 2.0, (high - low) / 2.0 + 0.5
+    return [float(centre[0]), float(-centre[2]), float(centre[1]), float(half[0]), 0.0, 0.0, 0.0, float(half[2]), 0.0, 0.0, 0.0, float(half[1])]
+
+
+def _wood(scene: LaneScene, mesh: MeshBuilder) -> None:
+    """The forest beyond the fields: crossed cards of whole trees, thick enough to close the horizon."""
+    trees = scene.trees
+    if not trees:
+        return
+    s = Stream(scene.plan.seed, 'wood')
+    species = [name for name in ('spruce', 'oak', 'maple') if name in trees.species()]
+    weights = [w for name, w in (('spruce', 5.0), ('oak', 1.0), ('maple', 0.6)) if name in trees.species()]
+    def ground(x: np.ndarray, z: np.ndarray) -> Any:
+        return scene.site.hill.height(x, z)  # type: ignore[attr-defined]
+
+    k = 0
+    radius = WOOD_FROM
+    while radius < WOOD_TO:
+        spacing = 3.6 + (radius - WOOD_FROM) * 0.03
+        count = int(math.tau * radius / spacing)
+        for i in range(count):
+            t = s.child(k)
+            k += 1
+            angle = math.tau * (i + t.child('a').uniform(-0.4, 0.4)) / count
+            r = radius + t.child('r').uniform(-2.5, 2.5)
+            x, z = r * math.cos(angle), 100.0 + r * math.sin(angle)
+            if abs(x) < 4.0 and z > 100.0:
+                continue  # the road out of the gate
+            trees.plant(mesh, ground, t.child('s').choice(species, weights), x, z, t.child('y').uniform(0.0, math.tau),
+                        t.child('h').uniform(9.0, 17.0), t.child('v').integer(0, 7), 2)
+        radius += spacing * 1.7
+
+
+def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> dict[str, tuple[MeshBuilder, list[Spot]]]:
+    """Every tile's mesh and the effects that stand in it, apart from the tavern's."""
+    from openglcontext_towns.herotown.hillrock import draw_hill
+    from openglcontext_towns.herotown.layout import build_layout
+    from openglcontext_towns.herotown.town import HeroGeometry, HeroTown
+
+    out: dict[str, tuple[MeshBuilder, list[Spot]]] = {}
+
+    def tile(name: str, draw: Callable[[MeshBuilder], None], cell: float = 1.0) -> None:
+        say(name)
+        mesh = scene.builder(cell)
+        start = len(scene.spots)
+        draw(mesh)
+        out[name] = (mesh, scene.spots[start:])
+
+    def lane(mesh: MeshBuilder) -> None:
+        for house in plan.houses:
+            if house.row == 0:
+                scene.house(mesh, house, 0)
+        for item in plan.clutter:
+            scene.item(mesh, item)
+        scene.paving(mesh)
+        scene.old_road(mesh)
+        scene.yard(mesh)
+        scene.lane_fixtures(mesh)
+
+    def behind(mesh: MeshBuilder) -> None:
+        for house in plan.houses:
+            if house.row:
+                scene.house(mesh, house, 1)
+
+    def land(mesh: MeshBuilder) -> None:
+        layout = build_layout(plan.seed)
+        geometry = HeroGeometry(HeroTown(layout), scene.library, scene.trees)
+        draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
+        geometry.hero_ground(mesh, (-160.0, -90.0, 160.0, 260.0), 4.0)
+        geometry.fieldmap.ground(mesh, (-160.0, -90.0, 160.0, 260.0), geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
+        _wood(scene, mesh)
+
+    tile('lane', lane)
+    tile('behind', behind, 4.0)
+    tile('wall', lambda mesh: scene.wall(mesh, 0))
+    tile('watch', scene.watch_fires)
+    tile('land', land, 4.0)
+    return out
+
+
+def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, crop_size: int = 1024, tavern: bool = True,
+                  say: Callable[[str], None] = lambda text: None) -> list[TileCost]:
+    """Write the gate lane's tile set to ``out`` and return what each tile costs."""
+    from openglcontext_towns.herotown.layout import build_layout
+    out = Path(out).resolve()
+    (out / 'tiles').mkdir(parents=True, exist_ok=True)
+    textures = textures or texture_directory()
+    plan = gl.plan_gatelane(seed)
+    site = build_layout(seed).site
+    scene = LaneScene(plan, textures, site, crop_size=crop_size)
+    shared = SharedTextures(scene.library, out / 'tiles' / 'textures')
+    costs: list[TileCost] = []
+    children = []
+    low = np.full(3, np.inf)
+    high = -low
+    for name, (builder, spots) in _meshes(scene, plan, say).items():
+        mesh = builder.mesh(name)
+        glows = {'behind': {key: GLOWS[key] for key in ('lamp', FLAME)}, 'watch': {FLAME: WATCH}}.get(name, GLOWS)
+        lights = _lights(mesh, glows)
+        _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)], casts_shadow=name != 'land',
+               shadow_proxy=False)
+        box = _box(mesh)
+        children.append({'boundingVolume': {'box': box}, 'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/%s.glb' % name}})
+        centre, half = np.array(box[:3]), np.array([box[3], box[7], box[11]])
+        low, high = np.minimum(low, centre - half), np.maximum(high, centre + half)
+        costs.append(TileCost(name, len(mesh.primitives), sum(len(p.indices) // 3 for p in mesh.primitives), len(lights)))
+    if tavern:
+        say('tavern')
+        costs.append(_tavern(out, textures, site.top, seed))
+        children.append({'boundingVolume': {'box': [0.0, 5.0, float(site.top) + 14.0, 32.0, 0.0, 0.0, 0.0, 45.0, 0.0, 0.0, 0.0, 26.0]},
+                         'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/tavern.glb'}})
+    centre, half = (low + high) / 2.0, (high - low) / 2.0
+    views = cameras(scene.land)
+    eye, target = views['lane']
+    document = {
+        'asset': {'version': '1.1', 'gltfUpAxis': 'Y', 'extras': {'unit': 'metre', 'memory': 1536, 'camera': {'eye': list(eye), 'target': list(target)},
+                                                                  'environment': NIGHT}},
+        'geometricError': 500.0,
+        'root': {'boundingVolume': {'box': [float(centre[0]), float(centre[1]), float(centre[2]), float(half[0]), 0.0, 0.0, 0.0, float(half[1]),
+                                            0.0, 0.0, 0.0, float(half[2])]},
+                 'geometricError': 500.0, 'refine': 'ADD', 'children': children},
+    }
+    atomicfiles.write_text(str(out / 'tileset.json'), json.dumps(document, indent=1))
+    atomicfiles.write_text(str(out / 'cameras.json'), json.dumps({k: {'eye': list(e), 'target': list(t)} for k, (e, t) in views.items()}, indent=1))
+    return costs
+
+
+def _tavern(out: Path, textures: Path, top: float, seed: int) -> TileCost:
+    """The tavern on its hilltop as it is seen from the village, built once and kept."""
+    from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
+
+    from openglcontext_towns.heroes.library import hero_library
+    from openglcontext_towns.heroes.tavern.build import build_tavern_outside
+    from openglcontext_towns.herotown.cli import TAVERN_Z
+    target = out / 'tiles' / 'tavern.glb'
+    if not target.exists():
+        tavern = build_tavern_outside(hero_library(textures), seed=seed)
+        write_glb([SceneNode(name='wyverns-nest-site', children=[tavern.root], translation=(0.0, top, TAVERN_Z))], path=str(target))
+    return _glb_cost('tavern', target)
+
+
+def _glb_cost(name: str, path: Path) -> TileCost:
+    import struct
+    data = path.read_bytes()
+    length = struct.unpack('<I', data[12:16])[0]
+    document = json.loads(data[20:20 + length])
+    accessors = document.get('accessors', [])
+    meshes = document.get('meshes', [])
+    draws = triangles = 0
+    for node in document.get('nodes', []):
+        if 'mesh' in node:
+            for primitive in meshes[node['mesh']]['primitives']:
+                draws += 1
+                triangles += accessors[primitive['indices']]['count'] // 3 if 'indices' in primitive else 0
+    lights = document.get('extensions', {}).get('KHR_lights_punctual', {}).get('lights', [])
+    return TileCost(name, draws, triangles, len(lights))
+

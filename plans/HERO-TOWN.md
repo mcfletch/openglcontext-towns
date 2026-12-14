@@ -157,6 +157,60 @@ the only shops; no market, no other trade.
 The gap between a building and its nearest neighbour has a median of 2.8 m, a minimum of 1.8 m and a maximum of 9.2 m; four buildings (the
 end of a lane) stand more than 8 m from the next.
 
+## The gate lane
+
+`herotown.gatelane` is the village's crowded quarter at night: from the gate, along the lane, through the well yard and up the causeway to
+the stronghold. It is built as a tile set of its own, apart from the whole town's, and sets the character the rest of the village is to
+take.
+
+    oglc-herotown slice OUT                    # the tile set, and what each tile costs
+    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, outside
+    oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
+
+`slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, ray reflections and temporal anti-aliasing
+(`herotown.cli.SLICE_SETTINGS`); a variable already set is kept. The sky, fog and wet ground come from the tile set's
+`asset.extras.environment`, so the engine needs a 3D Tiles loader that reads its `fog`, `weather` and `dusk` records.
+
+### Layout
+
+`gatelane.layout` is data with no GL: house fronts, what stands against them and the walking route.
+
+- The lane is 2.5 to 4.8 m between fronts, with no gap along either side. Upper floors jetty 0.3 to 0.95 m over it, leaving 0.9 to 3.2 m
+  of sky.
+- Houses are two to four storeys, one row on the street and more behind, until the ground inside the wall takes no more.
+- The palisade runs into the hill on both sides, so there is no way past it to the fields and no view of them from the lane.
+- The way up follows the causeway, its fronts 3.2 m from the road's middle, their ground floors beside the causeway wall.
+- The tower's finial is seen from the lane and from the well yard (`YARD_VIEW`); a house in the yard's line of sight is two storeys.
+- All ground inside the wall is paved or trodden: cobbles, flags, stone gutters and mud at the edges.
+
+### Buildings
+
+Each house is `compose.build_building` on a `HouseSpec` made from the plan's storeys, jetties, roof and colours, so a change to the
+generator changes every house and moves none. `gatelane.scene` adds what is fixed to the ground floor (bars across doors, a painted ward,
+closed shutters, a lamp) and what stands about (barrels, water butts, crates, woodpiles, benches, sacks, ladders, brooms, herbs, washing,
+a shrine with candles, a cart, strings of flags, the gate bell). The tavern is `build_tavern_outside`: its outside and its closed doors.
+
+### Light
+
+Lit windows are leaded panes with a glow picture and an emissive strength of 3; lanterns and flames are emissive too. `gatelane.lights`
+puts a point light where each lit material was drawn. The stronghold's watch keeps fires on its curtain wall, under the tower and on the
+tower's finial. Fires and chimneys carry `fire` and `smoke` hooks.
+
+### Cost
+
+Seed 7:
+
+| tile | draw calls | triangles | lights |
+|---|---|---|---|
+| lane (street houses, clutter, paving) | 77 | 526,194 | 466 |
+| behind (the rows behind) | 37 | 377,985 | 0 |
+| wall | 8 | 35,808 | 19 |
+| watch | 3 | 558 | 17 |
+| land (hill, fields, far trees) | 64 | 132,708 | 0 |
+| tavern (outside only, all levels) | 1,052 | 524,828 | 7 |
+
+Every tile is one level of detail and all are drawn from anywhere in the set. No frame time has been measured on a GPU.
+
 ## The road and the fields
 
 The road runs east and west across the land at about 13 m beyond the gate (z = ROAD_Z), winding 11 m over the hills, 6.4 m wide and gravelled, and a
@@ -299,6 +353,12 @@ and 661,964 triangles. These counts are upper bounds; no frame time was measured
 
 ## Tests
 
+- `tests/test_herotown_gatelane.py`: lane and yard widths, frontage without gaps, storeys, jetties and the slot of sky, no house in
+  another or outside the wall, houses along the causeway, the wall into the hill, clutter clear of the walk, the tower seen from the lane
+  and the yard, paving, the walking route.
+- `tests/test_herotown_gatelane_bake.py`: the tile set, its environment and cameras, the walk with the character controller, the view
+  command's settings.
+- `tests/test_herotown_gatelane_lights.py`, `tests/test_herotown_gatelane_scene.py`: the point lights and the lit windows.
 - `tests/test_herotown_site.py`: platform level, one walkable way up at 1 and 0.5 m, causeway grade, three cliffs, relief 5 to 10 m, no water,
   the envelope ring (its size, the hill and every lane inside it, the gate on it, determinism, `fitted`), the well.
 - `tests/test_enclosure.py`: `grown_outline` and `offset_outline`: every place inside by its margin, counter-clockwise and simple, the straight

@@ -257,6 +257,12 @@ three cliffs and one way up, inside an irregular timber palisade that follows th
 each building is a plot with a position, a facing, a role and a wealth, and `derive_building` makes the building, so a changed generator
 or a different `--style` changes every building and moves none. `plans/HERO-TOWN.md` has the plan in metres and the counts.
 
+The gate lane is the village's crowded quarter at night, from the gate past the well up to the stronghold, built as a tile set of its own:
+
+    oglc-herotown slice OUT                    # the tile set, and what each tile costs
+    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, outside (Vulkan renderer)
+    oglc-herotown slice-walk OUT               # walk it with the engine's character controller
+
 ## House interiors
 
     oglc-townhouse house.glb                      # the demonstration house

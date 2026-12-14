@@ -6,6 +6,12 @@
     oglc-herotown plan            print the layout's numbers
     oglc-herotown stats OUT       draw calls, triangles and instances of each tile and of the view from a point
     oglc-herotown walkcheck       walk an avatar from the gate up the causeway and at each cliff with the engine's physics
+
+The gate lane is the village's crowded quarter at night, from the gate past the well up to the stronghold, built as a set of its own::
+
+    oglc-herotown slice OUT       write its tile set to OUT and print what each tile costs
+    oglc-herotown slice-view OUT --camera lane
+    oglc-herotown slice-walk OUT  walk an avatar from the gate past the well and up to the stronghold
 """
 from __future__ import annotations
 
@@ -24,6 +30,13 @@ __all__ = ['main']
 
 #: Where the tavern stands on its hill: the tower's middle, metres south of the platform's centre line datum, so the street gate falls near the platform's front.
 TAVERN_Z = 5.0
+#: What the gate lane is viewed with: the Vulkan renderer's fog, weather, bloom and ray effects, and temporal anti-aliasing. A
+#: variable already set in the environment is left as it is.
+SLICE_SETTINGS = {
+    'OPENGLCONTEXT_API': 'vulkan', 'OPENGLCONTEXT_BACKEND': 'glfw', 'OPENGLCONTEXT_VOLUMETRIC_FOG': '1', 'OPENGLCONTEXT_WEATHER': '1',
+    'OPENGLCONTEXT_BLOOM': '1', 'OPENGLCONTEXT_RAY_SHADOWS': '1', 'OPENGLCONTEXT_RAY_OCCLUSION': '1', 'OPENGLCONTEXT_RAY_REFLECTIONS': '1',
+    'OPENGLCONTEXT_TAA': 'taa',
+}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -56,6 +69,18 @@ def _parser() -> argparse.ArgumentParser:
     walk = sub.add_parser('walkcheck', help="walk the hill with the engine's character controller")
     walk.add_argument('--seed', type=int, default=7)
     walk.add_argument('--textures', type=Path, default=None)
+    lane = sub.add_parser('slice', help='write the tile set of the gate lane at night')
+    lane.add_argument('out', type=Path)
+    lane.add_argument('--seed', type=int, default=7, help='the houses and what stands about them (default %(default)s)')
+    lane.add_argument('--textures', type=Path, default=None)
+    lane.add_argument('--no-tavern', action='store_true', help="leave out the stronghold's tile")
+    lane_view = sub.add_parser('slice-view', help='open a built gate lane in oglc-view with the effects it is lit for')
+    lane_view.add_argument('out', type=Path)
+    lane_view.add_argument('--camera', default='lane')
+    lane_view.add_argument('viewer_args', nargs=argparse.REMAINDER, help='passed to oglc-view')
+    lane_walk = sub.add_parser('slice-walk', help="walk the gate lane with the engine's character controller")
+    lane_walk.add_argument('out', type=Path)
+    lane_walk.add_argument('--seed', type=int, default=7)
     return parser
 
 
@@ -127,6 +152,32 @@ def _view(args: argparse.Namespace) -> int:
     return 0  # pragma: no cover - exec does not return
 
 
+def _slice(args: argparse.Namespace) -> int:
+    from openglcontext_towns.herotown.gatelane.bake import bake_gatelane
+    started = time.time()
+    costs = bake_gatelane(args.out, seed=args.seed, textures=args.textures, tavern=not args.no_tavern,
+                          say=lambda text: print(text, flush=True))
+    for cost in costs:
+        print('%-8s draw calls %5d  triangles %7d  lights %3d' % (cost.name, cost.draws, cost.triangles, cost.lights))
+    print('%s written in %.0f s\nwalk it with: oglc-herotown slice-view %s --camera lane' % (args.out, time.time() - started, args.out))
+    return 0
+
+
+def _slice_view(args: argparse.Namespace) -> int:
+    for name, value in SLICE_SETTINGS.items():
+        os.environ.setdefault(name, value)
+    return _view(args)
+
+
+def _slice_walk(args: argparse.Namespace) -> int:
+    from openglcontext_towns.herotown.gatelane.walk import walk_lane
+    from openglcontext_towns.herotown.layout import build_layout
+    hill = build_layout(args.seed).site.hill
+    walked = walk_lane(args.out, lambda x, z: float(hill.height(x, z)))
+    print('gate to the stronghold: %s, stopped at %s' % ('arrived' if walked.arrived else 'did not arrive', tuple(round(v, 1) for v in walked.reached)))
+    return 0 if walked.arrived else 1
+
+
 def _plan(args: argparse.Namespace) -> int:
     from openglcontext_towns.herotown.layout import build_layout, feature_kinds
     layout = build_layout(args.seed)
@@ -183,7 +234,8 @@ def main(argv: list[str] | None = None) -> int:
         for name, (eye, target) in _cameras(7).items():
             print('%-18s eye %s  looks at %s' % (name, ','.join('%.0f' % v for v in eye), ','.join('%.0f' % v for v in target)))
         return 0
-    return {'build': _build, 'view': _view, 'plan': _plan, 'stats': _stats, 'walkcheck': _walkcheck}[args.command](args)
+    return {'build': _build, 'view': _view, 'plan': _plan, 'stats': _stats, 'walkcheck': _walkcheck, 'slice': _slice,
+            'slice-view': _slice_view, 'slice-walk': _slice_walk}[args.command](args)
 
 
 if __name__ == '__main__':
