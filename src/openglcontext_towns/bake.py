@@ -128,7 +128,8 @@ FAR_KEEP: dict[int, tuple[str, ...]] = {1: ('facade_', 'wall_', 'front_', 'back_
 
 def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, extent: float | None = None,
               progress: Callable[[str], None] | None = None, plan_json: str | None = None, simulate_cloth: bool = False,
-              near: float = 25.0, mid: float = 60.0, camera: tuple[Point, Point] | None = None, mood: str = 'day') -> Baked:
+              near: float = 25.0, mid: float = 60.0, camera: tuple[Point, Point] | None = None, mood: str = 'day',
+              keep: dict[int, tuple[str, ...]] | None = None) -> Baked:
     """Write the town as a 3D Tiles dataset in ``directory`` and return what was written.
 
     ``extent`` is how far from the origin, metres, cells are made; it defaults to the town's wall radius with a margin. A viewer draws
@@ -139,17 +140,19 @@ def bake_town(tiles: TownTiles, library: MaterialLibrary, directory: Path, *, ex
     as a soft body, which costs the physics service a frame's time for every awning in view. ``camera`` is the eye and the point looked at, in
     metres, that a viewer opens the dataset at (``asset.extras.camera``); without it the viewer opens over the middle of the dataset.
     ``tileset.json`` opens at ``mood``'s hour, and ``tileset-day.json``, ``tileset-dusk.json`` and ``tileset-night.json`` are the same tiles at
-    each hour (``asset.extras.environment``: the sky, the light and the haze).
+    each hour (``asset.extras.environment``: the sky, the light and the haze). ``keep`` maps the walking level (1) and the farthest (2) to the
+    material-name prefixes whose pictures are kept there; it defaults to ``FAR_KEEP``.
     """
     directory = directory.resolve()
     (directory / 'tiles').mkdir(parents=True, exist_ok=True)
     with _working_in(directory / 'tiles'):
-        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid), camera, mood)
+        return _bake(tiles, library, directory, extent, progress, plan_json, simulate_cloth, band_errors(near, mid), camera, mood, keep or FAR_KEEP)
 
 
 def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: float | None,
           progress: Callable[[str], None] | None, plan_json: str | None, simulate_cloth: bool,
-          errors: tuple[float, float, float], camera: tuple[Point, Point] | None = None, mood: str = 'day') -> Baked:
+          errors: tuple[float, float, float], camera: tuple[Point, Point] | None = None, mood: str = 'day',
+          keep: dict[int, tuple[str, ...]] = FAR_KEEP) -> Baked:
     from OpenGLContext_editor.bake.bounds import BoundingBox
     from OpenGLContext_editor.bake.tileset import REFINE_ADD, REFINE_REPLACE, BakedTile, write_tileset
 
@@ -205,7 +208,7 @@ def _bake(tiles: TownTiles, library: MaterialLibrary, directory: Path, extent: f
                     joined = mesh if joined is None else _join(joined, mesh)
                     sheets.extend(cloths)
                 if joined is not None and any(len(p.positions) for p in joined.primitives):
-                    joined = atlas_pictures(flatten_far(joined, library, FAR_KEEP[band]), library)
+                    joined = atlas_pictures(flatten_far(joined, library, keep[band]), library)
                     uri = 'tiles/g%d_%d_%d.glb' % (level, group[0], group[1])
                     _write(joined, sheets, textures, directory / uri, simulate=simulate_cloth, casts_shadow=band == 1)
                     count += 1

@@ -142,5 +142,5 @@ class HeroTrees:
             for q in (0.0, math.pi / 2):
                 ux, uz = math.cos(yaw + q) * size * 0.5, math.sin(yaw + q) * size * 0.5
                 mesh.quad(name, (x - ux, y, z - uz), (x + ux, y, z + uz), (x + ux, y + size * 0.8, z + uz), (x - ux, y + size * 0.8, z - uz),
-                          cell=40.0, uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+                          cell=40.0, uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], shade=(0.0, 1.0, 0.0))
         mesh.color = saved

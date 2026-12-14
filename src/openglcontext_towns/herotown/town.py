@@ -132,7 +132,7 @@ def hero_materials(textures: object, *, crop_size: int = 1024) -> tuple[Material
     for name, source in ROCK_SOURCE.items():
         library.add(replace(library[source], name=name))
     # the cliff's picture is large and warm so a face reads as rock rather than as a built wall
-    library.add(replace(library['wall_cliff'], scale=4.2, tint=(1.35, 1.2, 1.05)))
+    library.add(replace(library['wall_cliff'], scale=3.4, tint=(1.35, 1.2, 1.05)))
     return library, HeroTrees(library)
 
 

@@ -67,13 +67,15 @@ def _cameras(seed: int) -> dict:
 
 
 def _build(args: argparse.Namespace) -> int:
-    from openglcontext_towns.bake import bake_town
+    from openglcontext_towns.bake import FAR_KEEP, bake_town
     from openglcontext_towns.components import component_directory
     from openglcontext_towns.herotown.layout import build_layout
     from openglcontext_towns.herotown.town import HeroGeometry, HeroTown, hero_materials
     from openglcontext_towns.streaming import TownTiles
     from openglcontext_towns.textures import texture_directory
     started = time.time()
+    # the tree cards keep their cut-out pictures at every distance, since a flat colour makes each an opaque panel
+    keep = {1: (*FAR_KEEP[1], 'hero_', 'crop_'), 2: ('hero_',)}
     textures = args.textures or texture_directory()
     layout = build_layout(args.seed)
     town = HeroTown(layout, style=args.style)
@@ -84,7 +86,7 @@ def _build(args: argparse.Namespace) -> int:
     cameras = named_cameras(layout, lambda x, z: float(layout.site.terrain.height(x, z)))
     start = cameras['gate-approach']
     baked = bake_town(tiles, library, args.out, extent=args.extent, progress=lambda text: print(text, flush=True) if args.verbose else None,
-                      plan_json=town.plan.to_json(), near=args.near, mid=args.mid, camera=start, mood=town.plan.world.mood)
+                      plan_json=town.plan.to_json(), near=args.near, mid=args.mid, camera=start, mood=town.plan.world.mood, keep=keep)
     atomicfiles.write_text(str(args.out / 'cameras.json'), json.dumps({k: {'eye': list(e), 'target': list(t)} for k, (e, t) in cameras.items()}, indent=1))
     if not args.no_tavern:
         _tavern(args.out, textures, layout, args.seed)

@@ -34,7 +34,7 @@ def named_cameras(layout: HeroLayout, height: Callable[[float, float], float]) -
     toward = np.array([0.0, 28.0]) - parcel
     toward /= np.linalg.norm(toward)
     clump = min(layout.clumps, key=lambda c: np.hypot(c.x - 160.0, c.z - 260.0))
-    clump_eye = np.array([clump.x, clump.z]) + np.array([0.0, 1.0]) * (clump.radius + 14.0)
+    clump_eye = np.array([clump.x, clump.z]) + np.array([0.0, 1.0]) * (clump.radius + 5.0)
     cameras: dict[str, tuple[Point, Point]] = {
         'gate-approach': (at(road_x, road_z), at(GATE[0], GATE[1], 4.0)),
         'lane': (at(0.0, GATE[1] - 6.0), at(WELL[0], WELL[1], 1.5)),
@@ -46,6 +46,6 @@ def named_cameras(layout: HeroLayout, height: Callable[[float, float], float]) -
         'tavern-door': ((0.0, top + EYE_HEIGHT, 16.0), at(0.0, WELL[1], 1.0)),
         'aerial': ((0.0, 190.0, GATE[1] + 150.0), (0.0, 0.0, 40.0)),
         'field': (at(float(parcel[0]), float(parcel[1])), at(float(parcel[0] + toward[0] * 60.0), float(parcel[1] + toward[1] * 60.0), 3.0)),
-        'tree-clump': (at(float(clump_eye[0]), float(clump_eye[1])), at(clump.x, clump.z, 6.0)),
+        'tree-clump': (at(float(clump_eye[0]), float(clump_eye[1])), at(clump.x, clump.z, 3.5)),
     }
     return cameras
