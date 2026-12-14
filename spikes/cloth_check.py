@@ -11,12 +11,12 @@ from typing import Any
 import numpy as np
 from OpenGLContext import testingcontext
 
-from opengl_towns.engine import MaterialCache, cloth_shapes
-from opengl_towns.frame import Frame
-from opengl_towns.kit import kit_library
-from opengl_towns.landmarks import market_stall
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.engine import MaterialCache, cloth_shapes
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.landmarks import market_stall
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 OPTIONS = argparse.ArgumentParser()
 OPTIONS.add_argument('--textures', type=Path, required=True)

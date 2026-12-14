@@ -10,13 +10,13 @@ from typing import Any
 
 import numpy as np
 
-from opengl_towns.bin.town import sample_plan, views_for
-from opengl_towns.kit import kit_library
-from opengl_towns.streaming import TownTiles
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.viewer import viewer_context
+from openglcontext_towns.bin.town import sample_plan, views_for
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.streaming import TownTiles
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.viewer import viewer_context
 
 OPTIONS = argparse.ArgumentParser()
 OPTIONS.add_argument('--textures', type=Path, required=True)

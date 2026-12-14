@@ -3,7 +3,7 @@
 Single buildings made to be walked into and used as stages: public and commercial first. Each has a history that every
 part of it carries, wear and build-up throughout, an exterior in three levels of detail, an interior in three more,
 furnishings modelled once and placed many times, and zones that show the interior only to a camera that can see it.
-The code is `opengl_towns.heroes`; `heroes.tavern` is the first building.
+The code is `openglcontext_towns.heroes`; `heroes.tavern` is the first building.
 
 ## The Wyvern's Nest (tavern)
 
@@ -400,7 +400,7 @@ Open items:
 
 ## The cathedral
 
-A marble cathedral of an elvish goddess, with a nunnery and a walled close beside it. Branch `hero-cathedral`, built on `hero-magic-shop`. The package is `opengl_towns.heroes.cathedral`; `oglc-hero cathedral`
+A marble cathedral of an elvish goddess, with a nunnery and a walled close beside it. Branch `hero-cathedral`, built on `hero-magic-shop`. The package is `openglcontext_towns.heroes.cathedral`; `oglc-hero cathedral`
 writes it and `demos/walk_cathedral.py` walks it. It has two styles: `elvish`, the default, and `gothic`.
 
 ### Styles

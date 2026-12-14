@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.vecmath import cross, norm, unit
+from openglcontext_towns.vecmath import cross, norm, unit
 
 
 @pytest.mark.parametrize('shape_a, shape_b', [((3,), (3,)), ((6, 3), (6, 3)), ((6, 3), (3,)), ((3,), (6, 3)), ((4, 5, 3), (4, 5, 3)), ((4, 5, 3), (3,))])
@@ -29,9 +29,9 @@ def test_norm_and_unit_match_numpy() -> None:
 
 def test_colours_applied_at_the_end_of_a_building_are_the_colours_applied_as_it_went(library) -> None:
     """Under a frame's weathering the colour of every vertex is worked out once for a material, after the building, not once a box."""
-    from opengl_towns.frame import Frame, Weathering
-    from opengl_towns.meshbuilder import MeshBuilder
-    from opengl_towns.rng import Stream
+    from openglcontext_towns.frame import Frame, Weathering
+    from openglcontext_towns.meshbuilder import MeshBuilder
+    from openglcontext_towns.rng import Stream
 
     def build(defer: bool) -> dict[str, np.ndarray]:
         mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=0.8)

@@ -16,12 +16,12 @@ import numpy as np
 from opengl_decimate import SimplifyOptions, simplify
 from PIL import Image, ImageDraw
 
-from opengl_towns.bin.town import sample_plan
-from opengl_towns.kit import kit_library
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.textures import texture_directory
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.bin.town import sample_plan
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.textures import texture_directory
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 VOXEL = 0.2
 DISTANCES = (40.0, 80.0, 160.0, 320.0)

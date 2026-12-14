@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.cloth import awning_sheet, hanging_sheet
-from opengl_towns.frame import Frame
-from opengl_towns.landmarks import market_stall
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.cloth import awning_sheet, hanging_sheet
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.landmarks import market_stall
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 def test_an_awning_sags_between_its_front_corners_and_is_pinned_where_tied() -> None:
@@ -37,9 +37,9 @@ def test_a_market_stall_makes_cloth_not_flat_quads(library) -> None:
 
 
 def test_region_hands_back_the_cloth_it_made(library) -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import Levels, TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import Levels, TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     town = Town(small_plan(), RollingTerrain(3, relief=4.0))

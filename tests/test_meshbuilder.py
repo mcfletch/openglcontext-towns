@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.materials import Material
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.materials import Material
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 MATERIALS = {'m': Material('m', texture='t', scale=2.0)}
 

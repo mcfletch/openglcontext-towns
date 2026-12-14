@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.model import Model
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.model import Model
 
 NAMES = [
     'wall_torch', 'standing_torch', 'fire_basket', 'cresset_hanging', 'firedogs', 'fireback', 'iron_hooks', 'candle_arm',

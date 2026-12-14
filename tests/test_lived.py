@@ -6,11 +6,11 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec, build_house, build_massing
-from opengl_towns.lived import TRADES, colonnade, kitchen, ladder, wall_gate, washing_line, workshop
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec, build_house, build_massing
+from openglcontext_towns.lived import TRADES, colonnade, kitchen, ladder, wall_gate, washing_line, workshop
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 from .test_town import small_plan
 
@@ -96,8 +96,8 @@ def test_a_wing_extends_the_house_back_and_is_lower(library) -> None:
 
 
 def test_some_town_buildings_have_wings_that_fit_their_plots() -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(small_plan(), RollingTerrain(3, relief=4.0))
     winged = [b for b in town.buildings if b.house.wing > 0.0]
     assert len(winged) > 5
@@ -106,9 +106,9 @@ def test_some_town_buildings_have_wings_that_fit_their_plots() -> None:
 
 
 def test_yard_kind_is_repeatable_and_covers_the_new_yards() -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
-    from opengl_towns.yards import yard_kind
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
+    from openglcontext_towns.yards import yard_kind
     town = Town(small_plan(), RollingTerrain(3, relief=4.0))
     kinds = {yard_kind(b, town.seed) for b in town.buildings}
     assert {'kitchen', 'garden'} <= kinds and kinds & {'works', 'colonnade'}
@@ -116,9 +116,9 @@ def test_yard_kind_is_repeatable_and_covers_the_new_yards() -> None:
 
 
 def test_ground_has_no_holes_at_a_river_and_ways_keep_off_the_water(library) -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     river = np.array([[-300.0, 40.0], [300.0, 40.0]])
     terrain = RollingTerrain(7, relief=3.0, river=river, river_width=40.0)
     town = Town(small_plan(), terrain)
@@ -148,9 +148,9 @@ def test_massing_closes_the_gable_ends(library, axis: str) -> None:
 
 
 def test_features_in_the_river_are_moved_to_dry_ground() -> None:
-    from opengl_towns.plan import Feature, TownPlan, World
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import _footprint_points, on_land
+    from openglcontext_towns.plan import Feature, TownPlan, World
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import _footprint_points, on_land
     river = np.array([[-300.0, 0.0], [300.0, 0.0]])
     terrain = RollingTerrain(7, relief=2.0, river=river, river_width=60.0)
     plan = TownPlan(world=World(seed=1, radius=140.0)).with_feature(Feature('church', 'church', (10.0, 0.0), size=(14.0, 34.0)))
@@ -161,8 +161,8 @@ def test_features_in_the_river_are_moved_to_dry_ground() -> None:
 
 
 def test_dusk_lights_some_windows_and_day_lights_none(library) -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     dusk = Town(small_plan().with_world(mood='dusk'), RollingTerrain(3, relief=4.0))
     day = Town(small_plan(), RollingTerrain(3, relief=4.0))
     assert all(b.house.lit == 0.0 for b in day.buildings)
@@ -174,7 +174,7 @@ def test_dusk_lights_some_windows_and_day_lights_none(library) -> None:
 
 
 def test_irregularity_scales_lean_and_wobble() -> None:
-    from opengl_towns.frame import Weathering
+    from openglcontext_towns.frame import Weathering
     square = Weathering(Stream(1, 'w'), age=0.5, height=8.0, size=(5, 8), irregularity=1.0)
     crooked = Weathering(Stream(1, 'w'), age=0.5, height=8.0, size=(5, 8), irregularity=2.5)
     assert crooked.amplitude == pytest.approx(2.5 * square.amplitude)

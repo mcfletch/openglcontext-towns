@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from opengl_towns.engine import MaterialCache, appearance_for
-from opengl_towns.materials import Material, MaterialLibrary
+from openglcontext_towns.engine import MaterialCache, appearance_for
+from openglcontext_towns.materials import Material, MaterialLibrary
 
 
 def _library(tmp_path: Path, light: bool) -> MaterialLibrary:

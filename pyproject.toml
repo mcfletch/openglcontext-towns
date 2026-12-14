@@ -3,8 +3,8 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "opengl_towns"
-# Read from src/opengl_towns/__init__.py: release.yml decides whether to publish
+name = "openglcontext-towns"
+# Read from src/openglcontext_towns/__init__.py: release.yml decides whether to publish
 # by reading `__version__`, and a second copy here could drift from it.
 dynamic = ["version"]
 description = "Procedural medieval towns: streets, plots and buildings as glTF tiles"
@@ -40,31 +40,31 @@ dependencies = [
 engine = ["OpenGLContext[gltf]"]
 test = ["pytest"]
 dev = [
-    "opengl_towns[test]",
+    "openglcontext-towns[test]",
     "mypy",
     "ruff",
     "tox>=4.0",
 ]
 
 [project.scripts]
-oglc-town = "opengl_towns.bin.town:main"
-oglc-hero = "opengl_towns.heroes.cli:main"
-oglc-trade-props = "opengl_towns.heroes.trades.vignette:main"
-oglc-townhouse = "opengl_towns.townhouse.cli:main"
-opengl-towns-textures = "opengl_towns.textures:main"
+oglc-town = "openglcontext_towns.bin.town:main"
+oglc-hero = "openglcontext_towns.heroes.cli:main"
+oglc-trade-props = "openglcontext_towns.heroes.trades.vignette:main"
+oglc-townhouse = "openglcontext_towns.townhouse.cli:main"
+oglc-towns-textures = "openglcontext_towns.textures:main"
 
 [project.urls]
-Homepage = "https://github.com/mcfletch/opengl_towns"
-Repository = "https://github.com/mcfletch/opengl_towns"
+Homepage = "https://github.com/mcfletch/openglcontext-towns"
+Repository = "https://github.com/mcfletch/openglcontext-towns"
 
 [tool.setuptools.dynamic]
-version = {attr = "opengl_towns.__version__"}
+version = {attr = "openglcontext_towns.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-opengl_towns = ["py.typed", "data/*.json", "heroes/data/*.png", "heroes/data/*.txt", "heroes/organics/*.npz", "heroes/organics/*.jpg", "heroes/cathedral/statuary/*.npz"]
+openglcontext_towns = ["py.typed", "data/*.json", "heroes/data/*.png", "heroes/data/*.txt", "heroes/organics/*.npz", "heroes/organics/*.jpg", "heroes/cathedral/statuary/*.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src"]

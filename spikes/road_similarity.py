@@ -16,9 +16,9 @@ from pathlib import Path
 
 import numpy as np
 
-from opengl_towns.geometry import area, oriented_box
-from opengl_towns.graph import build_graph
-from opengl_towns.roadnet import _chains
+from openglcontext_towns.geometry import area, oriented_box
+from openglcontext_towns.graph import build_graph
+from openglcontext_towns.roadnet import _chains
 
 
 def load_osm(path: Path) -> list[tuple[np.ndarray, str]]:
@@ -40,10 +40,10 @@ THIEVES_RADIUS = 80.0
 
 
 def generated(style: str, seed: int, river: bool = False, thieves: bool = False) -> list[tuple[np.ndarray, str]]:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.plan import Zone
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.plan import Zone
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     line = np.array([[-420.0, 110.0], [-200.0, 70.0], [-40.0, 80.0], [120.0, 45.0], [300.0, 75.0], [450.0, 25.0]])
     plan = sample_plan(seed, 230.0, 1300, style, 2)
     if thieves:

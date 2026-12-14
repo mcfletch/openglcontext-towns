@@ -9,10 +9,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings_shop import shop_model
-from opengl_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
-from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.organics import (
+from openglcontext_towns.heroes.furnishings_shop import shop_model
+from openglcontext_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.heroes.organics import (
     FAR,
     LOOKS,
     ORGANICS,
@@ -22,7 +22,7 @@ from opengl_towns.heroes.organics import (
     place_organic,
     stored,
 )
-from opengl_towns.materials import Material
+from openglcontext_towns.materials import Material
 
 
 def placed_model(library, name, *, at=(0.0, 0.0, 0.0), **keywords):
@@ -71,7 +71,7 @@ class TestTheStoredModels:
 
 
 def test_every_stored_mesh_has_a_look_and_a_skin():
-    folder = files('opengl_towns.heroes.organics')
+    folder = files('openglcontext_towns.heroes.organics')
     skins = {entry.name.removesuffix('.jpg') for entry in folder.iterdir() if entry.name.endswith('.jpg')}
     assert set(stored()) == skins
     assert set(stored()) <= set(LOOKS)

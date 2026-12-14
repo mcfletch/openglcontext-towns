@@ -4,9 +4,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.trades import BOARD, TRADES, pictogram, trade_board, trade_sign
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.trades import BOARD, TRADES, pictogram, trade_board, trade_sign
 
 
 def signed(library, trade: str) -> np.ndarray:
@@ -77,8 +77,8 @@ def test_the_picture_of_a_wall_board_lies_inside_it_and_in_front_of_it(library, 
 
 
 def test_a_shop_front_carries_its_board_above_the_ground_floor(library) -> None:
-    from opengl_towns.house import HouseSpec, build_house
-    from opengl_towns.rng import Stream
+    from openglcontext_towns.house import HouseSpec, build_house
+    from openglcontext_towns.rng import Stream
     spec = HouseSpec(trade='draper', shop=True, jetty=(0.0, 0.0, 0.0), shutters=None)          # shutters of another colour, so the board is the only white one
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=0.8)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)

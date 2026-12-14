@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.stairs import COMPACT, MAX_GOING, STANDARD, Stair, headroom, run_for
+from openglcontext_towns.townhouse.rect import Rect
+from openglcontext_towns.townhouse.stairs import COMPACT, MAX_GOING, STANDARD, Stair, headroom, run_for
 
 RISES = (2.70, 2.30)
 

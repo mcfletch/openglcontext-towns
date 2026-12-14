@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.interior import build_interior
-from opengl_towns.plan import Feature, TownPlan, World
-from opengl_towns.terrain import FlatTerrain
-from opengl_towns.town import Town
+from openglcontext_towns.interior import build_interior
+from openglcontext_towns.plan import Feature, TownPlan, World
+from openglcontext_towns.terrain import FlatTerrain
+from openglcontext_towns.town import Town
 
 
 def make_town() -> Town:
@@ -44,8 +44,8 @@ def test_interior_is_repeatable(library) -> None:
 
 
 def test_interior_is_placed_where_the_building_stands(library) -> None:
-    from opengl_towns.meshbuilder import MeshBuilder
-    from opengl_towns.tiles import TownGeometry
+    from openglcontext_towns.meshbuilder import MeshBuilder
+    from openglcontext_towns.tiles import TownGeometry
     town = make_town()
     geometry = TownGeometry(town, library)
     spec = next(b for b in town.buildings if b.kind == 'house')

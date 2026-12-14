@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.terrain import RollingTerrain
+from openglcontext_towns.terrain import RollingTerrain
 
 RIVER = np.array([(-200.0, 0.0), (0.0, 0.0), (200.0, 0.0)])
 

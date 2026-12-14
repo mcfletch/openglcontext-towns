@@ -1,9 +1,9 @@
 """A walker can go where a visitor needs to: down the processional to the rail, along the aisles, to the foot of each stair and past the font and the stands."""
 import pytest
 
-from opengl_towns.heroes.cathedral.church_walk import main_floor
-from opengl_towns.heroes.cathedral.layout import church_layout, footprint
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.church_walk import main_floor
+from openglcontext_towns.heroes.cathedral.layout import church_layout, footprint
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
 
 
 @pytest.fixture(scope='module')

@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral.yard_doors import (
+from openglcontext_towns.heroes.cathedral.yard_doors import (
     GATE_LEAF,
     POSTERN_LEAF,
     collider_model,
@@ -12,7 +12,7 @@ from opengl_towns.heroes.cathedral.yard_doors import (
     leaf_poses,
     trunk_collider_model,
 )
-from opengl_towns.heroes.cathedral.yard_sizes import GATE_REACH, WALL_HEIGHT, WALL_THICK
+from openglcontext_towns.heroes.cathedral.yard_sizes import GATE_REACH, WALL_HEIGHT, WALL_THICK
 
 
 def rotate(yaw, vector):

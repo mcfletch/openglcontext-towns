@@ -1,7 +1,7 @@
 """The floor planner, on the demonstration house and on a spread of the town's houses."""
 import pytest
 
-from opengl_towns.townhouse.floorplan import (
+from openglcontext_towns.townhouse.floorplan import (
     DOORSTEP,
     LEAST_HEADROOM,
     PlanError,
@@ -11,9 +11,9 @@ from opengl_towns.townhouse.floorplan import (
     plan_floors,
     plan_house,
 )
-from opengl_towns.townhouse.newel import NEWEL_SIZE, Newel
-from opengl_towns.townhouse.shell import shell_of
-from opengl_towns.townhouse.stairs import headroom
+from openglcontext_towns.townhouse.newel import NEWEL_SIZE, Newel
+from openglcontext_towns.townhouse.shell import shell_of
+from openglcontext_towns.townhouse.stairs import headroom
 
 
 @pytest.fixture(scope='module')
@@ -173,8 +173,8 @@ def test_a_hovel_gives_up_its_fireplace_where_the_front_door_cannot_be_reached_r
 
 
 def test_a_shops_hatch_keeps_no_floor_before_it_for_the_stair_or_the_hearth(town, hero_lib):
-    from opengl_towns.townhouse.floorplan import door_zone
-    from opengl_towns.townhouse.shell import OPEN_SILLS
+    from openglcontext_towns.townhouse.floorplan import door_zone
+    from openglcontext_towns.townhouse.shell import OPEN_SILLS
 
     assert 'shop' in OPEN_SILLS and 'door' not in OPEN_SILLS
     over = hatches = 0

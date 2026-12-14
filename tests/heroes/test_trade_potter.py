@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.trades import potter
-from opengl_towns.heroes.trades.potter_props_parts import GREENWARE_KINDS, draped_cloth, greenware
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.heroes.trades import potter
+from openglcontext_towns.heroes.trades.potter_props_parts import GREENWARE_KINDS, draped_cloth, greenware
 
 _BUILT = {}
 

@@ -5,12 +5,12 @@ from dataclasses import replace
 
 import numpy as np
 
-from opengl_towns.biography import BuildingSpec, footprints
-from opengl_towns.compose import build_building
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.biography import BuildingSpec, footprints
+from openglcontext_towns.compose import build_building
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 def frame_for(library, detail: int = 1) -> tuple[MeshBuilder, Frame]:
@@ -46,7 +46,7 @@ def test_the_main_block_stands_back_beside_a_wing_that_reaches_the_front(library
 
 
 def test_a_cross_wing_adds_a_volume_with_a_roof_of_its_own(library) -> None:
-    from opengl_towns.compose import main_block_spec
+    from openglcontext_towns.compose import main_block_spec
     alone_mesh, alone_frame = frame_for(library, 2)
     alone = build_building(alone_frame, main_block_spec(corner_house()), Stream(1, 'b'), massing=True)
     mesh, frame = frame_for(library, 2)
@@ -56,9 +56,9 @@ def test_a_cross_wing_adds_a_volume_with_a_roof_of_its_own(library) -> None:
 
 
 def test_towns_have_cross_wing_houses_that_stay_inside_their_plots() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy'), RollingTerrain(104, relief=8.0))
     crossed = [b for b in town.buildings if b.house.cross_wing > 0.0]
     assert len(crossed) >= 10
@@ -121,9 +121,9 @@ def test_a_porch_adds_posts_and_a_roof_over_the_door(library) -> None:
 
 
 def test_towns_have_arcades_civic_halls_porches_and_several_trades() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy'), RollingTerrain(104, relief=8.0))
     houses = [b.house for b in town.buildings]
     assert sum(h.arcade for h in houses) >= 2
@@ -134,9 +134,9 @@ def test_towns_have_arcades_civic_halls_porches_and_several_trades() -> None:
 
 
 def test_civic_halls_stand_apart_and_arcades_are_on_the_main_streets_and_round_the_square() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=3.0))
     halls = [np.array(b.origin) for b in town.buildings if b.kind == 'civic']
     for i, a in enumerate(halls):
@@ -147,9 +147,9 @@ def test_civic_halls_stand_apart_and_arcades_are_on_the_main_streets_and_round_t
 
 
 def test_the_town_offers_a_view_of_each_special_kind_of_building_it_has() -> None:
-    from opengl_towns.bin.town import sample_plan, views_for
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan, views_for
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=3.0))
     names = {v.name for v in views_for(town, 105.0)}
     assert {'market', 'street'} <= names
@@ -157,9 +157,9 @@ def test_the_town_offers_a_view_of_each_special_kind_of_building_it_has() -> Non
 
 
 def test_every_style_of_town_has_a_civic_hall_near_its_middle() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     for style in ('english', 'fantasy', 'german', 'breton', 'italian'):
         town = Town(sample_plan(4, 230.0, 1300, style), RollingTerrain(104, relief=5.0))
         halls = [b for b in town.buildings if b.kind == 'civic']
@@ -169,9 +169,9 @@ def test_every_style_of_town_has_a_civic_hall_near_its_middle() -> None:
 
 
 def test_inns_take_several_shapes() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     inns = [b for b in Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=5.0)).buildings if b.kind == 'inn']
     shapes = {('coaching' if b.house.wing > 0.0 and b.house.wing_side == 0 else 'gallery' if b.house.balcony is not None
                else 'turret' if b.house.turret else 'plain') for b in inns}
@@ -179,9 +179,9 @@ def test_inns_take_several_shapes() -> None:
 
 
 def test_a_coaching_inn_has_a_wing_along_each_side_of_its_yard() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=5.0))
     coaching = [b for b in town.buildings if b.kind == 'inn' and b.house.wing > 0.0 and b.house.wing_side == 0]
     assert coaching
@@ -212,7 +212,7 @@ def test_an_arcade_is_closed_at_each_end_by_a_pier_that_runs_back_to_the_wall(li
 
 
 def test_the_ground_floor_behind_an_arcade_has_one_opening_in_the_middle_of_each_bay(library) -> None:
-    from opengl_towns.arcade import arcade_bays
+    from openglcontext_towns.arcade import arcade_bays
     mesh, frame = frame_for(library)
     frame.openings = []
     build_building(frame, stone_house(**ARCADE_HOUSE), Stream(1, 'a'))
@@ -236,7 +236,7 @@ import pytest  # noqa: E402 - beside the tests that use it
 @pytest.mark.parametrize('kind', ['gable', 'half_hip', 'gambrel'])
 @pytest.mark.parametrize('pitch', [30.0, 45.0, 60.0])
 def test_roof_rise_is_the_height_the_roof_is_built_to(library, kind: str, pitch: float) -> None:
-    from opengl_towns.roofs import roof_rise
+    from openglcontext_towns.roofs import roof_rise
     built = _built_rise(library, roof_kind=kind, pitch=pitch)
     assert built == pytest.approx(roof_rise(kind, 6.0, 0.5, pitch), abs=0.15)
 
@@ -244,7 +244,7 @@ def test_roof_rise_is_the_height_the_roof_is_built_to(library, kind: str, pitch:
 @pytest.mark.parametrize('kind', ['gable', 'half_hip', 'gambrel'])
 @pytest.mark.parametrize('depth', [4.0, 6.0, 9.0, 12.0])
 def test_a_capped_roof_is_not_built_higher_than_the_limit(library, kind: str, depth: float) -> None:
-    from opengl_towns.biography import MAX_ROOF_RISE, _capped_pitch
+    from openglcontext_towns.biography import MAX_ROOF_RISE, _capped_pitch
     spec = stone_house(width=9.0, depth=depth, roof_kind=kind, pitch=62.0, ridge_axis='x', hip=False)
     capped = _capped_pitch(spec)
     assert _built_rise(library, roof_kind=kind, pitch=capped, depth=depth, width=9.0) <= MAX_ROOF_RISE + 0.15
@@ -253,7 +253,7 @@ def test_a_capped_roof_is_not_built_higher_than_the_limit(library, kind: str, de
 @pytest.mark.parametrize('kind', ['gable', 'half_hip', 'gambrel'])
 @pytest.mark.parametrize('massing', [False, True])
 def test_a_roof_has_a_wall_facing_outward_in_each_gable_end(library, kind: str, massing: bool) -> None:
-    from opengl_towns.roofs import roof_rise
+    from openglcontext_towns.roofs import roof_rise
     mesh, frame = frame_for(library, 2 if massing else 0)
     spec = stone_house(**{'width': 8.0, 'depth': 6.0, 'storeys': (2.8, 2.5), 'jetty': (0.0, 0.0), 'ridge_axis': 'x', 'hip': False,
                           'chimney': 'none', 'dormers': 0, 'roof_kind': kind, 'pitch': 42.0})
@@ -273,7 +273,7 @@ def test_a_roof_has_a_wall_facing_outward_in_each_gable_end(library, kind: str, 
 @pytest.mark.parametrize('width', [6.0, 8.5, 11.0, 14.0])
 @pytest.mark.parametrize('storey', [2.8, 3.5, 3.8])
 def test_a_window_behind_an_arcade_has_its_shutters_inside_the_arch_it_stands_behind(library, width: float, storey: float) -> None:
-    from opengl_towns.arcade import arcade_bays, bay_arch
+    from openglcontext_towns.arcade import arcade_bays, bay_arch
     mesh, frame = frame_for(library)
     frame.openings = []
     spec = stone_house(**{**ARCADE_HOUSE, 'width': width, 'storeys': (storey, 2.6), 'shutters': 'shutter_blue'})
@@ -291,8 +291,8 @@ def test_a_window_behind_an_arcade_has_its_shutters_inside_the_arch_it_stands_be
 
 
 def test_a_window_box_is_not_hung_over_the_board_of_a_trade(library, monkeypatch) -> None:
-    from opengl_towns import house as house_module
-    from opengl_towns.trades import shop_centre
+    from openglcontext_towns import house as house_module
+    from openglcontext_towns.trades import shop_centre
     drawn = []
     real = house_module.window
 
@@ -316,8 +316,8 @@ def test_a_window_box_is_not_hung_over_the_board_of_a_trade(library, monkeypatch
 
 def _front_door_of_the_main_block(library, spec: HouseSpec) -> tuple[float, float, float]:
     """The front door's two sides and the wing's left edge of ``spec``, from the openings its main block is built with."""
-    from opengl_towns.compose import wing_layout
-    from opengl_towns.house import build_house
+    from openglcontext_towns.compose import wing_layout
+    from openglcontext_towns.house import build_house
     main, wing, x0 = wing_layout(spec)
     _, frame = frame_for(library)
     frame.openings = []
@@ -327,7 +327,7 @@ def _front_door_of_the_main_block(library, spec: HouseSpec) -> tuple[float, floa
 
 
 def test_the_front_door_of_a_house_with_a_cross_wing_is_not_behind_the_wing(library) -> None:
-    from opengl_towns.compose import wing_layout
+    from openglcontext_towns.compose import wing_layout
     for side in (-1, 1):
         for door_x in (0.08, 0.2, 0.35, 0.5, 0.7):
             spec = corner_house(cross_wing_side=side, door_x=door_x)
@@ -341,7 +341,7 @@ def test_a_door_clear_of_the_wing_stays_where_it_was(library) -> None:
     unmoved = replace(spec, cross_wing=0.0, cross_wing_proj=0.0)
     _, frame = frame_for(library)
     frame.openings = []
-    from opengl_towns.house import build_house
+    from openglcontext_towns.house import build_house
     build_house(frame, unmoved, Stream(1, 'main'))
     door = next(o for wall, storey, found in frame.openings if wall == 'F' and storey == 0 for o in found if o.kind == 'door')
     lo, hi, _ = _front_door_of_the_main_block(library, spec)
@@ -349,7 +349,7 @@ def test_a_door_clear_of_the_wing_stays_where_it_was(library) -> None:
 
 
 def test_the_front_door_of_an_arcaded_house_with_a_cross_wing_is_not_behind_the_wing(library) -> None:
-    from opengl_towns.compose import wing_layout
+    from openglcontext_towns.compose import wing_layout
     for side in (-1, 1):
         for door_x in (0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95):
             spec = corner_house(cross_wing_side=side, door_x=door_x, width=9.14, cross_wing=0.4546, cross_wing_proj=1.94, arcade=True,

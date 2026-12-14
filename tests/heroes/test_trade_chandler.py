@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.trades import chandler
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.trades import chandler
 
 _BUILT = {}
 

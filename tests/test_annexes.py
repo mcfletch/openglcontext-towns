@@ -5,12 +5,12 @@ from dataclasses import replace
 
 import numpy as np
 
-from opengl_towns.biography import BuildingSpec, _smaller, footprints
-from opengl_towns.compose import build_building, cross_wing_spec
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec, _wing_spec
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.biography import BuildingSpec, _smaller, footprints
+from openglcontext_towns.compose import build_building, cross_wing_spec
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec, _wing_spec
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 DEPTH = 7.0
 
@@ -97,10 +97,10 @@ def test_volumes_built_beside_the_main_block_do_not_repeat_the_annex_or_the_bay(
 
 
 def test_a_town_has_annexes_bays_and_recessed_doorways_that_stay_in_their_plots() -> None:
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.geometry import point_in_polygon
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.geometry import point_in_polygon
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=6.0))
     count = len(town.buildings)
     annexed = [b for b in town.buildings if b.house.annex_depth > 0.0]

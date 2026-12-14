@@ -23,7 +23,7 @@ def default_out(style: str) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from opengl_towns.heroes.cathedral.build import VIEWS
+    from openglcontext_towns.heroes.cathedral.build import VIEWS
 
     names = ', '.join(view.name for view in VIEWS)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -42,10 +42,10 @@ def main(argv: list[str] | None = None) -> int:
     from OpenGLContext.viewer import ViewerContext, ViewerOptions
     from OpenGLContext.viewer.sceneviewer import KeyBinding
 
-    from opengl_towns.heroes.cathedral.build import write_cathedral
-    from opengl_towns.heroes.doorcontrol import DoorControl
-    from opengl_towns.heroes.library import hero_library
-    from opengl_towns.textures import texture_directory
+    from openglcontext_towns.heroes.cathedral.build import write_cathedral
+    from openglcontext_towns.heroes.doorcontrol import DoorControl
+    from openglcontext_towns.heroes.library import hero_library
+    from openglcontext_towns.textures import texture_directory
     if args.rebuild or not args.out.exists():
         args.out.parent.mkdir(parents=True, exist_ok=True)
         write_cathedral(args.out, hero_library(texture_directory()), style=args.style, door_open=args.door == 'open', wicket_open=args.wicket == 'open', cloister_open=args.cloister_door == 'open',

@@ -5,11 +5,11 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec, build_house
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.parts import DOOR_REVEAL, Opening, WallFrame, door, window
-from opengl_towns.rng import Stream
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec, build_house
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.parts import DOOR_REVEAL, Opening, WallFrame, door, window
+from openglcontext_towns.rng import Stream
 
 SPEC = HouseSpec(width=6.5, depth=5.5, storeys=(2.8, 2.4), jetty=(0.0, 0.4), shop=True, door_x=0.1, door_ajar=1.15,
                  open_windows=1.0, facade='timber', ground='plaster', ivy=0.0, pots=0.0)

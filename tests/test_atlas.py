@@ -7,9 +7,9 @@ import numpy as np
 from opengl_extrusions import Mesh, Primitive
 from PIL import Image
 
-from opengl_towns.atlas import GUTTER, SIDES, atlas_pictures
-from opengl_towns.elevation import emissive_path
-from opengl_towns.materials import Material, MaterialLibrary
+from openglcontext_towns.atlas import GUTTER, SIDES, atlas_pictures
+from openglcontext_towns.elevation import emissive_path
+from openglcontext_towns.materials import Material, MaterialLibrary
 
 
 def _quad(name: str, x: float) -> Primitive:

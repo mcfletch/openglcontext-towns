@@ -4,13 +4,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral.layout import church_layout
-from opengl_towns.heroes.cathedral.nunnery_layout import nunnery_layout
-from opengl_towns.heroes.cathedral.nunnery_plan import NunneryPlan
-from opengl_towns.heroes.cathedral.pieces import CATHEDRAL_PIECES, piece_model, register_pieces
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.cathedral.statuary import statue_levels, veins
-from opengl_towns.heroes.cathedral.style import ELVISH, GOTHIC
+from openglcontext_towns.heroes.cathedral.layout import church_layout
+from openglcontext_towns.heroes.cathedral.nunnery_layout import nunnery_layout
+from openglcontext_towns.heroes.cathedral.nunnery_plan import NunneryPlan
+from openglcontext_towns.heroes.cathedral.pieces import CATHEDRAL_PIECES, piece_model, register_pieces
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.statuary import statue_levels, veins
+from openglcontext_towns.heroes.cathedral.style import ELVISH, GOTHIC
 
 register_pieces()
 

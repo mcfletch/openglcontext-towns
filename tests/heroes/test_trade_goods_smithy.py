@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.trades import GOODS, goods_in
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.trades import GOODS, goods_in
 
 _BUILT = {}
 SMITHY = sorted(good.name for good in goods_in('smithy'))

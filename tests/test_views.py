@@ -4,9 +4,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.bin.town import sample_plan, views_for
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.town import Town
+from openglcontext_towns.bin.town import sample_plan, views_for
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.town import Town
 
 
 @pytest.fixture(scope='module')
@@ -15,7 +15,7 @@ def town() -> Town:
 
 
 def test_the_church_camera_sees_the_tower_over_open_ground(town: Town) -> None:
-    from opengl_towns.bin.town import _sees
+    from openglcontext_towns.bin.town import _sees
     view = next(v for v in views_for(town, 105.0) if v.name == 'church')
     eye = np.array([view.eye[0], view.eye[2]])
     target = np.array([view.target[0], view.target[2]])
@@ -30,14 +30,14 @@ def test_every_named_camera_is_above_the_ground(town: Town) -> None:
 
 
 def test_a_shot_names_a_camera_above_the_ground(town: Town) -> None:
-    from opengl_towns.bin.town import _shot
+    from openglcontext_towns.bin.town import _shot
     view = _shot(town, 'pano=10,25,30/0,5,-40')
     ground = float(town.terrain.height(np.array(10.0), np.array(30.0)))
     assert view.name == 'pano' and abs(view.eye[1] - ground - 25.0) < 1e-6 and view.target[2] == -40.0
 
 
 def test_a_walker_starts_on_the_street_camera_else_the_market(town: Town) -> None:
-    from opengl_towns.views import View, starting_view
+    from openglcontext_towns.views import View, starting_view
     views = {name: View(name, (1.0, 2.0, 3.0), (4.0, 5.0, 6.0)) for name in ('aerial', 'market', 'street')}
     assert starting_view(list(views.values())).name == 'street'
     assert starting_view([views['aerial'], views['market']]).name == 'market'

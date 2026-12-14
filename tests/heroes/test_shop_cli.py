@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from opengl_towns.heroes.cli import HEROES
-from opengl_towns.heroes.shop.build import VIEWS, build_shop
-from opengl_towns.heroes.shop.plan import HINTS
+from openglcontext_towns.heroes.cli import HEROES
+from openglcontext_towns.heroes.shop.build import VIEWS, build_shop
+from openglcontext_towns.heroes.shop.plan import HINTS
 
 DEMO = Path(__file__).resolve().parent.parent.parent / 'demos' / 'walk_shop.py'
 
@@ -25,7 +25,7 @@ class TestTheCommand:
         assert '--still' in done.stdout and 'animation' in done.stdout
 
     def test_the_command_offers_a_shop_without_its_motion(self):
-        from opengl_towns.heroes import cli
+        from openglcontext_towns.heroes import cli
         done = subprocess.run([sys.executable, '-m', cli.__name__, '--help'], capture_output=True, text=True, check=True)  # noqa: S603 the project's own module
         assert '--still' in done.stdout and 'animation' in done.stdout
 

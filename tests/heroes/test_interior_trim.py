@@ -4,15 +4,15 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import TAU, Gap
-from opengl_towns.heroes.tavern.framing import _runs, timbered_face
-from opengl_towns.heroes.tavern.inside import _ceiling, _gallery, wall_gaps
-from opengl_towns.heroes.tavern.inside_trim import column_braces, inner_wall, trim_shell, wall_arcs
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.parts import Opening, WallFrame
-from opengl_towns.rng import Stream
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.masonry import TAU, Gap
+from openglcontext_towns.heroes.tavern.framing import _runs, timbered_face
+from openglcontext_towns.heroes.tavern.inside import _ceiling, _gallery, wall_gaps
+from openglcontext_towns.heroes.tavern.inside_trim import column_braces, inner_wall, trim_shell, wall_arcs
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.parts import Opening, WallFrame
+from openglcontext_towns.rng import Stream
 
 
 @pytest.fixture

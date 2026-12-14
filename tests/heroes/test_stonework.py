@@ -7,15 +7,15 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from opengl_towns import textures as kit_textures
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import arc_gap, niche, reveal, ring_face
-from opengl_towns.heroes.stonework import STONE, TILE, bake_stone
-from opengl_towns.heroes.tavern import inside, tower
-from opengl_towns.heroes.tavern.build import build_tavern
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns import textures as kit_textures
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.masonry import arc_gap, niche, reveal, ring_face
+from openglcontext_towns.heroes.stonework import STONE, TILE, bake_stone
+from openglcontext_towns.heroes.tavern import inside, tower
+from openglcontext_towns.heroes.tavern.build import build_tavern
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 STONES = ('fieldstone', 'fieldstone_sooted')
 
@@ -94,7 +94,7 @@ class TestTheTextureSet:
         assert baked(tmp_path, 'arm')[..., 1].min() > 0.72
 
     def test_a_missing_photograph_says_how_to_get_it(self, tmp_path):
-        with pytest.raises(FileNotFoundError, match='opengl-towns-textures'):
+        with pytest.raises(FileNotFoundError, match='oglc-towns-textures'):
             bake_stone(tmp_path)
 
 

@@ -7,11 +7,11 @@ from collections import deque
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS
-from opengl_towns.heroes.tavern.layout import layout
-from opengl_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan, separation
-from opengl_towns.heroes.tavern.rooms import partition_offset, room_span
-from opengl_towns.heroes.tavern.secret import LEAF_WIDTH, leaf_pose
+from openglcontext_towns.heroes.furnishings import FURNISHINGS
+from openglcontext_towns.heroes.tavern.layout import layout
+from openglcontext_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan, separation
+from openglcontext_towns.heroes.tavern.rooms import partition_offset, room_span
+from openglcontext_towns.heroes.tavern.secret import LEAF_WIDTH, leaf_pose
 
 WALKER = 0.3
 CELL = 0.1

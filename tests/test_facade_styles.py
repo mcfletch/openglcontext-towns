@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.facades import BAY, STYLES, TONES, draw_bay
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec, build_massing
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.facades import BAY, STYLES, TONES, draw_bay
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec, build_massing
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 def posts(style: str, window: bool = False) -> int:

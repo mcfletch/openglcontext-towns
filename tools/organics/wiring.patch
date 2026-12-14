@@ -1,14 +1,14 @@
---- a/src/opengl_towns/heroes/furnishings_shop.py
-+++ b/src/opengl_towns/heroes/furnishings_shop.py
+--- a/src/openglcontext_towns/heroes/furnishings_shop.py
++++ b/src/openglcontext_towns/heroes/furnishings_shop.py
 @@ -16,7 +16,7 @@
- from opengl_towns.frame import Frame
- from opengl_towns.heroes.furnishings_base import Furnishing, bar, box, revolve
- from opengl_towns.heroes.furnishings_shop_glass import vessel
--from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, ring, spiral, tube
-+from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe
- from opengl_towns.heroes.model import Model, build_model
- from opengl_towns.heroes.organics import place_organic
- from opengl_towns.materials import MaterialLibrary
+ from openglcontext_towns.frame import Frame
+ from openglcontext_towns.heroes.furnishings_base import Furnishing, bar, box, revolve
+ from openglcontext_towns.heroes.furnishings_shop_glass import vessel
+-from openglcontext_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, ring, spiral, tube
++from openglcontext_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe
+ from openglcontext_towns.heroes.model import Model, build_model
+ from openglcontext_towns.heroes.organics import place_organic
+ from openglcontext_towns.materials import MaterialLibrary
 @@ -97,32 +97,21 @@
  @item('eye_jar', (0.1, 0.13, 0.1), 'Jar of preserved eyes', 45, ('component', 'eye', 'preserved'), 'glass_clear', 'a squat jar of murky green brine, corked and tied, with three eyes looking out')
  def eye_jar(f: Frame) -> None:
@@ -205,13 +205,13 @@
 -        a = k * 0.7
 -        bar(f, 'leaf_dark' if k % 2 else 'hay', (0.0, 0.3, 0.0), (0.05 * math.cos(a), 0.0, 0.05 * math.sin(a)), 0.02, 0.01)
 +    place_organic(f, 'herbs', (0.0, 0.305, 0.0), height=0.24, anchor='top')
---- a/src/opengl_towns/heroes/furnishings_shop_store.py
-+++ b/src/opengl_towns/heroes/furnishings_shop_store.py
+--- a/src/openglcontext_towns/heroes/furnishings_shop_store.py
++++ b/src/openglcontext_towns/heroes/furnishings_shop_store.py
 @@ -11,6 +11,7 @@
- from opengl_towns.heroes.furnishings_base import bar, box, massing, nail, revolve
- from opengl_towns.heroes.furnishings_casks import cask
- from opengl_towns.heroes.furnishings_shop import item, piece, sphere
-+from opengl_towns.heroes.organics import place_organic
+ from openglcontext_towns.heroes.furnishings_base import bar, box, massing, nail, revolve
+ from openglcontext_towns.heroes.furnishings_casks import cask
+ from openglcontext_towns.heroes.furnishings_shop import item, piece, sphere
++from openglcontext_towns.heroes.organics import place_organic
  
  __all__ = ['RACK_BAY']
  
@@ -257,13 +257,13 @@
 -    nail(f, (0.0, 0.1, 0.0))
 +    place_organic(f, 'mask', (0.0, 0.0, 0.01), height=0.22)
 +    nail(f, (0.0, 0.1, -0.03))
---- a/src/opengl_towns/heroes/furnishings_workshop_apparatus.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_apparatus.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_apparatus.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_apparatus.py
 @@ -16,6 +16,7 @@
      tube,
      workshop,
  )
-+from opengl_towns.heroes.organics import place_organic
++from openglcontext_towns.heroes.organics import place_organic
  
  __all__ = ['flask']
  
@@ -285,13 +285,13 @@
      if f.detail == 0:
          for y in (0.07, 0.12):
              ring(f, 'ws_iron_black', (0.0, 0.025 + y + 0.04, 0.0), 0.085 - 0.01 * (y > 0.1), 0.003, axis=(0.0, 1.0, 0.1), count=14, sides=3)
---- a/src/opengl_towns/heroes/furnishings_workshop_cages.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_cages.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_cages.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_cages.py
 @@ -7,15 +7,6 @@
  
- from opengl_towns.frame import Frame
- from opengl_towns.heroes.furnishings_base import bar, box, chain, nail, obox
--from opengl_towns.heroes.furnishings_workshop_creatures import (
+ from openglcontext_towns.frame import Frame
+ from openglcontext_towns.heroes.furnishings_base import bar, box, chain, nail, obox
+-from openglcontext_towns.heroes.furnishings_workshop_creatures import (
 -    bat,
 -    eyeball,
 -    jellyfish,
@@ -300,9 +300,9 @@
 -    tentacles,
 -    toad,
 -)
- from opengl_towns.heroes.furnishings_workshop_curios import spin_y
- from opengl_towns.heroes.furnishings_workshop_shapes import lathe, ring, rough, tube, workshop
- from opengl_towns.heroes.organics import place_organic
+ from openglcontext_towns.heroes.furnishings_workshop_curios import spin_y
+ from openglcontext_towns.heroes.furnishings_workshop_shapes import lathe, ring, rough, tube, workshop
+ from openglcontext_towns.heroes.organics import place_organic
 @@ -129,9 +120,9 @@
          return
      lathe(f, 'ws_oak_stained', (0.1, 0.03, -0.03), [(0.0, 0.0), (0.06, 0.0), (0.065, 0.02), (0.055, 0.02), (0.0, 0.005)], count=12 if f.detail == 0 else 7)
@@ -378,15 +378,15 @@
  
  
  @workshop('ws_cage_imp', (0.38, 0.96, 0.36), 'a tall domed cage hung from a beam on an iron chain, a horned red imp crouched inside it with its tail round its feet, wings half open, glaring out', kind='cage',
---- a/src/opengl_towns/heroes/furnishings_workshop_curios.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_curios.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_curios.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_curios.py
 @@ -7,7 +7,8 @@
  
- from opengl_towns.frame import Frame
- from opengl_towns.heroes.furnishings_base import Point, box, obox, revolve
--from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, tube
-+from opengl_towns.heroes.furnishings_workshop_shapes import tube
-+from opengl_towns.heroes.organics import place_organic
+ from openglcontext_towns.frame import Frame
+ from openglcontext_towns.heroes.furnishings_base import Point, box, obox, revolve
+-from openglcontext_towns.heroes.furnishings_workshop_shapes import ellipsoid, tube
++from openglcontext_towns.heroes.furnishings_workshop_shapes import tube
++from openglcontext_towns.heroes.organics import place_organic
  
  __all__ = ['skull', 'witch_candle', 'wax_pool', 'web', 'spin_y', 'tilt_z', 'standing_book', 'lying_book', 'BINDINGS']
  
@@ -419,8 +419,8 @@
  
  
  def wax_pool(f: Frame, x: float, y: float, z: float, radius: float, *, material: str = 'ws_wax_black') -> None:
---- a/src/opengl_towns/heroes/furnishings_workshop_dangling.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_dangling.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_dangling.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_dangling.py
 @@ -1,4 +1,4 @@
 -"""What hangs in the workshop and what is stacked in it: a half-assembled skeleton on a hook, bats, herbs and fish dried on strings, a constellation of wire and glass beads, and a frame of stacked cages.
 +"""What hangs in the workshop and what is stacked in it: half a skeleton on a hook, bats, herbs and fish dried on strings, a constellation of wire and glass beads, and a frame of stacked cages.
@@ -430,13 +430,13 @@
 @@ -9,10 +9,8 @@
  import numpy as np
  
- from opengl_towns.frame import Frame
--from opengl_towns.heroes.furnishings_base import bar, box, chain, massing, obox
-+from opengl_towns.heroes.furnishings_base import bar, box, chain, massing
- from opengl_towns.heroes.furnishings_workshop_cages import box_cage
--from opengl_towns.heroes.furnishings_workshop_creatures import bat, spider, toad
--from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y
- from opengl_towns.heroes.furnishings_workshop_shapes import (
+ from openglcontext_towns.frame import Frame
+-from openglcontext_towns.heroes.furnishings_base import bar, box, chain, massing, obox
++from openglcontext_towns.heroes.furnishings_base import bar, box, chain, massing
+ from openglcontext_towns.heroes.furnishings_workshop_cages import box_cage
+-from openglcontext_towns.heroes.furnishings_workshop_creatures import bat, spider, toad
+-from openglcontext_towns.heroes.furnishings_workshop_curios import skull, spin_y
+ from openglcontext_towns.heroes.furnishings_workshop_shapes import (
      cloth_over,
      ellipsoid,
 @@ -31,43 +29,15 @@
@@ -636,17 +636,17 @@
 +    else:
 +        box(f, 'ws_oak_stained', (-0.1, 0.0, -0.08), (0.1, 0.03, 0.08), bevel=0.005, grain=0)
 +    place_organic(f, 'owl', (0.0, 0.03, 0.0), height=0.32)
---- a/src/opengl_towns/heroes/furnishings_workshop_dishes.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_dishes.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_dishes.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_dishes.py
 @@ -7,9 +7,10 @@
  
- from opengl_towns.frame import Frame
- from opengl_towns.heroes.furnishings_base import bar, box, disc, obox, revolve
--from opengl_towns.heroes.furnishings_vessels import bowl, loaf, mug
-+from opengl_towns.heroes.furnishings_vessels import bowl, mug
- from opengl_towns.heroes.furnishings_workshop_curios import spin_y
- from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, rough, tube, workshop
-+from opengl_towns.heroes.organics import place_organic
+ from openglcontext_towns.frame import Frame
+ from openglcontext_towns.heroes.furnishings_base import bar, box, disc, obox, revolve
+-from openglcontext_towns.heroes.furnishings_vessels import bowl, loaf, mug
++from openglcontext_towns.heroes.furnishings_vessels import bowl, mug
+ from openglcontext_towns.heroes.furnishings_workshop_curios import spin_y
+ from openglcontext_towns.heroes.furnishings_workshop_shapes import ellipsoid, lathe, rough, tube, workshop
++from openglcontext_towns.heroes.organics import place_organic
  
  
  def _plate(f: Frame, x: float, y: float, z: float, radius: float, material: str = 'pewter') -> None:
@@ -703,13 +703,13 @@
  
  
  @workshop('ws_cups', (0.32, 0.15, 0.19), 'a pewter cup on its side in its own spill, one left upright with a dark ring dried in it, and a clay mug', kind='dish', budget=600, tags=('dish', 'spill'))
---- a/src/opengl_towns/heroes/furnishings_workshop_engines.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_engines.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_engines.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_engines.py
 @@ -22,6 +22,7 @@
      tube,
      workshop,
  )
-+from opengl_towns.heroes.organics import place_organic
++from openglcontext_towns.heroes.organics import place_organic
  
  BRASS, DARK, COPPER, IRON = 'brass', 'ws_brass_dark', 'copper', 'ws_iron_black'
  
@@ -748,22 +748,22 @@
          else:
              ring(f, IRON, (x, 0.06, z), 0.022, 0.007, axis=(0.0, 1.0, 0.0), count=14, sides=5)
      if f.detail == 0:
---- a/src/opengl_towns/heroes/furnishings_workshop_papers.py
-+++ b/src/opengl_towns/heroes/furnishings_workshop_papers.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_papers.py
++++ b/src/openglcontext_towns/heroes/furnishings_workshop_papers.py
 @@ -12,7 +12,7 @@
- from opengl_towns.frame import Frame
- from opengl_towns.heroes.artwork_workshop_charts import CHART_ASPECTS
- from opengl_towns.heroes.furnishings_base import bar, box, massing, obox, revolve, sheet, unit
--from opengl_towns.heroes.furnishings_workshop_curios import spin_y
-+from opengl_towns.heroes.furnishings_workshop_curios import skull, spin_y
- from opengl_towns.heroes.furnishings_workshop_shapes import (
+ from openglcontext_towns.frame import Frame
+ from openglcontext_towns.heroes.artwork_workshop_charts import CHART_ASPECTS
+ from openglcontext_towns.heroes.furnishings_base import bar, box, massing, obox, revolve, sheet, unit
+-from openglcontext_towns.heroes.furnishings_workshop_curios import spin_y
++from openglcontext_towns.heroes.furnishings_workshop_curios import skull, spin_y
+ from openglcontext_towns.heroes.furnishings_workshop_shapes import (
      ellipsoid,
      lathe,
 @@ -21,6 +21,7 @@
      tube,
      workshop,
  )
-+from opengl_towns.heroes.organics import place_organic
++from openglcontext_towns.heroes.organics import place_organic
  
  __all__ = ['CHART_SIZE', 'wall_name', 'beam_name', 'PILES', 'SCROLLS']
  
@@ -803,8 +803,8 @@
  
  
  @workshop('ws_candle_stubs', (0.14, 0.1, 0.13), 'a pewter saucer of three tallow candle stubs in pools of wax, one still lit', kind='paper', budget=500, tags=('paper', 'candle', 'glow'))
---- a/src/opengl_towns/heroes/shop/exterior.py
-+++ b/src/opengl_towns/heroes/shop/exterior.py
+--- a/src/openglcontext_towns/heroes/shop/exterior.py
++++ b/src/openglcontext_towns/heroes/shop/exterior.py
 @@ -181,8 +181,9 @@
              material = glints[(k + row * 2) % 4] if stream.uniform() < 0.7 else 'glass_clear'
              frame.box(material, wall.at(s - r, t, back + 0.1), axes, (2 * r, h, 2 * r))
@@ -835,11 +835,11 @@
      y_edge = plan.plate - plan.eave_over * tan
      for x, y, z, yaw in ((-1.2, plan.ridge + 0.14, -0.4, 0.4), (0.8, plan.ridge + 0.14, -2.6, -0.8), (-3.5 - plan.eave_over * 0.7, y_edge + 0.18, 0.2, 1.5)):
          place_organic(frame, 'raven', (x, y + 0.04, z), height=0.27, yaw=yaw)
---- a/src/opengl_towns/heroes/artwork_workshop.py
-+++ b/src/opengl_towns/heroes/artwork_workshop.py
+--- a/src/openglcontext_towns/heroes/artwork_workshop.py
++++ b/src/openglcontext_towns/heroes/artwork_workshop.py
 @@ -32,17 +32,9 @@
  )
- from opengl_towns.heroes.artwork_workshop_skins import (
+ from openglcontext_towns.heroes.artwork_workshop_skins import (
      wool,
 -    ws_chitin,
 -    ws_eyeball,
@@ -880,8 +880,8 @@
      **PAGES,
      **CHARTS,
      'ws_runestone': ws_runestone, 'ws_book_spines': ws_book_spines, 'ws_book_covers': ws_book_covers, 'ws_page_edge': ws_page_edge, 'ws_parchment': ws_parchment, 'ws_chalk': ws_chalk, 'ws_board_notes': ws_board_notes,
---- a/src/opengl_towns/heroes/artwork_workshop_skins.py
-+++ b/src/opengl_towns/heroes/artwork_workshop_skins.py
+--- a/src/openglcontext_towns/heroes/artwork_workshop_skins.py
++++ b/src/openglcontext_towns/heroes/artwork_workshop_skins.py
 @@ -1,4 +1,4 @@
 -"""Skins for the workshop's creatures and the stained wood of its tables: fur, feathers, scales, toad hide, chitin, imp hide, an eyeball and a jellyfish bell."""
 +"""The workshop's surfaces: the stained wood of its tables, coarse wool, its worn rug and the rune stone."""
@@ -889,7 +889,7 @@
  
  import math
 @@ -9,15 +9,13 @@
- from opengl_towns.heroes.artwork_core import (
+ from openglcontext_towns.heroes.artwork_core import (
      Picture,
      fbm,
 -    ramp,
@@ -1064,8 +1064,8 @@
  def wool(size: int, name: str, tone: tuple[int, int, int], *, stained: float = 0.5, weave: float = 28.0) -> Picture:
      """Coarse woven cloth in ``tone`` with a fuzz of loose fibre and dark stains from a floor and a table; tiles.
  
---- a/src/opengl_towns/heroes/library_workshop.py
-+++ b/src/opengl_towns/heroes/library_workshop.py
+--- a/src/openglcontext_towns/heroes/library_workshop.py
++++ b/src/openglcontext_towns/heroes/library_workshop.py
 @@ -55,9 +55,6 @@
      library.add(Material('ws_cheese_mould', tint=(0.36, 0.5, 0.3), plain_roughness=0.85))
      library.add(Material('ws_crust', tint=(0.5, 0.32, 0.14), plain_roughness=0.85))
@@ -1093,8 +1093,8 @@
      library.add(Material('ws_rust', tint=(0.24, 0.11, 0.06), plain_roughness=0.7, plain_metallic=0.5))
      library.add(Material('ws_slate', tint=(0.07, 0.075, 0.08), plain_roughness=0.9))
      library.add(library['oak_dark'].tinted('ws_oak_stained', (0.55, 0.5, 0.46)))
---- a/src/opengl_towns/heroes/library.py
-+++ b/src/opengl_towns/heroes/library.py
+--- a/src/openglcontext_towns/heroes/library.py
++++ b/src/openglcontext_towns/heroes/library.py
 @@ -75,13 +75,11 @@
          library.add(Material('liquid_' + name, tint=colour, emissive=tuple(c * 0.25 for c in colour), plain_roughness=0.2))
      library.add(Material('skin_pale', tint=(0.72, 0.6, 0.5), plain_roughness=0.7))
@@ -1109,9 +1109,9 @@
      library.add(Material('crystal_violet', tint=(0.5, 0.25, 0.9), emissive=(0.12, 0.04, 0.3), plain_roughness=0.1))
      library.add(Material('crystal_teal', tint=(0.2, 0.8, 0.8), emissive=(0.04, 0.22, 0.22), plain_roughness=0.1))
      library.add(Material('light_orb', tint=(1.0, 0.95, 0.75), emissive=(1.0, 0.9, 0.6), plain_roughness=0.3))
-diff --git a/src/opengl_towns/heroes/furnishings_workshop_creatures.py b/src/opengl_towns/heroes/furnishings_workshop_creatures.py
+diff --git a/src/openglcontext_towns/heroes/furnishings_workshop_creatures.py b/src/openglcontext_towns/heroes/furnishings_workshop_creatures.py
 deleted file mode 100644
---- a/src/opengl_towns/heroes/furnishings_workshop_creatures.py
+--- a/src/openglcontext_towns/heroes/furnishings_workshop_creatures.py
 +++ /dev/null
 @@ -1,176 +0,0 @@
 -"""Creatures drawn from smooth bodies: a toad, a two-headed snake, a spider, an eyeball on legs, a bat, a jellyfish and a thing of tentacles.
@@ -1126,9 +1126,9 @@ deleted file mode 100644
 -
 -import numpy as np
 -
--from opengl_towns.frame import Frame
--from opengl_towns.heroes.furnishings_workshop_curios import spin_y
--from opengl_towns.heroes.furnishings_workshop_shapes import ellipsoid, spiral, tube
+-from openglcontext_towns.frame import Frame
+-from openglcontext_towns.heroes.furnishings_workshop_curios import spin_y
+-from openglcontext_towns.heroes.furnishings_workshop_shapes import ellipsoid, spiral, tube
 -
 -__all__ = ['toad', 'snake_two_headed', 'spider', 'eyeball', 'bat', 'jellyfish', 'tentacles']
 -

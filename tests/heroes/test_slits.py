@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.masonry import arc_gap, polar
-from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.tavern import tower
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.rng import Stream
+from openglcontext_towns.heroes.masonry import arc_gap, polar
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.heroes.tavern import tower
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.rng import Stream
 from tests.heroes.test_walkways import crossed
 
 PLAN = TavernPlan()

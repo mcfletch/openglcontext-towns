@@ -5,11 +5,11 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from opengl_towns.facades import TIMBERS, draw_bay
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec, build_massing
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.facades import TIMBERS, draw_bay
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec, build_massing
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 def materials_of(library, spec: HouseSpec) -> set[str]:
@@ -38,7 +38,7 @@ def test_the_bay_is_drawn_in_the_timber_colour() -> None:
 
 
 def test_every_timber_has_a_picture_for_every_tone_and_style(library) -> None:
-    from opengl_towns.facades import STYLES, TONES
+    from openglcontext_towns.facades import STYLES, TONES
     for tone in TONES:
         for style in STYLES:
             for suffix in ('', '_red', '_mid'):
@@ -47,7 +47,7 @@ def test_every_timber_has_a_picture_for_every_tone_and_style(library) -> None:
 
 
 def test_the_pictures_differ_by_timber(tmp_path) -> None:
-    from opengl_towns.facades import bake_facades
+    from openglcontext_towns.facades import bake_facades
     bake_facades(tmp_path)
     a = np.asarray(Image.open(tmp_path / 'wall_cream_panel_diff.png'), dtype='f8')
     b = np.asarray(Image.open(tmp_path / 'wall_cream_panel_red_diff.png'), dtype='f8')

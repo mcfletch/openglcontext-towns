@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--list', action='store_true', help='print the buildings and stop')
     args = parser.parse_args(argv)
     if not (args.dir / 'tileset.json').exists():
-        from opengl_towns.bin.town import main as town
+        from openglcontext_towns.bin.town import main as town
         town(['gallery', str(args.dir), '--style', args.style, '--seed', str(args.seed), '--radius', str(args.radius), '--density', str(args.density),
               '--thieves', '--count', str(args.count)])
     entries = json.loads((args.dir / 'gallery.json').read_text())

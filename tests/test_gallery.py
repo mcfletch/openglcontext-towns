@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from opengl_towns.gallery import SLOT, build_gallery, cell_origin, select_buildings, signature
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.gallery import SLOT, build_gallery, cell_origin, select_buildings, signature
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 
@@ -150,7 +150,7 @@ def test_the_walk_demo_opens_the_tileset_at_the_buildings_camera_walking_or_flyi
 
 def test_the_camera_stands_in_the_street_between_rows_not_inside_a_building() -> None:
     """A building is at most 14 m deep about its row's line; the camera is in front of its own and clear of the row in front."""
-    from opengl_towns.gallery import CAMERA_DISTANCE, CELL_DEPTH
+    from openglcontext_towns.gallery import CAMERA_DISTANCE, CELL_DEPTH
     deepest = 14.0
     assert deepest + 8.0 <= CAMERA_DISTANCE                         # clear of its own building
     assert deepest + 8.0 <= CELL_DEPTH - CAMERA_DISTANCE            # and of the buildings of the row in front

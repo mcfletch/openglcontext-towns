@@ -5,11 +5,11 @@ import math
 
 import pytest
 
-from opengl_towns.story import Edit, TownState, tell
-from opengl_towns.streaming import TownTiles
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.story import Edit, TownState, tell
+from openglcontext_towns.streaming import TownTiles
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from opengl_towns.leafcards import CLUMPS, bake_clump_cards
+from openglcontext_towns.leafcards import CLUMPS, bake_clump_cards
 
 from .test_town import small_plan
 
@@ -23,7 +23,7 @@ def card_image(directory: Path, name: str) -> np.ndarray:
     """One card's pixels, cut out of the atlas by its texture coordinates."""
     from PIL import Image
 
-    from opengl_towns.leafcards import ATLAS, card_uv
+    from openglcontext_towns.leafcards import ATLAS, card_uv
     atlas = np.asarray(Image.open(directory / (ATLAS + '_diff.png')))
     (u0, v1), (u1, _), _, (_, v0) = card_uv(name)
     h, w = atlas.shape[:2]
@@ -58,16 +58,16 @@ def test_a_flowering_card_has_blossoms_of_its_colour(tmp_path) -> None:
 
 
 def test_the_grass_mask_is_bare_on_a_road_and_a_building_and_green_on_open_ground(library) -> None:
-    from opengl_towns.cover import GrassMask
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.cover import GrassMask
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=4.0)), library)
     mask = GrassMask(geometry)
     profile = geometry.grading.profiles[0]
     on_road = mask(profile.centre[:5, 0], profile.centre[:5, 1])
     assert float(on_road.max()) < 0.02
-    from opengl_towns.biography import footprints
+    from openglcontext_towns.biography import footprints
     middle = footprints(geometry.town.buildings[0])[0].mean(axis=0)
     assert float(mask(np.array(middle[0]), np.array(middle[1]))) < 0.02
     xs, zs = np.meshgrid(np.linspace(-120, 120, 40), np.linspace(-120, 120, 40))
@@ -76,11 +76,11 @@ def test_the_grass_mask_is_bare_on_a_road_and_a_building_and_green_on_open_groun
 
 @pytest.fixture(scope='module')
 def baked(library, tmp_path_factory):
-    from opengl_towns.bake import bake_town
-    from opengl_towns.streaming import TownTiles
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.bake import bake_town
+    from openglcontext_towns.streaming import TownTiles
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=4.0)), library)
     tiles = TownTiles(geometry, library, cell=48.0)
     out = tmp_path_factory.mktemp('baked')
@@ -164,7 +164,7 @@ def test_the_engine_loads_a_tile_and_finds_every_picture(baked, caplog) -> None:
 
 
 def test_the_bands_are_replaced_at_the_distances_asked_for() -> None:
-    from opengl_towns.bake import SSE, VIEW_SCALE, band_errors
+    from openglcontext_towns.bake import SSE, VIEW_SCALE, band_errors
     full, walking, distant = band_errors(40.0, 100.0)
     assert full == 0.0
     assert abs(walking * VIEW_SCALE / SSE - 40.0) < 1e-6 and abs(distant * VIEW_SCALE / SSE - 100.0) < 1e-6
@@ -172,11 +172,11 @@ def test_the_bands_are_replaced_at_the_distances_asked_for() -> None:
 
 
 def test_a_baked_tileset_carries_the_camera_it_opens_at(library, tmp_path) -> None:
-    from opengl_towns.bake import bake_town
-    from opengl_towns.streaming import TownTiles
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.bake import bake_town
+    from openglcontext_towns.streaming import TownTiles
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=4.0)), library)
     tiles = TownTiles(geometry, library, cell=48.0)
     result = bake_town(tiles, library, tmp_path, extent=40.0, camera=((1.0, 2.5, 30.0), (1.0, 2.5, 10.0)))
@@ -198,6 +198,6 @@ def test_a_baked_town_has_a_root_document_for_each_hour(baked) -> None:
 
 
 def test_a_baked_tileset_asks_for_the_memory_its_tiles_need(baked) -> None:
-    from opengl_towns.bake import RESIDENT_MEGABYTES
+    from openglcontext_towns.bake import RESIDENT_MEGABYTES
     _, result = baked
     assert json.loads(result.tileset.read_text())['asset']['extras']['memory'] == RESIDENT_MEGABYTES >= 1024

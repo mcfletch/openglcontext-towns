@@ -4,9 +4,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.parts import Opening, WallFrame, door
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.parts import Opening, WallFrame, door
 
 OPENING = Opening(1.0, 0.0, 2.0, 2.1, 'door')                         # a metre wide, between x = 1 and x = 2, on the wall z = 0
 

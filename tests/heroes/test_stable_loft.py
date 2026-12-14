@@ -6,9 +6,9 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS
-from opengl_towns.heroes.stable import EAVE, HALF_X, HALF_Z, LOFT, PARTITIONS, STONE, TACK
-from opengl_towns.heroes.stable_loft import (
+from openglcontext_towns.heroes.furnishings import FURNISHINGS
+from openglcontext_towns.heroes.stable import EAVE, HALF_X, HALF_Z, LOFT, PARTITIONS, STONE, TACK
+from openglcontext_towns.heroes.stable_loft import (
     GABLE_WINDOW,
     GROUND_PIECES,
     LOFT_PIECES,

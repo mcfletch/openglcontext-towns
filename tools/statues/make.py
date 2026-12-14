@@ -3,7 +3,7 @@
     python tools/statues/make.py priestess --work /tmp/statues --service http://127.0.0.1:8000
 
 Each statue is described by an entry of :data:`STATUES`. The run keeps what it makes in the ``--work`` directory and skips a step whose file is
-already there, then writes ``src/opengl_towns/heroes/cathedral/statuary/<name>.npz``. ``README.md`` beside this file says what it needs.
+already there, then writes ``src/openglcontext_towns/heroes/cathedral/statuary/<name>.npz``. ``README.md`` beside this file says what it needs.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[1] / 'src' / 'opengl_towns' / 'heroes' / 'cathedral' / 'statuary'
+ASSETS = HERE.parents[1] / 'src' / 'openglcontext_towns' / 'heroes' / 'cathedral' / 'statuary'
 #: The height every generated mesh is scaled to while it is worked on; the asset keeps these units.
 HEIGHT = 4.2
 

@@ -6,11 +6,11 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import polar
-from opengl_towns.heroes.tavern import inside
-from opengl_towns.heroes.tavern.plan import UPPER_SPLAY_WIDTH, TavernPlan, separation
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.masonry import polar
+from openglcontext_towns.heroes.tavern import inside
+from openglcontext_towns.heroes.tavern.plan import UPPER_SPLAY_WIDTH, TavernPlan, separation
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 PLAN = TavernPlan()
 START, END = PLAN.mural_stair

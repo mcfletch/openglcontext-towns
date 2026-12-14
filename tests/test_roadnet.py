@@ -6,8 +6,8 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.geometry import area
-from opengl_towns.roadnet import build_surface
+from openglcontext_towns.geometry import area
+from openglcontext_towns.roadnet import build_surface
 
 H = {'main': 3.7, 'street': 2.5}
 

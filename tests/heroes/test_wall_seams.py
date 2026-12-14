@@ -5,10 +5,10 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import arc_gap, ring_face
-from opengl_towns.heroes.stonework import stone_relief
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.masonry import arc_gap, ring_face
+from openglcontext_towns.heroes.stonework import stone_relief
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 RADIUS = 9.5
 

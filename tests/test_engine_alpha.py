@@ -5,8 +5,8 @@ import struct
 import pytest
 from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
 
-from opengl_towns.engine import MaterialCache, appearance_for, scene_nodes
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.engine import MaterialCache, appearance_for, scene_nodes
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 
 def test_a_blended_material_carries_its_transparency(library):
@@ -27,7 +27,7 @@ def test_a_cut_out_material_is_masked_and_not_translucent(library):
 
 
 def test_the_written_material_has_the_alpha_in_its_base_colour(library):
-    from opengl_towns.materials import Material
+    from openglcontext_towns.materials import Material
     library.add(Material('test_pane', tint=(0.6, 0.7, 0.8), alpha=0.3, double_sided=True))
     mesh = MeshBuilder({n: library[n] for n in library._materials})
     mesh.quad('test_pane', (0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0))

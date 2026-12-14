@@ -3,12 +3,18 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from opengl_towns.heroes.trades.materials import DYES, GLAZES, SETS, bake_trade_textures, trade_materials
+from openglcontext_towns.heroes.trades.materials import (
+    DYES,
+    GLAZES,
+    SETS,
+    bake_trade_textures,
+    trade_materials,
+)
 
 
 @pytest.fixture(scope='module')
 def baked(tmp_path_factory):
-    from opengl_towns.textures import synthetic
+    from openglcontext_towns.textures import synthetic
     directory = tmp_path_factory.mktemp('trade_textures')
     synthetic(directory)
     bake_trade_textures(directory)
@@ -28,7 +34,7 @@ def test_a_second_bake_leaves_the_files_alone(baked):
 
 
 def test_a_bake_is_the_same_every_time(baked, tmp_path):
-    from opengl_towns.textures import synthetic
+    from openglcontext_towns.textures import synthetic
     synthetic(tmp_path)
     bake_trade_textures(tmp_path)
     for name in ('trade_weave', 'trade_crust', 'trade_wicker'):

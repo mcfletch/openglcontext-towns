@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.tavern.plan import (
+from openglcontext_towns.heroes.tavern.plan import (
     HEADROOM,
     ROOM_ROLES,
     SHAFT_RADIUS,
@@ -15,7 +15,7 @@ from opengl_towns.heroes.tavern.plan import (
     separation,
     wrap,
 )
-from opengl_towns.heroes.tavern.upstairs import room_angles
+from openglcontext_towns.heroes.tavern.upstairs import room_angles
 
 
 @pytest.fixture(scope='module')
@@ -247,7 +247,7 @@ class TestTheUpperSlits:
             assert min(a - a0, a1 - a) >= math.radians(6.0)
 
     def test_the_wall_stands_above_every_slit(self, plan):
-        from opengl_towns.heroes.tavern.tower import broken_top
+        from openglcontext_towns.heroes.tavern.tower import broken_top
         for a in plan.upper_slits():
             assert min(broken_top(plan, a + d) for d in (-0.035, 0.0, 0.035)) >= plan.upper_slit[1] + 0.3
 
@@ -256,7 +256,7 @@ class TestTheUpperSlits:
         assert min(separation(a, b) for i, a in enumerate(angles) for b in angles[i + 1:]) > math.radians(14.0)
 
     def test_the_slit_is_narrow_outside_and_splayed_inside_at_a_height_above_the_furniture(self, plan):
-        from opengl_towns.heroes.tavern.plan import UPPER_SLIT_WIDTH, UPPER_SPLAY_WIDTH
+        from openglcontext_towns.heroes.tavern.plan import UPPER_SLIT_WIDTH, UPPER_SPLAY_WIDTH
         slit, splay = plan.upper_slit, plan.upper_splay
         assert UPPER_SLIT_WIDTH < UPPER_SPLAY_WIDTH and splay[0] < slit[0] and splay[1] > slit[1]
         assert slit[0] - plan.upper_floor >= 1.6

@@ -4,10 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 
@@ -41,9 +41,9 @@ def test_a_coarse_building_keeps_its_turret(library) -> None:
     """The corner turret is part of a house's outline: the far build has it at the same place and height as the full one."""
     from dataclasses import replace
 
-    from opengl_towns.frame import Frame
-    from opengl_towns.house import HouseSpec, build_house, build_massing
-    from opengl_towns.rng import Stream
+    from openglcontext_towns.frame import Frame
+    from openglcontext_towns.house import HouseSpec, build_house, build_massing
+    from openglcontext_towns.rng import Stream
     base = HouseSpec(width=7.0, depth=8.0, storeys=(2.8, 2.5, 2.4), jetty=(0.0, 0.0, 0.0), chimney='none', door_x=0.7, ext_stair=False, wing=0.0,
                      ivy=0.0, pots=0.0, dormers=0, pitch=42.0, ridge_axis='x', turret=1)
 
@@ -64,9 +64,9 @@ def test_a_coarse_building_keeps_its_turret(library) -> None:
 
 def test_a_stone_house_is_stone_in_the_coarse_build(library) -> None:
     """Massing walls a stone building in its stone, where it had painted every wall that was not timber in the plaster colour."""
-    from opengl_towns.frame import Frame
-    from opengl_towns.house import HouseSpec, build_massing
-    from opengl_towns.rng import Stream
+    from openglcontext_towns.frame import Frame
+    from openglcontext_towns.house import HouseSpec, build_massing
+    from openglcontext_towns.rng import Stream
     spec = HouseSpec(width=9.0, depth=8.0, storeys=(3.0, 2.8, 2.6), jetty=(0.0, 0.0, 0.0), facade='stone', stone='stone_rubble', plaster='plaster_ochre',
                      chimney='none', door_x=0.7, ext_stair=False, wing=0.0, ivy=0.0, pots=0.0, dormers=0, ridge_axis='x')
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
@@ -79,9 +79,9 @@ def test_a_carriage_arch_and_an_arcade_show_as_openings_in_the_coarse_build(libr
     """At full detail the ground floor is open there; the coarse build paints each opening dark rather than closing the wall."""
     from dataclasses import replace
 
-    from opengl_towns.frame import Frame
-    from opengl_towns.house import HouseSpec, build_massing
-    from opengl_towns.rng import Stream
+    from openglcontext_towns.frame import Frame
+    from openglcontext_towns.house import HouseSpec, build_massing
+    from openglcontext_towns.rng import Stream
     base = HouseSpec(width=9.0, depth=8.0, storeys=(3.5, 2.8, 2.6), jetty=(0.0, 0.0, 0.0), plaster='plaster_cream', chimney='none', door_x=0.7,
                      ext_stair=False, wing=0.0, ivy=0.0, pots=0.0, dormers=0, ridge_axis='x')
 

@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from opengl_towns.heroes import (  # noqa: F401 - importing registers the pieces
+from openglcontext_towns.heroes import (  # noqa: F401 - importing registers the pieces
     furnishings_cellar,
     furnishings_shop_pieces,
     furnishings_shop_store,
@@ -13,15 +13,15 @@ from opengl_towns.heroes import (  # noqa: F401 - importing registers the pieces
     furnishings_store_crates,
     furnishings_store_racks,
 )
-from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES
-from opengl_towns.heroes.furnishings_store_boxes import CHEST_SIZES, CONTAINERS
-from opengl_towns.heroes.furnishings_store_cases import CASE_BED, CASE_HOLDS, CASE_SIZES
-from opengl_towns.heroes.furnishings_store_crates import CRATE_SIGILS, crate_name
-from opengl_towns.heroes.furnishings_store_racks import BOTTLES, RACK_SIZES, slots
-from opengl_towns.heroes.shop.layout import layout
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.store_layout import CRATE_THEMES, TIERS, store_layout
-from opengl_towns.heroes.shop.walk import floor
+from openglcontext_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES
+from openglcontext_towns.heroes.furnishings_store_boxes import CHEST_SIZES, CONTAINERS
+from openglcontext_towns.heroes.furnishings_store_cases import CASE_BED, CASE_HOLDS, CASE_SIZES
+from openglcontext_towns.heroes.furnishings_store_crates import CRATE_SIGILS, crate_name
+from openglcontext_towns.heroes.furnishings_store_racks import BOTTLES, RACK_SIZES, slots
+from openglcontext_towns.heroes.shop.layout import layout
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.store_layout import CRATE_THEMES, TIERS, store_layout
+from openglcontext_towns.heroes.shop.walk import floor
 
 CHESTS = set(CHEST_SIZES)
 SIGIL_CRATES = {crate_name(s) for s in CRATE_SIGILS}

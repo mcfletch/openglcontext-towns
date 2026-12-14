@@ -5,9 +5,9 @@ import math
 
 import numpy as np
 
-from opengl_towns.blocks import Block, subdivide
-from opengl_towns.fields import Fields
-from opengl_towns.plan import TownPlan, World, Zone
+from openglcontext_towns.blocks import Block, subdivide
+from openglcontext_towns.fields import Fields
+from openglcontext_towns.plan import TownPlan, World, Zone
 
 
 def rectangle(width: float, depth: float, centre=(0.0, 0.0)) -> Block:

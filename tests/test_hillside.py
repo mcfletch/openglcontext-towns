@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.plan import World
-from opengl_towns.terrain import RollingTerrain, slope
-from opengl_towns.town import Town
+from openglcontext_towns.plan import World
+from openglcontext_towns.terrain import RollingTerrain, slope
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 
@@ -33,8 +33,8 @@ def test_a_hillside_town_builds_where_its_world_allows_the_slope() -> None:
 
 def test_no_hedge_floats_over_the_ground_on_a_hillside(library, monkeypatch) -> None:
     """Street hedges are built at the height of the ground under them, once; a frame already lifted to the ground put them a ground's height too high."""
-    from opengl_towns import yards
-    from opengl_towns.tiles import Levels, TownGeometry
+    from openglcontext_towns import yards
+    from openglcontext_towns.tiles import Levels, TownGeometry
     monkeypatch.setattr(yards, 'HEDGES', True)
     town = Town(small_plan(max_slope=1.0), RollingTerrain(3, relief=2.0, tilt=(0.0, 0.5)))
     geometry = TownGeometry(town, library)
@@ -48,7 +48,7 @@ def test_no_hedge_floats_over_the_ground_on_a_hillside(library, monkeypatch) -> 
 
 def test_a_town_has_no_hedges_while_they_are_off(library) -> None:
     """Hedges are switched off (``yards.HEDGES``); a boundary the draw made a hedge is a fence, so none of the hedge materials is built."""
-    from opengl_towns.tiles import Levels, TownGeometry
+    from openglcontext_towns.tiles import Levels, TownGeometry
     town = Town(small_plan(max_slope=1.0), RollingTerrain(3, relief=2.0, tilt=(0.0, 0.5)))
     mesh = TownGeometry(town, library).region((-50.0, -50.0, 50.0, 50.0), [(0.0, 0.0)], Levels(60.0, 120.0))
     assert not [p for p in mesh.primitives if p.extras['material'] == 'hedge_core']

@@ -4,11 +4,11 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.furnishings_fixtures import CHANDELIER_CHAIN_TOP
-from opengl_towns.heroes.furnishings_kitchen import POT_RACK_CHAIN_TOP
-from opengl_towns.heroes.tavern.layout import lamps, layout, tapestry_angles
-from opengl_towns.heroes.tavern.plan import RISE, TavernPlan, separation, wrap
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.furnishings_fixtures import CHANDELIER_CHAIN_TOP
+from openglcontext_towns.heroes.furnishings_kitchen import POT_RACK_CHAIN_TOP
+from openglcontext_towns.heroes.tavern.layout import lamps, layout, tapestry_angles
+from openglcontext_towns.heroes.tavern.plan import RISE, TavernPlan, separation, wrap
 
 
 @pytest.fixture(scope='module')
@@ -143,7 +143,7 @@ class TestTheLayout:
         assert plan.stadium[0] < math.hypot(board.x, board.z) < plan.stadium[0] + 2.0
 
     def test_tapestries_hang_clear_of_every_opening(self, plan):
-        from opengl_towns.heroes.tavern.inside import wall_gaps
+        from openglcontext_towns.heroes.tavern.inside import wall_gaps
         gaps = wall_gaps(plan)
         for angle in tapestry_angles(plan):
             assert not any(g.a0 - 0.05 < angle < g.a1 + 0.05 for g in gaps)

@@ -4,9 +4,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 

@@ -1,8 +1,8 @@
 """The ceiling's timbers as arithmetic: nothing runs through the stack, the trimmers frame it, every joist has a bearing."""
 import pytest
 
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.timbers import (
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.timbers import (
     COLLAR,
     HEADER,
     JOIST,

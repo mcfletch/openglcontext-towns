@@ -2,13 +2,13 @@
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
-from opengl_towns.townhouse.floorplan import plan_floors
-from opengl_towns.townhouse.joinery import GROUND_FLAGS, build_room, lips_of
-from opengl_towns.townhouse.shell import WALL, shell_of
-from opengl_towns.townhouse.stairs import FLOOR
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.townhouse.floorplan import plan_floors
+from openglcontext_towns.townhouse.joinery import GROUND_FLAGS, build_room, lips_of
+from openglcontext_towns.townhouse.shell import WALL, shell_of
+from openglcontext_towns.townhouse.stairs import FLOOR
 
 
 @pytest.fixture(scope='module')

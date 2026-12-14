@@ -8,15 +8,15 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings_workshop import WORKSHOP
-from opengl_towns.heroes.furnishings_workshop_bounds import BOUNDS
-from opengl_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS, shelf_boards
-from opengl_towns.heroes.furnishings_workshop_hangings import LANTERN_CORE
-from opengl_towns.heroes.furnishings_workshop_spans import HOSES, WIRES
-from opengl_towns.heroes.shop.plan import Block, ShopPlan
-from opengl_towns.heroes.shop.timbers import ceiling_timbers
-from opengl_towns.heroes.shop.walk import STEP, Floor
-from opengl_towns.heroes.shop.workshop_layout import (
+from openglcontext_towns.heroes.furnishings_workshop import WORKSHOP
+from openglcontext_towns.heroes.furnishings_workshop_bounds import BOUNDS
+from openglcontext_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS, shelf_boards
+from openglcontext_towns.heroes.furnishings_workshop_hangings import LANTERN_CORE
+from openglcontext_towns.heroes.furnishings_workshop_spans import HOSES, WIRES
+from openglcontext_towns.heroes.shop.plan import Block, ShopPlan
+from openglcontext_towns.heroes.shop.timbers import ceiling_timbers
+from openglcontext_towns.heroes.shop.walk import STEP, Floor
+from openglcontext_towns.heroes.shop.workshop_layout import (
     SHELF_TOP,
     TABLE_TOPS,
     WORKSHOP_HINTS,
@@ -398,7 +398,7 @@ class TestLights:
             assert (p.x, p.z) == (lamp.x, lamp.z) and p.y + LANTERN_CORE == pytest.approx(lamp.y)
 
     def test_a_lantern_glows_the_colour_of_its_light(self, plan, placed):
-        from opengl_towns.heroes.library_workshop import GLOW_COLOURS
+        from openglcontext_towns.heroes.library_workshop import GLOW_COLOURS
         by_node = {p.node: p for p in placed}
         for lamp in workshop_lamps(plan):
             if lamp.name.startswith('workshop-') and lamp.name != 'workshop-fire':
@@ -540,7 +540,7 @@ class TestDressing:
         assert used <= set(HOSES) | set(WIRES)
 
     def test_the_strong_glows_have_a_light_of_their_own_inside_the_room_and_in_their_colour(self, plan, placed, room):
-        from opengl_towns.heroes.library_workshop import GLOW_COLOURS
+        from openglcontext_towns.heroes.library_workshop import GLOW_COLOURS
 
         lamps = {lamp.name: lamp for lamp in workshop_lamps(plan)}
         extra = [lamps[n] for n in ('still-green', 'jar-amber', 'rune-orange')]

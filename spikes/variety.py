@@ -5,14 +5,14 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 
-from opengl_towns.compose import build_building
-from opengl_towns.engine import write_scene
-from opengl_towns.frame import Frame, Weathering
-from opengl_towns.house import HouseSpec
-from opengl_towns.kit import kit_library
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
-from opengl_towns.views import View as Camera
+from openglcontext_towns.compose import build_building
+from openglcontext_towns.engine import write_scene
+from openglcontext_towns.frame import Frame, Weathering
+from openglcontext_towns.house import HouseSpec
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.views import View as Camera
 
 BASE = HouseSpec(width=6.0, depth=8.0, storeys=(2.9, 2.5), jetty=(0.0, 0.4), plaster='plaster_cream', roof='roof_tile_red', ridge_axis='x',
                  pitch=46, style=('panel', 'panel'), shutters='shutter_green', chimney='ridge', door_x=0.15, ground='plaster', plinth=0.5)

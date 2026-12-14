@@ -4,13 +4,13 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import polar
-from opengl_towns.heroes.tavern import annex, annex_inside, hearth, inside, standin
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.heroes.tavern.tower import build_exterior
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.masonry import polar
+from openglcontext_towns.heroes.tavern import annex, annex_inside, hearth, inside, standin
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.tavern.tower import build_exterior
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 PLAN = TavernPlan()
 

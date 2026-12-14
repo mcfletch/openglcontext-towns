@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral.apse_geometry import (
+from openglcontext_towns.heroes.cathedral.apse_geometry import (
     angle_of_s,
     clip_outline,
     facet_angles,
@@ -13,8 +13,8 @@ from opengl_towns.heroes.cathedral.apse_geometry import (
     ray_to_chord,
     split_edge,
 )
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.cathedral.walls import outline_area
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.walls import outline_area
 
 
 @pytest.fixture(scope='module')
@@ -122,7 +122,7 @@ class TestWindowsCutToFacets:
 
 class TestHolesOnAFacet:
     def test_the_holes_of_a_facet_lie_inside_its_length(self, plan):
-        from opengl_towns.heroes.cathedral.apse_geometry import facet_holes, facet_length
+        from openglcontext_towns.heroes.cathedral.apse_geometry import facet_holes, facet_length
         for radius in (plan.apse_radius, plan.apse_outer):
             length = facet_length(plan, radius)
             for k in range(plan.apse_facets):
@@ -130,7 +130,7 @@ class TestHolesOnAFacet:
                     assert all(-1e-9 <= s <= length + 1e-9 for s, _ in hole)
 
     def test_each_window_is_cut_into_pieces_whose_widths_add_up_across_the_wall(self, plan):
-        from opengl_towns.heroes.cathedral.apse_geometry import facet_holes
+        from openglcontext_towns.heroes.cathedral.apse_geometry import facet_holes
         # the width of every window at its sill, summed over the facets it falls on, is its chord width on the inner skin
         total = 0.0
         for k in range(plan.apse_facets):

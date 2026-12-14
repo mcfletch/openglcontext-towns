@@ -6,13 +6,21 @@ from pathlib import Path
 
 import numpy as np
 
-from opengl_towns.engine import write_scene
-from opengl_towns.frame import Frame
-from opengl_towns.kit import kit_library
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
-from opengl_towns.scenery import embankment, fountain, lamp_post, plank_walk, planter, rock_cluster, ruin
-from opengl_towns.views import View as Camera
+from openglcontext_towns.engine import write_scene
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.scenery import (
+    embankment,
+    fountain,
+    lamp_post,
+    plank_walk,
+    planter,
+    rock_cluster,
+    ruin,
+)
+from openglcontext_towns.views import View as Camera
 
 
 def main() -> None:

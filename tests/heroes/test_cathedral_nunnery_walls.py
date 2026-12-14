@@ -4,10 +4,10 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral import nunnery_cloister, nunnery_door
-from opengl_towns.heroes.cathedral.nunnery_inside import cut_rect
-from opengl_towns.heroes.cathedral.nunnery_plan import GROUND, UPPER, NunneryPlan
-from opengl_towns.heroes.cathedral.nunnery_walls import lining, outer_face, partition_faces, plane
+from openglcontext_towns.heroes.cathedral import nunnery_cloister, nunnery_door
+from openglcontext_towns.heroes.cathedral.nunnery_inside import cut_rect
+from openglcontext_towns.heroes.cathedral.nunnery_plan import GROUND, UPPER, NunneryPlan
+from openglcontext_towns.heroes.cathedral.nunnery_walls import lining, outer_face, partition_faces, plane
 
 
 class Recorder:

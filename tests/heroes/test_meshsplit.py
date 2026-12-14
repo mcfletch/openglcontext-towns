@@ -4,10 +4,10 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.meshsplit import clipped, wedges
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.parts import EYE, prism
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.meshsplit import clipped, wedges
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.parts import EYE, prism
 
 
 @pytest.fixture

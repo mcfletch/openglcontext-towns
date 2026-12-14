@@ -9,10 +9,10 @@ from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
-from opengl_towns.heroes.shop.build import INDOOR_SKY, VIEWS, build_shop, coverage, write_shop
-from opengl_towns.heroes.shop.motion import pivot_name
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.workshop_layout import workshop_lamps
+from openglcontext_towns.heroes.shop.build import INDOOR_SKY, VIEWS, build_shop, coverage, write_shop
+from openglcontext_towns.heroes.shop.motion import pivot_name
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.workshop_layout import workshop_lamps
 
 #: The name of a node that places an item, not one of its coarser levels.
 ITEM_NODE = re.compile(r'item-[a-z_]+-\d+')
@@ -218,7 +218,7 @@ class TestTheDoors:
         plan = ShopPlan()
         door = plan.opening('front-door')
         leaf = by_name(document, 'door-closed-leaf')
-        from opengl_towns.heroes.shop.door import FRONT_LEAF
+        from openglcontext_towns.heroes.shop.door import FRONT_LEAF
         assert leaf['translation'][0] == pytest.approx(door.x1, abs=0.05)
         assert FRONT_LEAF[0] == pytest.approx(door.width, abs=0.1)
 
@@ -335,7 +335,7 @@ class TestTheWorkshopsFurnishing:
         assert {'light-workshop-%d' % k for k in range(1, 7)} <= names and 'light-workshop-fire' in names
 
     def test_the_engine_finds_a_control_for_every_window(self, written):
-        from opengl_towns.heroes.shop.drapecontrol import drape_controls
+        from openglcontext_towns.heroes.shop.drapecontrol import drape_controls
         _document, data = written
         scene = loader.load_gltf(data, base_url='http://example/shop.glb')
         controls = drape_controls(scene)

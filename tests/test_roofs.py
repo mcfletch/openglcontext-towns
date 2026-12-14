@@ -6,9 +6,9 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.roofs import EdgePlane, build_roof, gable_profile, rectangle_roof
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.roofs import EdgePlane, build_roof, gable_profile, rectangle_roof
 
 
 def frame_for(library) -> tuple[MeshBuilder, Frame]:
@@ -94,9 +94,9 @@ def test_a_gambrel_is_steep_below_and_shallow_above(library) -> None:
 
 @pytest.mark.parametrize('ridge_axis', ['x', 'z'])
 def test_every_face_of_a_hip_roof_faces_up_and_out(library, ridge_axis: str) -> None:
-    from opengl_towns.frame import Frame
-    from opengl_towns.meshbuilder import MeshBuilder
-    from opengl_towns.parts import gable_roof
+    from openglcontext_towns.frame import Frame
+    from openglcontext_towns.meshbuilder import MeshBuilder
+    from openglcontext_towns.parts import gable_roof
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
     gable_roof(frame, tile='roof_tile_red', edge='roof_edge', x0=0.0, x1=8.0, z_back=-5.0, z_front=0.0, y_eave=3.0,
@@ -111,7 +111,7 @@ def test_every_face_of_a_hip_roof_faces_up_and_out(library, ridge_axis: str) -> 
 
 @pytest.mark.parametrize('span', [1.4, 5.0])
 def test_a_ridge_cap_lies_close_over_the_tiles_whatever_the_span(library, span: float) -> None:
-    from opengl_towns.parts import gable_roof
+    from openglcontext_towns.parts import gable_roof
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None)
     over, pitch = 0.3, 30.0

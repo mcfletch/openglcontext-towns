@@ -6,10 +6,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from opengl_towns.flatten import FLAT, flatten_far
-from opengl_towns.frame import Frame
-from opengl_towns.materials import Material
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.flatten import FLAT, flatten_far
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.materials import Material
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 KEEP = ('facade_', 'roof_')
 
@@ -61,7 +61,7 @@ def test_a_flat_surface_has_the_linear_colour_of_its_picture(library, tmp_path: 
 
 
 def test_each_material_keeps_its_own_colour_in_the_vertices(library) -> None:
-    from opengl_towns.consolidate import effective_tint
+    from openglcontext_towns.consolidate import effective_tint
     names = ['oak_dark', 'plaster_white', 'plaster_ochre']
     flat = next(p for p in flatten_far(build(library, names).mesh(), library, KEEP).primitives if p.extras['material'] == FLAT)
     for k, name in enumerate(names):

@@ -4,8 +4,8 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.trim import (
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.trim import (
     ARCHITRAVE,
     CORNICE,
     SKIRTING,
@@ -16,8 +16,8 @@ from opengl_towns.heroes.trim import (
     opening,
     ring,
 )
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.parts import WallFrame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.parts import WallFrame
 
 
 @pytest.fixture

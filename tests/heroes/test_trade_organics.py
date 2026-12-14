@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from opengl_towns.heroes import organics
-from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.organics import ORGANICS, load_organic, pending, place_organic, stored
+from openglcontext_towns.heroes import organics
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.heroes.organics import ORGANICS, load_organic, pending, place_organic, stored
 
 
 def model_of(library, name, **size):

@@ -3,10 +3,17 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.furnishings_base import FURNISHINGS
-from opengl_towns.heroes.trades import goods as registry
-from opengl_towns.heroes.trades.goods import CATEGORIES, GOODS, Good, GoodPlacement, goods_in, scatter_goods
-from opengl_towns.rng import Stream
+from openglcontext_towns.heroes.furnishings_base import FURNISHINGS
+from openglcontext_towns.heroes.trades import goods as registry
+from openglcontext_towns.heroes.trades.goods import (
+    CATEGORIES,
+    GOODS,
+    Good,
+    GoodPlacement,
+    goods_in,
+    scatter_goods,
+)
+from openglcontext_towns.rng import Stream
 
 
 @pytest.fixture
@@ -58,7 +65,7 @@ class TestRegistry:
         assert set(CATEGORIES) == {'bakery', 'butcher', 'chandler', 'potter', 'draper', 'smithy', 'produce', 'fish', 'dairy', 'general'}
 
     def test_a_good_is_also_a_furnishing(self):
-        import opengl_towns.heroes.trades  # noqa: F401 registers
+        import openglcontext_towns.heroes.trades  # noqa: F401 registers
         for name, g in GOODS.items():
             assert g.furnishing == 'good_' + name and g.furnishing in FURNISHINGS and FURNISHINGS[g.furnishing].size == g.size
 

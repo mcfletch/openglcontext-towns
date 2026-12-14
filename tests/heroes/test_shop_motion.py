@@ -8,8 +8,8 @@ from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.animation import vrml_to_quat_xyzw
 from OpenGLContext.loaders.gltf.writer import write_glb
 
-from opengl_towns.heroes.shop.build import build_shop, write_shop
-from opengl_towns.heroes.shop.motion import (
+from openglcontext_towns.heroes.shop.build import build_shop, write_shop
+from openglcontext_towns.heroes.shop.motion import (
     DURATION,
     FLICKERS,
     MATERIAL_PULSES,
@@ -19,9 +19,9 @@ from opengl_towns.heroes.shop.motion import (
     motion_plan,
     pivot_name,
 )
-from opengl_towns.heroes.shop.motion_build import named_nodes
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.workshop_layout import workshop_lamps
+from openglcontext_towns.heroes.shop.motion_build import named_nodes
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.workshop_layout import workshop_lamps
 
 
 @pytest.fixture(scope='module')
@@ -135,7 +135,7 @@ class TestThePlanIsArithmetic:
             assert pivot_name(hang.node) in moved and 0.1 < hang.top < 1.2, hang
 
     def test_the_materials_that_pulse_are_emissive_ones(self):
-        from opengl_towns.heroes.library import hero_library  # noqa: F401 - the library holds them
+        from openglcontext_towns.heroes.library import hero_library  # noqa: F401 - the library holds them
         assert MATERIAL_PULSES and all(0 < depth < 0.5 and 2 <= period <= 30 for period, depth in MATERIAL_PULSES.values())
 
 
@@ -191,8 +191,8 @@ class TestTheNodesTheyNamed:
             assert inner in pivot.children
 
     def test_a_hanging_pieces_pivot_is_its_models_highest_point(self, shop, plan):
-        from opengl_towns.heroes.shop.layout import layout
-        from opengl_towns.heroes.shop.workshop_layout import workshop_layout
+        from openglcontext_towns.heroes.shop.layout import layout
+        from openglcontext_towns.heroes.shop.workshop_layout import workshop_layout
         model_of = {p.node: p.name for p in [*layout(ShopPlan(), 7), *workshop_layout(ShopPlan())]}
         model_of.update({'door-lantern-violet': 'lantern_violet', 'door-lantern-green': 'lantern_green'})
         for hang in plan.hangs:
@@ -236,7 +236,7 @@ def played(shop):
 
 
 def node_of(scene, name):
-    from opengl_towns.heroes.shop.motion_build import named_nodes  # noqa: F401
+    from openglcontext_towns.heroes.shop.motion_build import named_nodes  # noqa: F401
     index = next(i for i, found in scene.node_names.items() if found == name)
     return scene.node_transforms[index]
 
@@ -328,7 +328,7 @@ class TestReviewAtATime:
     def test_a_render_pinned_to_a_time_asks_the_viewer_for_it_and_names_the_file_for_it(self, tmp_path, monkeypatch):
         import subprocess
 
-        from opengl_towns.heroes import review
+        from openglcontext_towns.heroes import review
         asked = []
 
         def fake(command, **keywords):

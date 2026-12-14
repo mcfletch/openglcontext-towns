@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.trades import bakery
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.trades import bakery
 
 _BUILT = {}
 
@@ -209,8 +209,8 @@ class TestShelves:
         assert min(b - a for a, b in zip(heights, heights[1:], strict=False)) >= 0.33
 
     def test_the_shelves_hold_the_goods_the_scatter_places_on_them(self, hero_lib):
-        from opengl_towns.heroes.trades import scatter_goods
-        from opengl_towns.rng import Stream
+        from openglcontext_towns.heroes.trades import scatter_goods
+        from openglcontext_towns.rng import Stream
         y, x0, z0, x1, z1 = bakery.SHELVES['bakery_shelves'][0]
         placed = scatter_goods('bakery', (x0, z0, x1, z1), Stream('shelf'), 0.5, arrangement='rows')
         assert len(placed) >= 6 and all(x0 <= p.x <= x1 and z0 <= p.z <= z1 for p in placed)

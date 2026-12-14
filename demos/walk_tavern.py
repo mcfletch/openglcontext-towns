@@ -25,10 +25,10 @@ def main(argv: list[str] | None = None) -> int:
     from OpenGLContext.viewer import ViewerContext, ViewerOptions
     from OpenGLContext.viewer.sceneviewer import KeyBinding
 
-    from opengl_towns.heroes.doorcontrol import DoorControl
-    from opengl_towns.heroes.library import hero_library
-    from opengl_towns.heroes.tavern.build import write_tavern
-    from opengl_towns.textures import texture_directory
+    from openglcontext_towns.heroes.doorcontrol import DoorControl
+    from openglcontext_towns.heroes.library import hero_library
+    from openglcontext_towns.heroes.tavern.build import write_tavern
+    from openglcontext_towns.textures import texture_directory
     if args.rebuild or not args.out.exists():
         args.out.parent.mkdir(parents=True, exist_ok=True)
         write_tavern(args.out, hero_library(texture_directory()), door_open=args.door == 'open')

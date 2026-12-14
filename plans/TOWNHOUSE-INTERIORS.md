@@ -1,7 +1,7 @@
 # Town house interiors
 
 The question: can each of a town's buildings (1,194 in the fantasy sample town) have an inside close in quality to the
-hand-built tavern of `opengl_towns.heroes`? `opengl_towns.townhouse` answers it with one rule-built house to walk
+hand-built tavern of `openglcontext_towns.heroes`? `openglcontext_towns.townhouse` answers it with one rule-built house to walk
 through, and a survey of how many buildings the rules plan. Usage is in the README.
 
 ## Design

@@ -4,8 +4,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.grounds import (
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.grounds import (
     BEDS,
     DEPTH,
     GROUNDS,
@@ -17,8 +17,8 @@ from opengl_towns.heroes.grounds import (
     grounds_model,
     sphere_solid,
 )
-from opengl_towns.heroes.model import build_model
-from opengl_towns.rng import Stream
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.rng import Stream
 
 #: How far a model's measured extent may differ from the size it states.
 TOLERANCE = 0.15

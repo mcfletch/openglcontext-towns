@@ -11,7 +11,7 @@ from OpenGLContext.passes.zonelayers import hidden_nodes
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
 from OpenGLContext.scenegraph.zone import Zone, placed_zones
 
-from opengl_towns.heroes.cathedral import (
+from openglcontext_towns.heroes.cathedral import (
     apse_exterior,
     exterior_bay,
     inside_floor,
@@ -19,11 +19,11 @@ from opengl_towns.heroes.cathedral import (
     tower,
     west_front,
 )
-from opengl_towns.heroes.cathedral.build import build_cathedral
-from opengl_towns.heroes.cathedral.modelops import merged_model
-from opengl_towns.heroes.cathedral.nunnery_plan import GROUND, UPPER, NunneryPlan
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.cathedral.sight import (
+from openglcontext_towns.heroes.cathedral.build import build_cathedral
+from openglcontext_towns.heroes.cathedral.modelops import merged_model
+from openglcontext_towns.heroes.cathedral.nunnery_plan import GROUND, UPPER, NunneryPlan
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.sight import (
     BEYOND,
     CLOISTER,
     SECTORS,
@@ -34,8 +34,8 @@ from opengl_towns.heroes.cathedral.sight import (
     reaching_in,
     sector_of,
 )
-from opengl_towns.heroes.cathedral.site import SitePlan
-from opengl_towns.heroes.model import Model, build_model
+from openglcontext_towns.heroes.cathedral.site import SitePlan
+from openglcontext_towns.heroes.model import Model, build_model
 
 NAVE = (0.0, 1.7, -2.6)
 #: Places a camera stands inside the church.

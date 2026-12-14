@@ -6,10 +6,18 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
-from opengl_towns.scenery import embankment, fountain, lamp_post, plank_walk, planter, rock_cluster, ruin
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.scenery import (
+    embankment,
+    fountain,
+    lamp_post,
+    plank_walk,
+    planter,
+    rock_cluster,
+    ruin,
+)
 
 
 def frame_for(library) -> tuple[MeshBuilder, Frame]:
@@ -80,9 +88,9 @@ def test_embankment_runs_from_low_to_top(library) -> None:
 
 
 def _geometry(library, **world):
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     return TownGeometry(Town(small_plan(**world), RollingTerrain(3, relief=4.0)), library)
@@ -93,7 +101,7 @@ def _names(mesh: MeshBuilder) -> set[str]:
 
 
 def test_streets_get_lamp_posts_and_doorside_planters(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     geometry = _geometry(library)
     mesh = geometry._builder(1.0)
     geometry.street_furniture(mesh, (-90.0, -90.0, 90.0, 90.0), (0.0, 0.0), Levels(60.0, 100.0))
@@ -102,7 +110,7 @@ def test_streets_get_lamp_posts_and_doorside_planters(library) -> None:
 
 
 def test_dusk_streets_have_a_light_pool_under_each_lamp(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     geometry = _geometry(library, mood='dusk')
     mesh = geometry._builder(1.0)
     geometry.street_furniture(mesh, (-90.0, -90.0, 90.0, 90.0), (0.0, 0.0), Levels(60.0, 100.0))
@@ -110,7 +118,7 @@ def test_dusk_streets_have_a_light_pool_under_each_lamp(library) -> None:
 
 
 def test_trees_stand_beside_the_streets_and_not_on_them(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     geometry = _geometry(library)
     mesh = geometry._builder(1.0)
     geometry.street_trees(mesh, (-90.0, -90.0, 90.0, 90.0), (0.0, 0.0), Levels(60.0, 100.0))
@@ -118,7 +126,7 @@ def test_trees_stand_beside_the_streets_and_not_on_them(library) -> None:
 
 
 def test_unbuilt_plots_are_ruined_planted_or_strewn_with_rocks(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     geometry = _geometry(library)
     empty = [p for p in geometry.town.plots if p.id not in {b.id for b in geometry.town.buildings}]
     assert empty, 'the sample plan leaves some plots unbuilt'
@@ -134,7 +142,7 @@ def test_reserved_ground_is_the_market_and_not_the_country(library) -> None:
 
 
 def test_streets_are_dry_by_day_and_wet_at_dusk(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     for mood, wet in (('day', False), ('dusk', True)):
         geometry = _geometry(library, mood=mood)
         mesh = geometry._builder(40.0)
@@ -144,8 +152,8 @@ def test_streets_are_dry_by_day_and_wet_at_dusk(library) -> None:
 
 
 def test_a_walkway_between_houses_ends_on_a_wall_at_each_side(library) -> None:
-    from opengl_towns.biography import footprints
-    from opengl_towns.geometry import point_in_polygon
+    from openglcontext_towns.biography import footprints
+    from openglcontext_towns.geometry import point_in_polygon
     geometry = _geometry(library)
     found = 0
     for block in geometry.town.blocks:
@@ -169,7 +177,7 @@ def test_a_walkway_between_houses_ends_on_a_wall_at_each_side(library) -> None:
 
 
 def test_open_ground_beside_a_street_gets_walls_hedges_and_fences(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     geometry = _geometry(library)
     mesh = geometry._builder(1.0)
     geometry.verge_boundaries(mesh, (-120.0, -120.0, 120.0, 120.0), (0.0, 0.0), Levels(200.0, 300.0))
@@ -177,7 +185,7 @@ def test_open_ground_beside_a_street_gets_walls_hedges_and_fences(library) -> No
 
 
 def test_a_rock_is_the_engines_scraped_stone_sunk_in_the_ground(library) -> None:
-    from opengl_towns.scenery import rock
+    from openglcontext_towns.scenery import rock
     mesh, frame = frame_for(library)
     rock(frame, 3.0, 1.0, -2.0, 0.8, Stream(7, 'rk'))
     pos = extent(mesh)
@@ -188,8 +196,8 @@ def test_a_rock_is_the_engines_scraped_stone_sunk_in_the_ground(library) -> None
 
 
 def test_rocks_of_one_variant_are_one_built_component(library) -> None:
-    from opengl_towns.components import ComponentCache
-    from opengl_towns.scenery import rock
+    from openglcontext_towns.components import ComponentCache
+    from openglcontext_towns.scenery import rock
     cache = ComponentCache({n: library[n] for n in library._materials})
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0, components=cache)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
@@ -199,9 +207,9 @@ def test_rocks_of_one_variant_are_one_built_component(library) -> None:
 
 
 def test_a_lane_is_roofed_over_only_where_houses_stand_along_both_sides_of_all_of_it(library) -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=4.0)), library)
@@ -221,7 +229,7 @@ def test_a_lane_is_roofed_over_only_where_houses_stand_along_both_sides_of_all_o
 
 
 def test_a_well_is_faced_inside_and_out_with_posts_from_the_ground_to_the_roof(library) -> None:
-    from opengl_towns.yard import WELL_EAVE, WELL_INNER, WELL_OUTER, well
+    from openglcontext_towns.yard import WELL_EAVE, WELL_INNER, WELL_OUTER, well
     mesh, frame = frame_for(library)
     well(frame, 0.0, 0.0, Stream(1, 'w'))
     arrays = mesh.chunks['stone_blocks'].arrays()
@@ -246,12 +254,12 @@ def test_a_well_is_faced_inside_and_out_with_posts_from_the_ground_to_the_roof(l
 
 
 def test_lanes_have_trees_in_their_verge_now_and_then(library, monkeypatch) -> None:
-    from opengl_towns import tiles as tiles_module
-    from opengl_towns.geometry import distance_to_polyline
-    from opengl_towns.plan import Road
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import Levels, TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns import tiles as tiles_module
+    from openglcontext_towns.geometry import distance_to_polyline
+    from openglcontext_towns.plan import Road
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import Levels, TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     lane = Road('lane-a', tuple((-120.0 + 12.0 * k, 160.0 + 3.0 * math.sin(k)) for k in range(21)), 'lane')

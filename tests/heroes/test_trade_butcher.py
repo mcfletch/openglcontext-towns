@@ -4,9 +4,9 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.trades import butcher
-from opengl_towns.heroes.trades.butcher import BLOCK_TOP, RAIL_HOOKS, RAIL_Y
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.trades import butcher
+from openglcontext_towns.heroes.trades.butcher import BLOCK_TOP, RAIL_HOOKS, RAIL_Y
 
 _BUILT = {}
 

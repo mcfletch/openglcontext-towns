@@ -5,12 +5,12 @@ import math
 
 import numpy as np
 
-from opengl_towns.components import ComponentCache, generator_hash
-from opengl_towns.frame import Frame
-from opengl_towns.landmarks import market_stall
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.props import barrel
-from opengl_towns.rng import Stream
+from openglcontext_towns.components import ComponentCache, generator_hash
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.landmarks import market_stall
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.props import barrel
+from openglcontext_towns.rng import Stream
 
 
 def cache_for(library, directory=None) -> ComponentCache:
@@ -116,8 +116,8 @@ def test_a_part_inside_a_build_is_shared_with_every_build_that_uses_it(library) 
 def test_a_building_is_built_once_for_one_description_and_placed_where_it_stands(library, tmp_path) -> None:
     from dataclasses import replace
 
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     geometry = TownGeometry(Town(small_plan()), library, component_directory=tmp_path)
@@ -148,8 +148,8 @@ def test_processes_writing_one_part_to_disk_at_once_do_not_trip_over_each_other(
 
 
 def test_a_house_beyond_the_near_level_is_painted_massing_not_timber_framing(library, tmp_path) -> None:
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     geometry = TownGeometry(Town(small_plan()), library, component_directory=tmp_path)

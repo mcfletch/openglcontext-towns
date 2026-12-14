@@ -5,7 +5,7 @@
     python demos/walk_trades.py --camera smithy
     python demos/walk_trades.py --darkness 1 --squalor 0.8     # a city black with soot
 
-The row is the first building of each kind the town has (``opengl_towns.tradestreet``): a civic hall, an arcaded merchant's house,
+The row is the first building of each kind the town has (``openglcontext_towns.tradestreet``): a civic hall, an arcaded merchant's house,
 an inn, a tavern, a bakery, a smithy, a butcher, a chandler, a potter, a draper, a merchant's house, a shop and a house, each at its own
 size with its sign and front, facing a cobbled street. The cameras ``start`` and ``end`` are the two ends of the street and each
 building has one named for it (``--camera bakery``); the walker starts at ``--camera``, ``start`` by default.
@@ -18,14 +18,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from opengl_towns.bin.town import sample_plan, thieves_quarter
-from opengl_towns.components import component_directory
-from opengl_towns.kit import kit_library
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.textures import texture_directory
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.tradestreet import build_trade_street
+from openglcontext_towns.bin.town import sample_plan, thieves_quarter
+from openglcontext_towns.components import component_directory
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.textures import texture_directory
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.tradestreet import build_trade_street
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.cathedral.layout import (
+from openglcontext_towns.heroes.cathedral.layout import (
     LIGHT_BUDGET,
     RUNNER_CLEAR,
     balcony_benches,
@@ -12,8 +12,8 @@ from opengl_towns.heroes.cathedral.layout import (
     footprint,
     window_markers,
 )
-from opengl_towns.heroes.cathedral.pieces import CATHEDRAL_PIECES, register_pieces
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.pieces import CATHEDRAL_PIECES, register_pieces
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
 
 register_pieces()
 

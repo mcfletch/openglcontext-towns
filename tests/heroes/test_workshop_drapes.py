@@ -3,9 +3,9 @@ from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import GLTFWriter, SceneNode
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
 
-from opengl_towns.heroes.shop.drapecontrol import DrapeControl, drape_controls
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.workshop_layout import workshop_layout
+from openglcontext_towns.heroes.shop.drapecontrol import DrapeControl, drape_controls
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.workshop_layout import workshop_layout
 
 
 def _cloth():

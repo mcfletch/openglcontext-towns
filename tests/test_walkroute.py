@@ -4,8 +4,15 @@ import json
 import numpy as np
 import pytest
 
-from opengl_towns.graph import RoadGraph
-from opengl_towns.walkroute import EYE_HEIGHT, SPACING, gallery_route, route_through, walk_nodes, write_route
+from openglcontext_towns.graph import RoadGraph
+from openglcontext_towns.walkroute import (
+    EYE_HEIGHT,
+    SPACING,
+    gallery_route,
+    route_through,
+    walk_nodes,
+    write_route,
+)
 
 
 def _grid(size=3, step=30.0):

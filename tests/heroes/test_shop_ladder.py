@@ -7,10 +7,10 @@ from OpenGLContext.physics.service import Physics
 from OpenGLContext.physics.settings import PhysicsDefinition
 from OpenGLContext.physics.types import CharacterCapabilities
 
-from opengl_towns.heroes.shop.build import build_shop
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.timbers import ceiling_timbers
-from opengl_towns.heroes.shop.walk import floor
+from openglcontext_towns.heroes.shop.build import build_shop
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.timbers import ceiling_timbers
+from openglcontext_towns.heroes.shop.walk import floor
 
 #: The viewer's avatar in a world of metres.
 WALKER = CharacterCapabilities(radius=0.3, standHeight=1.8, eyeHeight=1.6, stepHeight=0.4, maxSlope=50.0, walkSpeed=3.0)

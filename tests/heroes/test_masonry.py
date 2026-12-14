@@ -4,8 +4,8 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.masonry import (
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.masonry import (
     Gap,
     arc_gap,
     loop_wall,
@@ -18,7 +18,7 @@ from opengl_towns.heroes.masonry import (
     rounded_loop,
     stair_arc,
 )
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 
 @pytest.fixture

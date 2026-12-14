@@ -6,10 +6,10 @@ import struct
 
 import numpy as np
 
-from opengl_towns.frame import Frame, Weathering
-from opengl_towns.house import HouseSpec, build_house
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.frame import Frame, Weathering
+from openglcontext_towns.house import HouseSpec, build_house
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 def make(library, spec: HouseSpec, seed: int = 1) -> MeshBuilder:
@@ -69,7 +69,7 @@ def test_mesh_is_a_valid_extrusions_mesh(library) -> None:
 
 def test_engine_writer_round_trips_the_scene(library, tmp_path) -> None:
 
-    from opengl_towns.engine import write_scene
+    from openglcontext_towns.engine import write_scene
     mesh = make(library, HouseSpec())
     data = write_scene(mesh.mesh(), library, tmp_path / 'house.glb')
     magic, version, total = struct.unpack_from('<III', data)
@@ -82,7 +82,7 @@ def test_engine_writer_round_trips_the_scene(library, tmp_path) -> None:
 
 
 def test_massing_walls_face_outward_and_the_house_is_far_cheaper(library) -> None:
-    from opengl_towns.house import build_massing
+    from openglcontext_towns.house import build_massing
     spec = HouseSpec(width=5.0, depth=8.0, jetty=(0.0, 0.5, 0.4))
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=30.0)
     stream = Stream(1, 'm')
@@ -125,7 +125,7 @@ def test_outside_stair_climbs_to_a_door_on_the_first_floor(library) -> None:
 
 
 def test_massing_is_painted_with_windows_and_has_a_door(library) -> None:
-    from opengl_towns.house import build_massing
+    from openglcontext_towns.house import build_massing
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=30.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=2)
     build_massing(frame, HouseSpec(width=8.0, depth=6.0, storeys=[2.7, 2.5]), Stream(1, 'm'))
@@ -155,7 +155,7 @@ def test_a_chimney_on_a_ridge_along_the_depth_stands_over_the_ridge(library) -> 
 
 def test_a_barrel_never_stands_at_the_door(library, monkeypatch) -> None:
     placed: list[tuple[float, float, float]] = []
-    monkeypatch.setattr('opengl_towns.props.barrel', lambda frame, at, radius: placed.append(at))
+    monkeypatch.setattr('openglcontext_towns.props.barrel', lambda frame, at, radius: placed.append(at))
     make(library, HouseSpec(width=3.0, barrels=4))
     assert placed == []
     make(library, HouseSpec(width=10.0, barrels=4))

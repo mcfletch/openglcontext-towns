@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from opengl_towns.heroes.cathedral.build import DOOR_NAMES, VIEWS
-from opengl_towns.heroes.cli import HEROES, main
+from openglcontext_towns.heroes.cathedral.build import DOOR_NAMES, VIEWS
+from openglcontext_towns.heroes.cli import HEROES, main
 
 DEMO = Path(__file__).resolve().parent.parent.parent / 'demos' / 'walk_cathedral.py'
 
@@ -31,7 +31,7 @@ class TestTheCommand:
             assert "'%s'" % door in text
 
     def test_the_command_writes_a_glb_with_the_cameras(self, hero_lib, tmp_path, monkeypatch):
-        import opengl_towns.heroes.library as library
+        import openglcontext_towns.heroes.library as library
 
         monkeypatch.setattr(library, 'hero_library', lambda textures, **kwargs: hero_lib)
         target = tmp_path / 'cathedral.glb'
@@ -42,7 +42,7 @@ class TestTheCommand:
 
     @pytest.mark.parametrize(('arguments', 'dappled'), [([], True), (['--style', 'elvish'], True), (['--style', 'gothic'], False)])
     def test_the_command_writes_the_style_asked_for_and_elvish_by_default(self, hero_lib, tmp_path, monkeypatch, arguments, dappled):
-        import opengl_towns.heroes.library as library
+        import openglcontext_towns.heroes.library as library
 
         monkeypatch.setattr(library, 'hero_library', lambda textures, **kwargs: hero_lib)
         target = tmp_path / 'cathedral.glb'

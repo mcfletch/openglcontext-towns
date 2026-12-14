@@ -1,7 +1,7 @@
 # Making the elvish cathedral's statues
 
 `make.py` turns a picture of a figure into the mesh asset the cathedral places, in
-`src/opengl_towns/heroes/cathedral/statuary/<name>.npz`. The statues are `goddess`,
+`src/openglcontext_towns/heroes/cathedral/statuary/<name>.npz`. The statues are `goddess`,
 `priestess`, `acolyte` and `stag`.
 
 ```bash
@@ -32,6 +32,6 @@ Each step's result is kept in the `--work` directory and reused; delete a file t
 Add an entry to `STATUES` in `make.py`, run it with `--new-pictures`, and copy the pictures it drew into `pictures/`.
 The ear positions and the face's ellipsoid are in the work mesh's units: the figure is 4.2 high and stands on y = 0.
 Render the result before using it: the fit prints its scale, turn and median distance (0.01 or less for the four here).
-Then register a piece for it in `src/opengl_towns/heroes/cathedral/furnishings_statuary.py`.
+Then register a piece for it in `src/openglcontext_towns/heroes/cathedral/furnishings_statuary.py`.
 
 The pictures were drawn by FLUX.2 [klein] 4B (Apache-2.0) and the geometry by TripoSG (MIT).

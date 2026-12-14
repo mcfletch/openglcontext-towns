@@ -8,14 +8,14 @@ import pytest
 from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import write_glb
 
-from opengl_towns.heroes.doorcontrol import DoorControl
-from opengl_towns.heroes.furnishings_cellar import CELLAR_PROPS
-from opengl_towns.heroes.furnishings_shop import SHOP_PIECES
-from opengl_towns.heroes.shop import cellar_door
-from opengl_towns.heroes.shop.build import build_shop
-from opengl_towns.heroes.shop.cellar_layout import STASH, cellar_layout
-from opengl_towns.heroes.shop.cellar_plan import LANTERN_CENTRE
-from opengl_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.doorcontrol import DoorControl
+from openglcontext_towns.heroes.furnishings_cellar import CELLAR_PROPS
+from openglcontext_towns.heroes.furnishings_shop import SHOP_PIECES
+from openglcontext_towns.heroes.shop import cellar_door
+from openglcontext_towns.heroes.shop.build import build_shop
+from openglcontext_towns.heroes.shop.cellar_layout import STASH, cellar_layout
+from openglcontext_towns.heroes.shop.cellar_plan import LANTERN_CENTRE
+from openglcontext_towns.heroes.shop.plan import ShopPlan
 
 
 @pytest.fixture(scope='module')

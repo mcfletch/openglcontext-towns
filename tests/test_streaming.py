@@ -4,11 +4,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.plan import Feature, TownPlan, World
-from opengl_towns.streaming import MARGIN, TownTiles
-from opengl_towns.terrain import FlatTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.plan import Feature, TownPlan, World
+from openglcontext_towns.streaming import MARGIN, TownTiles
+from openglcontext_towns.terrain import FlatTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 
 @pytest.fixture(scope='module')

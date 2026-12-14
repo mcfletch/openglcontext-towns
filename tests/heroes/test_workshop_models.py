@@ -6,8 +6,8 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings_workshop import WORKSHOP, WORKSHOP_PIECES, workshop_model
-from opengl_towns.heroes.furnishings_workshop_books import (
+from openglcontext_towns.heroes.furnishings_workshop import WORKSHOP, WORKSHOP_PIECES, workshop_model
+from openglcontext_towns.heroes.furnishings_workshop_books import (
     FORMS,
     SHELF_CLEARS,
     flat_name,
@@ -15,16 +15,21 @@ from opengl_towns.heroes.furnishings_workshop_books import (
     random_spec,
     shelf_name,
 )
-from opengl_towns.heroes.furnishings_workshop_bounds import BOUNDS
-from opengl_towns.heroes.furnishings_workshop_cases import LOW_WIDTH, TALL_WIDTHS, case_name, shelf_boards
-from opengl_towns.heroes.furnishings_workshop_hangings import (
+from openglcontext_towns.heroes.furnishings_workshop_bounds import BOUNDS
+from openglcontext_towns.heroes.furnishings_workshop_cases import (
+    LOW_WIDTH,
+    TALL_WIDTHS,
+    case_name,
+    shelf_boards,
+)
+from openglcontext_towns.heroes.furnishings_workshop_hangings import (
     DRAPE_POLE,
     LANTERN_CHAIN,
     LANTERN_CORE,
     drape_name,
     lantern_name,
 )
-from opengl_towns.heroes.model import Model
+from openglcontext_towns.heroes.model import Model
 
 _BUILT: dict[str, Model] = {}
 
@@ -75,7 +80,7 @@ class TestRegistry:
         assert {name for name in WORKSHOP if name.startswith('ws_lantern_')} == {lantern_name(c) for c in ('violet', 'teal', 'green', 'amber')}
 
     def test_a_model_registered_twice_is_refused(self):
-        from opengl_towns.heroes.furnishings_workshop_shapes import workshop
+        from openglcontext_towns.heroes.furnishings_workshop_shapes import workshop
 
         with pytest.raises(ValueError, match='registered twice'):
             workshop('ws_bed', (1.0, 1.0, 1.0), 'again', kind='bed')(lambda f: None)
@@ -149,7 +154,7 @@ class TestEachModel:
 
 class TestShapes:
     def test_a_table_top_is_level(self, hero_lib):
-        from opengl_towns.heroes.shop.workshop_layout import TABLE_TOPS
+        from openglcontext_towns.heroes.shop.workshop_layout import TABLE_TOPS
 
         for name, top in TABLE_TOPS.items():
             model = built(hero_lib, name)

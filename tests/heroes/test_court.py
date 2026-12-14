@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.court import (
+from openglcontext_towns.heroes.court import (
     ANNEX_BACK,
     ANNEX_FRONT,
     BAY,
@@ -36,10 +36,10 @@ from opengl_towns.heroes.court import (
     run_pieces,
     wall_pieces,
 )
-from opengl_towns.heroes.court_models import COLLIDER_PATTERNS, COURT, collider_for, model_size
-from opengl_towns.heroes.court_models import court_model as build_court_model
-from opengl_towns.heroes.tavern.annex import Annex
-from opengl_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.court_models import COLLIDER_PATTERNS, COURT, collider_for, model_size
+from openglcontext_towns.heroes.court_models import court_model as build_court_model
+from openglcontext_towns.heroes.tavern.annex import Annex
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
 
 _BUILT: dict[str, object] = {}
 
@@ -318,7 +318,7 @@ def document(hero_lib):
 
     from OpenGLContext.loaders.gltf.writer import write_glb
 
-    from opengl_towns.heroes.tavern.build import build_tavern
+    from openglcontext_towns.heroes.tavern.build import build_tavern
     data = write_glb([build_tavern(hero_lib, ground=False).root])
     length = struct.unpack('<I', data[12:16])[0]
     return json.loads(data[20:20 + length])
@@ -369,7 +369,7 @@ class TestInTheDocument:
         assert figures[0] > figures[1] > figures[2] == 0.0
 
     def test_the_building_still_has_every_furnishing_it_names(self, hero_lib):
-        from opengl_towns.heroes.tavern.build import build_tavern
+        from openglcontext_towns.heroes.tavern.build import build_tavern
         assert build_tavern(hero_lib, ground=False).missing == []
 
 
@@ -392,12 +392,12 @@ class TestFortress:
         assert (np.abs(heights - WALK) < 0.002).sum() > 4 and heights.max() > HEIGHT - 0.15
 
     def test_the_broken_bays_have_stumps_and_gaps_the_plain_ones_have_none(self):
-        from opengl_towns.heroes.court_wall import VARIANTS
+        from openglcontext_towns.heroes.court_wall import VARIANTS
         assert all(set(VARIANTS[v].merlons) == {'f'} for v in ('a', 'b', 'ivy', 'mended', 'loops', 'scar'))
         assert {'s', 'm'} <= set(VARIANTS['broken_a'].merlons) and 'm' in VARIANTS['broken_b'].merlons and 's' in VARIANTS['blocked'].merlons
 
     def test_the_collider_of_a_broken_bay_has_less_in_it_than_that_of_a_whole_one(self, hero_lib):
-        from opengl_towns.heroes.model import build_model
+        from openglcontext_towns.heroes.model import build_model
 
         def triangles(name):
             solid, build = collider_for(name)
@@ -410,7 +410,7 @@ class TestFortress:
         assert len(PINS) >= 8
 
     def test_each_whole_pattern_of_merlons_has_a_collider_that_reaches_the_walk(self, hero_lib):
-        from opengl_towns.heroes.model import build_model
+        from openglcontext_towns.heroes.model import build_model
         for pattern in COLLIDER_PATTERNS:
             name, build = collider_for('wall_bay_a') if pattern == 'fff' else next(collider_for('wall_bay_' + v) for v in ('c', 'broken_a', 'broken_b', 'blocked')
                                                                                   if collider_for('wall_bay_' + v)[0].endswith(pattern))
@@ -420,7 +420,7 @@ class TestFortress:
             assert model.triangles(0) < 80
 
     def test_a_walker_can_pass_every_gate_on_the_walk_without_a_step_over_a_foot(self):
-        from opengl_towns.heroes.court_gate import PLATFORM
+        from openglcontext_towns.heroes.court_gate import PLATFORM
         assert 0.0 <= PLATFORM - WALK <= 0.1
 
 
@@ -435,14 +435,14 @@ class TestStairs:
         assert math.degrees(math.atan2(riser, going)) < 40.0
 
     def test_the_surface_rises_from_the_foot_to_the_walk_and_stays_there(self):
-        from opengl_towns.heroes.court_stair import LENGTH, slope_height
+        from openglcontext_towns.heroes.court_stair import LENGTH, slope_height
         heights = [slope_height(x) for x in np.linspace(LENGTH / 2, -LENGTH / 2, 30)]
         assert heights[0] == 0.0 and heights[-1] == pytest.approx(WALK)
         assert all(b >= a for a, b in zip(heights, heights[1:]))
 
     def test_the_collider_is_a_slope_whose_top_is_the_walk(self, hero_lib):
-        from opengl_towns.heroes.court_stair import build_stair_collider
-        from opengl_towns.heroes.model import build_model
+        from openglcontext_towns.heroes.court_stair import build_stair_collider
+        from openglcontext_towns.heroes.model import build_model
         model = build_model(hero_lib, 'stair_collider', build_stair_collider, levels=(0,))
         low, high = model.bounds()
         assert high[1] == pytest.approx(WALK, abs=0.01) and model.triangles(0) < 30
@@ -458,7 +458,7 @@ class TestStairs:
             assert abs(abs(top_x) - reach) < 2.0, spot
 
     def test_each_stair_stands_against_the_inner_face_of_its_wall(self):
-        from opengl_towns.heroes.court import STAIR_WIDTH
+        from openglcontext_towns.heroes.court import STAIR_WIDTH
         for spot in (s for s in court_spots() if s.name == 'wall_stair'):
             inner = FRONT_Z - THICKNESS / 2 if spot.z > 0 else REAR_Z + THICKNESS / 2
             back = spot.z + STAIR_WIDTH / 2 if spot.z > 0 else spot.z - STAIR_WIDTH / 2
@@ -473,21 +473,21 @@ class TestStairs:
 
 class TestPortcullis:
     def test_the_groove_is_a_quarter_of_a_metre_wide_and_three_tenths_deep(self):
-        from opengl_towns.heroes.court_gate import SLOT, SLOT_DEPTH
+        from openglcontext_towns.heroes.court_gate import SLOT, SLOT_DEPTH
         assert SLOT[1] - SLOT[0] == pytest.approx(0.25) and pytest.approx(0.3) == SLOT_DEPTH
 
     def test_the_floor_is_raised_fifteen_centimetres(self):
-        from opengl_towns.heroes.court_gate import FLOOR
+        from openglcontext_towns.heroes.court_gate import FLOOR
         assert pytest.approx(0.15) == FLOOR
 
     def test_ten_plugs_in_a_row_fill_the_sockets_across_the_clear_width(self):
-        from opengl_towns.heroes.court_gate import PLUG_SIZE, PLUG_X
+        from openglcontext_towns.heroes.court_gate import PLUG_SIZE, PLUG_X
         assert len(PLUG_X) == 10
         assert all(abs(x) + PLUG_SIZE / 2 < GATE_CLEAR / 2 for x in PLUG_X)
         assert all(b - a >= 0.4 for a, b in zip(PLUG_X, PLUG_X[1:]))
 
     def test_the_arch_is_a_segment_the_clear_width_across_and_a_cart_high(self):
-        from opengl_towns.heroes.court_gate import RISE, SPRING, arch_radius
+        from openglcontext_towns.heroes.court_gate import RISE, SPRING, arch_radius
         assert SPRING + RISE >= 3.6
         assert arch_radius() == pytest.approx((2.2 ** 2 + RISE ** 2) / (2 * RISE))
 
@@ -501,7 +501,7 @@ class TestPortcullis:
         return points
 
     def test_nothing_of_the_pier_is_in_the_groove(self, hero_lib):
-        from opengl_towns.heroes.court_gate import SLOT, SLOT_DEPTH, SPRING
+        from openglcontext_towns.heroes.court_gate import SLOT, SLOT_DEPTH, SPRING
         model = court_model(hero_lib, 'street_gate')
         for material, c in self.centres(model):
             if material not in ('stone_blocks', 'stone_warm'):
@@ -510,7 +510,7 @@ class TestPortcullis:
             assert not inside.any(), material
 
     def test_the_vault_and_the_boards_over_it_are_open_across_the_slot(self, hero_lib):
-        from opengl_towns.heroes.court_gate import PLATFORM, SLOT
+        from openglcontext_towns.heroes.court_gate import PLATFORM, SLOT
         model = court_model(hero_lib, 'street_gate')
         for material, c in self.centres(model):
             if material not in ('stone_blocks', 'stone_warm', 'oak_weathered'):
@@ -519,7 +519,7 @@ class TestPortcullis:
             assert not inside.any(), material
 
     def test_the_arch_floor_is_slabs_at_the_raised_height_with_a_step_each_side(self, hero_lib):
-        from opengl_towns.heroes.court_gate import DEPTH, FLOOR
+        from openglcontext_towns.heroes.court_gate import DEPTH, FLOOR
         model = court_model(hero_lib, 'street_gate')
         tops = [c for m, c in self.centres(model) if m == 'stone_step']
         c = np.concatenate(tops)
@@ -534,7 +534,7 @@ class TestPortcullis:
         assert plaster and sum(len(c) for c in plaster) >= 10 * 10
 
     def test_the_gate_chamber_floor_is_level_with_the_walk(self, hero_lib):
-        from opengl_towns.heroes.court_gate import PLATFORM
+        from openglcontext_towns.heroes.court_gate import PLATFORM
         model = court_model(hero_lib, 'street_gate')
         boards = [c for m, c in self.centres(model) if m == 'oak_weathered']
         top = np.concatenate(boards)[:, 1].max()
@@ -551,6 +551,6 @@ class TestFortressMarks:
         assert 'court_well' in names and names.count('barrel_big') >= 2
 
     def test_the_old_wall_marks_are_drawn(self, hero_lib):
-        from opengl_towns.heroes.court_wall import VARIANTS
+        from openglcontext_towns.heroes.court_wall import VARIANTS
         assert VARIANTS['loops'].loops and VARIANTS['blocked'].blocked is not None and VARIANTS['scar'].scar
         assert VARIANTS['broken_a'].soot and VARIANTS['broken_a'].rubble > 0

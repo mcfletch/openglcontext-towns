@@ -1,8 +1,8 @@
 """The shell: what the exterior of a house says about its inside, in the building's own coordinates."""
 import pytest
 
-from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.shell import WALL, interior_house, shell_of
+from openglcontext_towns.townhouse.rect import Rect
+from openglcontext_towns.townhouse.shell import WALL, interior_house, shell_of
 
 
 @pytest.fixture(scope='module')

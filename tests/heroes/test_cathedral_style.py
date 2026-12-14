@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 from OpenGLContext.loaders.gltf.writer import write_glb
 
-from opengl_towns.heroes.artwork_lace import LACE_PAINTERS, carved_lattice, leaf_net
-from opengl_towns.heroes.cathedral import (
+from openglcontext_towns.heroes.artwork_lace import LACE_PAINTERS, carved_lattice, leaf_net
+from openglcontext_towns.heroes.cathedral import (
     apse_exterior,
     buttress,
     church_doors,
@@ -23,13 +23,18 @@ from opengl_towns.heroes.cathedral import (
     tower,
     west_front,
 )
-from opengl_towns.heroes.cathedral.build import build_cathedral
-from opengl_towns.heroes.cathedral.glazing import hole_quads
-from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET, church_lamps, church_layout, window_markers
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.cathedral.style import ELVISH, GOTHIC, STYLES, style_named
-from opengl_towns.heroes.cathedral.walls import outline_area, wall_frame
-from opengl_towns.heroes.model import build_model
+from openglcontext_towns.heroes.cathedral.build import build_cathedral
+from openglcontext_towns.heroes.cathedral.glazing import hole_quads
+from openglcontext_towns.heroes.cathedral.layout import (
+    LIGHT_BUDGET,
+    church_lamps,
+    church_layout,
+    window_markers,
+)
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.style import ELVISH, GOTHIC, STYLES, style_named
+from openglcontext_towns.heroes.cathedral.walls import outline_area, wall_frame
+from openglcontext_towns.heroes.model import build_model
 
 
 class TestTheStyles:

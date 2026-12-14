@@ -1,8 +1,8 @@
 """The furnisher's table of footprints, held to the models it describes."""
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.townhouse.footprints import SIZES, footprint
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.townhouse.footprints import SIZES, footprint
 
 #: What a model may stand beyond its figure.
 SLACK = 0.04

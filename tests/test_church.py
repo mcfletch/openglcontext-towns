@@ -6,10 +6,10 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.church import build_church, church_origin
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.church import build_church, church_origin
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 @pytest.mark.parametrize('angle', [0.0, 1.57, 3.0, -2.2])

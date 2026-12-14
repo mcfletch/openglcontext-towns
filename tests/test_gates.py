@@ -4,13 +4,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.fortifications import CLOCK_GATE_HALF, GATEHOUSE_HALF, clock_gate, gatehouse
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.fortifications import CLOCK_GATE_HALF, GATEHOUSE_HALF, clock_gate, gatehouse
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 
@@ -37,7 +37,7 @@ def test_the_passage_is_vaulted_to_the_arch_so_nothing_open_shows_above_a_flat_c
 
 
 def test_a_turret_roof_has_an_underside_that_closes_it_to_the_shaft(library) -> None:
-    from opengl_towns.house import HouseSpec, build_house
+    from openglcontext_towns.house import HouseSpec, build_house
     spec = HouseSpec(width=6.0, depth=7.0, storeys=(2.7, 2.4, 2.3), jetty=(0.0, 0.0, 0.0), turret=1, chimney='none', dormers=0, foundation=0.0)
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     build_house(Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0), spec, Stream(1, 'turret'))
@@ -51,7 +51,7 @@ def test_a_turret_roof_has_an_underside_that_closes_it_to_the_shaft(library) -> 
 
 def test_the_wall_runs_up_to_each_gatehouse(library, monkeypatch) -> None:
     """The wall stops a little inside the side of the gatehouse, not a road's width short of it."""
-    import opengl_towns.tiles as tiles
+    import openglcontext_towns.tiles as tiles
     pieces: list[tuple[np.ndarray, np.ndarray]] = []
     monkeypatch.setattr(tiles, 'wall_run', lambda frame, a, b, ha, hb: pieces.append((np.asarray(a), np.asarray(b))))
     town = Town(small_plan(), RollingTerrain(3, relief=2.0))
@@ -81,8 +81,8 @@ def test_no_wall_tower_stands_in_a_gateway(library) -> None:
 
 def test_an_arch_has_a_spandrel_on_each_side_and_both_face_out(library) -> None:
     """The stone between the curve of an arch and the corners of its rectangle: the right-hand quads were wound the wrong way and were not drawn."""
-    from opengl_towns.gothic import arch_opening, arch_rect
-    from opengl_towns.parts import WallFrame
+    from openglcontext_towns.gothic import arch_opening, arch_rect
+    from openglcontext_towns.parts import WallFrame
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=1)
     wall = WallFrame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))                                        # facing +z

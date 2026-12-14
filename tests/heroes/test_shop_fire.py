@@ -9,10 +9,10 @@ from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.particles import ParticleEmitter, sprite_source
 from PIL import Image
 
-from opengl_towns.elevation import emissive_path
-from opengl_towns.heroes.furnishings_shop import shop_model
-from opengl_towns.heroes.shop.build import build_shop
-from opengl_towns.heroes.shop.flames import FLAMES, fire_effects, flame_sheet
+from openglcontext_towns.elevation import emissive_path
+from openglcontext_towns.heroes.furnishings_shop import shop_model
+from openglcontext_towns.heroes.shop.build import build_shop
+from openglcontext_towns.heroes.shop.flames import FLAMES, fire_effects, flame_sheet
 
 
 @pytest.fixture(scope='module')

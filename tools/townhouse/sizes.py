@@ -1,4 +1,4 @@
-"""Write ``src/opengl_towns/townhouse/tradesizes.py``: the floor each trade prop, good and tavern piece covers, measured from its model.
+"""Write ``src/openglcontext_towns/townhouse/tradesizes.py``: the floor each trade prop, good and tavern piece covers, measured from its model.
 
     python tools/townhouse/sizes.py
 
@@ -12,19 +12,19 @@ from pathlib import Path
 
 from OpenGLContext import atomicfiles
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.library import hero_library
-from opengl_towns.heroes.trades import GOODS, TRADE_PIECES
-from opengl_towns.textures import texture_directory
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.library import hero_library
+from openglcontext_towns.heroes.trades import GOODS, TRADE_PIECES
+from openglcontext_towns.textures import texture_directory
 
 #: Pieces of the general library that the taverns use and the furnisher's own table does not hold.
 TAVERN_PIECES = ('bar_stool', 'dice_and_cups', 'lantern_hanging', 'wall_pegs')
 
-TARGET = Path(__file__).resolve().parents[2] / 'src' / 'opengl_towns' / 'townhouse' / 'tradesizes.py'
+TARGET = Path(__file__).resolve().parents[2] / 'src' / 'openglcontext_towns' / 'townhouse' / 'tradesizes.py'
 
 HEAD = '''"""The floor each trade prop, each good and each tavern piece covers, measured from the models by ``tools/townhouse/sizes.py``.
 
-A figure is ``(x0, x1, z0, z1, top)`` as in :data:`opengl_towns.townhouse.footprints.SIZES`.
+A figure is ``(x0, x1, z0, z1, top)`` as in :data:`openglcontext_towns.townhouse.footprints.SIZES`.
 """
 from __future__ import annotations
 

@@ -28,20 +28,20 @@ import numpy as np
 from OpenGLContext import atomicfiles
 from PIL import Image
 
-from opengl_towns.bake import FAR_KEEP
-from opengl_towns.bin.town import sample_plan, thieves_quarter
-from opengl_towns.engine import MaterialCache, scene_nodes, write_scene
-from opengl_towns.files import write_text
-from opengl_towns.flatten import flatten_far
-from opengl_towns.gallery import select_buildings
-from opengl_towns.kit import kit_library
-from opengl_towns.materials import Material
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.textures import texture_directory
-from opengl_towns.tiles import CELLS, TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.views import View
+from openglcontext_towns.bake import FAR_KEEP
+from openglcontext_towns.bin.town import sample_plan, thieves_quarter
+from openglcontext_towns.engine import MaterialCache, scene_nodes, write_scene
+from openglcontext_towns.files import write_text
+from openglcontext_towns.flatten import flatten_far
+from openglcontext_towns.gallery import select_buildings
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.materials import Material
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.textures import texture_directory
+from openglcontext_towns.tiles import CELLS, TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.views import View
 
 KEY = (1.0, 0.0, 1.0)
 LIGHT = ['--no-shadows', '--lights', 'off', '--ibl-intensity', '3', '--background', '1,0,1']

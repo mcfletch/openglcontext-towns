@@ -4,7 +4,7 @@ from OpenGLContext.loaders.gltf import loader
 from OpenGLContext.loaders.gltf.writer import GLTFWriter, SceneNode, ZoneNode, zone_box
 from OpenGLContext.scenegraph.pbrmesh import PBRMesh
 
-from opengl_towns.heroes.doorcontrol import DoorControl, secret_doors
+from openglcontext_towns.heroes.doorcontrol import DoorControl, secret_doors
 
 
 def _leaf():

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.grime import grime_mesh
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.grime import grime_mesh
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 
 def built(library):

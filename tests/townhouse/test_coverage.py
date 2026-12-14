@@ -1,7 +1,7 @@
 """Buildings of the demonstration town that the planner holds a plan for, and the rule that stops those it does not."""
 import pytest
 
-from opengl_towns.townhouse.survey import examine
+from openglcontext_towns.townhouse.survey import examine
 
 #: Buildings that had no plan under the first rules of the planner: no place for a stair (houses and tenements under 5 m wide, a merchant
 #: of four storeys, a storey under 2.5 m under a stair), a stair that left the ground floor unwalkable, a cross wing in front of the

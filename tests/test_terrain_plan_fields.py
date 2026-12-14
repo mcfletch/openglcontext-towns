@@ -3,10 +3,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.fields import Fields
-from opengl_towns.noise import fractal_noise, value_noise
-from opengl_towns.plan import Feature, Reserve, Road, TownPlan, World, Zone
-from opengl_towns.terrain import FlatTerrain, GridTerrain, RollingTerrain, slope
+from openglcontext_towns.fields import Fields
+from openglcontext_towns.noise import fractal_noise, value_noise
+from openglcontext_towns.plan import Feature, Reserve, Road, TownPlan, World, Zone
+from openglcontext_towns.terrain import FlatTerrain, GridTerrain, RollingTerrain, slope
 
 
 def test_noise_is_deterministic_and_bounded() -> None:

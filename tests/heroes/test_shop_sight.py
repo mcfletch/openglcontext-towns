@@ -6,8 +6,8 @@ from OpenGLContext.passes import zonelayers
 from OpenGLContext.physics.zones import scene_zones
 from OpenGLContext.scenegraph.zone import Zone
 
-from opengl_towns.heroes.shop.build import build_shop
-from opengl_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.build import build_shop
+from openglcontext_towns.heroes.shop.plan import ShopPlan
 
 PLAN = ShopPlan()
 #: The scene graph's name for each part.

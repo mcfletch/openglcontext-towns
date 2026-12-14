@@ -3,9 +3,9 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.shop.cellar_plan import CELLAR_LEVEL, CellarPlan
-from opengl_towns.heroes.shop.plan import ShopPlan
-from opengl_towns.heroes.shop.walk import floor
+from openglcontext_towns.heroes.shop.cellar_plan import CELLAR_LEVEL, CellarPlan
+from openglcontext_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.walk import floor
 
 
 @pytest.fixture(scope='module')
@@ -261,7 +261,7 @@ class TestTheLights:
             assert cellar.floor < lamp.y < cellar.crown + 0.3 or lamp.name.startswith('sewer'), lamp.name
 
     def test_the_hints_name_the_trapdoor_and_the_sewer_door(self):
-        from opengl_towns.heroes.shop.cellar_plan import CELLAR_HINTS
+        from openglcontext_towns.heroes.shop.cellar_plan import CELLAR_HINTS
         names = {h.name for h in CELLAR_HINTS}
         assert {'heavy-sewer-lock', 'scraped-sill', 'wet-footprints', 'trap-bolts'} <= names
         for hint in CELLAR_HINTS:

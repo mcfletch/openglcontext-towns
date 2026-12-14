@@ -2,14 +2,14 @@
 import numpy as np
 import pytest
 
-from opengl_towns.engine import MaterialCache
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.model import placed
+from openglcontext_towns.engine import MaterialCache
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.model import placed
 
 pytest.importorskip('pyjoltphysics')
 
-from opengl_towns.townhouse.assemble import build_townhouse  # noqa: E402 after the engine's physics is known to be there
-from opengl_towns.townhouse.walkcheck import walk_house  # noqa: E402
+from openglcontext_towns.townhouse.assemble import build_townhouse  # noqa: E402 after the engine's physics is known to be there
+from openglcontext_towns.townhouse.walkcheck import walk_house  # noqa: E402
 
 
 @pytest.fixture(scope='module')

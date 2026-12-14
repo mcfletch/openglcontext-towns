@@ -1,9 +1,9 @@
 # Organic models
 
 Creatures, specimens, bones, plants and food in the magic shop, and the carcasses, hams, fowl, hares and fish of the butcher's and
-fishmonger's, are meshes generated from pictures, not geometry written in code. Each is stored in `src/opengl_towns/heroes/organics/`
+fishmonger's, are meshes generated from pictures, not geometry written in code. Each is stored in `src/openglcontext_towns/heroes/organics/`
 as `<name>.npz` (three levels of detail) and `<name>.jpg` (the skin of the finest), and placed with
-`opengl_towns.heroes.organics.place_organic`.
+`openglcontext_towns.heroes.organics.place_organic`.
 
 ## Making a model
 
@@ -30,7 +30,7 @@ The levels hold about `triangles`, a quarter of that, and at most 60. The servic
 `subjects.py` holds.
 
 Look at every model from several sides before keeping it: a furnishing that calls `place_organic` drawn with
-`python -m opengl_towns.heroes.trades.review` for the trades' models. A poor one wants another seed, `mesh_seed` or prompt.
+`python -m openglcontext_towns.heroes.trades.review` for the trades' models. A poor one wants another seed, `mesh_seed` or prompt.
 
 ## The magic shop's models
 

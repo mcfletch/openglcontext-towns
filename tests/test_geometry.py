@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns import geometry as g
+from openglcontext_towns import geometry as g
 
 SQUARE = np.array([[0.0, 0], [10, 0], [10, 10], [0, 10]])
 

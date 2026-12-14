@@ -5,10 +5,10 @@ from dataclasses import replace
 
 import numpy as np
 
-from opengl_towns.biography import BuildingSpec, clear_of_roads
-from opengl_towns.geometry import distance_to_polyline
-from opengl_towns.house import HouseSpec
-from opengl_towns.roads import SINK, WAY_WIDTH, RoadGrading, level_across
+from openglcontext_towns.biography import BuildingSpec, clear_of_roads
+from openglcontext_towns.geometry import distance_to_polyline
+from openglcontext_towns.house import HouseSpec
+from openglcontext_towns.roads import SINK, WAY_WIDTH, RoadGrading, level_across
 
 from .test_town import small_plan
 
@@ -74,10 +74,10 @@ def test_a_building_over_a_road_is_dropped_and_one_at_its_edge_stays() -> None:
 
 
 def test_no_building_in_a_town_stands_over_a_way(library) -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(small_plan(), RollingTerrain(3, relief=5.0))
-    from opengl_towns.biography import footprints
+    from openglcontext_towns.biography import footprints
     for b in town.buildings:
         shape = footprints(b)[0]
         samples = np.concatenate([shape, shape.mean(axis=0, keepdims=True)])
@@ -98,9 +98,9 @@ def test_a_flat_pad_cuts_the_ground_to_one_level_and_sinks_the_mesh_under_it() -
 
 
 def test_the_market_floor_is_flat_and_the_ground_under_it_is_below(library) -> None:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=8.0)), library)
     corners = [(-14.0, -10.0), (14.0, -10.0), (14.0, 10.0), (-14.0, 10.0), (0.0, 0.0)]
     heights = [float(geometry.height(np.array(x), np.array(z))) for x, z in corners]
@@ -126,7 +126,7 @@ def test_where_a_way_runs_into_a_wider_one_the_wider_draws_the_crossing_and_the_
 
 
 def test_a_verge_run_is_never_laid_across_another_street(library) -> None:
-    from opengl_towns.tiles import Levels
+    from openglcontext_towns.tiles import Levels
     geometry = _geometry_for_roads(library)
     mesh = geometry._builder(1.0)
     geometry.verge_boundaries(mesh, (-120.0, -120.0, 120.0, 120.0), (0.0, 0.0), Levels(200.0, 300.0))
@@ -136,17 +136,17 @@ def test_a_verge_run_is_never_laid_across_another_street(library) -> None:
 
 
 def _geometry_for_roads(library):
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     return TownGeometry(Town(small_plan(), RollingTerrain(3, relief=5.0)), library)
 
 
 def test_building_colliders_cover_each_footprint_and_stay_close_to_it() -> None:
-    from opengl_towns.biography import footprints
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
-    from opengl_towns.walk import building_colliders
+    from openglcontext_towns.biography import footprints
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
+    from openglcontext_towns.walk import building_colliders
     town = Town(small_plan(), RollingTerrain(3, relief=5.0))
     positions, radii = building_colliders(town)
     assert len(positions) >= len(town.buildings) and len(positions) == len(radii)

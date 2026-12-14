@@ -4,11 +4,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.compose import build_building
-from opengl_towns.frame import Frame, Weathering
-from opengl_towns.house import HouseSpec
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.compose import build_building
+from openglcontext_towns.frame import Frame, Weathering
+from openglcontext_towns.house import HouseSpec
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 
 def canonical(mesh: MeshBuilder) -> dict[str, np.ndarray]:

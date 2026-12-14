@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from opengl_towns.story import Edit, EditError, TownState, describe_building, find_buildings
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.town import Town
+from openglcontext_towns.story import Edit, EditError, TownState, describe_building, find_buildings
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 
@@ -90,7 +90,7 @@ def test_the_queries_find_buildings_by_kind_and_nearness_and_describe_one(town: 
 
 
 def test_there_is_a_tool_definition_for_each_edit_and_each_query_with_a_json_schema() -> None:
-    from opengl_towns.story import EDITS, tool_definitions
+    from openglcontext_towns.story import EDITS, tool_definitions
     tools = {t['name']: t for t in tool_definitions()}
     assert set(EDITS) | {'find_buildings', 'describe_building', 'path'} <= set(tools)
     for tool in tools.values():
@@ -100,7 +100,7 @@ def test_there_is_a_tool_definition_for_each_edit_and_each_query_with_a_json_sch
 
 
 def test_a_tool_call_applies_an_edit_and_answers_a_query(town: Town) -> None:
-    from opengl_towns.story import call_tool
+    from openglcontext_towns.story import call_tool
     state = TownState(small_plan())
     state, said = call_tool(state, town, 'rename', {'target': 'c', 'params': {'name': 'St Aldric'}})
     assert state.plan.feature('c').name == 'St Aldric' and 'St Aldric' in said
@@ -113,7 +113,7 @@ def test_a_tool_call_applies_an_edit_and_answers_a_query(town: Town) -> None:
 def test_a_path_follows_the_roads_between_two_places(town: Town) -> None:
     import math
 
-    from opengl_towns.story import find_path
+    from openglcontext_towns.story import find_path
     a, b = town.buildings[0].origin, town.buildings[len(town.buildings) // 2].origin
     way = find_path(town, a, b)
     assert way['length'] >= math.hypot(a[0] - b[0], a[1] - b[1]) - 1.0
@@ -125,8 +125,8 @@ def test_a_path_follows_the_roads_between_two_places(town: Town) -> None:
 def test_a_barricade_across_the_way_makes_a_path_go_round_or_fail(town: Town) -> None:
     import math
 
-    from opengl_towns.plan import Feature
-    from opengl_towns.story import find_path
+    from openglcontext_towns.plan import Feature
+    from openglcontext_towns.story import find_path
     a, b = town.buildings[0].origin, town.buildings[len(town.buildings) // 2].origin
     way = find_path(town, a, b)
     points = way['points']

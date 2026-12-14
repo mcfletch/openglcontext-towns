@@ -4,12 +4,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.biography import BuildingSpec
-from opengl_towns.fields import Fields
-from opengl_towns.plan import Feature, TownPlan, World, Zone
-from opengl_towns.terrain import FlatTerrain
-from opengl_towns.town import Town
-from opengl_towns.yards import yard_kind
+from openglcontext_towns.biography import BuildingSpec
+from openglcontext_towns.fields import Fields
+from openglcontext_towns.plan import Feature, TownPlan, World, Zone
+from openglcontext_towns.terrain import FlatTerrain
+from openglcontext_towns.town import Town
+from openglcontext_towns.yards import yard_kind
 
 
 def plan(density: float, *zones: Zone, radius: float = 140.0) -> TownPlan:
@@ -80,7 +80,7 @@ def test_an_airy_town_keeps_its_gardens(airy: Town) -> None:
 
 
 def test_streets_and_lanes_narrow_with_crowding_and_the_main_road_does_not() -> None:
-    from opengl_towns.roads import WAY_WIDTH, way_widths
+    from openglcontext_towns.roads import WAY_WIDTH, way_widths
     assert way_widths(0.0) == WAY_WIDTH
     packed = way_widths(1.0)
     assert packed['street'] < 0.8 * WAY_WIDTH['street'] and packed['lane'] < 0.8 * WAY_WIDTH['lane']
@@ -88,8 +88,8 @@ def test_streets_and_lanes_narrow_with_crowding_and_the_main_road_does_not() -> 
 
 
 def test_a_blocks_margin_from_the_street_is_the_streets_half_width_and_a_verge() -> None:
-    from opengl_towns.blocks import HALF_WIDTH, half_widths
-    from opengl_towns.roads import WAY_WIDTH, way_widths
+    from openglcontext_towns.blocks import HALF_WIDTH, half_widths
+    from openglcontext_towns.roads import WAY_WIDTH, way_widths
     assert half_widths(0.0) == pytest.approx(HALF_WIDTH)
     for crowding in (0.0, 0.5, 1.0):
         for kind, width in way_widths(crowding).items():

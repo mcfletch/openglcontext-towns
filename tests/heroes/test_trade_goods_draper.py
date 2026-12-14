@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.trades import GOODS, goods_in
-from opengl_towns.heroes.trades.goods import scatter_goods
-from opengl_towns.rng import Stream
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.trades import GOODS, goods_in
+from openglcontext_towns.heroes.trades.goods import scatter_goods
+from openglcontext_towns.rng import Stream
 
 BOLTS = ['bolt_madder', 'bolt_woad', 'bolt_lincoln_green', 'bolt_weld', 'bolt_undyed_wool', 'bolt_stripe', 'bolt_check']
 STACKS = ['cloth_stack_woad', 'cloth_stack_russet', 'cloth_stack_linen', 'cloth_stack_green']

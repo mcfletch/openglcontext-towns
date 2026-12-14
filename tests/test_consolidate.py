@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.consolidate import consolidate, merge_key
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.consolidate import consolidate, merge_key
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
 
 
 def build(library) -> MeshBuilder:
@@ -57,8 +57,8 @@ def test_materials_with_different_surfaces_do_not_share_a_key(library) -> None:
 
 
 def test_still_cloth_joins_the_tiles_own_triangles_as_one_primitive_per_fabric(library) -> None:
-    from opengl_towns.cloth import awning_sheet
-    from opengl_towns.engine import with_still_cloth
+    from openglcontext_towns.cloth import awning_sheet
+    from openglcontext_towns.engine import with_still_cloth
     mesh = build(library).mesh()
     sheets = [awning_sheet('awning_red', (k * 4.0, 3, 0), (k * 4.0 + 3, 3, 0), (k * 4.0, 2.4, 2), (k * 4.0 + 3, 2.4, 2)) for k in range(5)]
     with_cloth = with_still_cloth(mesh, sheets)
@@ -70,7 +70,7 @@ def test_still_cloth_joins_the_tiles_own_triangles_as_one_primitive_per_fabric(l
 
 
 def test_a_shadow_proxy_is_one_node_of_every_solid_triangle_and_the_drawn_nodes_stop_casting(library) -> None:
-    from opengl_towns.engine import MaterialCache, scene_nodes
+    from openglcontext_towns.engine import MaterialCache, scene_nodes
     mesh = build(library).mesh()
     plain = scene_nodes(mesh, MaterialCache(library))
     proxied = scene_nodes(mesh, MaterialCache(library), shadow_proxy=True)
@@ -85,7 +85,7 @@ def test_a_shadow_proxy_is_one_node_of_every_solid_triangle_and_the_drawn_nodes_
 
 def test_the_shadow_proxy_is_dressed_as_an_opaque_material_whatever_material_comes_first(library) -> None:
     """A proxy dressed as a blended material would be drawn in the transparent pass of a viewer that does not know it is shadow-only."""
-    from opengl_towns.engine import MaterialCache, scene_nodes
+    from openglcontext_towns.engine import MaterialCache, scene_nodes
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
     frame.quad('stain', (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0))           # a blended material, first
@@ -99,9 +99,9 @@ def test_the_shadow_proxy_is_dressed_as_an_opaque_material_whatever_material_com
 
 def test_cut_out_cards_are_walked_through_and_solid_materials_are_not(textures) -> None:
     """Weeds, grass and leaves are drawn as cut-out cards; a collision mesh made from the tile must leave them out."""
-    from opengl_towns.engine import MaterialCache, scene_nodes, scene_shapes
-    from opengl_towns.kit import kit_library
-    from opengl_towns.materials import Material
+    from openglcontext_towns.engine import MaterialCache, scene_nodes, scene_shapes
+    from openglcontext_towns.kit import kit_library
+    from openglcontext_towns.materials import Material
     library = kit_library(textures)
     library.add(Material('weed_card', texture='plaster_white', mask=True, double_sided=True, metallic=0.0, roughness=0.9))
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)

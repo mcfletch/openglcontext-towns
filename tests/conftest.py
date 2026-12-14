@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from opengl_towns.kit import kit_library
-from opengl_towns.materials import MaterialLibrary
-from opengl_towns.textures import synthetic
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.materials import MaterialLibrary
+from openglcontext_towns.textures import synthetic
 
 
 @pytest.fixture(scope='session')
@@ -25,5 +25,5 @@ def library(textures: Path) -> MaterialLibrary:
 @pytest.fixture(scope='session')
 def hero_lib(textures: Path) -> MaterialLibrary:
     """The kit's materials with the hero buildings' artwork, as flat stand-ins where the real pictures are slow to draw."""
-    from opengl_towns.heroes.library import hero_library
+    from openglcontext_towns.heroes.library import hero_library
     return hero_library(textures, artwork_size=64)

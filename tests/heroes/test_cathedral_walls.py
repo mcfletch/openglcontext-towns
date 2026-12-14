@@ -2,8 +2,14 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral.plan import CathedralPlan, Opening
-from opengl_towns.heroes.cathedral.walls import mirrored, outline_area, region_quads, ring_quads, wall_quads
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan, Opening
+from openglcontext_towns.heroes.cathedral.walls import (
+    mirrored,
+    outline_area,
+    region_quads,
+    ring_quads,
+    wall_quads,
+)
 
 
 def quad_area(quad):

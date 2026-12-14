@@ -3,11 +3,11 @@ import pytest
 
 pytest.importorskip('pyjoltphysics')
 
-from opengl_towns.townhouse.assemble import build_townhouse  # noqa: E402 after the engine's physics is known to be there
-from opengl_towns.townhouse.floorplan import PlanError, plan_house  # noqa: E402
-from opengl_towns.townhouse.footprints import footprint  # noqa: E402
-from opengl_towns.townhouse.furnish import furnish  # noqa: E402
-from opengl_towns.townhouse.walkcheck import walk_house  # noqa: E402
+from openglcontext_towns.townhouse.assemble import build_townhouse  # noqa: E402 after the engine's physics is known to be there
+from openglcontext_towns.townhouse.floorplan import PlanError, plan_house  # noqa: E402
+from openglcontext_towns.townhouse.footprints import footprint  # noqa: E402
+from openglcontext_towns.townhouse.furnish import furnish  # noqa: E402
+from openglcontext_towns.townhouse.walkcheck import walk_house  # noqa: E402
 
 from .test_furnish import check  # noqa: E402
 
@@ -97,8 +97,8 @@ WALKED = [('fantasy', INN), ('fantasy', 'p3289809895a4'), ('fantasy', 'p618904f4
 
 @pytest.mark.parametrize(('style', 'inn'), WALKED)
 def test_the_passage_is_walked_from_the_street_to_the_yard_and_every_room_of_the_inn(style, inn, hero_lib, tmp_path):
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.town import Town
 
     town = Town(sample_plan(style=style))
     house = build_townhouse(town.building(inn), hero_lib, town.seed)

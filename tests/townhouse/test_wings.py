@@ -6,13 +6,13 @@ import pytest
 
 pytest.importorskip('pyjoltphysics')
 
-from opengl_towns.compose import wing_layout  # noqa: E402 after the engine's physics is known to be there
-from opengl_towns.townhouse.assemble import build_townhouse, wing_rooms  # noqa: E402
-from opengl_towns.townhouse.floorplan import PlanError, plan_house  # noqa: E402
-from opengl_towns.townhouse.footprints import footprint  # noqa: E402
-from opengl_towns.townhouse.furnish import furnish, wing_furnished  # noqa: E402
-from opengl_towns.townhouse.shell import Wing, interior_house, shell_of  # noqa: E402
-from opengl_towns.townhouse.walkcheck import walk_house  # noqa: E402
+from openglcontext_towns.compose import wing_layout  # noqa: E402 after the engine's physics is known to be there
+from openglcontext_towns.townhouse.assemble import build_townhouse, wing_rooms  # noqa: E402
+from openglcontext_towns.townhouse.floorplan import PlanError, plan_house  # noqa: E402
+from openglcontext_towns.townhouse.footprints import footprint  # noqa: E402
+from openglcontext_towns.townhouse.furnish import furnish, wing_furnished  # noqa: E402
+from openglcontext_towns.townhouse.shell import Wing, interior_house, shell_of  # noqa: E402
+from openglcontext_towns.townhouse.walkcheck import walk_house  # noqa: E402
 
 from .test_furnish import check  # noqa: E402
 
@@ -143,7 +143,7 @@ def test_the_wing_is_walked_into_from_the_main_block_on_every_storey(town, hero_
 
 
 def test_no_partition_or_its_door_stands_across_a_doorway_into_the_wing(planned):
-    from opengl_towns.townhouse.floorplan import door_zone
+    from openglcontext_towns.townhouse.floorplan import door_zone
 
     for spec, plan, _ in planned:
         for storey in plan.shell.storeys:
@@ -155,7 +155,7 @@ def test_no_partition_or_its_door_stands_across_a_doorway_into_the_wing(planned)
 
 
 def test_every_room_of_a_wing_has_floor_to_stand_on(planned):
-    from opengl_towns.townhouse.furnish import furnished_grid
+    from openglcontext_towns.townhouse.furnish import furnished_grid
 
     for spec, plan, furnished in planned:
         inside, own = plan.wing, wing_furnished(plan, furnished)
@@ -194,8 +194,8 @@ def _exterior_triangles(house, tmp_path):
 
 def test_nothing_of_the_exterior_stands_in_the_clear_opening_of_a_doorway_into_the_wing(hero_lib, tmp_path):
     """A stray face at the head of the doorway through a jettied wall is a ceiling the controller bumps its head on."""
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.town import Town
 
     town = Town(sample_plan(seed=9, style='english'))
     house = build_townhouse(town.building('paf8777329489'), hero_lib, town.seed)
@@ -215,8 +215,8 @@ def test_nothing_of_the_exterior_stands_in_the_clear_opening_of_a_doorway_into_t
 
 @pytest.mark.parametrize(('style', 'seed', 'wing'), [('english', 9, 'paf8777329489'), ('english', 4, 'p5958619e58ee'), ('breton', 4, 'p28c8f6622516')])
 def test_the_wing_is_walked_into_through_the_doorway_of_a_jettied_wall(style, seed, wing, hero_lib, tmp_path):
-    from opengl_towns.bin.town import sample_plan
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan
+    from openglcontext_towns.town import Town
 
     town = Town(sample_plan(seed=seed, style=style))
     house = build_townhouse(town.building(wing), hero_lib, town.seed)

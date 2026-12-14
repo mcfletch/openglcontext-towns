@@ -8,8 +8,15 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from opengl_towns.heroes.artwork import ARTWORK, Art, _files, _painters, artwork_materials, bake_artwork
-from opengl_towns.heroes.artwork_core import normal_from_height, write_picture
+from openglcontext_towns.heroes.artwork import (
+    ARTWORK,
+    Art,
+    _files,
+    _painters,
+    artwork_materials,
+    bake_artwork,
+)
+from openglcontext_towns.heroes.artwork_core import normal_from_height, write_picture
 
 #: Side of every picture in these tests; the bake overrides each picture's own size.
 SIDE = 256

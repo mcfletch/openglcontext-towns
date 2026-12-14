@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
-from opengl_towns.heroes.furnishings_family import FAMILY_PIECES
-from opengl_towns.heroes.tavern.secret import build_bookcase_leaf
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
+from openglcontext_towns.heroes.furnishings_family import FAMILY_PIECES
+from openglcontext_towns.heroes.tavern.secret import build_bookcase_leaf
 
 _BUILT = {}
 
@@ -71,7 +71,7 @@ class TestTheThingsOfAnAdventurer:
         assert {'velvet_green', 'iron', 'oak_red', 'oak_weathered'} <= used
 
     def test_the_bookcase_is_the_twin_of_the_hidden_door_without_its_latch(self, hero_lib):
-        from opengl_towns.heroes.model import build_model
+        from openglcontext_towns.heroes.model import build_model
         twin = built(hero_lib, 'bookcase_curios')
         leaf = build_model(hero_lib, 'leaf', build_bookcase_leaf, levels=(0,))
         assert twin.triangles(0) < leaf.triangles(0)

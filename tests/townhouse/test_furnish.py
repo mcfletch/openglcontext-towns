@@ -1,11 +1,11 @@
 """The furnisher: what each room gets, and that nothing it places is in the way."""
 import pytest
 
-from opengl_towns.townhouse.floorplan import PlanError, plan_floors
-from opengl_towns.townhouse.footprints import footprint, size_of
-from opengl_towns.townhouse.furnish import furnish, wing_furnished
-from opengl_towns.townhouse.furnisher import OPEN_SILLS
-from opengl_towns.townhouse.shell import shell_of
+from openglcontext_towns.townhouse.floorplan import PlanError, plan_floors
+from openglcontext_towns.townhouse.footprints import footprint, size_of
+from openglcontext_towns.townhouse.furnish import furnish, wing_furnished
+from openglcontext_towns.townhouse.furnisher import OPEN_SILLS
+from openglcontext_towns.townhouse.shell import shell_of
 
 BEDS = {'bed_plain', 'bed_double', 'bed_fine', 'pallet_straw', 'trundle_bed'}
 

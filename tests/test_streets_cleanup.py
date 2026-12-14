@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.streets import drop_crowded_bridges, remove_slivers
+from openglcontext_towns.streets import drop_crowded_bridges, remove_slivers
 
 
 def line(ident: str, kind: str, *points: tuple[float, float], spacing: float = 3.0) -> tuple[str, str, np.ndarray]:
@@ -73,21 +73,21 @@ def dry(x: np.ndarray, z: np.ndarray) -> np.ndarray:
 
 
 def test_a_ring_that_all_but_closes_is_closed() -> None:
-    from opengl_towns.streets import regularise
+    from openglcontext_towns.streets import regularise
     lines = [line('market-ring', 'street', *arc(25.0, 340.0), spacing=4.0)]
     ring = regularise(lines, boundary=np.array([[-500, -500], [500, -500], [500, 500], [-500, 500]], dtype='f8'), wet=dry)[0][2]
     assert np.allclose(ring[0], ring[-1])
 
 
 def test_a_long_way_that_ends_near_its_own_start_is_not_a_ring_when_the_gap_is_wide() -> None:
-    from opengl_towns.streets import regularise
+    from openglcontext_towns.streets import regularise
     lines = [line('s1', 'street', *arc(25.0, 200.0), spacing=4.0)]
     way = regularise(lines, boundary=np.array([[-500, -500], [500, -500], [500, 500], [-500, 500]], dtype='f8'), wet=dry)[0][2]
     assert not np.allclose(way[0], way[-1])
 
 
 def test_a_street_that_stops_short_of_a_ring_and_points_at_it_is_carried_to_it() -> None:
-    from opengl_towns.streets import regularise
+    from openglcontext_towns.streets import regularise
     ring = line('market-ring', 'street', *arc(25.0, 360.0), spacing=4.0)
     spoke = line('s1', 'street', (60, 0), (40, 0), spacing=4.0)               # ends 15 m short of the ring, heading at it
     out = {i: p for i, _k, p in regularise([ring, spoke], boundary=np.array([[-500, -500], [500, -500], [500, 500], [-500, 500]], dtype='f8'), wet=dry)}
@@ -95,7 +95,7 @@ def test_a_street_that_stops_short_of_a_ring_and_points_at_it_is_carried_to_it()
 
 
 def test_a_street_that_points_away_from_a_ring_is_left_where_it_is() -> None:
-    from opengl_towns.streets import regularise
+    from openglcontext_towns.streets import regularise
     ring = line('market-ring', 'street', *arc(25.0, 360.0), spacing=4.0)
     spoke = line('s1', 'street', (40, 0), (60, 0), spacing=4.0)
     out = {i: p for i, _k, p in regularise([ring, spoke], boundary=np.array([[-500, -500], [500, -500], [500, 500], [-500, 500]], dtype='f8'), wet=dry)}
@@ -103,7 +103,7 @@ def test_a_street_that_points_away_from_a_ring_is_left_where_it_is() -> None:
 
 
 def test_an_extension_does_not_cross_water() -> None:
-    from opengl_towns.streets import regularise
+    from openglcontext_towns.streets import regularise
     ring = line('market-ring', 'street', *arc(25.0, 360.0), spacing=4.0)
     spoke = line('s1', 'street', (60, 0), (40, 0), spacing=4.0)
     wet = lambda x, z: (np.asarray(x) > 30.0) & (np.asarray(x) < 36.0)  # noqa: E731 - a river between the street's end and the ring
@@ -113,7 +113,7 @@ def test_an_extension_does_not_cross_water() -> None:
 
 def test_an_end_joins_the_side_of_a_road_rather_than_the_end_of_another() -> None:
     """Two ways that stop near each other and near a quay: both are taken to the quay, not to each other."""
-    from opengl_towns.streets import join_ways
+    from openglcontext_towns.streets import join_ways
     quay = line('quay0l', 'street', (-40, 0), (40, 0), spacing=4.0)
     first = line('m1', 'main', (0, -30), (0, 3.0))                  # stops 3 m short of the quay
     second = line('s1', 'street', (0.7, 3.2), (30, 3.2))             # starts 0.7 m from the end of the first
@@ -123,7 +123,7 @@ def test_an_end_joins_the_side_of_a_road_rather_than_the_end_of_another() -> Non
 
 
 def test_a_ring_is_closed_as_a_circle_not_with_a_straight_line() -> None:
-    from opengl_towns.streets import regularise
+    from openglcontext_towns.streets import regularise
     ring = regularise([line('market-ring', 'street', *arc(25.0, 330.0), spacing=4.0)],
                       boundary=np.array([[-500, -500], [500, -500], [500, 500], [-500, 500]], dtype='f8'), wet=dry)[0][2]
     assert np.allclose(ring[0], ring[-1])
@@ -139,7 +139,7 @@ def acute(angle: float):
 
 
 def squared(lines):
-    from opengl_towns.streets import square_junctions
+    from openglcontext_towns.streets import square_junctions
     return {i: p for i, _k, p in square_junctions(lines)}
 
 
@@ -168,7 +168,7 @@ def test_a_street_too_short_to_bend_is_left_alone() -> None:
 
 
 def test_a_street_running_close_beside_another_is_collapsed_into_it() -> None:
-    from opengl_towns.streets import collapse_parallels
+    from openglcontext_towns.streets import collapse_parallels
     lines = [line('s1', 'street', (-60, 0), (60, 0)), line('s2', 'street', (-50, 6), (40, 6)), line('s3', 'street', (0, -80), (0, 80))]
     out = {i: p for i, _k, p in collapse_parallels(lines)}
     assert 's1' in out and 's3' in out
@@ -176,25 +176,25 @@ def test_a_street_running_close_beside_another_is_collapsed_into_it() -> None:
 
 
 def test_streets_far_enough_apart_are_both_kept() -> None:
-    from opengl_towns.streets import collapse_parallels
+    from openglcontext_towns.streets import collapse_parallels
     lines = [line('s1', 'street', (-60, 0), (60, 0)), line('s2', 'street', (-60, 30), (60, 30))]
     assert [ident for ident, _k, _p in collapse_parallels(lines)] == ['s1', 's2']
 
 
 def test_ways_that_cross_are_not_collapsed_where_they_only_pass_one_another() -> None:
-    from opengl_towns.streets import collapse_parallels
+    from openglcontext_towns.streets import collapse_parallels
     lines = [line('s1', 'street', (-60, 0), (60, 0)), line('s2', 'street', (0, -60), (0, 60))]
     assert len(collapse_parallels(lines)) == 2
 
 
 def test_a_quay_is_not_collapsed_into_a_street_beside_it() -> None:
-    from opengl_towns.streets import collapse_parallels
+    from openglcontext_towns.streets import collapse_parallels
     lines = [line('s1', 'main', (-60, 0), (60, 0)), line('quay0l', 'street', (-60, 5), (60, 5))]
     assert 'quay0l' in {i for i, _k, _p in collapse_parallels(lines)}
 
 
 def test_a_wandering_way_is_straightened_and_keeps_its_ends_and_its_junctions() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     x = np.arange(-60.0, 61.0, 6.0)
     zigzag = np.stack([x, 1.2 * np.where(np.arange(len(x)) % 2 == 0, 1.0, -1.0)], axis=1)
     lines = [('s1', 'street', zigzag), line('s2', 'street', (zigzag[5][0], zigzag[5][1]), (zigzag[5][0], 80.0))]
@@ -205,20 +205,20 @@ def test_a_wandering_way_is_straightened_and_keeps_its_ends_and_its_junctions() 
 
 
 def test_a_ring_is_not_straightened() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     ring = line('market-ring', 'street', *arc(25.0, 360.0), spacing=4.0)
     assert len(straighten([ring])[0][2]) == len(ring[2])
 
 
 def test_a_quay_is_not_straightened() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     x = np.arange(-60.0, 61.0, 6.0)
     quay = ('quay0l', 'street', np.stack([x, 1.2 * np.where(np.arange(len(x)) % 2 == 0, 1.0, -1.0)], axis=1))
     assert len(straighten([quay])[0][2]) == len(quay[2])
 
 
 def test_straightening_that_would_put_a_way_in_the_water_is_not_done() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     # a way that bends round a pond: straightened, it would cut across it
     bend = ('s1', 'street', np.array([[0.0, 0.0], [10.0, 6.0], [20.0, 9.0], [30.0, 6.0], [40.0, 0.0]]))
     pond = lambda x, z: (np.asarray(x) > 12.0) & (np.asarray(x) < 28.0) & (np.asarray(z) < 7.5)  # noqa: E731 - the pond the way stays dry of
@@ -230,7 +230,7 @@ WALL = np.array([[-100.0, -100.0], [100.0, -100.0], [100.0, 100.0], [-100.0, 100
 
 
 def test_a_road_that_reaches_the_wall_without_a_gate_stops_short_of_it() -> None:
-    from opengl_towns.streets import stand_off_wall
+    from openglcontext_towns.streets import stand_off_wall
     lines = [line('s1', 'street', (0, 0), (0, 100)), line('s2', 'street', (-100, 50), (100, 50))]
     out, ends = stand_off_wall(lines, WALL, gates=[np.array([0.0, -100.0])])
     got = {i: p for i, _k, p in out}
@@ -240,14 +240,14 @@ def test_a_road_that_reaches_the_wall_without_a_gate_stops_short_of_it() -> None
 
 
 def test_a_road_that_reaches_the_wall_at_a_gate_is_left_alone() -> None:
-    from opengl_towns.streets import stand_off_wall
+    from openglcontext_towns.streets import stand_off_wall
     lines = [line('s1', 'street', (0, 0), (0, 100))]
     out, ends = stand_off_wall(lines, WALL, gates=[np.array([0.0, 100.0])])
     assert np.allclose(out[0][2][-1], (0.0, 100.0)) and ends == []
 
 
 def test_a_road_that_stays_inside_is_left_alone() -> None:
-    from opengl_towns.streets import stand_off_wall
+    from openglcontext_towns.streets import stand_off_wall
     lines = [line('s1', 'street', (0, 0), (0, 60))]
     out, ends = stand_off_wall(lines, WALL, gates=[])
     assert np.allclose(out[0][2], lines[0][2]) and ends == []
@@ -259,7 +259,7 @@ def wavering(ident: str, kind: str, amplitude: float, apart: float = 0.0):
 
 
 def test_a_main_way_is_straightened_further_than_a_street_and_a_street_further_than_a_lane() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     lines = [wavering('m1', 'main', 3.0), wavering('s1', 'street', 3.0, 60.0), wavering('l1', 'lane', 3.0, 120.0)]
     kept = {i: len(p) for i, _k, p in straighten(lines)}
     assert kept['m1'] < kept['s1'] <= kept['l1']
@@ -267,14 +267,14 @@ def test_a_main_way_is_straightened_further_than_a_street_and_a_street_further_t
 
 
 def test_ways_named_chaotic_are_left_as_they_wander() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     lines = [wavering('s1', 'street', 1.5), wavering('s2', 'street', 1.5, 60.0)]
     kept = {i: len(p) for i, _k, p in straighten(lines, chaotic={'s2'})}
     assert kept['s1'] < kept['s2'] == len(lines[1][2])
 
 
 def test_a_main_way_is_squared_at_angles_a_lane_is_left_at() -> None:
-    from opengl_towns.streets import square_junctions
+    from openglcontext_towns.streets import square_junctions
     a = np.radians(72.0)
     make = lambda kind: [line('main', 'main', (-120, 0), (120, 0)), line('x', kind, (60 * np.cos(a), 60 * np.sin(a)), (0, 0), spacing=4.0)]  # noqa: E731 - one road at a shallow angle
     squared_main = {i: p for i, _k, p in square_junctions(make('main'))}['x']
@@ -283,7 +283,7 @@ def test_a_main_way_is_squared_at_angles_a_lane_is_left_at() -> None:
 
 
 def test_a_chaotic_way_is_not_squared() -> None:
-    from opengl_towns.streets import square_junctions
+    from openglcontext_towns.streets import square_junctions
     lines = acute(35.0)
     assert np.allclose({i: p for i, _k, p in square_junctions(lines, chaotic={'s1'})}['s1'], lines[1][2])
 
@@ -297,7 +297,7 @@ def turning(points: np.ndarray) -> float:
 
 
 def test_a_chaotic_way_gets_bends_and_keeps_its_ends_and_junctions() -> None:
-    from opengl_towns.streets import wobble
+    from openglcontext_towns.streets import wobble
     lane = line('s2', 'street', (-60, 0), (60, 0), spacing=12.0)
     cross = line('x', 'street', (0, 0), (0, 80))
     out = {i: p for i, _k, p in wobble([lane, cross], {'s2'}, seed=4)}
@@ -308,7 +308,7 @@ def test_a_chaotic_way_gets_bends_and_keeps_its_ends_and_junctions() -> None:
 
 
 def test_the_wobble_is_the_same_for_the_same_seed_and_differs_between_seeds() -> None:
-    from opengl_towns.streets import wobble
+    from openglcontext_towns.streets import wobble
     lane = line('s2', 'street', (-60, 0), (60, 0), spacing=12.0)
     first = wobble([lane], {'s2'}, seed=4)[0][2]
     assert np.array_equal(first, wobble([lane], {'s2'}, seed=4)[0][2])
@@ -316,7 +316,7 @@ def test_the_wobble_is_the_same_for_the_same_seed_and_differs_between_seeds() ->
 
 
 def test_a_ring_and_a_quay_are_not_wobbled() -> None:
-    from opengl_towns.streets import wobble
+    from openglcontext_towns.streets import wobble
     ring = line('market-ring', 'street', *arc(25.0, 360.0), spacing=4.0)
     quay = line('quay0l', 'street', (-60, 0), (60, 0), spacing=12.0)
     out = wobble([ring, quay], {'market-ring', 'quay0l'}, seed=4)
@@ -324,7 +324,7 @@ def test_a_ring_and_a_quay_are_not_wobbled() -> None:
 
 
 def test_crowded_ground_keeps_more_of_a_ways_bends() -> None:
-    from opengl_towns.streets import straighten
+    from openglcontext_towns.streets import straighten
     lines = [wavering('s1', 'street', 2.5)]
     open_town = len(straighten(lines)[0][2])
     packed = len(straighten(lines, crowding=1.0)[0][2])

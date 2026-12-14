@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 from OpenGLContext.loaders.gltf.writer import SceneNode, camera_node, write_glb
 
-from opengl_towns.engine import MaterialCache
-from opengl_towns.heroes.cathedral.site import Rect, SitePlan
-from opengl_towns.heroes.cathedral.yard_build import BED_COLLIDER, VIEWS, build_yard, coverage
-from opengl_towns.heroes.cathedral.yard_ground import LAYERS, ground_model, ground_pieces
-from opengl_towns.heroes.cathedral.yard_plan import YardPlan, spot_rect
+from openglcontext_towns.engine import MaterialCache
+from openglcontext_towns.heroes.cathedral.site import Rect, SitePlan
+from openglcontext_towns.heroes.cathedral.yard_build import BED_COLLIDER, VIEWS, build_yard, coverage
+from openglcontext_towns.heroes.cathedral.yard_ground import LAYERS, ground_model, ground_pieces
+from openglcontext_towns.heroes.cathedral.yard_plan import YardPlan, spot_rect
 
 
 @pytest.fixture(scope='module')

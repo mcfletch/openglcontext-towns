@@ -3,14 +3,14 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.plan import Feature, TownPlan, World
-from opengl_towns.rng import Stream
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.waterworks import boat, bridge, crane, wharf
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.plan import Feature, TownPlan, World
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.waterworks import boat, bridge, crane, wharf
 
 RIVER = np.array([[-300.0, 60.0], [-100.0, 30.0], [100.0, 50.0], [300.0, 20.0]])
 
@@ -64,7 +64,7 @@ class _Band:
 
 
 def _crossings(*lines: list[tuple[float, float]]) -> list[tuple[np.ndarray, np.ndarray, float]]:
-    from opengl_towns.streets import StreetNetwork, _find_bridges
+    from openglcontext_towns.streets import StreetNetwork, _find_bridges
     net = StreetNetwork(lines=[('s%d' % i, 'street', np.array(points)) for i, points in enumerate(lines)])
     return _find_bridges(net, _Band())  # type: ignore[arg-type] # only water() is read
 
@@ -113,7 +113,7 @@ def test_a_bridge_has_a_solid_wall_a_vault_and_a_parapet_the_width_of_the_bridge
 
 
 def _joined(*lines: list[tuple[float, float]]) -> list[np.ndarray]:
-    from opengl_towns.streets import join_ways
+    from openglcontext_towns.streets import join_ways
     return [pts for _i, _k, pts in join_ways([('w%d' % i, 'street', np.array(points)) for i, points in enumerate(lines)])]
 
 
@@ -134,7 +134,7 @@ def test_a_way_that_already_meets_another_is_not_moved() -> None:
 
 
 def _pruned(*lines: list[tuple[float, float]], anchors: tuple[tuple[float, float], ...] = ()) -> list[np.ndarray]:
-    from opengl_towns.streets import prune_dead_ends
+    from openglcontext_towns.streets import prune_dead_ends
     ring = np.array([[-100.0, -100.0], [100.0, -100.0], [100.0, 100.0], [-100.0, 100.0]])
     kept = prune_dead_ends([('w%d' % i, 'street', np.array(points)) for i, points in enumerate(lines)], ring, [np.array(a) for a in anchors])
     return [pts for _i, _k, pts in kept]
@@ -156,7 +156,7 @@ def test_a_street_ending_at_the_wall_or_an_anchor_is_left_alone() -> None:
 
 
 def test_a_way_the_plan_draws_is_not_pruned() -> None:
-    from opengl_towns.streets import prune_dead_ends
+    from openglcontext_towns.streets import prune_dead_ends
     ring = np.array([[-100.0, -100.0], [100.0, -100.0], [100.0, 100.0], [-100.0, 100.0]])
     drawn = ('drawn', 'lane', np.array([[-20.0, 30.0], [20.0, 30.0]]))
     kept = prune_dead_ends([drawn], ring, keep={'drawn'})
@@ -210,7 +210,7 @@ QUAY = [(2.5, np.array([[-12.0, 2.0], [12.0, 2.0]]))]       # a road 5 m wide ac
 
 
 def test_roads_across_a_bridges_sides_leave_gaps_in_them() -> None:
-    from opengl_towns.waterworks import road_gaps
+    from openglcontext_towns.waterworks import road_gaps
     a, b = np.array([0.0, 0.0]), np.array([0.0, 20.0])
     gaps = road_gaps(a, b, 3.0, QUAY)
     assert len(gaps) == 1 and gaps[0][0] < 0.0 < 2.0 < 4.5 < gaps[0][1]     # the road's width, along the bridge
@@ -246,8 +246,8 @@ def test_a_towns_river_has_waves_a_viewer_on_the_bank_can_see() -> None:
     """The engine's FLOWING style is crests of 9 cm over 4.5 m with an 11 m ripple, a mirror from the bank; the town's river is steeper and tighter."""
     from OpenGLContext.scenegraph.water import FLOWING
 
-    from opengl_towns.engine import RIVER_STYLE, river_mesh
-    from opengl_towns.terrain import RollingTerrain
+    from openglcontext_towns.engine import RIVER_STYLE, river_mesh
+    from openglcontext_towns.terrain import RollingTerrain
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
     assert mesh is not None and mesh.waveStyle.name == 'river'
@@ -261,8 +261,8 @@ def test_the_river_is_written_as_water_with_its_style_and_loads_moving() -> None
     from OpenGLContext.loaders import gltf
     from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
 
-    from opengl_towns.engine import RIVER_STYLE, river_mesh
-    from opengl_towns.terrain import RollingTerrain
+    from openglcontext_towns.engine import RIVER_STYLE, river_mesh
+    from openglcontext_towns.terrain import RollingTerrain
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
     assert mesh is not None
@@ -278,9 +278,9 @@ def test_the_rivers_reflection_of_the_town_can_be_left_out() -> None:
     from OpenGLContext.loaders import gltf
     from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
 
-    from opengl_towns.engine import river_mesh
-    from opengl_towns.plan import World
-    from opengl_towns.terrain import RollingTerrain
+    from openglcontext_towns.engine import river_mesh
+    from openglcontext_towns.plan import World
+    from openglcontext_towns.terrain import RollingTerrain
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     assert World().reflections is True
     for reflect in (True, False):
@@ -295,8 +295,8 @@ def test_the_river_rests_between_draws_of_its_reflection_of_the_town() -> None:
     from OpenGLContext.loaders import gltf
     from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
 
-    from opengl_towns.engine import RIVER_REFLECTION_REST, river_mesh
-    from opengl_towns.terrain import RollingTerrain
+    from openglcontext_towns.engine import RIVER_REFLECTION_REST, river_mesh
+    from openglcontext_towns.terrain import RollingTerrain
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     mesh = river_mesh(terrain, (-100.0, -100.0, 200.0, 200.0))
     assert mesh is not None and RIVER_REFLECTION_REST >= 2
@@ -306,7 +306,7 @@ def test_the_river_rests_between_draws_of_its_reflection_of_the_town() -> None:
 
 
 def test_a_wharf_has_steps_down_from_a_bank_above_its_deck(library) -> None:
-    from opengl_towns.waterworks import QUAY_STEP_RISE
+    from openglcontext_towns.waterworks import QUAY_STEP_RISE
 
     def laid(bank: float | None) -> np.ndarray:
         mesh = builder(library)
@@ -324,8 +324,8 @@ def test_a_wharf_has_steps_down_from_a_bank_above_its_deck(library) -> None:
 
 
 def _town_with_a_river(bank_height: float, walls: bool) -> TownGeometry:
-    from opengl_towns.kit import kit_library
-    from opengl_towns.textures import synthetic
+    from openglcontext_towns.kit import kit_library
+    from openglcontext_towns.textures import synthetic
     terrain = RollingTerrain(6, relief=2.0, river=RIVER, river_width=18.0, bank_height=bank_height)
     plan = (TownPlan(world=World(seed=4, radius=150.0, walls=walls))
             .with_feature(Feature('m', 'market', (0.0, 0.0), size=(24.0, 18.0))))
@@ -338,7 +338,7 @@ def _town_with_a_river(bank_height: float, walls: bool) -> TownGeometry:
 
 def _wharves(geometry: TownGeometry, monkeypatch, library) -> list[float]:
     """The bank height over the water at each wharf the town's waterfront built."""
-    import opengl_towns.tiles as tiles
+    import openglcontext_towns.tiles as tiles
     banks: list[float] = []
     monkeypatch.setattr(tiles, 'wharf', lambda frame, p, out, deck, water, stream, **kw: banks.append(kw.get('bank')))
     monkeypatch.setattr(tiles, 'boat', lambda *a, **k: None)
@@ -361,7 +361,7 @@ def test_a_low_bank_in_an_open_town_still_has_quays(monkeypatch, library) -> Non
 
 
 def test_a_river_is_made_in_segments_that_each_reflect_only_near_a_viewer() -> None:
-    from opengl_towns.engine import RIVER_REFLECTION_RANGE, SEGMENT, river_mesh, river_meshes
+    from openglcontext_towns.engine import RIVER_REFLECTION_RANGE, SEGMENT, river_mesh, river_meshes
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     bounds = (-300.0, -100.0, 300.0, 200.0)
     segments = river_meshes(terrain, bounds)
@@ -379,7 +379,7 @@ def test_a_river_is_made_in_segments_that_each_reflect_only_near_a_viewer() -> N
 
 
 def test_segments_with_the_reflection_off_stay_off() -> None:
-    from opengl_towns.engine import river_meshes
+    from openglcontext_towns.engine import river_meshes
     terrain = RollingTerrain(3, relief=2.0, river=RIVER, river_width=14.0)
     for mesh in river_meshes(terrain, (-300.0, -100.0, 300.0, 200.0), reflect=False):
         assert mesh.appearance.material.hook['reflect'] is False

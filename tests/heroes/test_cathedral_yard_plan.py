@@ -3,10 +3,17 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.cathedral.site import Rect, SitePlan
-from opengl_towns.heroes.cathedral.yard_plan import BED_KINDS, GAP, MIN_PATH, YardPlan, footprint, spot_rect
-from opengl_towns.heroes.cathedral.yard_runs import MAX_STRETCH, run_pieces, run_yaw, split_run
-from opengl_towns.heroes.cathedral.yard_sizes import GATE_REACH, WALL_THICK, YARD_SIZES
+from openglcontext_towns.heroes.cathedral.site import Rect, SitePlan
+from openglcontext_towns.heroes.cathedral.yard_plan import (
+    BED_KINDS,
+    GAP,
+    MIN_PATH,
+    YardPlan,
+    footprint,
+    spot_rect,
+)
+from openglcontext_towns.heroes.cathedral.yard_runs import MAX_STRETCH, run_pieces, run_yaw, split_run
+from openglcontext_towns.heroes.cathedral.yard_sizes import GATE_REACH, WALL_THICK, YARD_SIZES
 
 
 @pytest.fixture(scope='module')

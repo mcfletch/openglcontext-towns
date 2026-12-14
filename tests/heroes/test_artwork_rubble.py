@@ -1,7 +1,7 @@
 """The rubble picture under the close wall's limewash."""
 import numpy as np
 
-from opengl_towns.heroes.artwork_rubble import rubble
+from openglcontext_towns.heroes.artwork_rubble import rubble
 
 SIDE = 128
 

@@ -1,9 +1,9 @@
 """The mirror image of a model keeps its faces facing out."""
 import numpy as np
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.cathedral.modelops import mirror_model
-from opengl_towns.heroes.model import build_model
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.cathedral.modelops import mirror_model
+from openglcontext_towns.heroes.model import build_model
 
 
 def lopsided(frame: Frame) -> None:

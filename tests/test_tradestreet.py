@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.tradestreet import FRONTS, build_trade_street, pick_fronts
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.tradestreet import FRONTS, build_trade_street, pick_fronts
 
 from .test_town import small_plan
 

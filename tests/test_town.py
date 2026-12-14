@@ -3,10 +3,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.geometry import area, clip_convex, point_in_polygon
-from opengl_towns.plan import Feature, Reserve, TownPlan, World
-from opengl_towns.terrain import FlatTerrain, RollingTerrain
-from opengl_towns.town import Town
+from openglcontext_towns.geometry import area, clip_convex, point_in_polygon
+from openglcontext_towns.plan import Feature, Reserve, TownPlan, World
+from openglcontext_towns.terrain import FlatTerrain, RollingTerrain
+from openglcontext_towns.town import Town
 
 
 def small_plan(seed: int = 4, **world: object) -> TownPlan:  # noqa: D103
@@ -139,7 +139,7 @@ def test_each_style_builds_its_own_kind_of_town(style: str) -> None:
 
 
 def test_building_at_finds_what_a_scan_of_every_plot_finds(town: Town) -> None:
-    from opengl_towns.geometry import point_in_polygon
+    from openglcontext_towns.geometry import point_in_polygon
     rng = np.random.default_rng(5)
     for x, z in rng.uniform(-120.0, 120.0, size=(400, 2)):
         scanned = next((b for b in town.buildings if b.plot is not None and point_in_polygon((x, z), b.plot.polygon)), None)
@@ -150,8 +150,8 @@ def test_building_at_finds_what_a_scan_of_every_plot_finds(town: Town) -> None:
 def test_ordinary_houses_share_designs_and_fit_their_plots() -> None:
     from dataclasses import replace as replaced
 
-    from opengl_towns.components import fingerprint
-    from opengl_towns.town import Town as T
+    from openglcontext_towns.components import fingerprint
+    from openglcontext_towns.town import Town as T
     pooled = T(small_plan(designs=4), RollingTerrain(3, relief=5.0))
     single = T(small_plan(designs=0), RollingTerrain(3, relief=5.0))
     unique = {fingerprint(replaced(b.house, notes={}), round(b.wear, 3)) for b in pooled.buildings}
@@ -167,8 +167,8 @@ def test_ordinary_houses_share_designs_and_fit_their_plots() -> None:
 def test_neighbouring_houses_of_one_kind_take_different_designs() -> None:
     from dataclasses import replace as replaced
 
-    from opengl_towns.components import fingerprint
-    from opengl_towns.town import Town as T
+    from openglcontext_towns.components import fingerprint
+    from openglcontext_towns.town import Town as T
     town = T(small_plan(designs=3), RollingTerrain(3, relief=5.0))
     same = total = 0
     last: dict[tuple[str, str], str] = {}
@@ -184,7 +184,7 @@ def test_neighbouring_houses_of_one_kind_take_different_designs() -> None:
 
 
 def test_no_two_buildings_stand_inside_each_other(town: Town) -> None:
-    from opengl_towns.biography import _overlap, footprints
+    from openglcontext_towns.biography import _overlap, footprints
     shapes = [(b, footprints(b)) for b in town.buildings]
     for i, (a, fa) in enumerate(shapes):
         for b, fb in shapes[i + 1:]:
@@ -196,8 +196,8 @@ def test_no_two_buildings_stand_inside_each_other(town: Town) -> None:
 def test_a_building_that_meets_an_earlier_one_loses_its_wing_then_depth_then_its_place() -> None:
     from dataclasses import replace as replaced
 
-    from opengl_towns.biography import BuildingSpec, footprints, resolve_overlaps
-    from opengl_towns.house import HouseSpec
+    from openglcontext_towns.biography import BuildingSpec, footprints, resolve_overlaps
+    from openglcontext_towns.house import HouseSpec
     base = BuildingSpec('a', 'house', HouseSpec(width=6.0, depth=8.0), (0.0, 0.0), 0.0, 50.0, 0.4)
     wing = replaced(base, id='b', origin=(0.0, -12.0), house=HouseSpec(width=6.0, depth=8.0, wing=0.5, wing_depth=4.0, wing_side=1))
     on_top = replaced(base, id='c', origin=(1.0, -1.0))
@@ -208,8 +208,8 @@ def test_a_building_that_meets_an_earlier_one_loses_its_wing_then_depth_then_its
 
 
 def test_no_roof_rises_higher_than_the_limit(town: Town) -> None:
-    from opengl_towns.biography import MAX_ROOF_RISE, MIN_PITCH
-    from opengl_towns.roofs import roof_rise
+    from openglcontext_towns.biography import MAX_ROOF_RISE, MIN_PITCH
+    from openglcontext_towns.roofs import roof_rise
     for b in town.buildings:
         h = b.house
         span = h.depth if h.ridge_axis == 'x' else h.width

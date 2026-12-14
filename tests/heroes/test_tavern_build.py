@@ -11,13 +11,13 @@ from OpenGLContext.passes import zonelayers
 from OpenGLContext.physics.zones import scene_zones
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY, Zone
 
-from opengl_towns.heroes.tavern.areas import AREAS
-from opengl_towns.heroes.tavern.build import build_tavern, coverage
-from opengl_towns.heroes.tavern.door import LEAF_DEPTH, LEAF_WIDTH
-from opengl_towns.heroes.tavern.layout import lamps
-from opengl_towns.heroes.tavern.outlook import NORTH, places
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.heroes.tavern.sight import indoor_sights
+from openglcontext_towns.heroes.tavern.areas import AREAS
+from openglcontext_towns.heroes.tavern.build import build_tavern, coverage
+from openglcontext_towns.heroes.tavern.door import LEAF_DEPTH, LEAF_WIDTH
+from openglcontext_towns.heroes.tavern.layout import lamps
+from openglcontext_towns.heroes.tavern.outlook import NORTH, places
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.tavern.sight import indoor_sights
 
 
 @pytest.fixture(scope='module')
@@ -319,12 +319,12 @@ class TestTheHiddenWays:
         assert by_name(document, 'secret-family-door-closed')['extensions']['KHR_node_visibility'] == {'visible': False}
 
     def test_the_stable_in_the_yard_stands_where_the_loft_expects_it(self):
-        from opengl_towns.heroes.stable_loft import STABLE_AT
-        from opengl_towns.heroes.tavern.build import YARD
+        from openglcontext_towns.heroes.stable_loft import STABLE_AT
+        from openglcontext_towns.heroes.tavern.build import YARD
         assert next((x, z) for name, x, z, _ in YARD if name == 'stable') == STABLE_AT
 
     def test_the_loft_is_furnished_with_six_sleepers(self, tavern):
-        from opengl_towns.heroes.tavern.layout import layout
+        from openglcontext_towns.heroes.tavern.layout import layout
         placed = layout(TavernPlan())
         loft = [p for p in placed if p.room == 'outside' and p.y > 2.0 and p.z < -9.0 and p.x < -11.0]
         assert sum(p.name in ('bed_plain', 'pallet_straw') for p in loft) == 6

@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.frame import Frame
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.parts import Opening, WallFrame, door
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.parts import Opening, WallFrame, door
 
 HEIGHT = 2.1
 

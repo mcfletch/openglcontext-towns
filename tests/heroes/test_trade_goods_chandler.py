@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.trades import GOODS, goods_in
-from opengl_towns.heroes.trades.chandler_parts import (
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.heroes.trades import GOODS, goods_in
+from openglcontext_towns.heroes.trades.chandler_parts import (
     candle_radius_at,
     candle_wax,
     dip,

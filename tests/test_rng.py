@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.rng import Stream, hash_u64, unit, unit_array
+from openglcontext_towns.rng import Stream, hash_u64, unit, unit_array
 
 
 def test_hash_is_pinned() -> None:

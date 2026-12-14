@@ -4,10 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral import tracery
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
-from opengl_towns.heroes.cathedral.walls import wall_frame
-from opengl_towns.heroes.model import build_model
+from openglcontext_towns.heroes.cathedral import tracery
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.walls import wall_frame
+from openglcontext_towns.heroes.model import build_model
 
 PLAN = CathedralPlan(style='elvish')
 ARCH = PLAN.lower_arch

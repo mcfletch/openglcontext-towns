@@ -3,16 +3,16 @@ import math
 
 import pytest
 
-from opengl_towns.biography import TAVERN_FOOTPRINT
-from opengl_towns.townhouse.assemble import trade_views
-from opengl_towns.townhouse.choose import pick
-from opengl_towns.townhouse.floorplan import COOK_REACH, PlanError, plan_house
-from opengl_towns.townhouse.footprints import SIZES, footprint
-from opengl_towns.townhouse.furnish import furnish, furnished_grid
-from opengl_towns.townhouse.furnisher import OPEN_SILLS
-from opengl_towns.townhouse.survey import examine
-from opengl_towns.townhouse.taverns import LODGING, TAVERN, lodging_recipe, tavern_recipe
-from opengl_towns.townhouse.traderooms import (
+from openglcontext_towns.biography import TAVERN_FOOTPRINT
+from openglcontext_towns.townhouse.assemble import trade_views
+from openglcontext_towns.townhouse.choose import pick
+from openglcontext_towns.townhouse.floorplan import COOK_REACH, PlanError, plan_house
+from openglcontext_towns.townhouse.footprints import SIZES, footprint
+from openglcontext_towns.townhouse.furnish import furnish, furnished_grid
+from openglcontext_towns.townhouse.furnisher import OPEN_SILLS
+from openglcontext_towns.townhouse.survey import examine
+from openglcontext_towns.townhouse.taverns import LODGING, TAVERN, lodging_recipe, tavern_recipe
+from openglcontext_towns.townhouse.traderooms import (
     RECIPES,
     SEATS,
     Want,
@@ -249,7 +249,7 @@ def test_a_house_is_a_tavern_only_where_its_floor_can_seat_a_table(town):
 
 def test_a_group_that_seats_nobody_is_taken_back(houses):
     spec, plan, _ = houses['tavern'][0]
-    from opengl_towns.townhouse.furnisher import Furnisher
+    from openglcontext_towns.townhouse.furnisher import Furnisher
     f = Furnisher(plan, spec, 0)
     fill = _Fill(f, plan.rooms_on(0), TAVERN)
     start = fill.state()

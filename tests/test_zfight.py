@@ -4,11 +4,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.compose import build_building
-from opengl_towns.frame import Frame
-from opengl_towns.house import HouseSpec
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.compose import build_building
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.house import HouseSpec
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 from .test_town import small_plan
 from .zfight import coplanar_overlaps
@@ -48,9 +48,9 @@ def test_a_shutter_beside_a_corner_stone_does_not_lie_in_its_plane(library) -> N
 
 
 def town_overlaps(library, count: int) -> dict[tuple[str, str], int]:
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     town = Town(small_plan(), RollingTerrain(3, relief=4.0))
     geometry = TownGeometry(town, library)
     totals: dict[tuple[str, str], int] = {}
@@ -79,8 +79,8 @@ def test_no_building_of_a_town_fights_over_its_facade(overlaps: dict[tuple[str, 
 
 def test_a_cross_wing_leaves_no_pane_of_the_main_block_in_the_plane_of_its_own_walls(library) -> None:
     """The main block's windows on the wall a wing stands against and across its back wall were inside the wing: panes in its wall's plane, or showing through its windows."""
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     house = Town(small_plan(), RollingTerrain(3, relief=4.0)).building('p959b403990b5').house            # a chandler's with a cross wing
     assert house.cross_wing > 0.0
     found = coplanar_overlaps(triangles(built(library, house)))

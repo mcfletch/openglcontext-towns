@@ -7,7 +7,7 @@
 Each edit prints the area it changes and the 48 m tiles a viewer builds again for it; an edit to the whole world (the hour, a setting)
 rebuilds every tile. The plan before and after are written as ``before.json`` and ``after.json`` with the log as ``story.json``, and
 ``oglc-town export`` writes ``before.glb`` and ``after.glb`` of the market region, so the change can be looked at (``oglc-view after.glb
---camera market``). See ``opengl_towns.story`` for the edits and the questions a story can ask (``find_buildings``, ``describe_building``).
+--camera market``). See ``openglcontext_towns.story`` for the edits and the questions a story can ask (``find_buildings``, ``describe_building``).
 """
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from pathlib import Path
 
 from OpenGLContext import atomicfiles
 
-from opengl_towns.bin.town import main as town_main
-from opengl_towns.bin.town import sample_plan
-from opengl_towns.story import Edit, TownState, building_locator
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.town import Town
+from openglcontext_towns.bin.town import main as town_main
+from openglcontext_towns.bin.town import sample_plan
+from openglcontext_towns.story import Edit, TownState, building_locator
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.town import Town
 
 CELL = 48.0
 BUILDING_EDITS = ('repaint', 'burn', 'collapse', 'restore')

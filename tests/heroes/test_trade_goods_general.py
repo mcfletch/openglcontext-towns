@@ -2,11 +2,11 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.trades import GOODS, goods_in
-from opengl_towns.heroes.trades.goods import scatter_goods
-from opengl_towns.heroes.trades.goods_general import arched_lid
-from opengl_towns.rng import Stream
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.trades import GOODS, goods_in
+from openglcontext_towns.heroes.trades.goods import scatter_goods
+from openglcontext_towns.heroes.trades.goods_general import arched_lid
+from openglcontext_towns.rng import Stream
 
 NAMES = ['barrel_small', 'keg_lying', 'crate', 'crates_stacked', 'sack_grain', 'sack_tied', 'basket_empty', 'bucket_stave', 'rope_hemp_coil',
          'chest_small', 'salt_crock', 'faggot_bundle', 'lantern', 'water_jug']

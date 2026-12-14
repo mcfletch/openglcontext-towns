@@ -3,8 +3,8 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.cathedral.nunnery_plan import GROUND, KINDS, LIGHT_BUDGET, UPPER, NunneryPlan
-from opengl_towns.heroes.cathedral.nunnery_walk import floor, passable
+from openglcontext_towns.heroes.cathedral.nunnery_plan import GROUND, KINDS, LIGHT_BUDGET, UPPER, NunneryPlan
+from openglcontext_towns.heroes.cathedral.nunnery_walk import floor, passable
 
 
 @pytest.fixture(scope='module')

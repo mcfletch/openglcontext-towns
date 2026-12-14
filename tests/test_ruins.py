@@ -4,12 +4,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.compose import build_building
-from opengl_towns.frame import Frame, Weathering
-from opengl_towns.house import HouseSpec
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
-from opengl_towns.story import EDITS, Edit, TownState
+from openglcontext_towns.compose import build_building
+from openglcontext_towns.frame import Frame, Weathering
+from openglcontext_towns.house import HouseSpec
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.story import EDITS, Edit, TownState
 
 from .test_town import small_plan
 
@@ -68,9 +68,9 @@ def test_burn_collapse_and_restore_are_edits_that_set_the_state_of_one_building(
 
 
 def test_a_town_locates_a_building_for_the_edits_that_change_one() -> None:
-    from opengl_towns.story import building_locator, call_tool
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.story import building_locator, call_tool
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(small_plan(), RollingTerrain(3, relief=4.0))
     spec = town.buildings[0]
     x0, z0, x1, z1 = building_locator(town)(spec.id)

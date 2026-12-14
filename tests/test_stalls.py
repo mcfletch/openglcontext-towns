@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.landmarks import stall_layout
-from opengl_towns.rng import Stream
+from openglcontext_towns.landmarks import stall_layout
+from openglcontext_towns.rng import Stream
 
 
 def layout(jumble: float, seed: int = 3):

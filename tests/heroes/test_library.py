@@ -1,9 +1,9 @@
 """The hero library bakes the artwork once and draws again what was left at the wrong size."""
 from PIL import Image
 
-from opengl_towns.heroes.artwork import ARTWORK, bake_artwork
-from opengl_towns.heroes.library import hero_library
-from opengl_towns.textures import synthetic
+from openglcontext_towns.heroes.artwork import ARTWORK, bake_artwork
+from openglcontext_towns.heroes.library import hero_library
+from openglcontext_towns.textures import synthetic
 
 
 def test_a_picture_left_at_another_size_is_drawn_again(tmp_path):

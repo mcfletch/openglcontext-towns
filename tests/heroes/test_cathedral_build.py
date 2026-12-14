@@ -7,10 +7,10 @@ import pytest
 from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.scenegraph.zone import LIGHTS, VISIBILITY
 
-from opengl_towns.heroes.cathedral.build import DOOR_NAMES, VIEWS, build_cathedral
-from opengl_towns.heroes.cathedral.church_build import INDOOR_SKY, NEAR
-from opengl_towns.heroes.cathedral.layout import LIGHT_BUDGET
-from opengl_towns.heroes.cathedral.plan import CathedralPlan
+from openglcontext_towns.heroes.cathedral.build import DOOR_NAMES, VIEWS, build_cathedral
+from openglcontext_towns.heroes.cathedral.church_build import INDOOR_SKY, NEAR
+from openglcontext_towns.heroes.cathedral.layout import LIGHT_BUDGET
+from openglcontext_towns.heroes.cathedral.plan import CathedralPlan
 
 
 @pytest.fixture(scope='module')

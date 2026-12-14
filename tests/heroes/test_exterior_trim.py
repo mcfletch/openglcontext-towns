@@ -4,10 +4,10 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.tavern import annex, upstairs
-from opengl_towns.heroes.tavern.annex_inside import inner_windows
-from opengl_towns.heroes.tavern.exterior_trim import (
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.tavern import annex, upstairs
+from openglcontext_towns.heroes.tavern.annex_inside import inner_windows
+from openglcontext_towns.heroes.tavern.exterior_trim import (
     CASING,
     arc_run,
     bracket,
@@ -16,11 +16,11 @@ from opengl_towns.heroes.tavern.exterior_trim import (
     quoin_corner,
     spans_outside,
 )
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.heroes.tavern.tower import _dormer, build_exterior, roof_profile
-from opengl_towns.heroes.trim import STRING_COURSE
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.tavern.tower import _dormer, build_exterior, roof_profile
+from openglcontext_towns.heroes.trim import STRING_COURSE
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 PLAN = TavernPlan()
 #: Triangles at each level; at level 0 some 45,000 of them are the stones of the ground storey in relief.
@@ -148,9 +148,9 @@ class TestCasings:
 
     def test_a_casing_is_a_mitred_frame_round_the_opening(self, hero_lib):
         frame = make_frame(hero_lib, 0)
-        from opengl_towns.parts import WallFrame
+        from openglcontext_towns.parts import WallFrame
         wall = WallFrame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))
-        from opengl_towns.heroes.tavern.exterior_trim import case
+        from openglcontext_towns.heroes.tavern.exterior_trim import case
         case(frame, 'oak_mid', wall, 0.0, 0.0, 1.0, 1.5, CASING)
         corners = triangles(frame, 'oak_mid').reshape(-1, 3)
         assert corners[:, 0].min() == pytest.approx(-0.18) and corners[:, 0].max() == pytest.approx(1.18)

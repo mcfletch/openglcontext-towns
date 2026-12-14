@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes import (  # noqa: F401 - importing registers the pieces
+from openglcontext_towns.heroes import (  # noqa: F401 - importing registers the pieces
     furnishings_cellar,
     furnishings_shop_hearth,
     furnishings_shop_pieces,
@@ -12,8 +12,8 @@ from opengl_towns.heroes import (  # noqa: F401 - importing registers the pieces
     furnishings_store_crates,
     furnishings_store_racks,
 )
-from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES, shop_model
-from opengl_towns.heroes.model import Model
+from openglcontext_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES, shop_model
+from openglcontext_towns.heroes.model import Model
 
 #: Triangle budgets at level 0: a piece of the room's fittings and a small item.
 BUDGET_PIECE, BUDGET_ITEM = 1500, 800
@@ -48,7 +48,7 @@ class TestRegistry:
             assert piece.name == name and len(piece.size) == 3 and min(piece.size) > 0 and piece.notes
 
     def test_the_shop_registry_shares_no_name_with_the_taverns(self):
-        from opengl_towns.heroes.furnishings import FURNISHINGS
+        from openglcontext_towns.heroes.furnishings import FURNISHINGS
         assert not set(SHOP_PIECES) & set(FURNISHINGS)
 
 
@@ -108,7 +108,7 @@ class TestShapes:
         assert len(heights) > 4 and max(heights) - min(heights) < 0.006 and min(heights) == pytest.approx(1.05, abs=0.003)
 
     def test_the_shelf_bay_has_six_boards_at_the_plans_heights(self, hero_lib):
-        from opengl_towns.heroes.shop.plan import ShopPlan
+        from openglcontext_towns.heroes.shop.plan import ShopPlan
         model = built(hero_lib, 'shop_shelf_bay')
         tops = set()
         for primitive in model.levels[0].primitives:
@@ -135,12 +135,12 @@ class TestShapes:
 
 class TestCounterShelves:
     def test_each_bay_inside_the_counter_clears_the_tallest_thing_standing_in_it(self):
-        from opengl_towns.heroes.furnishings_shop_pieces import COUNTER_HEIGHT, COUNTER_SHELVES
+        from openglcontext_towns.heroes.furnishings_shop_pieces import COUNTER_HEIGHT, COUNTER_SHELVES
         floors = (0.08, *(y + 0.025 for y in COUNTER_SHELVES))
         tallest = 0.2
         gaps = [upper - lower for lower, upper in zip(floors, (*COUNTER_SHELVES, COUNTER_HEIGHT - 0.02), strict=True)]
         assert all(gap >= tallest + 0.02 for gap in gaps), gaps
 
     def test_the_stock_has_a_row_for_every_board_of_every_section(self):
-        from opengl_towns.heroes.furnishings_shop_pieces import COUNTER_SHELVES, COUNTER_STOCK
+        from openglcontext_towns.heroes.furnishings_shop_pieces import COUNTER_SHELVES, COUNTER_STOCK
         assert len(COUNTER_STOCK) == 3 * (len(COUNTER_SHELVES) + 1)

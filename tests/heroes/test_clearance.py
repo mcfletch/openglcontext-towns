@@ -6,14 +6,14 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.frame import Frame
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.tavern import annex_inside, hearth, inside, upstairs
-from opengl_towns.heroes.tavern.annex import Annex
-from opengl_towns.heroes.tavern.layout import layout
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.rng import Stream
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.tavern import annex_inside, hearth, inside, upstairs
+from openglcontext_towns.heroes.tavern.annex import Annex
+from openglcontext_towns.heroes.tavern.layout import layout
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.rng import Stream
 
 PLAN = TavernPlan()
 #: How deep a piece may reach into the structure before it counts, in metres.

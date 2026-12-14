@@ -8,10 +8,10 @@ from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.passes import zonelayers
 from OpenGLContext.physics.zones import scene_zones
 
-from opengl_towns.heroes.masonry import polar
-from opengl_towns.heroes.tavern.build import build_tavern
-from opengl_towns.heroes.tavern.outlook import _meshes, seen_through
-from opengl_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.masonry import polar
+from openglcontext_towns.heroes.tavern.build import build_tavern
+from openglcontext_towns.heroes.tavern.outlook import _meshes, seen_through
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
 
 PLAN = TavernPlan()
 ROUTE = PLAN.secret_routes[0]

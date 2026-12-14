@@ -7,10 +7,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.plants import PlantCatalogue, place_plant
-from opengl_towns.rng import Stream
-from opengl_towns.trees import TreeCatalogue, place_tree
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.plants import PlantCatalogue, place_plant
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.trees import TreeCatalogue, place_tree
 
 
 def make_shrubs(folder: Path) -> Path:

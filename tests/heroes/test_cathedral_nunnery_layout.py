@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.cathedral.nunnery_layout import (
+from openglcontext_towns.heroes.cathedral.nunnery_layout import (
     HANGING_PIECES,
     MISSING,
     RECESS_PIECES,
@@ -14,9 +14,9 @@ from opengl_towns.heroes.cathedral.nunnery_layout import (
     piece_size,
     solid_blocks,
 )
-from opengl_towns.heroes.cathedral.nunnery_plan import GROUND, HANGING_LAMPS, UPPER, NunneryPlan
-from opengl_towns.heroes.cathedral.nunnery_walk import floor
-from opengl_towns.heroes.cathedral.pieces import known_piece
+from openglcontext_towns.heroes.cathedral.nunnery_plan import GROUND, HANGING_LAMPS, UPPER, NunneryPlan
+from openglcontext_towns.heroes.cathedral.nunnery_walk import floor
+from openglcontext_towns.heroes.cathedral.pieces import known_piece
 
 
 @pytest.fixture(scope='module')

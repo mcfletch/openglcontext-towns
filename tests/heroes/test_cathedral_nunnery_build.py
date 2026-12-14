@@ -5,9 +5,9 @@ import struct
 import pytest
 from OpenGLContext.loaders.gltf.writer import write_glb
 
-from opengl_towns.engine import MaterialCache
-from opengl_towns.heroes.cathedral.nunnery_build import FAR, NEAR, VIEWS, build_nunnery
-from opengl_towns.heroes.cathedral.nunnery_plan import (
+from openglcontext_towns.engine import MaterialCache
+from openglcontext_towns.heroes.cathedral.nunnery_build import FAR, NEAR, VIEWS, build_nunnery
+from openglcontext_towns.heroes.cathedral.nunnery_plan import (
     EXTERIOR_TRIANGLES,
     LIGHT_BUDGET,
     NODE_BUDGET,
@@ -15,7 +15,7 @@ from opengl_towns.heroes.cathedral.nunnery_plan import (
     UPPER,
     NunneryPlan,
 )
-from opengl_towns.heroes.cathedral.site import SitePlan
+from openglcontext_towns.heroes.cathedral.site import SitePlan
 
 
 @pytest.fixture(scope='module')

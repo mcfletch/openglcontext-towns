@@ -12,15 +12,15 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from opengl_towns.bin.town import sample_plan, sea_course, thieves_quarter, views_for
-from opengl_towns.components import component_directory
-from opengl_towns.kit import kit_library
-from opengl_towns.streaming import TownTiles
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.textures import texture_directory
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.viewer import view_town
+from openglcontext_towns.bin.town import sample_plan, sea_course, thieves_quarter, views_for
+from openglcontext_towns.components import component_directory
+from openglcontext_towns.kit import kit_library
+from openglcontext_towns.streaming import TownTiles
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.textures import texture_directory
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.viewer import view_town
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.story:
         from tell_story import STORY
 
-        from opengl_towns.story import Edit, TownState, building_locator
+        from openglcontext_towns.story import Edit, TownState, building_locator
         state = TownState(plan)
         for entry in STORY:
             if entry['kind'] in ('burn', 'collapse', 'restore', 'repaint'):
@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.story_every is not None:
         from tell_story import STORY
 
-        from opengl_towns.story import Edit
+        from openglcontext_towns.story import Edit
         live = [Edit(e['kind'], e['target'], e['params']) for e in STORY]
     view_town(tiles, start=tuple(view.eye), target=tuple(view.target), reach=200.0, mood=args.mood, walk=not args.fly,  # type: ignore[arg-type]
               story=live, story_every=args.story_every or 20.0)

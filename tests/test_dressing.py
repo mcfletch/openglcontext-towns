@@ -4,16 +4,16 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.alleys import covered_lane
-from opengl_towns.frame import Frame
-from opengl_towns.landmarks import bunting
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.overlay import plan_overlay
-from opengl_towns.rng import Stream
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import Levels, TownGeometry
-from opengl_towns.town import Town
-from opengl_towns.yards import hedge, pocket_square
+from openglcontext_towns.alleys import covered_lane
+from openglcontext_towns.frame import Frame
+from openglcontext_towns.landmarks import bunting
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.overlay import plan_overlay
+from openglcontext_towns.rng import Stream
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import Levels, TownGeometry
+from openglcontext_towns.town import Town
+from openglcontext_towns.yards import hedge, pocket_square
 
 from .test_town import small_plan
 
@@ -108,8 +108,8 @@ def test_town_geometry_regions_stay_inside_their_bounds(library, fantasy_town: T
 
 
 def test_yard_pieces_follow_a_slope(library) -> None:
-    from opengl_towns.yard import fence
-    from opengl_towns.yards import _lifted, _pieces
+    from openglcontext_towns.yard import fence
+    from openglcontext_towns.yards import _lifted, _pieces
 
     def slope(x: float, z: float) -> float:
         return 0.2 * x
@@ -142,7 +142,7 @@ def test_plan_overlay_stays_inside_its_bounds(library, fantasy_town: Town) -> No
 
 
 def test_retaining_wall_spans_ground_to_terrace(library) -> None:
-    from opengl_towns.yards import retaining_wall
+    from openglcontext_towns.yards import retaining_wall
     mesh = MeshBuilder(library)
     frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
     retaining_wall(frame, np.array([0.0, 0.0]), np.array([3.0, 0.0]), 0.0, 1.5)
@@ -153,7 +153,7 @@ def test_retaining_wall_spans_ground_to_terrace(library) -> None:
 
 
 def test_steps_climb_between_terrace_and_ground(library) -> None:
-    from opengl_towns.yards import steps
+    from openglcontext_towns.yards import steps
     mesh = MeshBuilder(library)
     frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
     steps(frame, np.array([0.0, 0.0]), np.array([1.0, 0.0]), np.array([0.0, 1.0]), 0.0, -1.5, Stream(1, 's'))
@@ -163,7 +163,7 @@ def test_steps_climb_between_terrace_and_ground(library) -> None:
 
 
 def test_clock_gate_stands_over_the_road(library) -> None:
-    from opengl_towns.fortifications import clock_gate
+    from openglcontext_towns.fortifications import clock_gate
     mesh = MeshBuilder(library)
     frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
     clock_gate(frame, 10.0, 20.0, 0.0, np.array([0.0, -1.0]), Stream(1, 'g'), size=8.4, height=19.0)
@@ -174,7 +174,7 @@ def test_clock_gate_stands_over_the_road(library) -> None:
 
 
 def test_a_long_bridge_carries_houses_on_both_sides(library) -> None:
-    from opengl_towns.waterworks import bridge
+    from openglcontext_towns.waterworks import bridge
     plain, built = MeshBuilder(library), MeshBuilder(library)
     for mesh, houses in ((plain, False), (built, True)):
         frame = Frame(mesh, (0, 0, 0), 0.0, None, detail=0)
@@ -186,14 +186,14 @@ def test_a_long_bridge_carries_houses_on_both_sides(library) -> None:
 
 
 def test_church_proportions_follow_the_footprint() -> None:
-    from opengl_towns.church import church_proportions
+    from openglcontext_towns.church import church_proportions
     assert church_proportions((14.0, 34.0)) == pytest.approx((16.98, 19.5), abs=0.1)
     small, large = church_proportions((10.0, 22.0)), church_proportions((14.0, 34.0))
     assert small[0] < large[0] and small[1] < large[1]
 
 
 def test_parishes_add_churches_clear_of_the_main_one() -> None:
-    from opengl_towns.bin.town import sample_plan
+    from openglcontext_towns.bin.town import sample_plan
     plan = sample_plan(4, 230.0, 1300, 'english', 6)
     churches = plan.of_kind('church')
     assert 3 <= len(churches) <= 7
@@ -201,8 +201,8 @@ def test_parishes_add_churches_clear_of_the_main_one() -> None:
 
 
 def _near_a_wall(town, point, tolerance: float) -> bool:
-    from opengl_towns.biography import footprints
-    from opengl_towns.geometry import distance_to_polyline
+    from openglcontext_towns.biography import footprints
+    from openglcontext_towns.geometry import distance_to_polyline
     for building in town.buildings:
         for shape in footprints(building):
             if float(distance_to_polyline(np.array([point]), np.vstack([shape, shape[:1]]))[0]) <= tolerance:
@@ -211,10 +211,10 @@ def _near_a_wall(town, point, tolerance: float) -> bool:
 
 
 def test_every_string_of_bunting_is_tied_to_a_wall_at_each_end(library, monkeypatch) -> None:
-    from opengl_towns import tiles as tiles_module
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import Levels, TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns import tiles as tiles_module
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import Levels, TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=2.0)), library)
@@ -228,10 +228,10 @@ def test_every_string_of_bunting_is_tied_to_a_wall_at_each_end(library, monkeypa
 
 
 def test_a_ladder_leans_on_a_wall_the_building_has(library, monkeypatch) -> None:
-    from opengl_towns import yards as yards_module
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns import yards as yards_module
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
 
     from .test_town import small_plan
     geometry = TownGeometry(Town(small_plan(), RollingTerrain(3, relief=2.0)), library)

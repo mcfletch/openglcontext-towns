@@ -18,7 +18,7 @@ def test_the_walk_demo_takes_the_size_density_and_thieves_quarter_of_a_town() ->
 
 
 def test_a_thieves_quarter_lies_inside_the_wall_whatever_the_size_of_the_town() -> None:
-    from opengl_towns.bin.town import thieves_quarter
+    from openglcontext_towns.bin.town import thieves_quarter
     for radius in (90.0, 230.0, 420.0):
         zone = thieves_quarter(radius)
         ring = np.array(zone.polygon)
@@ -28,18 +28,18 @@ def test_a_thieves_quarter_lies_inside_the_wall_whatever_the_size_of_the_town() 
 
 
 def test_a_town_offers_a_camera_at_a_bow_window_and_a_recessed_door() -> None:
-    from opengl_towns.bin.town import sample_plan, views_for
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan, views_for
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=6.0))
     names = {v.name for v in views_for(town, 105.0)}
     assert {'bay', 'recess'} <= names
 
 
 def test_a_town_offers_a_camera_behind_a_house_with_an_annex_and_one_at_the_steps_up_the_wall() -> None:
-    from opengl_towns.bin.town import sample_plan, views_for
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.bin.town import sample_plan, views_for
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 2), RollingTerrain(104, relief=6.0))
     views = {v.name: v for v in views_for(town, 105.0)}
     assert {'annex', 'wallsteps'} <= set(views)

@@ -4,10 +4,14 @@ from collections import Counter
 
 import pytest
 
-from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces, furnishings_shop_store  # noqa: F401 - importing registers the pieces
-from opengl_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES
-from opengl_towns.heroes.shop.layout import BOARD, ITEM_FOOTPRINT, layout
-from opengl_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes import (  # noqa: F401 - importing registers the pieces
+    furnishings_shop_hearth,
+    furnishings_shop_pieces,
+    furnishings_shop_store,
+)
+from openglcontext_towns.heroes.furnishings_shop import SHOP_ITEMS, SHOP_PIECES
+from openglcontext_towns.heroes.shop.layout import BOARD, ITEM_FOOTPRINT, layout
+from openglcontext_towns.heroes.shop.plan import ShopPlan
 
 
 @pytest.fixture(scope='module')
@@ -125,7 +129,7 @@ class TestTheShopRoom:
         assert len(skulls) == 2
 
     def test_the_mantel_dressing_stands_on_the_mantel_between_its_sockets(self, plan, shop):
-        from opengl_towns.heroes.shop.fireplace import MANTEL_HEIGHT
+        from openglcontext_towns.heroes.shop.fireplace import MANTEL_HEIGHT
         dressing = [p for p in shop if p.name in ('skull_candle', 'candle_violet') and abs(p.x - plan.breast[1]) < 0.1 and p.y > 1.0]
         assert len(dressing) == 4
         for p in dressing:
@@ -161,7 +165,7 @@ class TestTheShopRoom:
     def test_the_herbs_hang_from_the_beams(self, plan, shop):
         herbs = [p for p in shop if p.name == 'herb_bundle']
         assert len(herbs) == 6
-        from opengl_towns.heroes.shop.timbers import ceiling_timbers
+        from openglcontext_towns.heroes.shop.timbers import ceiling_timbers
         joists = [t for t in ceiling_timbers(plan.inner_left, plan.inner_right, plan.shop_back, -plan.front_stone, stack=plan.breast, summer=False) if t.kind in ('joist', 'tail')]
         for p in herbs:
             assert p.y + 0.35 <= plan.ground_clear - 0.15 and p.y > 2.0

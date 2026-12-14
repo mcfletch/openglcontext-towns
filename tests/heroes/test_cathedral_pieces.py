@@ -4,8 +4,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.cathedral.pieces import CATHEDRAL_PIECES, PIECE_INFO, piece_model, register_pieces
-from opengl_towns.heroes.model import Model
+from openglcontext_towns.heroes.cathedral.pieces import (
+    CATHEDRAL_PIECES,
+    PIECE_INFO,
+    piece_model,
+    register_pieces,
+)
+from openglcontext_towns.heroes.model import Model
 
 register_pieces()
 _BUILT: dict[str, Model] = {}
@@ -26,13 +31,13 @@ class TestRegistry:
             assert info.kind and info.budget > 0 and info.rests in ('floor', 'hanging')
 
     def test_the_registry_shares_no_name_with_the_other_buildings(self):
-        from opengl_towns.heroes.furnishings import FURNISHINGS
-        from opengl_towns.heroes.furnishings_shop import SHOP_PIECES
-        from opengl_towns.heroes.furnishings_workshop_shapes import WORKSHOP_PIECES
+        from openglcontext_towns.heroes.furnishings import FURNISHINGS
+        from openglcontext_towns.heroes.furnishings_shop import SHOP_PIECES
+        from openglcontext_towns.heroes.furnishings_workshop_shapes import WORKSHOP_PIECES
         assert not set(CATHEDRAL_PIECES) & (set(FURNISHINGS) | set(SHOP_PIECES) | set(WORKSHOP_PIECES))
 
     def test_a_piece_registered_twice_is_refused(self):
-        from opengl_towns.heroes.cathedral.pieces import piece
+        from openglcontext_towns.heroes.cathedral.pieces import piece
         name = next(iter(CATHEDRAL_PIECES), None)
         if name is None:
             pytest.skip('no pieces registered')

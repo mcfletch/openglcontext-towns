@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.model import Model
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.model import Model
 
 REQUIRED = [
     'trestle_table', 'bench', 'stool', 'keg_on_cradle', 'cask_rack', 'barrel_big', 'tankards', 'bowls_stack', 'bread_board', 'bread_basket',
@@ -51,11 +51,11 @@ class TestRegistry:
         iron = {'wall_torch', 'standing_torch', 'fire_basket', 'cresset_hanging', 'firedogs', 'fireback', 'iron_hooks', 'candle_arm', 'door_furniture',
                 'boot_scraper', 'hitching_ring', 'window_grille', 'pot_trammel', 'bell_bracket', 'lantern_pole', 'fire_irons'}
         # the family's room and the sleeping loft are furnished with pieces of their own, tested with the rest below and in test_rooms.py
-        from opengl_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
-        from opengl_towns.heroes.furnishings_family import FAMILY_PIECES
+        from openglcontext_towns.heroes.furnishings_dormitory import DORMITORY_PIECES
+        from openglcontext_towns.heroes.furnishings_family import FAMILY_PIECES
 
         # the trades' props and goods are tested in test_trade_*.py
-        from opengl_towns.heroes.trades import GOODS, TRADE_PIECES
+        from openglcontext_towns.heroes.trades import GOODS, TRADE_PIECES
         trade = set(TRADE_PIECES) | {g.furnishing for g in GOODS.values()}
         assert set(FAMILY_PIECES) | set(DORMITORY_PIECES) | trade <= set(FURNISHINGS)
         assert len(set(FURNISHINGS) - set(REQUIRED) - iron - set(FAMILY_PIECES) - set(DORMITORY_PIECES) - trade) <= 10

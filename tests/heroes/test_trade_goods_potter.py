@@ -2,11 +2,11 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.model import build_model
-from opengl_towns.heroes.trades import GOODS, goods_in
-from opengl_towns.heroes.trades.goods_potter import SHAPES
-from opengl_towns.heroes.trades.potter_parts import GLAZES, curve, rings_on, thrown
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.model import build_model
+from openglcontext_towns.heroes.trades import GOODS, goods_in
+from openglcontext_towns.heroes.trades.goods_potter import SHAPES
+from openglcontext_towns.heroes.trades.potter_parts import GLAZES, curve, rings_on, thrown
 
 _BUILT = {}
 

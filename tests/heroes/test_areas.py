@@ -4,15 +4,15 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import furnishing_model
-from opengl_towns.heroes.masonry import polar
-from opengl_towns.heroes.tavern.annex import Annex
-from opengl_towns.heroes.tavern.areas import AREAS, SHELL_CUT, UPPER_ROOMS, area_of, shell_models
-from opengl_towns.heroes.tavern.build import _weathering
-from opengl_towns.heroes.tavern.layout import Placement, layout
-from opengl_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan
-from opengl_towns.heroes.tavern.rooms import room_span
-from opengl_towns.heroes.tavern.tower import _arcs_between
+from openglcontext_towns.heroes.furnishings import furnishing_model
+from openglcontext_towns.heroes.masonry import polar
+from openglcontext_towns.heroes.tavern.annex import Annex
+from openglcontext_towns.heroes.tavern.areas import AREAS, SHELL_CUT, UPPER_ROOMS, area_of, shell_models
+from openglcontext_towns.heroes.tavern.build import _weathering
+from openglcontext_towns.heroes.tavern.layout import Placement, layout
+from openglcontext_towns.heroes.tavern.plan import ROOM_ROLES, TavernPlan
+from openglcontext_towns.heroes.tavern.rooms import room_span
+from openglcontext_towns.heroes.tavern.tower import _arcs_between
 from tests.heroes.test_walkways import crossed
 
 PLAN = TavernPlan()

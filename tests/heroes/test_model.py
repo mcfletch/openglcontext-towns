@@ -3,9 +3,9 @@ import numpy as np
 import pytest
 from OpenGLContext.loaders.gltf.writer import GLTFWriter
 
-from opengl_towns.engine import MaterialCache
-from opengl_towns.heroes.model import build_model, part_nodes, placed, quaternion_y
-from opengl_towns.parts import beam
+from openglcontext_towns.engine import MaterialCache
+from openglcontext_towns.heroes.model import build_model, part_nodes, placed, quaternion_y
+from openglcontext_towns.parts import beam
 
 
 def _block(frame):
@@ -94,8 +94,8 @@ class TestParts:
         assert model.triangles(0) > model.body_triangles(0) and model.triangles(2) == model.body_triangles(2)
 
     def test_a_frame_that_collects_no_parts_draws_one_in_place(self, hero_lib):
-        from opengl_towns.frame import Frame
-        from opengl_towns.meshbuilder import MeshBuilder
+        from openglcontext_towns.frame import Frame
+        from openglcontext_towns.meshbuilder import MeshBuilder
         mesh = MeshBuilder({n: hero_lib[n] for n in hero_lib._materials})
         _pendulum(Frame(mesh, (0.0, 0.0, 0.0)))
         points = np.concatenate([np.asarray(p.positions) for p in mesh.mesh('whole').primitives])

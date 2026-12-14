@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.trades import smithy
-from opengl_towns.heroes.trades.smithy_floor import FACE_HEIGHT
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.trades import smithy
+from openglcontext_towns.heroes.trades.smithy_floor import FACE_HEIGHT
 
 _BUILT = {}
 

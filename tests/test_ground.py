@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from opengl_towns.groundtex import BLOCK, LAYERS, GroundPainter
+from openglcontext_towns.groundtex import BLOCK, LAYERS, GroundPainter
 
 
 def painter(tmp_path: Path) -> GroundPainter:

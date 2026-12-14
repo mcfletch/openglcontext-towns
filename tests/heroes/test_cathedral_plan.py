@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.cathedral.plan import SEATS_PER_BENCH, CathedralPlan
+from openglcontext_towns.heroes.cathedral.plan import SEATS_PER_BENCH, CathedralPlan
 
 
 @pytest.fixture(scope='module')

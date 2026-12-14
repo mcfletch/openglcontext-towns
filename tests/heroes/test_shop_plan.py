@@ -1,8 +1,8 @@
 """The plan of the magic shop as arithmetic: what stands where, and what stays clear of what."""
 import pytest
 
-from opengl_towns.heroes.shop.plan import HINTS, Block, ShopPlan
-from opengl_towns.heroes.shop.walk import floor
+from openglcontext_towns.heroes.shop.plan import HINTS, Block, ShopPlan
+from openglcontext_towns.heroes.shop.walk import floor
 
 
 @pytest.fixture(scope='module')

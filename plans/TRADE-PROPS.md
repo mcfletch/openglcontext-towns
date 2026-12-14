@@ -1,7 +1,7 @@
 # Trade props and goods
 
 Props that a trade's workshop or shop needs, and the small goods they hold and sell, as registered furnishings in
-`opengl_towns.heroes.trades`. The town-house furnisher places them by trade (`townhouse.traderooms`, below); `oglc-trade-props` shows them in rooms.
+`openglcontext_towns.heroes.trades`. The town-house furnisher places them by trade (`townhouse.traderooms`, below); `oglc-trade-props` shows them in rooms.
 
 ## Structure
 
@@ -44,12 +44,12 @@ procedure. `organics.place_organic(f, name, ...)` draws a stored model, or a pla
 All nine are stored: `pig_carcass`, `sheep_carcass`, `beef_side`, `ham`, `fowl`, `hare`, `fish_herring`, `fish_trout`, `fish_pike`.
 `sheep_carcass` is a split lamb on its shank and `ham` has a red-brown skin; both are candidates for another generation.
 
-The magic shop's creatures and specimens are stored in the same package and made by the same script; `opengl_towns.heroes.organics`
+The magic shop's creatures and specimens are stored in the same package and made by the same script; `openglcontext_towns.heroes.organics`
 holds the models of both, and `tools/organics/subjects.py` describes them.
 
 ## In town houses
 
-`opengl_towns.townhouse.traderooms` holds one `Recipe` for each trade: the props of the trade, in the order they are placed, with the
+`openglcontext_towns.townhouse.traderooms` holds one `Recipe` for each trade: the props of the trade, in the order they are placed, with the
 rule that places each (against the chimney wall, along the back, in the open with floor about it) and the goods each carries.
 `kit.surfaces` gives the tops that `scatter_goods` fills; a counter, a shelving unit or a table is dressed from its own list, and a
 piece the kit does not list (a tavern's trestle table) from its flat top. The furnisher needs each piece's footprint without building the
@@ -67,7 +67,7 @@ Seven open-fronted rooms 6 m by 4.6 m, one for each trade, with the props agains
 shelves. Cameras: `<trade>`, `<trade>-left`, `<trade>-right` and `overview`. `--trades smithy bakery` writes only those, `--seed`
 changes the goods.
 
-Contact sheets of single pieces: `python -m opengl_towns.heroes.trades.review NAME... --out sheet.png --views left back --level 0`
+Contact sheets of single pieces: `python -m openglcontext_towns.heroes.trades.review NAME... --out sheet.png --views left back --level 0`
 (a good is `good_<name>`).
 
 ## Limits

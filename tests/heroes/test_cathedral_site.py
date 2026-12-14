@@ -1,7 +1,7 @@
 """The close as arithmetic: the church, the range, the walks and the yards stand clear of one another inside the wall."""
 import pytest
 
-from opengl_towns.heroes.cathedral.site import Rect, SitePlan
+from openglcontext_towns.heroes.cathedral.site import Rect, SitePlan
 
 
 @pytest.fixture(scope='module')

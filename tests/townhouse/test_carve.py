@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.townhouse.assemble import build_townhouse
-from opengl_towns.townhouse.carve import carve, interior_boxes
-from opengl_towns.townhouse.shell import interior_house, shell_of
+from openglcontext_towns.townhouse.assemble import build_townhouse
+from openglcontext_towns.townhouse.carve import carve, interior_boxes
+from openglcontext_towns.townhouse.shell import interior_house, shell_of
 
 QUAD = np.array([(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0)], dtype='f4')
 INDICES = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)

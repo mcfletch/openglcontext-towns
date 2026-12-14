@@ -4,10 +4,10 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.furnishings_base import FURNISHINGS
-from opengl_towns.heroes.trades import CATEGORIES, TRADE_PIECES
-from opengl_towns.heroes.trades.kit import TOPS, TRADES, shelf_rectangles, surfaces
-from opengl_towns.heroes.trades.vignette import DEPTH, ROOMS, WIDTH, room_items
+from openglcontext_towns.heroes.furnishings_base import FURNISHINGS
+from openglcontext_towns.heroes.trades import CATEGORIES, TRADE_PIECES
+from openglcontext_towns.heroes.trades.kit import TOPS, TRADES, shelf_rectangles, surfaces
+from openglcontext_towns.heroes.trades.vignette import DEPTH, ROOMS, WIDTH, room_items
 
 
 def footprint(name: str, x: float, z: float, yaw: float) -> tuple[float, float, float, float]:

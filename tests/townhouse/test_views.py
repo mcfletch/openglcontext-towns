@@ -1,11 +1,11 @@
 """The cameras the document carries."""
 import pytest
 
-from opengl_towns.townhouse.assemble import build_townhouse, views_of
-from opengl_towns.townhouse.floorplan import plan_floors
-from opengl_towns.townhouse.footprints import footprint
-from opengl_towns.townhouse.furnish import furnish
-from opengl_towns.townhouse.shell import shell_of
+from openglcontext_towns.townhouse.assemble import build_townhouse, views_of
+from openglcontext_towns.townhouse.floorplan import plan_floors
+from openglcontext_towns.townhouse.footprints import footprint
+from openglcontext_towns.townhouse.furnish import furnish
+from openglcontext_towns.townhouse.shell import shell_of
 
 
 @pytest.fixture(scope='module')

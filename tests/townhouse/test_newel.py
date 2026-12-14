@@ -3,9 +3,9 @@ import math
 
 import pytest
 
-from opengl_towns.townhouse.floorplan import LEAST_HEADROOM
-from opengl_towns.townhouse.newel import APPROACH, Newel, newel_risers
-from opengl_towns.townhouse.rect import Rect
+from openglcontext_towns.townhouse.floorplan import LEAST_HEADROOM
+from openglcontext_towns.townhouse.newel import APPROACH, Newel, newel_risers
+from openglcontext_towns.townhouse.rect import Rect
 
 RISES = (2.70, 2.40)
 

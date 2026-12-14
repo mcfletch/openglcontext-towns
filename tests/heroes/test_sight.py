@@ -7,12 +7,12 @@ from OpenGLContext.loaders.gltf.writer import write_glb
 from OpenGLContext.passes import zonelayers
 from OpenGLContext.physics.zones import scene_zones
 
-from opengl_towns.heroes.masonry import polar
-from opengl_towns.heroes.tavern import upstairs
-from opengl_towns.heroes.tavern.areas import AREAS, UPPER_ROOMS
-from opengl_towns.heroes.tavern.build import build_tavern
-from opengl_towns.heroes.tavern.plan import TavernPlan
-from opengl_towns.heroes.tavern.rooms import room_span
+from openglcontext_towns.heroes.masonry import polar
+from openglcontext_towns.heroes.tavern import upstairs
+from openglcontext_towns.heroes.tavern.areas import AREAS, UPPER_ROOMS
+from openglcontext_towns.heroes.tavern.build import build_tavern
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.tavern.rooms import room_span
 
 PLAN = TavernPlan()
 DOORS = ('family-door', 'family-postern', 'dormitory-door', 'dormitory-postern')

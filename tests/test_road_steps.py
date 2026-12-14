@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.roadmesh import RISE, STEP_GRADE, mesh_roads
-from opengl_towns.roadnet import build_surface
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.roadmesh import RISE, STEP_GRADE, mesh_roads
+from openglcontext_towns.roadnet import build_surface
 
 MATERIALS = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark'}
 

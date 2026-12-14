@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS, furnishing_model
-from opengl_towns.heroes.trades import draper
-from opengl_towns.heroes.trades.draper_tools import ELL
+from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
+from openglcontext_towns.heroes.trades import draper
+from openglcontext_towns.heroes.trades.draper_tools import ELL
 
 _BUILT = {}
 

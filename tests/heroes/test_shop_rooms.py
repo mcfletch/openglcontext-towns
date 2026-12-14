@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.shop.build import build_shop
-from opengl_towns.heroes.shop.plan import ShopPlan
+from openglcontext_towns.heroes.shop.build import build_shop
+from openglcontext_towns.heroes.shop.plan import ShopPlan
 
 #: The node that holds each room of the layout.
 ROOMS = {'shop': 'interior-shop', 'store': 'interior-storeroom'}

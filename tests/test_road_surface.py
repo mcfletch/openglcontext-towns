@@ -4,10 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.tiles import TownGeometry
-from opengl_towns.town import Town
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.tiles import TownGeometry
+from openglcontext_towns.town import Town
 
 from .test_town import small_plan
 
@@ -67,7 +67,7 @@ def test_the_roads_are_one_graph_of_the_streets_and_the_lanes_between_blocks(tow
 
 
 def test_no_lane_runs_across_ground_held_for_a_landmark(town: Town) -> None:
-    from opengl_towns.geometry import point_in_polygon
+    from openglcontext_towns.geometry import point_in_polygon
     reserved = town.reserved_polygons()
     pts = np.asarray(town.road_graph.points)
     for (a, b), kind in town.road_graph.edges.items():
@@ -155,7 +155,7 @@ def test_a_lane_that_stops_short_of_a_way_ahead_of_it_is_carried_on_to_its_centr
 
 
 def test_the_ends_of_lanes_are_nodes_on_the_ways_they_reach() -> None:
-    from opengl_towns.graph import build_graph, join_ends
+    from openglcontext_towns.graph import build_graph, join_ends
     street = np.array([[0.0, 0.0], [40.0, 0.0]])
     lane = np.array([[10.0, 3.7], [10.0, 20.0]])
     lines = join_ends([(street, 'street'), (lane, 'lane')], reach=9.0)
@@ -168,7 +168,7 @@ def test_the_ends_of_lanes_are_nodes_on_the_ways_they_reach() -> None:
 
 
 def test_a_lane_is_not_carried_past_the_reach_or_across_its_own_line() -> None:
-    from opengl_towns.graph import join_ends
+    from openglcontext_towns.graph import join_ends
     street = np.array([[0.0, 0.0], [40.0, 0.0]])
     far = np.array([[10.0, 12.0], [10.0, 30.0]])
     lines = join_ends([(street, 'street'), (far, 'lane')], reach=9.0)
@@ -184,7 +184,7 @@ def _dry(x: np.ndarray, z: np.ndarray) -> np.ndarray:
 
 
 def _meshed(surface, library) -> MeshBuilder:
-    from opengl_towns.roadmesh import mesh_roads
+    from openglcontext_towns.roadmesh import mesh_roads
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=40.0)
     materials = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark'}
     mesh_roads(mesh, surface, height=_flat, wet=_dry, bounds=(-60.0, -60.0, 60.0, 60.0), materials=materials)
@@ -192,7 +192,7 @@ def _meshed(surface, library) -> MeshBuilder:
 
 
 def test_a_way_that_runs_into_another_at_a_shallow_angle_has_no_kerb_across_the_paving(library) -> None:
-    from opengl_towns.roadnet import build_surface
+    from openglcontext_towns.roadnet import build_surface
     surface = build_surface([(0.0, 0.0), (40.0, 0.0), (20.0, 0.0), (70.0, 12.0)],
                             {(0, 2): 'street', (2, 1): 'street', (2, 3): 'lane'}, {'street': 2.5, 'lane': 1.3})
     paving = surface.paving
@@ -204,7 +204,7 @@ def test_a_way_that_runs_into_another_at_a_shallow_angle_has_no_kerb_across_the_
 
 
 def test_a_dead_end_against_paving_has_no_cap_kerb_over_it(library) -> None:
-    from opengl_towns.roadnet import build_surface
+    from openglcontext_towns.roadnet import build_surface
     surface = build_surface([(0.0, 0.0), (40.0, 0.0), (20.0, 3.0), (20.0, 20.0)],
                             {(0, 1): 'street', (2, 3): 'lane'}, {'street': 2.5, 'lane': 1.3})
     tops = triangles(_meshed(surface, library), ('stone_dark',))

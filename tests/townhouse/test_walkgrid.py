@@ -1,6 +1,6 @@
 """The floor as a grid: where a body fits, what it can reach and the way there."""
-from opengl_towns.townhouse.rect import Rect
-from opengl_towns.townhouse.walkgrid import BODY, WalkGrid
+from openglcontext_towns.townhouse.rect import Rect
+from openglcontext_towns.townhouse.walkgrid import BODY, WalkGrid
 
 ROOM = Rect(0.0, 0.0, 4.0, 3.0)
 

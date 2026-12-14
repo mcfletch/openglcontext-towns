@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from opengl_towns.geometry import area
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.roadmesh import KERB_HEIGHT, LIFT, mesh_roads
-from opengl_towns.roadnet import build_surface
+from openglcontext_towns.geometry import area
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.roadmesh import KERB_HEIGHT, LIFT, mesh_roads
+from openglcontext_towns.roadnet import build_surface
 
 HALVES = {'main': 3.7, 'street': 2.5, 'lane': 1.3}
 MATERIALS = {'main': 'cobble_warm', 'street': 'cobble_warm', 'lane': 'dirt_dark'}
@@ -124,7 +124,7 @@ def test_paving_is_mapped_in_world_space_whatever_way_the_road_runs(library) -> 
 
 def test_a_way_meets_its_junction_with_no_step_between_them(library) -> None:
     """The crown of a way dies away over its last row, so the way ends level with the junction fan and no open wedge shows the ground."""
-    from opengl_towns.roadmesh import JUNCTION_LIFT
+    from openglcontext_towns.roadmesh import JUNCTION_LIFT
     points = [(0, 0), (-30, 0), (30, 0), (0, 30)]
     edges = {(0, 1): 'main', (0, 2): 'main', (0, 3): 'street'}
     surface = build_surface(points, edges, HALVES)

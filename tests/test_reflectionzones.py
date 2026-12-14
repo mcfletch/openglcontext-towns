@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from opengl_towns.reflectionzones import CELL, reflection_zones, water_view_boxes
+from openglcontext_towns.reflectionzones import CELL, reflection_zones, water_view_boxes
 
 BOUNDS = (-120.0, -120.0, 120.0, 120.0)
 WALKING = [(0.0, 4.5)]
@@ -91,11 +91,11 @@ def test_a_towns_river_stretches_reflect_only_for_a_viewer_in_the_zones_written_
     from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
     from OpenGLContext.scenegraph.zone import MIRRORS
 
-    from opengl_towns.engine import river_meshes
-    from opengl_towns.plan import Feature, TownPlan, World
-    from opengl_towns.reflectionzones import town_water_zones
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.engine import river_meshes
+    from openglcontext_towns.plan import Feature, TownPlan, World
+    from openglcontext_towns.reflectionzones import town_water_zones
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     river = np.array([[-300.0, 40.0], [-100.0, 30.0], [100.0, 50.0], [300.0, 35.0]])
     terrain = RollingTerrain(3, relief=2.0, river=river, river_width=14.0)
     plan = TownPlan(world=World(seed=4, radius=100.0)).with_feature(Feature('m', 'market', (0.0, -60.0), size=(30.0, 22.0)))
@@ -109,10 +109,10 @@ def test_a_towns_river_stretches_reflect_only_for_a_viewer_in_the_zones_written_
 
 
 def test_a_terrain_with_no_river_has_no_zones() -> None:
-    from opengl_towns.plan import TownPlan, World
-    from opengl_towns.reflectionzones import town_water_zones
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.town import Town
+    from openglcontext_towns.plan import TownPlan, World
+    from openglcontext_towns.reflectionzones import town_water_zones
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.town import Town
     terrain = RollingTerrain(3, relief=2.0)
     assert town_water_zones(Town(TownPlan(world=World(seed=4, radius=100.0)), terrain), terrain, 100.0, [object()]) == []  # type: ignore[list-item]  # the mirrors are not read
 
@@ -120,18 +120,18 @@ def test_a_terrain_with_no_river_has_no_zones() -> None:
 def test_the_streamed_apron_carries_the_zones_its_river_reflects_in(library) -> None:
     from OpenGLContext.scenegraph.basenodes import Zone, ZoneMirrors
 
-    from opengl_towns.plan import Feature, TownPlan, World
-    from opengl_towns.streaming import TownTiles
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
-    from opengl_towns.town import Town
+    from openglcontext_towns.plan import Feature, TownPlan, World
+    from openglcontext_towns.streaming import TownTiles
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
+    from openglcontext_towns.town import Town
     river = np.array([[-300.0, 40.0], [-100.0, 30.0], [100.0, 50.0], [300.0, 35.0]])
     terrain = RollingTerrain(3, relief=2.0, river=river, river_width=14.0)
     plan = TownPlan(world=World(seed=4, radius=100.0)).with_feature(Feature('m', 'market', (0.0, -60.0), size=(30.0, 22.0)))
     tiles = TownTiles(TownGeometry(Town(plan, terrain), library), library, cell=48.0)
     scene, _ = tiles.generate(tiles.APRON)
     zones = [z for child in scene.group.children for z in getattr(child, 'children', []) if isinstance(z, Zone)]
-    from opengl_towns.engine import river_meshes
+    from openglcontext_towns.engine import river_meshes
     stretches = len(river_meshes(terrain, tiles._water_bounds(tiles.APRON)))
     drawn = [c for c in scene.group.children if getattr(c, 'geometry', None) is not None]
     assert zones and stretches

@@ -4,10 +4,10 @@ import math
 import numpy as np
 import pytest
 
-from opengl_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces  # noqa: F401 - importing registers the pieces
-from opengl_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
-from opengl_towns.heroes.furnishings_shop_glass import SHAPES, Vessel, vessel
-from opengl_towns.heroes.model import build_model
+from openglcontext_towns.heroes import furnishings_shop_hearth, furnishings_shop_pieces  # noqa: F401 - importing registers the pieces
+from openglcontext_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
+from openglcontext_towns.heroes.furnishings_shop_glass import SHAPES, Vessel, vessel
+from openglcontext_towns.heroes.model import build_model
 
 VESSELS = ('eye_jar', 'jar_odd', 'newt_jar', 'toad_jar', 'bottled_light', 'vial_teal', 'vial_violet', 'vial_amber', 'vial_green')
 

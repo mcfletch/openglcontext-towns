@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import argparse
 
-from opengl_towns.views import render_views
+from openglcontext_towns.views import render_views
 
 parser = argparse.ArgumentParser()
 parser.add_argument('glb')

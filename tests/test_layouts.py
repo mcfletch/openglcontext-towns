@@ -5,15 +5,20 @@ from dataclasses import replace
 
 import numpy as np
 
-from opengl_towns.bin.town import sample_plan
-from opengl_towns.biography import MIN_WIDTH, _smaller, footprints
-from opengl_towns.blocks import Block
-from opengl_towns.geometry import distance_to_polyline, point_in_polygon, points_in_polygon, polygon_bounds
-from opengl_towns.meshbuilder import MeshBuilder
-from opengl_towns.plots import _merged, plots_for_block
-from opengl_towns.terrain import RollingTerrain
-from opengl_towns.town import Town
-from opengl_towns.yards import dress_lot
+from openglcontext_towns.bin.town import sample_plan
+from openglcontext_towns.biography import MIN_WIDTH, _smaller, footprints
+from openglcontext_towns.blocks import Block
+from openglcontext_towns.geometry import (
+    distance_to_polyline,
+    point_in_polygon,
+    points_in_polygon,
+    polygon_bounds,
+)
+from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.plots import _merged, plots_for_block
+from openglcontext_towns.terrain import RollingTerrain
+from openglcontext_towns.town import Town
+from openglcontext_towns.yards import dress_lot
 
 from .test_town import small_plan
 
@@ -135,7 +140,7 @@ def test_a_block_with_little_built_on_it_is_a_square() -> None:
 
 
 def test_a_square_is_paved_to_a_kerb_with_something_in_the_middle(library) -> None:
-    from opengl_towns.yards import block_square
+    from openglcontext_towns.yards import block_square
     mesh = MeshBuilder({n: library[n] for n in library._materials}, cell=1.0)
     outline = np.array([[0.0, 0.0], [20.0, 0.0], [20.0, 15.0], [0.0, 15.0]])
     block_square(mesh, outline, lambda x, z: 0.0, 1, 0)
@@ -146,9 +151,9 @@ def test_a_square_is_paved_to_a_kerb_with_something_in_the_middle(library) -> No
 
 
 def test_nothing_is_fenced_across_a_public_square(library) -> None:
-    from opengl_towns.geometry import centroid
-    from opengl_towns.terrain import RollingTerrain
-    from opengl_towns.tiles import TownGeometry
+    from openglcontext_towns.geometry import centroid
+    from openglcontext_towns.terrain import RollingTerrain
+    from openglcontext_towns.tiles import TownGeometry
     town = Town(sample_plan(4, 230.0, 1300, 'fantasy', 0), RollingTerrain(104, relief=6.0))
     geometry = TownGeometry(town, library)
     assert town.squares

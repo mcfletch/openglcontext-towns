@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from opengl_towns.townhouse.floorplan import plan_floors
-from opengl_towns.townhouse.furnisher import Furnisher
-from opengl_towns.townhouse.shell import shell_of
+from openglcontext_towns.townhouse.floorplan import plan_floors
+from openglcontext_towns.townhouse.furnisher import Furnisher
+from openglcontext_towns.townhouse.shell import shell_of
 
 
 @pytest.fixture(scope='module')

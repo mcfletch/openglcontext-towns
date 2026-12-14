@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from opengl_towns.heroes.cathedral.arches import SHARP, Arch, Vault, half_circle_angles
+from openglcontext_towns.heroes.cathedral.arches import SHARP, Arch, Vault, half_circle_angles
 
 
 class TestAnArch:

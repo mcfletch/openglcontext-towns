@@ -9,9 +9,9 @@ from collections import deque
 import numpy as np
 import pytest
 
-from opengl_towns.heroes.furnishings import FURNISHINGS
-from opengl_towns.heroes.tavern.layout import layout
-from opengl_towns.heroes.tavern.plan import TavernPlan
+from openglcontext_towns.heroes.furnishings import FURNISHINGS
+from openglcontext_towns.heroes.tavern.layout import layout
+from openglcontext_towns.heroes.tavern.plan import TavernPlan
 
 PLAN = TavernPlan()
 CELL = 0.1

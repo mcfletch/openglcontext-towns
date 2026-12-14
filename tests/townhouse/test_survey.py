@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from opengl_towns.townhouse.survey import Result, Survey, examine, survey
+from openglcontext_towns.townhouse.survey import Result, Survey, examine, survey
 
 
 def test_a_house_that_can_be_walked_is_counted_so(town, spec, hero_lib):
