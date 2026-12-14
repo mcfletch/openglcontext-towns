@@ -148,7 +148,7 @@ cells by band and a field's ground is one surface per crop and parcel. The count
 
 ### Counts
 
-From `oglc-herotown stats` over the built tile set (seed 7, extent 590 m, 337 tiles in 256 cells, 801 MB of tiles, 230 s to build):
+From `oglc-herotown stats` over the built tile set (seed 7, extent 590 m, 337 tiles in 256 cells, 982 MB of tiles, 124 s to build):
 
 | tiles | count | draw calls (min to max, median) | triangles (min to max, median) |
 |---|---|---|---|
