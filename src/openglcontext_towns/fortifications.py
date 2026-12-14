@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from functools import partial
 
 import numpy as np
 
@@ -20,7 +21,8 @@ from openglcontext_towns.parts import (
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.vecmath import cross
 
-__all__ = ['CLOCK_GATE_HALF', 'GATEHOUSE_HALF', 'wall_run', 'wall_tower', 'gatehouse', 'clock_gate', 'keep', 'town_hall']
+__all__ = ['CLOCK_GATE_HALF', 'GATEHOUSE_HALF', 'PALISADE_GATE_HALF', 'PALISADE_HEIGHT', 'wall_run', 'wall_tower', 'gatehouse',
+           'clock_gate', 'keep', 'town_hall', 'palisade_run', 'palisade_tower', 'palisade_gate', 'palisade_pieces']
 
 UP = np.array([0.0, 1.0, 0.0])
 #: Half the width of each kind of gatehouse, metres: the wall runs up to it.
@@ -323,3 +325,403 @@ def wall_stair(frame: Frame, tip: np.ndarray, heading: np.ndarray, *, base: floa
                                          point(ends[1], t, crest(ends[1])), point(ends[0], t, crest(ends[0]))], UP, cell=1.0, u_axis=along)
     _facing_quad(frame, 'stone_blocks', [point(ends[0], 0.0, foot), point(ends[0], t, foot), point(ends[0], t, crest(ends[0])),
                                          point(ends[0], 0.0, crest(ends[0]))], -along)
+
+
+# --- the timber palisade -----------------------------------------------------------------------------
+
+#: How high the stakes of a palisade stand above the ground, metres.
+PALISADE_HEIGHT = 3.8
+#: Half the width of a palisade gate-house along the wall, metres: palisade runs stop at this distance from the gate's centre line.
+PALISADE_GATE_HALF = 5.6
+PASSAGE_WIDTH = 4.2                     # the gate-house passage between the towers
+PASSAGE_CLEAR = 3.6                     # clear height of the passage up to the lintel and the bridge beams
+GATE_TOWER = PALISADE_GATE_HALF - PASSAGE_WIDTH / 2    # the square plan of each gate tower, metres on a side
+GATE_DECK = 4.8                         # the gate tower platforms
+GATE_BRIDGE = 4.2                       # the wall-walk over the passage
+GATE_EAVE = 7.1
+WATCH_SIDE = 3.2                        # the plan of a watch tower, metres on a side
+WATCH_DECK = 4.6
+WALK_HEIGHT = 2.4                       # the wall-walk above the ground
+WALK_WIDTH = 0.9
+STAKE_SUNK = 0.4                        # how far each stake's foot goes into the ground
+LOG = 'oak_weathered'
+TIMBER = 'oak_dark'
+
+
+def _box(frame: Frame, material: str, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, *,
+         long_axis: int | None = None, faces: str = 'xXyYzZ') -> None:
+    """An axis-aligned box over the local ranges ``x0..x1``, ``y0..y1``, ``z0..z1``."""
+    frame.box(material, np.array([x0, y0, z0]), EYE, (x1 - x0, y1 - y0, z1 - z0), long_axis=long_axis, faces=faces)
+
+
+def _slab(frame: Frame, material: str, origin: np.ndarray, u: np.ndarray, s: tuple[float, float], y: tuple[float, float],
+          o: tuple[float, float], *, long_axis: int | None = 0, faces: str = 'xXyYzZ') -> None:
+    """A box beside the line through ``origin`` along ``u``: ``s`` is the span along it, ``y`` the absolute heights and ``o`` the
+    span to the right of the line (``cross(u, UP)``)."""
+    right = cross(u, UP)
+    corner = np.array([origin[0], y[0], origin[2]]) + u * s[0] + right * o[0]
+    frame.box(material, corner, np.stack([u, UP, right]), (s[1] - s[0], y[1] - y[0], o[1] - o[0]), long_axis=long_axis, faces=faces)
+
+
+def _stake(f: Frame, material: str, length: float, radius: float, lean: float, sides: int, tip: float, phase: float) -> None:
+    """A log standing on the origin: ``sides`` flat faces tapering to 0.9 of ``radius``, ending in a point ``tip`` tall (or flat when
+    ``tip`` is 0) and leaning ``lean`` metres toward +x at the top."""
+    body = length - tip
+    shift = lean * body / length
+    top_radius = radius * 0.9
+    angles = [phase + 2 * math.pi * k / sides for k in range(sides)]
+    bottom = [(radius * math.cos(a), 0.0, radius * math.sin(a)) for a in angles]
+    top = [(top_radius * math.cos(a) + shift, body, top_radius * math.sin(a)) for a in angles]
+    apex = (lean, length, 0.0)
+    for k in range(sides):
+        j = (k + 1) % sides
+        f.quad(material, bottom[j], bottom[k], top[k], top[j], cell=10.0)
+        if tip > 0.0:
+            f.polygon(material, [top[j], top[k], apex])
+    if tip <= 0.0:
+        f.polygon(material, top[::-1], u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
+
+
+def palisade_run(frame: Frame, a: np.ndarray, b: np.ndarray, base_a: float, base_b: float, *, height: float = PALISADE_HEIGHT,
+                 walkway: bool = True, stream: Stream | None = None) -> None:
+    """A straight run of palisade from ``a`` to ``b`` (x, z), standing on ground at ``base_a`` and ``base_b``.
+
+    The ground is taken to rise linearly from one end to the other. The stakes are peeled logs 0.2 to 0.28 m across, set 0.25 m apart
+    with their tops sharpened, ``height`` metres above the ground at the stake (varied by up to 0.25 m from ``stream``) and sunk 0.4 m
+    into it. Two rails are lashed along the inside. With ``walkway`` a wall-walk 0.9 m wide runs 2.4 m above the ground on posts, with
+    a plank rail at its inner edge.
+
+    The inside is the left of ``a`` to ``b`` seen from above with +y up (the side ``cross(UP, b - a)`` points to), so a ring wound
+    counter-clockwise seen from above has its village on the inside of every run.
+
+    The wall-walk stands 2.4 m up and its posts and rail reach 3.45 m, so ``walkway`` is meant for ``height`` of 3.4 m or more.
+
+    At detail 2 the stakes are plain tapered boxes 0.5 m wide, and the wall-walk has no posts.
+    """
+    along = np.array([b[0] - a[0], 0.0, b[1] - a[1]])
+    length = float(np.linalg.norm(along))
+    if length < 0.5:
+        return
+    if stream is None:
+        stream = Stream('palisade', round(float(a[0]), 2), round(float(a[1]), 2), round(float(b[0]), 2), round(float(b[1]), 2))
+    u = along / length
+    inside = cross(UP, u)
+    start = np.array([a[0], 0.0, a[1]])
+    slope = (base_b - base_a) / length
+    low = frame.detail >= 2
+
+    def ground(s: float) -> float:
+        return base_a + slope * s
+
+    pitch = 0.5 if low else 0.25
+    count = max(1, round(length / pitch))
+    step = length / count
+    yaw_along = math.atan2(-u[2], u[0])
+    for k in range(count):
+        s = (k + 0.5) * step
+        stake_height = height + stream.uniform(-0.25, 0.25)
+        radius = stream.choice((0.10, 0.14))
+        lean = stream.choice((0.0, 0.05))
+        material = stream.choice((LOG, 'oak_mid'), (3, 1))
+        yaw = stream.uniform(0.0, 2 * math.pi)
+        sway = stream.uniform(-0.03, 0.03)
+        position = start + u * s + inside * sway
+        position[1] = ground(s) - STAKE_SUNK
+        key_length = round(stake_height + STAKE_SUNK, 1)
+        if low:
+            build = partial(_stake, material=material, length=key_length, radius=0.34, lean=0.0, sides=4, tip=0.0, phase=math.pi / 4)
+            frame.part(('palisade-stake', frame.detail, material, key_length), build, position, yaw_along)
+        else:
+            sides = 8 if frame.detail == 0 else 6
+            build = partial(_stake, material=material, length=key_length, radius=radius, lean=lean, sides=sides, tip=0.4, phase=0.0)
+            frame.part(('palisade-stake', frame.detail, material, key_length, radius, lean), build, position, yaw)
+    end = start + along
+    for rail_height in (0.75, 1.9):
+        beam(frame, TIMBER, start + inside * 0.2 + UP * (base_a + rail_height), end + inside * 0.2 + UP * (base_b + rail_height),
+             0.13, 0.12, inside)
+    if not walkway:
+        return
+    centre = 0.73
+    beam(frame, LOG, start + inside * centre + UP * (base_a + WALK_HEIGHT - 0.05), end + inside * centre + UP * (base_b + WALK_HEIGHT - 0.05),
+         WALK_WIDTH, 0.1, UP, both_sides=True)
+    post_at = 1.2
+    rail_x = post_at + 0.08 + 0.025
+    for height_above, tall in ((0.45, 0.18), (0.95, 0.2)):
+        beam(frame, LOG, start + inside * rail_x + UP * (base_a + WALK_HEIGHT + height_above),
+             end + inside * rail_x + UP * (base_b + WALK_HEIGHT + height_above), tall, 0.05, inside, extend=0.08)
+    if low:
+        return
+    stations = max(1, round(length / 3.0))
+    for j in range(stations + 1):
+        s = length * j / stations
+        floor = ground(s)
+        _slab(frame, TIMBER, start, u, (s - 0.08, s + 0.08), (floor - 0.3, floor + WALK_HEIGHT + 1.05), (-post_at - 0.08, -post_at + 0.08),
+              long_axis=1)
+        bearer = start + u * s + UP * (floor + WALK_HEIGHT - 0.2)
+        beam(frame, TIMBER, bearer + inside * 0.2, bearer + inside * (post_at + 0.08), 0.12, 0.14, UP)
+        if frame.detail == 0:
+            beam(frame, TIMBER, start + u * s + inside * (post_at - 0.08) + UP * (floor + 1.3),
+                 start + u * s + inside * 0.3 + UP * (floor + 2.1), 0.1, 0.1, u)
+
+
+def _plank_rail(frame: Frame, p0: tuple[float, float], p1: tuple[float, float], y: float, gap: tuple[float, float] | None) -> None:
+    """Two plank rails over the floor level ``y`` along the line from ``p0`` to ``p1`` (x, z), leaving out the distances in ``gap``."""
+    along = np.array([p1[0] - p0[0], 0.0, p1[1] - p0[1]])
+    length = float(np.linalg.norm(along))
+    if length < 0.05:
+        return
+    u = along / length
+    origin = np.array([p0[0], 0.0, p0[1]])
+    spans = [(0.0, length)]
+    if gap is not None:
+        spans = [(lo, hi) for lo, hi in ((0.0, min(gap[0], length)), (max(gap[1], 0.0), length)) if hi - lo > 0.02]
+    for lo, hi in spans:
+        for rise, tall in ((0.45, 0.18), (0.92, 0.2)):
+            _slab(frame, LOG, origin, u, (lo, hi), (y + rise, y + rise + tall), (-0.03, 0.03))
+
+
+def _square_rails(frame: Frame, x0: float, x1: float, z0: float, z1: float, y: float,
+                  gaps: dict[str, tuple[float, float]] | None = None) -> None:
+    """Plank rails round the platform ``x0..x1``, ``z0..z1`` at floor level ``y``, inset 0.15 m.
+
+    ``gaps`` names a side (``'zmin'``, ``'zmax'``, ``'xmin'``, ``'xmax'``) and the coordinate range along it left open.
+    """
+    gaps = gaps or {}
+    i = 0.15
+    sides = (('zmin', (x0 + i, z0 + i), (x1 - i, z0 + i), 0), ('xmax', (x1 - i, z0 + i), (x1 - i, z1 - i), 1),
+             ('zmax', (x1 - i, z1 - i), (x0 + i, z1 - i), 0), ('xmin', (x0 + i, z1 - i), (x0 + i, z0 + i), 1))
+    for name, p0, p1, axis in sides:
+        gap = None
+        if name in gaps:
+            sign = 1.0 if p1[axis] > p0[axis] else -1.0
+            d = sorted(((gaps[name][0] - p0[axis]) * sign, (gaps[name][1] - p0[axis]) * sign))
+            gap = (d[0], d[1])
+        _plank_rail(frame, p0, p1, y, gap)
+
+
+def _ladder(frame: Frame, cx: float, z_face: float, outward: float, top: float) -> None:
+    """A ladder up the face of a tower at ``z_face``, centred on ``cx``, standing out toward ``outward`` (+1 or -1 along z)."""
+    near, far = sorted((z_face + outward * 0.1, z_face + outward * 0.18))
+    for side in (-1.0, 1.0):
+        _box(frame, TIMBER, cx + side * 0.24 - 0.03, cx + side * 0.24 + 0.03, -0.1, top, near, far, long_axis=1)
+    if frame.detail >= 2:
+        return
+    mid = z_face + outward * 0.14
+    for k in range(int((top - 0.4) / 0.3) + 1):
+        y = 0.3 + 0.3 * k
+        _box(frame, LOG, cx - 0.24, cx + 0.24, y - 0.025, y + 0.025, mid - 0.025, mid + 0.025, long_axis=0)
+
+
+def palisade_tower(frame: Frame, x: float, z: float, base: float, *, stream: Stream | None = None, height: float = 6.0,
+                   yaw: float = 0.0) -> None:
+    """A square timber watch tower 3.2 m on a side, centred on ``x``, ``z`` with its foot at ``base``, turned ``yaw`` radians.
+
+    Four corner posts rise to the roof eaves at ``height`` (at least 6.0 m is needed for headroom under it). Plank walls 1.2 m high
+    close the foot and diagonal braces carry an open platform at 4.6 m with a plank rail. A hipped plank roof stands on the posts, a
+    ladder climbs the +z side, and a lantern hangs from an iron arm. ``stream`` chooses between a signal brazier and a bundle of
+    pikes on the platform.
+
+    At detail 2 the tower keeps its posts, walls, platform, rail, roof and ladder rails.
+    """
+    if stream is None:
+        stream = Stream('palisade-tower', round(float(x), 2), round(float(z), 2))
+    g = Frame(frame.mesh, frame.point((x, base, z)), frame.yaw + yaw, frame.weathering, detail=frame.detail)
+    half = WATCH_SIDE / 2
+    eave = max(height, WATCH_DECK + 1.4)
+    brazier = stream.chance(0.5)
+    with g.active() if g.weathering is not None else _null():
+        for sx in (-1.0, 1.0):
+            for sz in (-1.0, 1.0):
+                _box(g, TIMBER, sx * (half - 0.15) - 0.15, sx * (half - 0.15) + 0.15, -STAKE_SUNK, eave,
+                     sz * (half - 0.15) - 0.15, sz * (half - 0.15) + 0.15, long_axis=1)
+        for sign in (-1.0, 1.0):
+            near, far = sorted((sign * half, sign * (half - 0.1)))
+            if g.detail == 0:
+                for k in range(8):
+                    lo = -half + 0.25 + k * (2 * half - 0.5) / 8
+                    hi = lo + (2 * half - 0.5) / 8 - 0.015
+                    _box(g, LOG, lo, hi, 0.0, 1.2, near, far, long_axis=1)
+                    _box(g, LOG, near, far, 0.0, 1.2, lo, hi, long_axis=1)
+            else:
+                _box(g, LOG, -half + 0.25, half - 0.25, 0.0, 1.2, near, far, long_axis=1)
+                _box(g, LOG, near, far, 0.0, 1.2, -half + 0.25, half - 0.25, long_axis=1)
+        _box(g, LOG, -half, half, WATCH_DECK - 0.15, WATCH_DECK, -half, half, long_axis=0)
+        _square_rails(g, -half, half, -half, half, WATCH_DECK, {'zmax': (-0.4, 0.4)})
+        for sign in (-1.0, 1.0):
+            _box(g, TIMBER, -half, half, WATCH_DECK - 0.35, WATCH_DECK - 0.15, sign * (half - 0.2) - 0.1, sign * (half - 0.2) + 0.1, long_axis=0)
+            _box(g, TIMBER, -half, half, eave - 0.28, eave - 0.14, sign * (half - 0.15) - 0.07, sign * (half - 0.15) + 0.07, long_axis=0)
+            _box(g, TIMBER, sign * (half - 0.15) - 0.07, sign * (half - 0.15) + 0.07, eave - 0.28, eave - 0.14, -half, half, long_axis=2)
+        if g.detail < 2:
+            for sign in (1.0, -1.0):
+                outer = sign * (half + 0.05)
+                beam(g, TIMBER, np.array([-1.3 * sign, 1.25, outer]), np.array([1.3 * sign, WATCH_DECK - 0.25, outer]), 0.14, 0.1,
+                     np.array([0.0, 0.0, sign]))
+                beam(g, TIMBER, np.array([outer, 1.25, 1.3 * sign]), np.array([outer, WATCH_DECK - 0.25, -1.3 * sign]), 0.14, 0.1,
+                     np.array([sign, 0.0, 0.0]))
+        gable_roof(g, tile='roof_planks', edge=TIMBER, x0=-half, x1=half, z_back=-half, z_front=half, y_eave=eave, ridge_axis='x',
+                   pitch=40, eave_over=0.55, gable_over=0.55, thick=0.08, ridge_cap=None, cell=1.2, hip=True)
+        _ladder(g, 0.0, half, 1.0, WATCH_DECK + 1.0)
+        if g.detail >= 2:
+            return
+        # a lantern on an iron arm under the roof, hung clear of the rail
+        arm = eave - 0.32
+        _box(g, 'iron', -0.02, 0.02, arm, arm + 0.04, -half + 0.15, -1.0, long_axis=2)
+        _box(g, 'iron', -0.01, 0.01, arm - 0.4, arm, -1.03, -1.0 + 0.01, long_axis=1)
+        top = arm - 0.4
+        _box(g, 'iron', -0.12, 0.12, top - 0.03, top, -1.12, -0.88)
+        _box(g, 'lamp', -0.09, 0.09, top - 0.31, top - 0.03, -1.09, -0.91, long_axis=1)
+        _box(g, 'iron', -0.12, 0.12, top - 0.34, top - 0.31, -1.12, -0.88)
+        if brazier:
+            for lx in (-0.16, 0.16):
+                for lz in (-0.16, 0.16):
+                    _box(g, 'iron', 1.0 + lx - 0.02, 1.0 + lx + 0.02, WATCH_DECK, WATCH_DECK + 0.42, -1.0 + lz - 0.02, -1.0 + lz + 0.02,
+                         long_axis=1)
+            prism(g, 'iron', (1.0, WATCH_DECK + 0.4, -1.0), 0.2, 0.2, sides=8, radius_top=0.3, cap=False)
+            g.polygon('lamp', [(1.0 + 0.25 * math.cos(2 * math.pi * k / 8), WATCH_DECK + 0.56, -1.0 + 0.25 * math.sin(2 * math.pi * k / 8))
+                               for k in range(8)][::-1], u_axis=np.array([1.0, 0.0, 0.0]), v_up=np.array([0.0, 0.0, -1.0]))
+        else:
+            for k in range(4):
+                px = -half + 0.35 + 0.12 * k
+                _box(g, 'oak_mid', px - 0.02, px + 0.02, WATCH_DECK + 0.02, WATCH_DECK + 0.06, -1.0, 1.2 - 0.02 * k, long_axis=2)
+                _box(g, 'iron', px - 0.025, px + 0.025, WATCH_DECK + 0.015, WATCH_DECK + 0.065, 1.2 - 0.02 * k, 1.42 - 0.02 * k)
+
+
+def _gate_leaf(f: Frame, hand: float, width: float, height: float) -> None:
+    """One gate leaf hinged at the origin of ``f`` and reaching along ``hand`` times +x: vertical planks, with iron straps, hinge
+    eyes and a diagonal brace on the -z (village) face."""
+    planks = 7 if f.detail < 2 else 1
+    plank = width / planks
+    for k in range(planks):
+        lo, hi = sorted((hand * k * plank, hand * (k + 1) * plank))
+        _box(f, 'door_oak', lo, hi, 0.05, height, -0.06, 0.06 if k % 2 == 0 else 0.045, long_axis=1)
+    if f.detail >= 2:
+        return
+    reach = 0.9 * width
+    for y in (0.45, 1.7, 2.95):
+        lo, hi = sorted((0.0, hand * reach))
+        _box(f, 'iron', lo, hi, y, y + 0.14, -0.1, -0.06, long_axis=0)
+        _box(f, 'iron', -0.08, 0.08, y - 0.03, y + 0.17, -0.12, 0.0)
+    beam(f, TIMBER, np.array([hand * 0.15, 0.6, -0.1]), np.array([hand * (width - 0.15), height - 0.5, -0.1]), 0.14, 0.05,
+         np.array([0.0, 0.0, -1.0]))
+
+
+def palisade_gate(frame: Frame, x: float, z: float, base: float, direction: np.ndarray, stream: Stream, *,
+                  open_leaves: float = 0.0) -> None:
+    """A timber gate-house in the gap of a palisade, centred on ``x``, ``z`` with its foot at ``base``.
+
+    ``direction`` is the unit (x, z) vector from the gate toward the village centre. The wall runs across it, and the gate-house
+    spans ``PALISADE_GATE_HALF`` metres each side of the centre line along the wall. Two log towers 3.5 m on a side with platforms at
+    4.8 m and plank roofs flank a passage 4.2 m wide and 3.6 m clear, a wall-walk with a plank rail bridges the passage at 4.2 m, and
+    a ladder climbs the village face of each tower. Two leaves of vertical planks close the passage on the line of the stakes, with
+    iron straps and hinge eyes on the village face; ``open_leaves`` swings each leaf that many radians toward the village (0 is
+    shut, up to a quarter turn). A drop bar leans against the right-hand tower inside the wall.
+
+    At detail 2 the leaves are single planks with no ironwork, and the ladders have no rungs.
+    """
+    d = np.asarray(direction, dtype='f8')
+    d = d / np.linalg.norm(d)
+    g = Frame(frame.mesh, frame.point((x, base, z)), frame.yaw + math.atan2(-d[0], -d[1]), frame.weathering, detail=frame.detail)
+    swing = min(max(float(open_leaves), 0.0), math.pi / 2)
+    passage = PASSAGE_WIDTH / 2
+    depth = GATE_TOWER / 2
+    with g.active() if g.weathering is not None else _null():
+        for sign in (-1.0, 1.0):
+            x0, x1 = sorted((sign * passage, sign * PALISADE_GATE_HALF))
+            for k in range(15):
+                broad = 0.06 if k % 2 else 0.0
+                material = stream.choice((TIMBER, LOG), (3, 1))
+                _box(g, material, x0, x1, -STAKE_SUNK if k == 0 else k * 0.32, (k + 1) * 0.32, -depth - broad, depth + broad, long_axis=0)
+            for cx in (x0 + 0.15, x1 - 0.15):
+                for cz in (-depth + 0.15, depth - 0.15):
+                    _box(g, TIMBER, cx - 0.15, cx + 0.15, GATE_DECK, GATE_EAVE, cz - 0.15, cz + 0.15, long_axis=1)
+            bridge_side = 'xmin' if sign > 0 else 'xmax'
+            ladder_x = sign * (passage + PALISADE_GATE_HALF) / 2
+            _square_rails(g, x0, x1, -depth, depth, GATE_DECK,
+                          {bridge_side: (-1.25, -0.15), 'zmin': (ladder_x - 0.4, ladder_x + 0.4)})
+            for tie in (-depth, depth):
+                _box(g, TIMBER, x0, x1, GATE_EAVE - 0.28, GATE_EAVE - 0.14, tie - 0.07, tie + 0.07, long_axis=0)
+            gable_roof(g, tile='roof_planks', edge=TIMBER, x0=x0, x1=x1, z_back=-depth, z_front=depth, y_eave=GATE_EAVE,
+                       ridge_axis='x', pitch=36, eave_over=0.5, gable_over=0.5, thick=0.1, ridge_cap=None, cell=1.2, hip=True)
+            _ladder(g, ladder_x, -depth, -1.0, GATE_DECK + 1.0)
+        # the walk over the passage, its rail, and the lintel the leaves close under
+        deck = (-passage, passage)
+        _box(g, LOG, deck[0], deck[1], GATE_BRIDGE - 0.2, GATE_BRIDGE, -1.2, -0.2, long_axis=0, faces='yYzZ')
+        for z0 in (-1.15, -0.45):
+            _box(g, TIMBER, deck[0], deck[1], PASSAGE_CLEAR + 0.1, GATE_BRIDGE - 0.2, z0 - 0.1, z0 + 0.1, long_axis=0, faces='yYzZ')
+        _box(g, TIMBER, -passage - 0.05, passage + 0.05, PASSAGE_CLEAR, GATE_BRIDGE - 0.2, -0.15, 0.15, long_axis=0)
+        _box(g, LOG, deck[0], deck[1], GATE_BRIDGE, GATE_BRIDGE + 1.0, -0.2, -0.12, long_axis=0, faces='yYzZ')
+        for px in (-passage + 0.06, 0.0, passage - 0.06):
+            _box(g, TIMBER, px - 0.06, px + 0.06, GATE_BRIDGE, GATE_BRIDGE + 1.1, -1.26, -1.14, long_axis=1)
+        for rise, tall in ((0.45, 0.18), (0.92, 0.2)):
+            _box(g, LOG, deck[0], deck[1], GATE_BRIDGE + rise, GATE_BRIDGE + rise + tall, -1.32, -1.26, long_axis=0, faces='yYzZ')
+        for sign in (-1.0, 1.0):
+            near, far = sorted((sign * passage, sign * (passage - 0.8)))
+            _box(g, TIMBER, near, far, GATE_BRIDGE, GATE_BRIDGE + 0.3, -1.2, -0.2, long_axis=2)
+        for sign, hand in ((-1.0, 1.0), (1.0, -1.0)):
+            leaf = Frame(g.mesh, g.point((sign * passage, 0.0, 0.0)), g.yaw + hand * swing, None, detail=g.detail)
+            _gate_leaf(leaf, hand, passage - 0.01, PASSAGE_CLEAR - 0.1)
+        beam(g, TIMBER, np.array([passage + 0.4, 0.0, -depth - 0.5]), np.array([passage + 0.4, 3.2, -depth - 0.12]), 0.14, 0.14,
+             np.array([1.0, 0.0, 0.0]))
+
+
+def palisade_pieces(ring: np.ndarray, gate_index: int, gate_half: float, *, tower_every: float = 36.0,
+                    piece: float = 8.0) -> tuple[list[tuple[np.ndarray, np.ndarray]], list[np.ndarray]]:
+    """The palisade of a closed polygon ``ring`` (n, 2) of (x, z) with a gap for one gate: ``(pieces, towers)``.
+
+    The gate stands at the midpoint of edge ``gate_index`` (from ``ring[gate_index]`` to the next vertex), and the wall is cut away
+    ``gate_half`` metres along the ring on each side of it. ``pieces`` lists the straight ``(a, b)`` runs of at most ``piece`` metres
+    in order from the end of the gap round to its start, each starting where the one before ended and no piece spanning a vertex.
+    ``towers`` lists the (x, z) positions of watch towers: each vertex where the ring turns more than 30 degrees, and enough
+    evenly spaced points between them that no two towers (or a tower and the gap) are more than ``tower_every`` metres apart along
+    the ring. No tower stands within ``gate_half + 6`` metres of the gate.
+    """
+    pts = np.asarray(ring, dtype='f8')
+    if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 3:
+        raise ValueError('a ring is an (n, 2) array of at least three points, got %r' % (pts.shape,))
+    count = len(pts)
+    if not 0 <= gate_index < count:
+        raise ValueError('gate_index %d is not an edge of a ring of %d points' % (gate_index, count))
+    edges = np.roll(pts, -1, axis=0) - pts
+    lengths = np.linalg.norm(edges, axis=1)
+    perimeter = float(lengths.sum())
+    if not (gate_half > 0.0 and 2 * gate_half < perimeter):
+        raise ValueError('a gate of half-width %r does not fit a ring of perimeter %r' % (gate_half, perimeter))
+    arcs = np.concatenate([[0.0], np.cumsum(lengths)])
+
+    def point_at(s: float) -> np.ndarray:
+        s = s % perimeter
+        i = min(int(np.searchsorted(arcs, s, side='right')) - 1, count - 1)
+        return pts[i] + edges[i] * ((s - arcs[i]) / lengths[i] if lengths[i] > 0.0 else 0.0)
+
+    def vertex_arcs(lo: float, hi: float) -> list[tuple[float, int]]:
+        found = [(float(arcs[i]) + lap * perimeter, i) for lap in range(3) for i in range(count)]
+        return sorted((s, i) for s, i in found if lo + 1e-9 < s < hi - 1e-9)
+
+    gate_arc = float(arcs[gate_index] + lengths[gate_index] / 2)
+    gate_point = point_at(gate_arc)
+    first, last = gate_arc + gate_half, gate_arc - gate_half + perimeter
+    breaks = [first] + [s for s, _ in vertex_arcs(first, last)] + [last]
+    marks: list[float] = [first]
+    for s0, s1 in zip(breaks, breaks[1:]):
+        parts = max(1, math.ceil((s1 - s0) / piece - 1e-9))
+        marks.extend(s0 + (s1 - s0) * j / parts for j in range(1, parts + 1))
+    points = [point_at(s) for s in marks]
+    pieces = [(points[k], points[k + 1]) for k in range(len(points) - 1)]
+    # towers: corners that turn more than 30 degrees, then evenly spaced ones between them
+    zone = gate_half + 6.0
+    lo, hi = gate_arc + zone, gate_arc - zone + perimeter
+    anchors: list[tuple[float, bool]] = [(lo, False), (hi, False)]
+    for s, i in vertex_arcs(lo, hi):
+        before, after = edges[i - 1], edges[i]
+        turn = math.degrees(math.atan2(before[0] * after[1] - before[1] * after[0], float(np.dot(before, after))))
+        if abs(turn) > 30.0 + 1e-6:
+            anchors.append((s, True))
+    anchors.sort()
+    candidates: list[float] = []
+    for (s0, _), (s1, corner) in zip(anchors, anchors[1:]):
+        extra = max(0, math.ceil((s1 - s0) / tower_every - 1e-9) - 1)
+        candidates.extend(s0 + (s1 - s0) * j / (extra + 1) for j in range(1, extra + 1))
+        if corner:
+            candidates.append(s1)
+    towers = [p for p in (point_at(s) for s in sorted(candidates)) if float(np.linalg.norm(p - gate_point)) >= zone] if hi > lo else []
+    return pieces, towers
