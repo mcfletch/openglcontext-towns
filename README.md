@@ -183,7 +183,7 @@ casements, the second a jettied gable under a steep red clay-tile roof with a st
 - The two fires (the shop's and the workshop's, one above the other) are charred logs crossed on iron firedogs over a heap of coals, with light maps in their cracks, and flames and sparks drawn as the engine's particles. Each plume is an
   `OGLC_hook` node of kind `fire` whose sprite sheet of four tongues travels in the file as a `data:` URI (`openglcontext_towns.heroes.shop.flames`). The viewer's OpenGLContext needs the particle fields `upright`, `sheetColumns`, `sheetRows`
   and `prewarm`; without them the flames are round glows.
-- The imp, the rats and the ravens (in their cages, stacked, stuffed on a perch and on the roof) are stored meshes with painted skins, generated from pictures: `openglcontext_towns.heroes.organics` places them, and
+- The imp, the rats and the ravens (in their cages, stacked, stuffed on a perch and on the roof) are stored meshes with painted skins, generated from pictures and kept one to a `.glb` with the skin inside: `openglcontext_towns.heroes.organics` places them, and
   [tools/organics/README.md](tools/organics/README.md) says how they are made.
 - Zones draw what a camera can see (`openglcontext_towns.heroes.shop.sight`). The ground floor is two nodes, `interior-shop` and `interior-storeroom`. With the
   storeroom's door shut, a camera in one room is not drawn the other, and from the street only the shop is drawn; with it open, both are. The workshop draws
@@ -229,7 +229,7 @@ banners and a font furnish the rest.
 | Statues | a goddess 3.8 m high with a white stag, veiled priestesses and acolytes | carved figures of the goddess and her attendants |
 
 The elvish tracery is geometry at the two nearer levels of detail. At the farthest it is a cut-out picture (`alphaMode` MASK) over the windows, and the apse's windows show their glass alone. The dappled light is a blended, glowing decal on the floor; it does not
-move with the sun. The elvish statues are meshes made from pictures by an image-to-mesh service and packed in `src/openglcontext_towns/heroes/cathedral/statuary/`; [tools/statues/README.md](tools/statues/README.md) says
+move with the sun. The elvish statues are meshes made from pictures by an image-to-mesh service and stored as one `.glb` each in `src/openglcontext_towns/heroes/cathedral/statuary/`; [tools/statues/README.md](tools/statues/README.md) says
 how to make them again.
 
 - The nunnery is a plain range of limewash and grey slate with a covered walk down its front and a second walk from the church's south door: a study hall, a larger library, a refectory, a small kitchen

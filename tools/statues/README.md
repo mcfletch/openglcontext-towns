@@ -1,8 +1,9 @@
 # Making the elvish cathedral's statues
 
 `make.py` turns a picture of a figure into the mesh asset the cathedral places, in
-`src/openglcontext_towns/heroes/cathedral/statuary/<name>.npz`. The statues are `goddess`,
-`priestess`, `acolyte` and `stag`.
+`src/openglcontext_towns/heroes/cathedral/statuary/<name>.glb`. The statues are `goddess`,
+`priestess`, `acolyte` and `stag`. Each file is a standard glTF binary with the finest level as the mesh of its root node, the
+coarser levels as `MSFT_lod` alternatives and the vertex normals; `oglc-view` opens it as it is.
 
 ```bash
 python tools/statues/make.py goddess priestess acolyte stag --work ~/statue-work --service http://127.0.0.1:8000

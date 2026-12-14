@@ -2,8 +2,10 @@
 
 Creatures, specimens, bones, plants and food in the magic shop, and the carcasses, hams, fowl, hares and fish of the butcher's and
 fishmonger's, are meshes generated from pictures, not geometry written in code. Each is stored in `src/openglcontext_towns/heroes/organics/`
-as `<name>.npz` (three levels of detail) and `<name>.jpg` (the skin of the finest), and placed with
-`openglcontext_towns.heroes.organics.place_organic`.
+as `<name>.glb`, and placed with `openglcontext_towns.heroes.organics.place_organic`. A model file is a standard glTF binary: one root node
+whose mesh is the finest level, the two coarser levels as its `MSFT_lod` alternatives, and the skin of the finest level embedded as a JPEG
+base-colour texture. The coarser levels carry their colour in `COLOR_0` and share one plain material. `oglc-view` opens a model
+file as it is. `openglcontext_towns.glbmodel` reads (`read_model`, which needs numpy only) and writes (`write_model`) the format.
 
 ## Making a model
 
@@ -20,7 +22,8 @@ colours of the near side's rim, and `plate` drops a floor or shadow the mesher b
 2. TRELLIS (MIT) builds a textured mesh from the picture. The GLB is kept in `--work` and reused while it is there; `--mesh-seed`
    builds it again from another seed.
 3. The mesh is welded, reduced with `opengl_decimate`, unwrapped with `xatlas` and its skin baked from the generated surface.
-   The two coarser levels carry their colour in the vertices and share one material.
+   The two coarser levels carry their colour in the vertices and share one material. `glbmodel.write_model` writes the three levels and
+   the skin as one `.glb`.
 
 The levels hold about `triangles`, a quarter of that, and at most 60. The service is a local server with
 `POST /v1/images/generations` and `POST /v1/3d/generations`; it takes one request at a time. The script needs `opengl_decimate`,

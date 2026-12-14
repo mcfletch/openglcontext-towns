@@ -11,6 +11,7 @@
 - `oglc-hero shop`: the Hand and Eye, a magic shop with a stocked shop room and storeroom, a workshop, an attic, a cellar and a sewer, doors and drapes an application can switch, and an animation (`--still` writes it without).
 - `oglc-hero cathedral`: the Cathedral of the Silver Huntress, in an elvish or a gothic style, with its nunnery and walled close, doors an application can switch and zones that draw what a camera can see.
 - `heroes.organics`: one package of stored organic models for the magic shop's creatures and specimens and the trades' carcasses and fish, made by `tools/organics/make.py`.
+- Stored models are standard `.glb` files: the organic models and the cathedral's statues are each one file whose coarser levels of detail are `MSFT_lod` alternatives, with an organic model's skin embedded as its base-colour texture, so `oglc-view` and Blender open them. `openglcontext_towns.glbmodel` reads and writes them.
 - Plan pipeline: fields, streets, blocks, lanes, plots, buildings.
 - Building kit: timber, plaster and stone facades, roofs, windows, doors, balconies, yards, outbuildings.
 - Landmarks: parish church, market square and stalls, walls, gatehouses, keep, town hall, bridges, wharves, covered lanes.

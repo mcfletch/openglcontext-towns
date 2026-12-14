@@ -3,7 +3,7 @@
     python tools/statues/make.py priestess --work /tmp/statues --service http://127.0.0.1:8000
 
 Each statue is described by an entry of :data:`STATUES`. The run keeps what it makes in the ``--work`` directory and skips a step whose file is
-already there, then writes ``src/openglcontext_towns/heroes/cathedral/statuary/<name>.npz``. ``README.md`` beside this file says what it needs.
+already there, then writes ``src/openglcontext_towns/heroes/cathedral/statuary/<name>.glb``. ``README.md`` beside this file says what it needs.
 """
 from __future__ import annotations
 
@@ -24,6 +24,9 @@ from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
+
+from openglcontext_towns.glbmodel import Level, write_model
+from openglcontext_towns.heroes.cathedral.statuary import Surface
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parents[1] / 'src' / 'openglcontext_towns' / 'heroes' / 'cathedral' / 'statuary'
@@ -360,9 +363,9 @@ def graft(head: Head, body: tuple[np.ndarray, np.ndarray], close_up: tuple[np.nd
 
 # ---- the levels ------------------------------------------------------------------------------------------------------------------------
 
-def make_levels(statue: Statue, body: tuple[np.ndarray, np.ndarray], parts: list[tuple[np.ndarray, np.ndarray]] | None) -> dict[str, np.ndarray]:
-    """``positions<k>`` and ``triangles<k>`` for each level. The levels past the grafted ones are the body as generated: one closed surface with no join to crack open."""
-    out: dict[str, np.ndarray] = {}
+def make_levels(statue: Statue, body: tuple[np.ndarray, np.ndarray], parts: list[tuple[np.ndarray, np.ndarray]] | None) -> list[Level]:
+    """The levels, finest first, with their vertex normals. The levels past the grafted ones are the body as generated: one closed surface with no join to crack open."""
+    out: list[Level] = []
     for level, count in enumerate(statue.levels):
         if parts is not None and level < len(statue.grafted):
             positions, triangles, offset = [], [], 0
@@ -374,7 +377,8 @@ def make_levels(statue: Statue, body: tuple[np.ndarray, np.ndarray], parts: list
             p, t = np.concatenate(positions), np.concatenate(triangles)
         else:
             p, t = reduce(*body, count)
-        out['positions%d' % level], out['triangles%d' % level] = p, t
+        p, t = p.astype('f4'), t.astype('u4')
+        out.append(Level(p, Surface(p, t.astype('i8')).normals(), t))
         print('level %d: %d triangles' % (level, len(t)))
     return out
 
@@ -405,10 +409,9 @@ def make(name: str, work: Path, service: str, *, new_pictures: bool = False) -> 
         if not head_raw.exists():
             model_geometry(service, close_up, head_raw, smooth=4)
         parts = graft(statue.head, body, load(head_raw))
-    asset = ASSETS / (name + '.npz')
-    levels = make_levels(statue, body, parts)
-    with staged_file(str(asset)) as stream:
-        np.savez_compressed(stream, **levels)
+    asset = ASSETS / (name + '.glb')
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    write_model(asset, name, make_levels(statue, body, parts), roughness=0.45, tint=(0.74, 0.745, 0.76))
     return asset
 
 

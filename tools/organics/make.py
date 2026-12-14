@@ -3,7 +3,7 @@
     python tools/organics/make.py ham imp --work /tmp/organics --service http://172.17.0.1:8000
 
 Each model is described by an entry of :data:`subjects.SUBJECTS`. The mesh the service returns is kept in the ``--work`` directory and
-reused while it is there; the run then writes ``<name>.npz`` and ``<name>.jpg`` into ``src/openglcontext_towns/heroes/organics/``.
+reused while it is there; the run then writes ``<name>.glb``, with the skin inside it, into ``src/openglcontext_towns/heroes/organics/``.
 ``README.md`` beside this file says what it needs.
 """
 from __future__ import annotations
@@ -27,6 +27,9 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from subjects import STUDIO, SUBJECTS, Subject
+
+from openglcontext_towns.glbmodel import Level, write_model
+from openglcontext_towns.heroes.organics import LOOKS
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parents[1] / 'src' / 'openglcontext_towns' / 'heroes' / 'organics'
@@ -285,12 +288,11 @@ def bake(skin: Skin, positions: np.ndarray, normals: np.ndarray, uvs: np.ndarray
 
 # ---- the asset -------------------------------------------------------------------------------------------------------------------------
 
-def convert(source: Path, subject: Subject) -> tuple[dict[str, np.ndarray], Image.Image]:
+def convert(source: Path, subject: Subject) -> tuple[list[Level], Image.Image]:
     """The levels of detail of a generated mesh and the skin of the finest.
 
-    Level 0 is textured (``positions0``, ``normals0``, ``uvs0``, ``triangles0``). The two coarser levels carry a linear vertex
-    colour (``colours<k>``) in place of coordinates, so every distant model is drawn with one material. Every level spans the box of
-    the generated mesh as :func:`stand` set it.
+    The first level is textured. The two coarser levels carry a linear vertex colour in place of texture coordinates, so every
+    distant model is drawn with one material. Every level spans the box of the generated mesh as :func:`ground` set it.
     """
     positions, uvs, triangles, picture = load(source)
     positions, uvs, triangles = without_plate(orient(positions, subject), uvs, triangles, subject.plate)
@@ -301,16 +303,14 @@ def convert(source: Path, subject: Subject) -> tuple[dict[str, np.ndarray], Imag
     fine = fitted(fine, positions)
     normals = normals_of(fine, faces)
     mapping, laid, coordinates = unwrap(fine, faces, subject.texture)
-    arrays = {'positions0': fine[mapping].astype('f4'), 'normals0': normals[mapping].astype('f4'), 'uvs0': coordinates.astype('f4'),
-              'triangles0': laid.astype('u4')}
+    levels = [Level(fine[mapping].astype('f4'), normals[mapping].astype('f4'), laid.astype('u4'), coordinates.astype('f4'))]
     image = bake(skin, fine[mapping], normals[mapping], coordinates, laid, subject.texture)
-    for level, count in ((1, max(subject.triangles // 4, 100)), (2, min(max(subject.triangles // 48, 20), 60))):
+    for count in (max(subject.triangles // 4, 100), min(max(subject.triangles // 48, 20), 60)):
         p, t = reduce(*surface, count)
         p = fitted(p, positions)
         n = normals_of(p, t)
-        arrays.update({'positions%d' % level: p.astype('f4'), 'normals%d' % level: n.astype('f4'),
-                       'colours%d' % level: linear(skin.at(p, n, 24)).astype('f4'), 'triangles%d' % level: t.astype('u4')})
-    return arrays, image
+        levels.append(Level(p.astype('f4'), n.astype('f4'), t.astype('u4'), None, linear(skin.at(p, n, 24)).astype('f4')))
+    return levels, image
 
 
 def make(name: str, work: Path, service: str, *, new_picture: bool = False, subject: Subject | None = None) -> Path:
@@ -327,13 +327,13 @@ def make(name: str, work: Path, service: str, *, new_picture: bool = False, subj
         raw.unlink(missing_ok=True)
     if not raw.exists():
         model_mesh(service, subject, picture, raw)
-    arrays, image = convert(raw, subject)
+    levels, image = convert(raw, subject)
     ASSETS.mkdir(parents=True, exist_ok=True)
-    asset = ASSETS / (name + '.npz')
-    with staged_file(str(asset)) as stream:
-        np.savez_compressed(stream, **arrays)
-    with staged_file(str(ASSETS / (name + '.jpg'))) as stream:
-        image.save(stream, format='JPEG', quality=90)
+    asset = ASSETS / (name + '.glb')
+    skin = io.BytesIO()
+    image.save(skin, format='JPEG', quality=90)
+    look = LOOKS[name]
+    write_model(asset, name, levels, skin=skin.getvalue(), roughness=look.roughness, alpha=look.alpha, emissive=look.emissive)
     return asset
 
 

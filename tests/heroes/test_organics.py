@@ -70,11 +70,26 @@ class TestTheStoredModels:
         assert hero_lib.colour_path(material).stat().st_size > 1000
 
 
-def test_every_stored_mesh_has_a_look_and_a_skin():
-    folder = files('openglcontext_towns.heroes.organics')
-    skins = {entry.name.removesuffix('.jpg') for entry in folder.iterdir() if entry.name.endswith('.jpg')}
-    assert set(stored()) == skins
+def test_every_stored_mesh_has_a_look():
     assert set(stored()) <= set(LOOKS)
+
+
+def test_each_model_is_one_glb_with_its_skin_inside():
+    folder = files('openglcontext_towns.heroes.organics')
+    assert {entry.name for entry in folder.iterdir() if entry.is_file() and not entry.name.endswith(('.py', '.pyc'))} == {n + '.glb' for n in stored()}
+    for name in stored():
+        assert load_organic(name).skin[:3] == b'\xff\xd8\xff'
+
+
+@pytest.mark.parametrize('name', stored())
+def test_a_stored_model_is_a_standard_gltf_of_three_levels(name):
+    pygltflib = pytest.importorskip('pygltflib')
+    document = pygltflib.GLTF2().load_from_bytes((files('openglcontext_towns.heroes.organics') / (name + '.glb')).read_bytes())
+    roots = [document.nodes[i] for i in document.scenes[0].nodes]
+    assert [node.name for node in roots] == [name]
+    assert len(roots[0].extensions['MSFT_lod']['ids']) == 2
+    assert len(document.images) == 1 and document.images[0].mimeType == 'image/jpeg'
+    assert document.materials[document.meshes[roots[0].mesh].primitives[0].material].pbrMetallicRoughness.baseColorTexture is not None
 
 
 def test_every_look_is_a_model_the_maker_describes():

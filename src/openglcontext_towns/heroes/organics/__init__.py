@@ -1,7 +1,7 @@
 """Organic models: stored meshes with painted skins, set into a furnishing.
 
-Each model is ``<name>.npz`` beside this file, three levels of detail, and ``<name>.jpg``, the skin of the finest;
-``tools/organics/make.py`` makes them from pictures drawn and meshed by the image-to-3D service. A stored model stands on y = 0,
+Each model is ``<name>.glb`` beside this file (see :mod:`openglcontext_towns.glbmodel`): three levels of detail and, inside the file,
+the skin of the finest. ``tools/organics/make.py`` makes them from pictures drawn and meshed by the image-to-3D service. A stored model stands on y = 0,
 centred on x and z, facing +z, with its largest dimension 1. :func:`stored` names the models present and :func:`place_organic`
 sizes one, turns it and sets it into a :class:`~openglcontext_towns.frame.Frame`.
 
@@ -16,7 +16,6 @@ from __future__ import annotations
 import functools
 from dataclasses import dataclass
 from importlib.resources import files
-from io import BytesIO
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +23,7 @@ from opengl_extrusions import Primitive
 
 from openglcontext_towns.files import write_bytes
 from openglcontext_towns.frame import Frame
+from openglcontext_towns.glbmodel import Level, read_model
 from openglcontext_towns.heroes.furnishings_base import face
 from openglcontext_towns.materials import Material
 from openglcontext_towns.meshbuilder import Vec
@@ -94,22 +94,12 @@ ORGANICS: dict[str, Spec] = {
 
 
 @dataclass(frozen=True)
-class Level:
-    """One level of detail: ``uvs`` into the skin, or ``colours`` (linear RGB) at the vertices."""
-
-    positions: np.ndarray
-    normals: np.ndarray
-    triangles: np.ndarray
-    uvs: np.ndarray | None = None
-    colours: np.ndarray | None = None
-
-
-@dataclass(frozen=True)
 class Organic:
-    """A stored model: its levels, finest first."""
+    """A stored model: its levels, finest first, and the encoded JPEG the finest wears."""
 
     name: str
     levels: tuple[Level, ...]
+    skin: bytes
 
     @property
     def extent(self) -> np.ndarray:
@@ -124,7 +114,7 @@ def _read(filename: str) -> bytes:
 @functools.cache
 def stored() -> tuple[str, ...]:
     """The names of the models whose mesh is beside this file, sorted."""
-    return tuple(sorted(entry.name.removesuffix('.npz') for entry in files(__name__).iterdir() if entry.name.endswith('.npz')))
+    return tuple(sorted(entry.name.removesuffix('.glb') for entry in files(__name__).iterdir() if entry.name.endswith('.glb')))
 
 
 def pending() -> tuple[str, ...]:
@@ -136,10 +126,10 @@ def pending() -> tuple[str, ...]:
 @functools.cache
 def load_organic(name: str) -> Organic:
     """The stored model ``name``."""
-    with np.load(BytesIO(_read(name + '.npz'))) as arrays:
-        levels = tuple(Level(arrays['positions%d' % k], arrays['normals%d' % k], arrays['triangles%d' % k],
-                             arrays.get('uvs%d' % k), arrays.get('colours%d' % k)) for k in range(3))
-    return Organic(name, levels)
+    model = read_model(_read(name + '.glb'))
+    if model.skin is None:
+        raise ValueError('the model %s has no skin' % name)
+    return Organic(name, model.levels, model.skin)
 
 
 def organic_materials() -> list[Material]:
@@ -160,7 +150,7 @@ def install_organics(textures: Path) -> None:
     textures = Path(textures)
     textures.mkdir(parents=True, exist_ok=True)
     for name in stored():
-        skin = _read(name + '.jpg')
+        skin = load_organic(name).skin
         path = textures / ('organic_%s_diff.jpg' % name)
         if not path.exists() or path.read_bytes() != skin:
             write_bytes(path, skin)

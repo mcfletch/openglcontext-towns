@@ -1,8 +1,8 @@
 """The generated statues: surfaces made from pictures, in levels of detail, and the veined marble they are cut from.
 
-Each ``<name>.npz`` of this package is one figure: ``positions<k>`` and ``triangles<k>`` for level ``k``, finest first, y up, the front toward +z, standing on y = 0 on
-a base of its own. ``tools/statues/make.py`` in the repository makes them: a picture of the figure, its geometry from an image-to-geometry model, the face from a
-close-up of the same figure, and the reductions.
+Each ``<name>.glb`` of this package is one figure (see :mod:`openglcontext_towns.glbmodel`): its levels finest first, the coarser ones as ``MSFT_lod`` alternatives of
+the finest, y up, the front toward +z, standing on y = 0 on a base of its own, with the vertex normals. ``tools/statues/make.py`` in the repository makes them: a picture
+of the figure, its geometry from an image-to-geometry model, the face from a close-up of the same figure, and the reductions.
 
 =========== ==================================== ===========================
 Name        Figure                               Triangles by level
@@ -23,6 +23,7 @@ import numpy as np
 from opengl_extrusions import Primitive
 
 from openglcontext_towns.frame import Frame
+from openglcontext_towns.glbmodel import read_model
 
 __all__ = ['Surface', 'statue_levels', 'veins', 'carve', 'STONE']
 
@@ -35,13 +36,16 @@ _VEIN = np.array([0.62, 0.70, 0.88])
 
 @dataclass(frozen=True, eq=False)
 class Surface:
-    """One level of a figure."""
+    """One level of a figure: its vertices and triangles, and the vertex normals when the file that held it stored them."""
 
     positions: np.ndarray
     triangles: np.ndarray
+    stored_normals: np.ndarray | None = None
 
     def normals(self) -> np.ndarray:
-        """A unit normal for each vertex, its triangles weighted by area."""
+        """A unit normal for each vertex: the stored ones, or else each vertex's triangles weighted by area."""
+        if self.stored_normals is not None:
+            return self.stored_normals
         corners = self.positions[self.triangles]
         face = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
         normals = np.zeros_like(self.positions)
@@ -54,9 +58,8 @@ class Surface:
 @cache
 def statue_levels(name: str) -> tuple[Surface, ...]:
     """The levels of the figure ``name``, finest first."""
-    with resources.files(__name__).joinpath(name + '.npz').open('rb') as stream, np.load(stream) as data:
-        count = len(data.files) // 2
-        return tuple(Surface(data['positions%d' % k].astype('f4'), data['triangles%d' % k].astype('i8')) for k in range(count))
+    model = read_model(resources.files(__name__).joinpath(name + '.glb').read_bytes())
+    return tuple(Surface(level.positions, level.triangles.astype('i8'), level.normals) for level in model.levels)
 
 
 def veins(points: np.ndarray) -> np.ndarray:

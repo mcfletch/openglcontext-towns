@@ -1,6 +1,8 @@
 """The generated statues of the elvish cathedral: their surfaces, their marble, the pieces made of them and where each style puts them."""
 from __future__ import annotations
 
+from importlib.resources import files
+
 import numpy as np
 import pytest
 
@@ -36,6 +38,21 @@ class TestEachSurface:
         for surface in statue_levels(name):
             assert surface.triangles.min() >= 0 and surface.triangles.max() < len(surface.positions)
             assert np.allclose(np.linalg.norm(surface.normals(), axis=1), 1.0, atol=1e-3)
+
+
+def test_each_figure_is_one_glb_and_nothing_else_is_stored_beside_it():
+    folder = files('openglcontext_towns.heroes.cathedral.statuary')
+    assert {entry.name for entry in folder.iterdir() if entry.is_file() and not entry.name.endswith(('.py', '.pyc'))} == {n + '.glb' for n in LEVELS}
+
+
+@pytest.mark.parametrize('name', sorted(LEVELS))
+def test_a_figure_is_a_standard_gltf_whose_levels_are_msft_lod_alternatives(name):
+    pygltflib = pytest.importorskip('pygltflib')
+    document = pygltflib.GLTF2().load_from_bytes((files('openglcontext_towns.heroes.cathedral.statuary') / (name + '.glb')).read_bytes())
+    roots = [document.nodes[i] for i in document.scenes[0].nodes]
+    assert [node.name for node in roots] == [name]
+    assert len(roots[0].extensions['MSFT_lod']['ids']) == len(LEVELS[name]) - 1
+    assert document.meshes[roots[0].mesh].primitives[0].attributes.NORMAL is not None
 
 
 class TestTheMarble:

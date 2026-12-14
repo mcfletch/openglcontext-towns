@@ -435,7 +435,7 @@ The first elvish statues were built by lathe and tube with a hand-modelled head.
 animals now come from the workspace's flux-server: a FLUX picture, then TripoSG geometry, then `opengl_decimate`. `tools/statues/make.py` does it, with the pictures it started from in `tools/statues/pictures/`.
 
 - A whole-body mesh from TripoSG has no face. The head is generated again from a close-up and joined as a blend of distance fields: the whole head for the goddess, the face alone for the hooded attendants.
-- The meshes are `statuary/*.npz`, positions and triangles, in the wheel's package data (1.1 MB for four). The marble's veins are vertex colours made when the piece is built, so the meshes need no texture coordinates.
+- The meshes are `statuary/*.glb`, one file for each figure with its levels as `MSFT_lod` alternatives, positions, normals and triangles, in the wheel's package data (2.0 MB for four). The marble's veins are vertex colours made when the piece is built, so the meshes need no texture coordinates.
 - Pieces and their triangles at the three levels, plinth included: the goddess 50,598, 10,299, 1,656; her small image 10,599, 1,900, 656; the priestess 12,599, 3,300, 656; the acolyte 12,599, 3,299, 656; the white stag
   12,600, 3,300, 656. Every placement of a piece shares one mesh per level (`MSFT_lod`).
 - The gothic statues are unchanged.

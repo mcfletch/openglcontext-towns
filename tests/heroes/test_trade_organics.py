@@ -86,7 +86,7 @@ class TestEachStoredModel:
         assert middle.colours is not None and coarse.colours is not None and middle.uvs is None and coarse.uvs is None
 
     def test_its_skin_is_a_square_of_the_size_a_material_reads(self, name):
-        skin = Image.open(BytesIO(organics._read(name + '.jpg')))
+        skin = Image.open(BytesIO(load_organic(name).skin))
         assert skin.width == skin.height and skin.width in (512, 1024)
 
     def test_its_texture_coordinates_lie_in_the_skin(self, name):

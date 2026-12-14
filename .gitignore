@@ -14,5 +14,8 @@ htmlcov/
 # generated textures and scenes
 textures/
 *.glb
+# the stored models are package data
+!src/openglcontext_towns/heroes/organics/*.glb
+!src/openglcontext_towns/heroes/cathedral/statuary/*.glb
 samples/tiles-*/
 samples/gallery/

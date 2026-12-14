@@ -39,7 +39,7 @@ names the categories each trade sells.
 ## Organic models
 
 Carcasses, ham, fowl, hare and fish come from the generation service (FLUX picture, then a mesh), made by `tools/organics/make.py`
-and stored in `heroes/organics/` as `<name>.npz` (three levels) and `<name>.jpg` (skin); `tools/organics/README.md` has the
+and stored in `heroes/organics/` as `<name>.glb` (three levels, the skin inside); `tools/organics/README.md` has the
 procedure. `organics.place_organic(f, name, ...)` draws a stored model, or a plain turned stand-in of the same extent when it is not stored.
 All nine are stored: `pig_carcass`, `sheep_carcass`, `beef_side`, `ham`, `fowl`, `hare`, `fish_herring`, `fish_trout`, `fish_pike`.
 `sheep_carcass` is a split lamb on its shank and `ham` has a red-brown skin; both are candidates for another generation.
