@@ -37,7 +37,9 @@ Commit after each item and mark it here.
 1. [x] Doors and the rising road: every front door opens onto ground at its sill. The street up the hill is laid level at the
    road, houses take their floor from the ground at their door and have a doorstep (`slice-view ... --camera yard`, then
    walk north up the way; `tests/test_herotown_gatelane_doors.py`).
-2. [ ] Tavern roof: one material over the whole roof.
+2. [x] Tavern roof: one material over the whole roof. The streaks were sheared UVs (arc length measured from angle 0 on a
+   cone); `masonry.revolve` lays each 15 degree bay about its own middle (`tests/test_masonry_revolve.py`; look at the tower's
+   roof from all sides once the tavern tile is rebuilt, item 3).
 3. [ ] Tavern interior: its furnishings show in the viewer through the zones.
 4. [ ] Frame rate: measure where the time goes, then fix it; 60 fps is the target.
 5. [ ] Hill: much taller, steep rock sides. 15 m is assumed until the user says (see below).
