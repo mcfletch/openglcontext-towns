@@ -113,5 +113,7 @@ E5. [ ] Outdoor walkability audit by walking: gate to lanes, yards, doors, taver
     stop at its source; a test that fails when a named way closes.
 E6. [ ] Indoor pace: a zone carries a walk-pace factor the walk mode applies smoothly (engine); tavern and house zones 0.5 to 0.6.
 E7. [ ] A floating torch (oglc-view-0106.png): find the unsupported placement; test that every light prop touches a wall, post, ground or hanger.
-E8. [ ] No pennants or bunting in the hero town; across lanes: rope with bells and talismans, hung herbs, bone and feather wards, rags, shuttered lanterns.
+E8. [x] No pennants or bunting in the hero town: `warding_line` (landmarks) hangs a rope with iron bells, herb bundles, garlic, bone wards and
+    rags; `TownGeometry.string_across` is the hook, `HeroGeometry` and the slice's yard use it. `bunting` stays in the kit for other towns.
+    Shuttered lanterns across the lane are not made.
 

@@ -35,6 +35,7 @@ from openglcontext_towns.herotown.network import plaza_entries, plaza_radius
 from openglcontext_towns.herotown.site import GATE, PALISADE_TOWER_EVERY, WELL
 from openglcontext_towns.herotown.trees import HeroTrees
 from openglcontext_towns.herotown.village import HALF_WIDTH, Pen, Slot
+from openglcontext_towns.landmarks import warding_line
 from openglcontext_towns.materials import Material, MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.plots import Plot
@@ -178,6 +179,10 @@ class HeroGeometry(TownGeometry):
         #: The vertex colour of ground that shows its relief: darker in hollows and lighter on crests (:func:`~openglcontext_towns.reliefshade.relief_tint`).
         self.relief = relief_tint(self.height)
         self.apron_tint = self.relief
+
+    def string_across(self, frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream) -> None:
+        """A rope of iron bells, herbs, garlic, bone wards and rags across the lane; the hero town hangs no festival flags."""
+        warding_line(frame, a, b, stream)
 
     # the ground is the terrain: no road grading, since the layout's lanes lie on the hills as they are
     def height(self, x: float | np.ndarray, z: float | np.ndarray) -> np.ndarray:

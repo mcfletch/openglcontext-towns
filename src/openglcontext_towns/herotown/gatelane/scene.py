@@ -24,7 +24,7 @@ from openglcontext_towns.herotown.gatelane.fields import field_materials
 from openglcontext_towns.herotown.gatelane.omens import omen_materials
 from openglcontext_towns.herotown.town import hero_materials
 from openglcontext_towns.house import HouseSpec
-from openglcontext_towns.landmarks import bunting
+from openglcontext_towns.landmarks import warding_line
 from openglcontext_towns.materials import Material
 from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.parts import EYE, Opening, beam, prism
@@ -513,7 +513,7 @@ class LaneScene:
     # -- the yard, the gate and the wall -------------------------------------------------------------
 
     def yard(self, mesh: MeshBuilder) -> None:
-        """The well on its steps, the shrine, the benches and the cart, the watch fire and the strings of flags."""
+        """The well on its steps, the shrine, the benches and the cart, the watch fire and the ropes of wards."""
         wx, wz = gl.WELL
         ground = self.land(wx, wz) + PAVING_LIFT
         frame = Frame(mesh, (0.0, ground, 0.0), 0.0, None, detail=0)
@@ -526,9 +526,9 @@ class LaneScene:
         low = Frame(mesh, (0.0, ground, 0.0), 0.0, None, detail=0)
         cart(low, 5.2, 112.0, 1.2, Stream(self.plan.seed, 'cart'))
         self.brazier(mesh, -5.6, 110.6)
-        s = Stream(self.plan.seed, 'bunting')
+        s = Stream(self.plan.seed, 'wards')
         for k, (a, b) in enumerate((((-6.6, 5.0, 112.5), (6.9, 4.8, 104.0)), ((-7.0, 4.9, 104.5), (6.6, 5.2, 113.0)))):
-            bunting(low, np.array(a), np.array(b), s.child(k), sag=0.8, flags=26)
+            warding_line(low, np.array(a), np.array(b), s.child(k), sag=0.8, wards=14)
 
     def _shrine(self, mesh: MeshBuilder, x: float, z: float, ground: float) -> None:
         frame = Frame(mesh, (x, ground, z), math.pi / 2.0, None, detail=0)

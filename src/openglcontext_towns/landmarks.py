@@ -14,7 +14,7 @@ from openglcontext_towns.props import barrel, blob, crate
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.vecmath import cross
 
-__all__ = ['market_stall', 'market_cross', 'market_square', 'stall_layout', 'Stall']
+__all__ = ['warding_line', 'market_stall', 'market_cross', 'market_square', 'stall_layout', 'Stall']
 
 UP = np.array([0.0, 1.0, 0.0])
 
@@ -219,6 +219,37 @@ def market_square(frame: Frame, centre: tuple[float, float], size: tuple[float, 
                 barrel(frame, (px, float(height(px, pz)), pz), 0.3, 0.8)
             else:
                 crate(frame, (px, float(height(px, pz)), pz), (0.6, 0.5, 0.5))
+
+
+def warding_line(frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream, *, sag: float = 0.7, wards: int = 9) -> None:
+    """A rope hung in a curve between two points (x, y, z) with what a frightened street ties to it: iron bells, bundles of herbs and garlic, bone wards and rags."""
+    a, b = np.asarray(a, dtype='f8'), np.asarray(b, dtype='f8')
+    span = b - a
+    length = float(np.linalg.norm(span))
+    if length < 1.0:
+        return
+    side = cross(span / length, UP)
+    side = side / max(float(np.linalg.norm(side)), 1e-9)
+    fine = max(wards * 2, 8)
+    points = [a + span * t - UP * sag * 4.0 * t * (1.0 - t) for t in np.linspace(0.0, 1.0, fine + 1)]
+    for p, q in zip(points, points[1:], strict=False):
+        beam(frame, 'rope', p, q, 0.014, 0.014, side)
+    for k in range(wards):
+        at = points[1 + (k * (fine - 2)) // max(wards - 1, 1)]
+        kind = stream.child('w', k).choice(('bell', 'herbs', 'garlic', 'bone', 'rag'))
+        beam(frame, 'rope', at, at - UP * 0.12, 0.006, 0.006, side)
+        hang = at - UP * 0.12
+        if kind == 'bell':
+            prism(frame, 'iron', tuple(hang - UP * 0.1), 0.06, 0.1, sides=6, radius_top=0.02)
+        elif kind == 'herbs':
+            prism(frame, 'leaf_dark', tuple(hang - UP * 0.3), 0.075, 0.3, sides=6, radius_top=0.02)
+        elif kind == 'garlic':
+            for j in range(4):
+                prism(frame, 'trim_white', tuple(hang - UP * (0.06 + 0.07 * j)), 0.035, 0.06, sides=5)
+        elif kind == 'bone':
+            prism(frame, 'bone_weathered', tuple(hang - UP * 0.2), 0.016, 0.2, sides=4)
+        else:
+            prism(frame, 'cloth_russet', tuple(hang - UP * 0.35), 0.05, 0.35, sides=4, radius_top=0.02)
 
 
 def bunting(frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream, *, sag: float = 0.7, flags: int = 18) -> None:

@@ -841,7 +841,11 @@ class TownGeometry:
                 if self._in_building(a) or self._in_building(b):
                     continue
                 ya, yb = float(self.height(a[0], a[1])) + FESTOON_HEIGHT, float(self.height(b[0], b[1])) + FESTOON_HEIGHT
-                bunting(frame, np.array([a[0], ya, a[1]]), np.array([b[0], yb, b[1]]), Stream(self.seed, 'flags', ident, k))
+                self.string_across(frame, np.array([a[0], ya, a[1]]), np.array([b[0], yb, b[1]]), Stream(self.seed, 'flags', ident, k))
+
+    def string_across(self, frame: Frame, a: np.ndarray, b: np.ndarray, stream: Stream) -> None:
+        """What hangs between two fronts across a street: a line of festival flags. A town of another mood overrides it."""
+        bunting(frame, a, b, stream)
 
     def _wall_steps(self, frame: Frame, tip: np.ndarray, heading: np.ndarray) -> None:
         """Steps up the wall where a road stops at it: the flight runs along the wall to the side no building or tower stands on."""
