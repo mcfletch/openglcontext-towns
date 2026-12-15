@@ -53,7 +53,9 @@ Commit after each item and mark it here.
    to a closed palisade (`slice-view ... --camera round` from above, `--camera ring` in the lane). Frame times now 15 to 22 ms at 4K.
 7. [x] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles. Small fenced
    fields with crops and furrows that stand up, four tiles (`slice-view ... --camera fields`, `--camera round`).
-8. [ ] Copses left uncleared among the fields.
+8. [x] Copses left uncleared among the fields: fifteen stands of oak, maple, fir and bushes with rank grass, tree meshes near
+   the wall and cards further out; tree leaves no longer shine at night (`slice-view ... --camera round` from above, or
+   `--camera fields --eye=58,9,132 --look-at=82,4,76`).
 9. [ ] Forest: uneven edge and depth, not a uniform backdrop.
 10. [ ] Story: the adventurer is too old to protect them, the monsters know it and are about to invade.
 
