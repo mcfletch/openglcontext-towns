@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 
 from openglcontext_towns.cliffs import CliffHill
+from openglcontext_towns.herotown.site import TOP_RISE
 from openglcontext_towns.house import front_door_span
 from openglcontext_towns.rng import Stream
 
@@ -32,7 +33,7 @@ GATE_HALF = 5.6
 #: The well, off the lane's axis so that it does not stand in the view up the lane.
 WELL = (2.6, 108.0)
 #: The finial of the tavern's tower, in metres above the village's ground, which every view up the lane ends on.
-TOWER_SEEN = (0.4, 30.7, 5.0)
+TOWER_SEEN = (0.4, TOP_RISE + 22.7, 5.0)
 #: Where in the well yard the tower is looked at from, (x, z).
 YARD_VIEW = (-3.5, 113.5)
 

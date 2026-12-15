@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 from openglcontext_towns.cliffs import STEPS, rock_face
 from openglcontext_towns.herotown.hillrock import HillRock
 from openglcontext_towns.herotown.layout import build_layout
-from openglcontext_towns.herotown.site import PLATFORM_CENTRE, Site, make_site
+from openglcontext_towns.herotown.site import PLATFORM_CENTRE, TOP_RISE, Site, make_site
 from openglcontext_towns.herotown.town import HeroGeometry, HeroTown, hero_materials
 from openglcontext_towns.materials import Material
 from openglcontext_towns.meshbuilder import MeshBuilder
@@ -107,7 +107,7 @@ def test_the_flank_eases_out_to_the_fields_at_no_more_than_35_degrees(site: Site
     gz, gx = np.gradient(height, step)
     slope = np.hypot(gx, gz)
     flank = hill.in_flank(x, z) & ~hill.on_causeway(x, z, 14.0)
-    assert flank.sum() > 5000
+    assert flank.sum() > 2000
     assert slope[flank].max() < math.tan(math.radians(35.0))
     # the flank's toe is flat enough to build on and it ends within the clearance the village keeps from the hill
     d, reach = hill.band(x, z)
@@ -150,7 +150,9 @@ def test_the_strips_of_the_faces_lie_on_the_height_function_or_under_it(site: Si
         position = arrays['positions'].astype('f8')
         total += len(position)
         ground = site.hill.height(position[:, 0], position[:, 2])
-        assert (position[:, 1] <= ground + 1e-2).all()
+        # where the causeway and the earth heaped against it join the hill they are the ground, and draw_hill leaves the strips out there
+        clear = np.abs(site.hill.ground(position[:, 0], position[:, 2]) - ground) < 1e-9
+        assert (position[clear, 1] <= ground[clear] + 1e-2).all()
         # nearly all stand on it: an overhang is a few columns of the face
         assert (np.abs(position[:, 1] - ground) < 0.05).mean() > 0.5
     assert total > 5000
@@ -225,3 +227,14 @@ def test_the_ground_has_no_gap_beside_the_causeway_or_under_the_faces(geometry: 
         watched = inner & (((distance > -1.0) & (distance < 12.0)) | hill.on_causeway(gx, gz, 5.0))
         assert watched.sum() > 1000
         assert covered[watched].all(), (bounds, int((~covered[watched]).sum()))
+
+
+def test_the_hill_is_a_stronghold_of_bare_rock_above_the_village(site: Site) -> None:
+    """Its top stands TOP_RISE over the ground at its middle, and most of each side's fall is a steep face."""
+    datum = float(site.calmed.height(np.array([0.0]), np.array([0.0]))[0])
+    assert TOP_RISE >= 15.0
+    assert site.top == pytest.approx(datum + TOP_RISE)
+    for name in CLIFFS:
+        foot, drop, _ = _stations(site, name)
+        assert drop.mean() > 0.65 * TOP_RISE, name
+        assert float((drop / foot).mean()) > 2.5, name

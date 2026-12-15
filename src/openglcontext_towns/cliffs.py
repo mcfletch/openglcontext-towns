@@ -19,7 +19,7 @@ hill's own parts.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -438,24 +438,29 @@ class CliffHill:
 
     # -- the causeway --------------------------------------------------------------------------------------------------
 
-    def _nearest(self, x: Array, z: Array) -> tuple[Array, Array, Array]:
-        """For each point, its distance to the causeway's centre line, the road's level and half width at the nearest point on it."""
-        shape = np.broadcast(x, z).shape
-        px = np.broadcast_to(np.asarray(x, dtype='f8'), shape).ravel()
-        pz = np.broadcast_to(np.asarray(z, dtype='f8'), shape).ravel()
-        best = np.full(px.shape, np.inf)
-        level = np.zeros(px.shape)
-        half = np.zeros(px.shape)
+    def _legs(self, x: Array, z: Array) -> Iterator[tuple[Array, Array, Array]]:
+        """For each segment of the causeway: every point's distance to it, and the road's level and half width at the nearest point on it."""
+        x, z = np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')
+        px, pz = np.broadcast_arrays(x, z)
         for i in range(len(self._path) - 1):
             a, b = self._path[i], self._path[i + 1]
             ab = b - a
             t = np.clip(((px - a[0]) * ab[0] + (pz - a[1]) * ab[1]) / float(ab @ ab), 0.0, 1.0)
-            d = np.hypot(px - (a[0] + t * ab[0]), pz - (a[1] + t * ab[1]))
-            closer = d < best
-            best = np.where(closer, d, best)
-            level = np.where(closer, self._level[i] + (self._level[i + 1] - self._level[i]) * t, level)
-            half = np.where(closer, self._half[i] + (self._half[i + 1] - self._half[i]) * t, half)
-        return best.reshape(shape), level.reshape(shape), half.reshape(shape)
+            yield (np.hypot(px - (a[0] + t * ab[0]), pz - (a[1] + t * ab[1])), self._level[i] + (self._level[i + 1] - self._level[i]) * t,
+                   self._half[i] + (self._half[i + 1] - self._half[i]) * t)
+
+    def _nearest(self, x: Array, z: Array) -> tuple[Array, Array, Array]:
+        """For each point, its distance to the causeway's centre line, the road's level and half width at the nearest point on it."""
+        shape = np.broadcast(x, z).shape
+        best = np.full(shape, np.inf)
+        level = np.zeros(shape)
+        half = np.zeros(shape)
+        for distance, at_level, width in self._legs(x, z):
+            closer = distance < best
+            best = np.where(closer, distance, best)
+            level = np.where(closer, at_level, level)
+            half = np.where(closer, width, half)
+        return best, level, half
 
     def on_causeway(self, x: Array, z: Array, margin: float = 0.0) -> Array:
         """Whether each point is within the causeway's width (plus ``margin`` each side)."""
@@ -470,13 +475,15 @@ class CliffHill:
         """The ground: the hill and the spur of earth beside the causeway, without the road's own surface."""
         x, z = np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')
         h = self.ground(x, z)
-        d, level, half = self._nearest(x, z)
-        q = d - half
+        d, _level, half = self._nearest(x, z)
         slope, along_road, at_edge = self.SPUR
         sd = self.platform.signed_distance(x, z)
         wall = along_road + (at_edge - along_road) * (1.0 - _smooth(sd / 7.0))
-        lift = level - wall - np.maximum(q, 0.0) * slope
-        return np.where(q > -0.0, np.maximum(h, lift), h)  # type: ignore[no-any-return]
+        # the earth heaped against every leg of the road: the highest of them, so that no step is left where the nearest leg changes
+        lift = np.full(h.shape, -np.inf)
+        for distance, level, width in self._legs(x, z):
+            lift = np.maximum(lift, level - np.maximum(distance - width, 0.0) * slope)
+        return np.where(d - half > -0.0, np.maximum(h, lift - wall), h)  # type: ignore[no-any-return]
 
     def bed_height(self, x: Array, z: Array) -> Array:
         """The ground as a mesh lays it: :meth:`terrain_height`, held under the road's surface within the causeway's width."""

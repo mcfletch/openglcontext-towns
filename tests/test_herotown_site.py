@@ -9,7 +9,15 @@ from scipy import ndimage
 
 from openglcontext_towns.geometry import area, points_in_polygon
 from openglcontext_towns.herotown.network import hill_clearance
-from openglcontext_towns.herotown.site import GATE, PLATFORM_CENTRE, PLATFORM_HALF, WELL, Site, make_site
+from openglcontext_towns.herotown.site import (
+    GATE,
+    PLATFORM_CENTRE,
+    PLATFORM_HALF,
+    TOP_RISE,
+    WELL,
+    Site,
+    make_site,
+)
 
 MAX_SLOPE = math.tan(math.radians(50.0))
 
@@ -33,7 +41,7 @@ def test_platform_is_level_at_the_tavern_height(site: Site) -> None:
     heights = site.hill.height(xx, zz)[on]
     assert np.ptp(heights) < 1e-6
     assert heights[0] == pytest.approx(site.top)
-    assert site.top - float(site.calmed.height(np.array([0.0]), np.array([0.0]))[0]) == pytest.approx(8.0)
+    assert site.top - float(site.calmed.height(np.array([0.0]), np.array([0.0]))[0]) == pytest.approx(TOP_RISE)
 
 
 @pytest.mark.parametrize('step', [1.0, 0.5])
@@ -51,9 +59,9 @@ def test_exactly_one_walkable_way_up(site: Site, step: float) -> None:
         assert reached == expect
 
 
-def test_causeway_is_a_gentle_road(site: Site) -> None:
+def test_causeway_is_a_steep_road_a_person_walks(site: Site) -> None:
     hill = site.hill
-    assert 0.04 < hill.grade < 0.14
+    assert 0.04 < hill.grade < 0.2      # up to one in five: the way up a stronghold
     path = np.asarray(hill.causeway.points)
     along = np.linspace(0.0, 1.0, 400)
     idx = along * (len(path) - 1)
@@ -61,7 +69,7 @@ def test_causeway_is_a_gentle_road(site: Site) -> None:
     z = np.interp(idx, np.arange(len(path)), path[:, 1])
     level = hill.height(x, z)
     run = np.hypot(np.diff(x), np.diff(z))
-    assert (np.abs(np.diff(level)) / run).max() < 0.2
+    assert (np.abs(np.diff(level)) / run).max() < 0.25
 
 
 @pytest.mark.parametrize('bearing', [90.0, 180.0, 270.0])

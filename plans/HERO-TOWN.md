@@ -42,8 +42,8 @@ holds the ground within 150 m of the village to 28 % of that relief and blends o
 ### The hill
 
 `cliffs.CliffHill` is one height function: the platform, its faces, the flank under them, and the causeway. The platform is a rounded rectangle 56 m
-east to west and 88 m north to south with corners rounded at 14 m, centred on (0, -11), at a height 8.0 m above the surrounding ground (absolute
-10.02 m). `Outline` moves its edge in and out by a field of its own on each side, from 0.6 m inside the rectangle to 6.7 m outside it (7.2 m across
+east to west and 88 m north to south with corners rounded at 14 m, centred on (0, -11), at a height of `site.TOP_RISE` (15 m) above the surrounding
+ground (absolute 17.02 m); the faces, the way up and the tower as the village sees it follow that one number. `Outline` moves its edge in and out by a field of its own on each side, from 0.6 m inside the rectangle to 6.7 m outside it (7.2 m across
 the platform's whole edge); the standard deviation of the edge's offset is 0.2 m on the south, 1.1 m on the north, 1.4 m on the east and 2.5 m on
 the west, so no side is straight. The tavern's curtain wall and forecourt stand at least 2 m inside the edge. The edge is 284 m long.
 
@@ -51,12 +51,12 @@ Each face is `STEPS` (4) ledges: a riser, a tread under it, and the next riser, 
 ledges, the vertical joints that cut a face back by up to 0.4 m, and the recesses that cut it back by up to 0.6 m on a noise of about 9 m all vary
 along the edge. The faces blend by the direction of the outward normal:
 
-| face | bearing | kind | length | drop to the foot | run out to the foot | rock |
-| --- | --- | --- | --- | --- | --- | --- |
-| west | 270 | cliff | 88 m | 3.7 m | 1.9 m | strata (`cliff_side`) |
-| north | 180 | cliff | 54 m | 4.5 m | 1.6 m | cracked limestone (`marble_cliff_02`) |
-| east | 90 | cliff | 88 m | 5.4 m | 1.6 m | strata |
-| south | 0 | bank, the causeway leaves it | 50 m | 4.2 m | 2.1 m | cracked limestone |
+| face | bearing | kind | drop to the foot | run out to the foot | rock |
+| --- | --- | --- | --- | --- | --- |
+| west | 270 | cliff | 11.9 m | 3.6 m | strata (`cliff_side`) |
+| north | 180 | cliff | 11.5 m | 2.4 m | cracked limestone (`marble_cliff_02`) |
+| east | 90 | cliff | 13.3 m | 2.1 m | strata |
+| south | 0 | bank, the causeway leaves it | 0.82 of the rise | | cracked limestone |
 
 At the foot of a face the ground eases out as a talus of 31 degrees at its steepest, falling as `(1 - e) ** 1.6` to the base terrain; no part of the flank
 is steeper than 35 degrees (31.6 measured, mean 14.6) and its toe is at most 13.9 m from the edge, inside `network.hill_clearance`'s 14.5 m floor, so
@@ -70,7 +70,7 @@ the ledges.
 (20, 80 or 320 triangles by size and level of detail), and grass tufts and shrubs on the lip, the ledges and the flank. A near tile of the hill is
 about 19,000 triangles, 10,500 of them stones; the walking level is 9,000 and the far level 1,100.
 
-The causeway is a graded road on fill, 73.3 m long, falling from 10.02 m at the platform's edge to 2.76 m at its foot, a grade of 9.9 %, along a line that
+The causeway is a graded road on fill, 73.3 m long, falling from 17.02 m at the platform's edge to 2.76 m at its foot, a grade of 19.5 %, along a line that
 bends 10 m sideways (through (0, 33.7), (5, 55.7), (10, 67.7), (8, 79.7), (0, 88.7) to (-2, 99.5)), 4.0 to 5.6 m wide, with a flagstone surface level across,
 a stone revetment on each side where the fill is taller than 0.25 m, a spur of earth at 24 degrees beside it and flat stones along its edges.
 `terrain_height` is the ground with the spur and `height` the higher of that and the road on it.

@@ -43,8 +43,9 @@ VILLAGE_INNER, VILLAGE_OUTER = 150.0, 260.0
 PLATFORM_CENTRE = (0.0, -11.0)
 PLATFORM_HALF = (28.0, 44.0)
 PLATFORM_CORNER = 14.0
-#: How far the platform stands over the ground at the middle of the hill, metres.
-TOP_RISE = 8.0
+#: How far the platform stands over the ground at the middle of the hill, metres: the height of the stronghold's hill, which the
+#: faces, the way up and the tower seen from the village all follow.
+TOP_RISE = 15.0
 
 #: The middle of the land the village stands in: fields, tree clumps and the walkable region are measured from it.
 PALISADE_CENTRE = (0.0, 28.0)
@@ -135,8 +136,9 @@ def make_hill(calmed: Terrain, top: float, seed: int) -> CliffHill:
     outline = Outline((Lobe(0.0, 0.4, 1.2, 40.0), Lobe(math.pi / 2.0, 3.0, 3.8, 42.0), Lobe(math.pi, 3.2, 5.4, 32.0),
                        Lobe(-math.pi / 2.0, 3.0, 3.8, 38.0)), seed)
     platform = Platform(PLATFORM_CENTRE, PLATFORM_HALF, PLATFORM_CORNER, top, outline)
-    faces = (Face(0.0, 'bank', 4.0, 0.30, 0.20, 'rock_cracked'), Face(math.pi / 2.0, 'cliff', 5.4, 0.08, 0.28, 'rock_strata'),
-             Face(math.pi, 'cliff', 5.0, 0.15, 0.24, 'rock_cracked'), Face(-math.pi / 2.0, 'cliff', 3.8, 0.22, 0.30, 'rock_strata'))
+    # bare rock for most of the hill's height on every side, standing on a short apron of scree
+    faces = (Face(0.0, 'bank', 0.82 * TOP_RISE, 0.20, 0.20, 'rock_cracked'), Face(math.pi / 2.0, 'cliff', 0.88 * TOP_RISE, 0.06, 0.34, 'rock_strata'),
+             Face(math.pi, 'cliff', 0.85 * TOP_RISE, 0.115, 0.30, 'rock_cracked'), Face(-math.pi / 2.0, 'cliff', 0.82 * TOP_RISE, 0.20, 0.36, 'rock_strata'))
     # the road starts on the platform's edge where it crosses x = 0, at the platform's own level
     edge = platform.offset_along(np.array([[0.0, PLATFORM_CENTRE[1] + PLATFORM_HALF[1]]]), np.array([[0.0, 1.0]]), np.zeros(1))[0][0, 1]
     front = float(edge)
