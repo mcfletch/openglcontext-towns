@@ -163,7 +163,7 @@ end of a lane) stand more than 8 m from the next.
 the stronghold, and a ring of crowded houses round the hill's foot. It is built as a tile set of its own, apart from the daytime town's.
 
     oglc-herotown slice OUT                    # the tile set, and what each tile costs
-    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round
+    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round, fields
     oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
 
 `slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, screen-space reflections, temporal upscaling
@@ -184,6 +184,12 @@ from half size and the quality ladder
 - The way up follows the causeway, its fronts 3.2 m from the road's middle, their ground floors beside the causeway wall.
 - The tower's finial is seen from the lane and from the well yard (`YARD_VIEW`); a house in the yard's line of sight is two storeys.
 - All ground inside the wall is paved or trodden: cobbles, flags, stone gutters and mud at the edges.
+
+### Fields
+
+`gatelane.fields` lays fields of 32 by 26 m on a crooked grid from 7 m outside the palisade to 200 m from the middle of the town, with a
+fence, hedge or open edge between neighbours. Within 60 m of the wall a crop stands as tufts of blades in rows (`NEAR`), ploughed land is
+ridged, and scarecrows, tools, sheds and carts stand about. The fields are four tiles (`QUARTERS`) that cast no shadows.
 
 ### Buildings
 

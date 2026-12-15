@@ -51,7 +51,8 @@ Commit after each item and mark it here.
    it on the three cliffs, the way up now one in five (`slice-view ... --camera outside`, or fly round the tower).
 6. [x] The town surrounds the hill, crowding up to the stronghold. A lane round the rock with houses on both sides of it and out
    to a closed palisade (`slice-view ... --camera round` from above, `--camera ring` in the lane). Frame times now 15 to 22 ms at 4K.
-7. [ ] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles.
+7. [x] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles. Small fenced
+   fields with crops and furrows that stand up, four tiles (`slice-view ... --camera fields`, `--camera round`).
 8. [ ] Copses left uncleared among the fields.
 9. [ ] Forest: uneven edge and depth, not a uniform backdrop.
 10. [ ] Story: the adventurer is too old to protect them, the monsters know it and are about to invade.
