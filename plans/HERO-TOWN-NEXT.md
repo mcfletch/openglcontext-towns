@@ -58,7 +58,10 @@ Commit after each item and mark it here.
    `--camera fields --eye=58,9,132 --look-at=82,4,76`).
 9. [x] Forest: an edge that comes in and draws back, 135 m of depth, stands of firs and of broadleaves, young trees and
    stragglers in front, heights 2 to 24 m (`slice-view ... --camera fields --eye=90,14,60 --look-at=200,6,80`).
-10. [ ] Story: the adventurer is too old to protect them, the monsters know it and are about to invade.
+10. [x] Story: in HERO-TOWN.md and HERO-BUILDINGS.md; in the scene new stakes over damaged palisade, claw gashes on the gate and
+    stakes, watch fires outside the wall and an abandoned shed by the forest (`slice-view ... --camera gate
+    --eye=3.5,3.2,167 --look-at=-0.5,2,156` for the gate, `--eye=-29.5,5.4,-89.3 --look-at=-25,3.6,-82` for a patch,
+    `--eye=1,4.2,232 --look-at=12,1.8,225` for the shed).
 
 ## Question for the user
 
