@@ -139,3 +139,24 @@ def test_a_hedgerow_tree_is_a_grown_tree_of_six_to_eleven_metres(trees: HeroTree
     # the wood of a model is one unit tall and its leaves rise to 1.2 above the tips of the branches
     top = max(float(p.positions[:, 1].max()) for p, m in zip(built.primitives, built.materials, strict=True) if m['name'].endswith('_bark'))
     assert 6.0 * 0.95 <= top <= 11.0
+
+
+def _picture_stands(mesh: MeshBuilder, material: str) -> bool:
+    """Whether every card of ``material`` has the top of its picture (v 0, as glTF has it) at the top of the card."""
+    arrays = mesh.mesh('cards').primitives[[p.extras['material'] for p in mesh.mesh('cards').primitives].index(material)]
+    heights = arrays.attributes['POSITION'][:, 1].reshape(-1, 4)
+    v = arrays.attributes['TEXCOORD_0'][:, 1].reshape(-1, 4)
+    return bool(np.all((heights > heights.mean(axis=1, keepdims=True)) == (v < 0.5)))
+
+
+def test_the_far_stand_in_of_a_tree_and_a_tuft_of_grass_stand_the_right_way_up(trees: HeroTrees, tree_library: MaterialLibrary) -> None:
+    materials = {name: tree_library[name] for name in tree_library._materials}
+    species = trees.species()[0]
+    mesh = MeshBuilder(materials, cell=40.0)
+    trees.place_far(mesh, species, 0.0, 0.0, 0.0, 0.3, 10.0)
+    assert _picture_stands(mesh, trees.models[species][0].card_material)
+    if trees.cards:
+        mesh = MeshBuilder(materials, cell=40.0)
+        one = np.zeros(1)
+        trees.tufts(mesh, one, one, one, np.ones(1), one, one)
+        assert _picture_stands(mesh, next(iter(trees.cards)))

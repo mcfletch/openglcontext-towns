@@ -199,9 +199,9 @@ class HeroTrees:
             lower_left, lower_right = (x - ux, y, z - uz), (x + ux, y, z + uz)
             upper_right, upper_left = (x + ux, y + height, z + uz), (x - ux, y + height, z - uz)
             mesh.quad(model.card_material, lower_left, lower_right, upper_right, upper_left,
-                      cell=40.0, uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], shade=(0.0, 1.0, 0.0))
+                      cell=40.0, uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=(0.0, 1.0, 0.0))
             mesh.quad(model.card_material, *(tuple(c + d for c, d in zip(p, behind, strict=True)) for p in (lower_right, lower_left, upper_left, upper_right)),
-                      cell=40.0, uv=[(1.0, 0.0), (0.0, 0.0), (0.0, 1.0), (1.0, 1.0)], shade=(0.0, 1.0, 0.0))
+                      cell=40.0, uv=[(1.0, 1.0), (0.0, 1.0), (0.0, 0.0), (1.0, 0.0)], shade=(0.0, 1.0, 0.0))
         mesh.color = saved
 
     def tufts(self, mesh: MeshBuilder, x: np.ndarray, y: np.ndarray, z: np.ndarray, scale: np.ndarray, yaw: np.ndarray, pick: np.ndarray) -> None:
@@ -233,7 +233,7 @@ class HeroTrees:
                 corners[:, q, 0] = np.stack([lower_left, lower_right, upper_right, upper_left], axis=1)
                 corners[:, q, 1] = np.stack([lower_right, lower_left, upper_left, upper_right], axis=1) + behind[:, None, :]
             positions = corners.reshape(-1, 3).astype('f4')
-            both = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0), (0.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+            both = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0), (1.0, 0.0)]   # v down the picture
             uv = np.tile(np.array(both, dtype='f4'), (count * 2, 1))
             normals = np.tile(np.array([0.0, 1.0, 0.0], dtype='f4'), (len(positions), 1))
             base = (np.arange(count * 4, dtype='u4') * 4)[:, None]

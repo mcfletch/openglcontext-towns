@@ -244,7 +244,7 @@ class HillRock:
                 for q in (0.0, math.pi / 2.0):
                     ux, uz = math.cos(yaw + q) * half, math.sin(yaw + q) * half
                     mesh.quad(model.card_material, (p[0] - ux, y, p[1] - uz), (p[0] + ux, y, p[1] + uz), (p[0] + ux, y + height, p[1] + uz),
-                              (p[0] - ux, y + height, p[1] - uz), cell=40.0, uv=[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], shade=(0.0, 1.0, 0.0))
+                              (p[0] - ux, y + height, p[1] - uz), cell=40.0, uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], shade=(0.0, 1.0, 0.0))
 
 
 # -- the flank -------------------------------------------------------------------------------------------------------------
