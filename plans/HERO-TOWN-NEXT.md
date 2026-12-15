@@ -103,8 +103,15 @@ E1. [x] Hearth fire light unshadowed: point lights carry no `castShadows` in glT
     writes it; the two hearth fires cast (cube maps, 1.7 m up, clear of the bar top and the stone). Frame times unchanged.
 E2. [~] Back stairs of the tavern: the stair in the wall (back, -165 to -125 degrees) has a 52 degree pitch line, and a vertical capsule
     needs 2r/cos(slope) + H - 2r over it, more than its roof gave: `MURAL_HEADROOM` 2.15 to 2.5. The controller now climbs it, and the
-    stair along the wall, in `tests/heroes/test_tavern_stairs_walk.py`. Open: the winding stairs of the hidden routes (a capsule
-    stops on the first treads on every line tried, the postern's lintel is not the cause), the tower stairs, the stable, houses' stairs.
+    stair along the wall, in `tests/heroes/test_tavern_stairs_walk.py`.
+    The hidden winding stairs (a secret way behind the family room's bookcase and the postern, still not climbed by the controller):
+    the capsule stops on the first treads. Measured: the treads stand 2.07 m apart a turn above each other and the lowest clear height
+    over a tread is 1.81 m against a 1.8 m capsule, so the turn height (7.25 m over three turns) is the limit. A trial with a shaft of
+    1.15 m radius and two turns of 38 steps (clear height 3 m) takes the capsule from the third tread to 6.26 m of the 7.25 m; a 1.5 m
+    capsule reaches the top. What stops the full capsule there is a set of bars 0.2 m deep at 8.11 to 8.31 m across the shaft above the
+    last half turn, in the `interior-staff-shell` model near -100 to -120 degrees; their maker is not found. The trial is not
+    committed (it moves the shaft in the wall and changes `STEP_COUNT`, `test_secret.py` and the outlook cuts). The tower stairs, the
+    stable's and the houses' are not walked yet.
 E3. [x] Walk mode's near plane inside the capsule: `walk_near_plane` puts the plane's corners at half the radius from the eye (about
     0.085 m for the default capsule at 60 degrees, sized for 21:9); free-fly restores its own. No z-fighting difference in the far view
     (0.02 percent of pixels differ between near 0.3 and 0.085 from the outside camera; the engine has no reverse-Z).
