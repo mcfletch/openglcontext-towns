@@ -73,7 +73,7 @@ Fixed before the remaining items. The user's words:
 > There's an extremely noisy shimmer to everything /home/mcfletch/Pictures/oglc-view-0102.png which shows up as dotted surfaces that look like shadow shimmers?
 > Standing outside the wing looking in you see the courtyard in front of the building through the windows because the walls are all outward facing and the window is transparent: /home/mcfletch/Pictures/oglc-view-0104.png
 
-D1. [ ] Forest trees upside down.
+D1. [x] Forest trees upside down: the card pictures' v was inverted (far trees, grass, hill shrubs). `slice-view ... --camera fields`.
 D2. [ ] Walking into the tavern shows only the furniture seen from the door.
 D3. [ ] Lights outside the tavern blow out to near-white.
 D4. [ ] Glow round the tavern's wall that pops with movement.
