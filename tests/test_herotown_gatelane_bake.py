@@ -7,7 +7,7 @@ import pytest
 
 from openglcontext_towns.herotown import cli
 from openglcontext_towns.herotown.gatelane.bake import _tavern, bake_gatelane
-from openglcontext_towns.herotown.gatelane.walk import walk_lane
+from openglcontext_towns.herotown.gatelane.walk import walk_lane, walk_ways
 from openglcontext_towns.herotown.layout import build_layout
 
 
@@ -45,6 +45,14 @@ def test_an_avatar_walks_from_the_gate_past_the_well_to_the_stronghold(built):
     hill = build_layout(7).site.hill
     walked = walk_lane(out, lambda x, z: float(hill.height(x, z)))
     assert walked.arrived, walked
+
+
+def test_the_ring_lane_and_every_door_in_the_street_can_be_walked_to(built):
+    out, _ = built
+    hill = build_layout(7).site.hill
+    ways = walk_ways(out, lambda x, z: float(hill.height(x, z)))
+    assert 'ring' in ways and sum(name.startswith('door ') for name in ways) > 20
+    assert [name for name, arrived in ways.items() if not arrived] == []
 
 
 def test_the_lane_is_viewed_with_the_effects_it_is_lit_for_and_what_is_already_set_is_kept(built, monkeypatch):

@@ -111,8 +111,10 @@ E3. [x] Walk mode's near plane inside the capsule: `walk_near_plane` puts the pl
 E4. [x] Palisade wall-walk bracing under the walk blocks the capsule: the diagonal under the bearer ran from 1.3 to 2.1 m across the
     strip under the walk; it is now a knee above `WALK_CLEARANCE` (2.0 m). `tests/test_palisade_walk_clearance.py` holds everything in the strip
     between the rails and the posts above it. The watchtowers' leg braces and the gate towers are not walked under and are unchanged.
-E5. [ ] Outdoor walkability audit by walking: gate to lanes, yards, doors, tavern path, field paths, copse and forest edges; fix each
-    stop at its source; a test that fails when a named way closes.
+E5. [~] Outdoor walkability audit by walking: the controller walks the whole ring lane and from the street to the front of each of the 28
+    doors of the gate lane (`gatelane.walk.walk_ways`, held by `test_the_ring_lane_and_every_door_in_the_street_can_be_walked_to`):
+    all arrive, the door of west-14 within 0.55 m. Open: the field paths, the copses' and the forest's edges, the yard's corners and the
+    cliff lip are not walked, and the tiles of the town beyond the slice are not loaded.
 E6. [x] Indoor pace: `ZoneWalkPace` (`OGLC_zone` `walkPace`) scales the walking avatar's walk and run speeds, eased over 0.35 s; free-fly
     is not scaled. `INDOOR_PACE` 0.55 (`openglcontext_towns/pace.py`) is on the tavern (its own `inside-pace` zone, kept in the slice), the
     townhouse rooms and the shop's rooms. The church and nunnery zones are not yet given one.
