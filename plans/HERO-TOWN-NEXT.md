@@ -40,7 +40,9 @@ Commit after each item and mark it here.
 2. [x] Tavern roof: one material over the whole roof. The streaks were sheared UVs (arc length measured from angle 0 on a
    cone); `masonry.revolve` lays each 15 degree bay about its own middle (`tests/test_masonry_revolve.py`; look at the tower's
    roof from all sides once the tavern tile is rebuilt, item 3).
-3. [ ] Tavern interior: its furnishings show in the viewer through the zones.
+3. [x] Tavern interior: its furnishings show in the viewer through the zones. The tile is the whole tavern with its door open
+   (`slice-view ... --camera hearth`, or walk in). `--camera` was being passed on to the viewer and ignored, which is fixed, so
+   every named camera now opens where it says.
 4. [ ] Frame rate: measure where the time goes, then fix it; 60 fps is the target.
 5. [ ] Hill: much taller, steep rock sides. 15 m is assumed until the user says (see below).
 6. [ ] The town surrounds the hill, crowding up to the stronghold.
