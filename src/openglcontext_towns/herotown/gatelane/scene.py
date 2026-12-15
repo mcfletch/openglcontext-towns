@@ -17,7 +17,7 @@ from PIL import Image
 from openglcontext_towns.alleys import lane_bridge
 from openglcontext_towns.cloth import hanging_sheet
 from openglcontext_towns.compose import build_building
-from openglcontext_towns.fortifications import palisade_gate, palisade_run, palisade_tower
+from openglcontext_towns.fortifications import GATE_TOWER, palisade_gate, palisade_run, palisade_tower
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane.fields import field_materials
@@ -550,9 +550,8 @@ class LaneScene:
 
     def lane_fixtures(self, mesh: MeshBuilder) -> None:
         """The torches and braziers along the lane, the room built across it, the washing strung over it and the bell by the gate."""
-        for x, z, out in ((-2.0, 137.8, (1.0, 0.0, 0.0)), (1.4, 130.5, (-1.0, 0.0, 0.0)), (-1.5, 122.8, (1.0, 0.0, 0.0)),
-                          (1.7, 116.0, (-1.0, 0.0, 0.0)), (-3.1, 100.0, (1.0, 0.0, 0.0)), (-3.2, 151.2, (1.0, 0.0, 0.0))):
-            self.torch(mesh, (x, self.land(x, z) + 2.1, z), out)
+        for (wx, wz), (ox, oz) in gl.lane_torches(self.plan):
+            self.torch(mesh, (wx + 0.03 * ox, self.land(wx, wz) + 2.1, wz + 0.03 * oz), (ox, 0.0, oz))
         # fires beside the way up, to the stronghold's gate
         for x, z in ((-4.9, 93.5), (10.5, 75.5), (3.4, 57.0)):
             self.brazier(mesh, x, z)
@@ -618,6 +617,6 @@ class LaneScene:
         gate = self.land(0.0, gl.GATE_Z)
         palisade_gate(frame, 0.0, gl.GATE_Z, gate, np.array([0.0, -1.0]), Stream(self.plan.seed, 'gate'), open_leaves=0.0)
         for x in (-2.55, 2.55):
-            self.torch(mesh, (x, gate + 2.5, gl.GATE_Z - 1.85), (0.0, 0.0, -1.0))
+            self.torch(mesh, (x, gate + 2.5, gl.GATE_Z - GATE_TOWER / 2.0 - 0.03), (0.0, 0.0, -1.0))
         for x, z in towers:
             self.flame(mesh, x + 1.0, self.land(x, z) + 5.2, z - 1.0, 0.5)

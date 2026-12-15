@@ -19,7 +19,7 @@ from openglcontext_towns.house import front_door_span
 from openglcontext_towns.rng import Stream
 
 __all__ = ['House', 'Item', 'Gatelane', 'plan_gatelane', 'footprint', 'rects_overlap', 'inside', 'open_width', 'centre_x', 'overhang',
-           'blocking_houses', 'ground_material', 'ground_rise', 'old_road_x', 'village_polygon', 'open_polygon',
+           'blocking_houses', 'wall_mount', 'lane_torches', 'ground_material', 'ground_rise', 'old_road_x', 'village_polygon', 'open_polygon',
            'door_span', 'in_street', 'street_height', 'ground_height',
            'GATE_Z', 'GATE_HALF', 'WELL', 'LINES', 'WEST_LINE', 'EAST_LINE', 'WALL_LINE', 'PAVED', 'TOWER_SEEN', 'YARD_VIEW', 'walk_route',
            'SLICE_GROUND', 'RING_WAY', 'RING_HALF', 'SECTORS', 'TOWERS', 'ring_distance',
@@ -275,6 +275,33 @@ def _distance_to_line(line: Array, point: Array) -> float:
     seg = b - a
     t = np.clip(np.sum((point - a) * seg, axis=1) / np.maximum(np.sum(seg * seg, axis=1), 1e-12), 0.0, 1.0)
     return float(np.min(np.linalg.norm(a + seg * t[:, None] - point, axis=1)))
+
+
+def wall_mount(plan: Gatelane, x: float, z: float, reach: float = 3.5) -> tuple[Array, Array] | None:
+    """Where a bracket wanted near ``(x, z)`` is fixed: the point on the nearest house's ground-floor front, and the way out from it.
+
+    ``reach`` is the farthest a front may be from ``(x, z)``; None where no house front is that near.
+    """
+    here = np.array([x, z], dtype='f8')
+    best: tuple[float, Array, Array] | None = None
+    for house in plan.houses:
+        edge = house.end - house.start
+        t = float(np.clip(np.dot(here - house.start, edge) / max(float(np.dot(edge, edge)), 1e-12), 0.1, 0.9))
+        point = house.start + edge * t
+        away = float(np.linalg.norm(point - here))
+        if away <= reach and (best is None or away < best[0]):
+            best = (away, point, house.out)
+    return None if best is None else (best[1], best[2])
+
+
+#: Where along the lane a torch is wanted, from the gate up to the yard.
+TORCH_WANTS = ((-2.0, 137.8), (1.4, 130.5), (-1.5, 122.8), (1.7, 116.0), (-3.1, 100.0), (-3.2, 151.2))
+
+
+def lane_torches(plan: Gatelane) -> list[tuple[Array, Array]]:
+    """The ``(point, out)`` of each torch of the lane, fixed on a house front (:func:`wall_mount`); a wanted place with no front near has none."""
+    mounts = (wall_mount(plan, x, z) for x, z in TORCH_WANTS)
+    return [mount for mount in mounts if mount is not None]
 
 
 # -- houses ---------------------------------------------------------------------------------------
