@@ -108,7 +108,9 @@ E2. [~] Back stairs of the tavern: the stair in the wall (back, -165 to -125 deg
 E3. [x] Walk mode's near plane inside the capsule: `walk_near_plane` puts the plane's corners at half the radius from the eye (about
     0.085 m for the default capsule at 60 degrees, sized for 21:9); free-fly restores its own. No z-fighting difference in the far view
     (0.02 percent of pixels differ between near 0.3 and 0.085 from the outside camera; the engine has no reverse-Z).
-E4. [ ] Palisade wall-walk bracing under the walk blocks the capsule: clearance for every walkway and brace, tested.
+E4. [x] Palisade wall-walk bracing under the walk blocks the capsule: the diagonal under the bearer ran from 1.3 to 2.1 m across the
+    strip under the walk; it is now a knee above `WALK_CLEARANCE` (2.0 m). `tests/test_palisade_walk_clearance.py` holds everything in the strip
+    between the rails and the posts above it. The watchtowers' leg braces and the gate towers are not walked under and are unchanged.
 E5. [ ] Outdoor walkability audit by walking: gate to lanes, yards, doors, tavern path, field paths, copse and forest edges; fix each
     stop at its source; a test that fails when a named way closes.
 E6. [ ] Indoor pace: a zone carries a walk-pace factor the walk mode applies smoothly (engine); tavern and house zones 0.5 to 0.6.

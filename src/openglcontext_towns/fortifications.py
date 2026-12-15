@@ -343,6 +343,7 @@ WATCH_SIDE = 3.2                        # the plan of a watch tower, metres on a
 WATCH_DECK = 4.6
 WALK_HEIGHT = 2.4                       # the wall-walk above the ground
 WALK_WIDTH = 0.9
+WALK_CLEARANCE = 2.0                     # the least height of anything under the wall-walk where a walker passes, a capsule 1.8 m tall and a margin
 STAKE_SUNK = 0.4                        # how far each stake's foot goes into the ground
 LOG = 'oak_weathered'
 TIMBER = 'oak_dark'
@@ -460,8 +461,9 @@ def palisade_run(frame: Frame, a: np.ndarray, b: np.ndarray, base_a: float, base
         bearer = start + u * s + UP * (floor + WALK_HEIGHT - 0.2)
         beam(frame, TIMBER, bearer + inside * 0.2, bearer + inside * (post_at + 0.08), 0.12, 0.14, UP)
         if frame.detail == 0:
-            beam(frame, TIMBER, start + u * s + inside * (post_at - 0.08) + UP * (floor + 1.3),
-                 start + u * s + inside * 0.3 + UP * (floor + 2.1), 0.1, 0.1, u)
+            # a knee under the bearer: all of it above WALK_CLEARANCE, so a walker passes under the wall-walk beside the posts
+            beam(frame, TIMBER, start + u * s + inside * (post_at - 0.08) + UP * (floor + WALK_CLEARANCE + 0.04),
+                 start + u * s + inside * 0.55 + UP * (floor + WALK_CLEARANCE + 0.24), 0.08, 0.08, u)
 
 
 def _plank_rail(frame: Frame, p0: tuple[float, float], p1: tuple[float, float], y: float, gap: tuple[float, float] | None) -> None:
