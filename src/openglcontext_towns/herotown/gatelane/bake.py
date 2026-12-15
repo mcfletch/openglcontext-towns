@@ -43,12 +43,19 @@ GLOWS = {
     FLAME: Glow((1.0, 0.45, 0.13), 11.0, 9.0, stand=0.0, cell=1.2),
 }
 
+#: The light of the ring lane's quarters: the gate lane's, its windows gathered into fewer and wider lamps.
+RING_GLOWS = {**GLOWS, 'glass_lit': Glow((1.0, 0.52, 0.18), 1.1, 5.0, stand=0.5, cell=5.5)}
+
 #: The finial of the tavern's tower.
 TOWER = gl.TOWER_SEEN
 #: Eye height, metres.
 EYE_HEIGHT = 1.65
-#: How far from the middle of the village the dark wood closes the horizon, metres, and how far it goes on.
-WOOD_FROM, WOOD_TO = 120.0, 300.0
+#: How far from the middle of the town the dark wood closes the horizon, metres, and how far it goes on.
+WOOD_FROM, WOOD_TO = 150.0, 320.0
+#: The middle of the town, (x, z).
+TOWN_CENTRE = (0.0, 40.0)
+#: The land drawn round the town: x and z of its north-west corner, then of its south-east.
+LAND = (-190.0, -190.0, 190.0, 260.0)
 
 
 @dataclass
@@ -77,6 +84,8 @@ def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tupl
         # inside the open front door, looking at the hearth: the tavern's own `hearth` view set on the hill
         'hearth': ((-3.0, round(top + 1.65, 2), TAVERN_Z + 6.5), (0.0, round(top + 1.2, 2), TAVERN_Z)),
         'outside': ((-24.0, round(land(-24.0, 205.0) + 9.0, 2), 205.0), (0.0, 12.0, 80.0)),
+        'ring': (at(-41.5, -8.0), at(-40.8, 14.0, 2.4)),
+        'round': ((-95.0, 62.0, -105.0), (0.0, 6.0, 0.0)),
     }
 
 
@@ -132,7 +141,7 @@ def _wood(scene: LaneScene, mesh: MeshBuilder) -> None:
             k += 1
             angle = math.tau * (i + t.child('a').uniform(-0.4, 0.4)) / count
             r = radius + t.child('r').uniform(-2.5, 2.5)
-            x, z = r * math.cos(angle), 100.0 + r * math.sin(angle)
+            x, z = TOWN_CENTRE[0] + r * math.cos(angle), TOWN_CENTRE[1] + r * math.sin(angle)
             if abs(x) < 4.0 and z > 100.0:
                 continue  # the road out of the gate
             trees.plant(mesh, ground, t.child('s').choice(species, weights), x, z, t.child('y').uniform(0.0, math.tau),
@@ -157,10 +166,11 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
 
     def lane(mesh: MeshBuilder) -> None:
         for house in plan.houses:
-            if house.row == 0:
+            if house.row == 0 and house.side in gl.LINES:
                 scene.house(mesh, house, 0)
         for item in plan.clutter:
-            scene.item(mesh, item)
+            if item.house.split('-')[0] in gl.LINES:
+                scene.item(mesh, item)
         scene.paving(mesh)
         scene.old_road(mesh)
         scene.yard(mesh)
@@ -168,15 +178,24 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
 
     def behind(mesh: MeshBuilder) -> None:
         for house in plan.houses:
-            if house.row:
+            if house.side == 'back':
                 scene.house(mesh, house, 1)
+
+    def ring(mesh: MeshBuilder, sector: str) -> None:
+        for house in plan.houses:
+            if house.side == sector:
+                scene.house(mesh, house, 0 if house.row == 0 else 1)
+        for item in plan.clutter:
+            if item.house.startswith(sector + '-'):
+                scene.item(mesh, item)
+        scene.ring_paving(mesh, sector)
 
     def land(mesh: MeshBuilder) -> None:
         layout = build_layout(plan.seed)
         geometry = HeroGeometry(HeroTown(layout), scene.library, scene.trees)
         draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
-        geometry.hero_ground(mesh, (-160.0, -90.0, 160.0, 260.0), 4.0)
-        geometry.fieldmap.ground(mesh, (-160.0, -90.0, 160.0, 260.0), geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
+        geometry.hero_ground(mesh, LAND, 4.0)
+        geometry.fieldmap.ground(mesh, LAND, geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
         _wood(scene, mesh)
 
     tile('lane', lane)
@@ -184,6 +203,8 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     tile('wall', lambda mesh: scene.wall(mesh, 0))
     tile('watch', scene.watch_fires)
     tile('land', land, 4.0)
+    for sector in gl.SECTORS:
+        tile(sector, lambda mesh, sector=sector: ring(mesh, sector), 4.0)
     return out
 
 
@@ -204,7 +225,8 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
     high = -low
     for name, (builder, spots) in _meshes(scene, plan, say).items():
         mesh = builder.mesh(name)
-        glows = {'behind': {key: GLOWS[key] for key in ('lamp', FLAME)}, 'watch': {FLAME: WATCH}}.get(name, GLOWS)
+        quiet = {key: GLOWS[key] for key in ('lamp', FLAME)}
+        glows = {'behind': quiet, 'watch': {FLAME: WATCH}, **dict.fromkeys(gl.SECTORS, RING_GLOWS)}.get(name, GLOWS)
         lights = _lights(mesh, glows)
         _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)], casts_shadow=name != 'land',
                shadow_proxy=False)

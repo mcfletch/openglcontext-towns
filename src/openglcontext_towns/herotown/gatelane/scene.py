@@ -394,8 +394,8 @@ class LaneScene:
     # -- the paving -----------------------------------------------------------------------------------
 
     def paving(self, mesh: MeshBuilder, bounds: tuple[float, float, float, float] | None = None, cell: float = PAVING_CELL) -> None:
-        """The paved and trodden ground inside the wall."""
-        wall = gl.village_polygon()
+        """The paved and trodden ground of the gate lane's quarter."""
+        wall = gl.SLICE_GROUND
         x0, z0 = wall.min(axis=0) if bounds is None else bounds[:2]
         x1, z1 = wall.max(axis=0) if bounds is None else bounds[2:]
         xs = np.arange(x0, x1 + cell * 0.999, cell)
@@ -421,6 +421,32 @@ class LaneScene:
             scale = self.materials[name].scale
             mesh.surface(name, points, normals, np.stack([gx / scale, gz / scale], axis=2), cells=names == name)
         self._street_sides(mesh)
+
+    def ring_paving(self, mesh: MeshBuilder, sector: str, cell: float = 0.8) -> None:
+        """One quarter's ground round the hill: the ring lane, and the trodden earth between its houses out to the palisade."""
+        wall = gl.village_polygon()
+        low, high = wall.min(axis=0), wall.max(axis=0)
+        xs, zs = np.arange(low[0], high[0] + cell, cell), np.arange(low[1], high[1] + cell, cell)
+        gx, gz = np.meshgrid(xs, zs)
+        hill = self.site.hill  # type: ignore[attr-defined]
+        heights = np.asarray(hill.height(gx, gz)) + PAVING_LIFT
+        dz, dx = np.gradient(heights, cell)
+        normals = np.stack([-dx, np.ones_like(dx), -dz], axis=2)
+        normals /= np.linalg.norm(normals, axis=2, keepdims=True)
+        cx, cz = np.meshgrid((xs[:-1] + xs[1:]) / 2.0, (zs[:-1] + zs[1:]) / 2.0)
+        lane = gl.ring_distance(cx, cz) < gl.RING_HALF + 0.4
+        # the hill draws the ground of its own band, but for the lane round it
+        wanted = lane | ~np.asarray(hill.in_band(cx, cz))
+        wanted &= {'ring-north': cz < -42.0, 'ring-west': (cz >= -42.0) & (cx < 0.0), 'ring-east': (cz >= -42.0) & (cx >= 0.0)}[sector]
+        names: np.ndarray = np.full(cx.shape, '', dtype=object)
+        for j, i in zip(*np.nonzero(wanted)):
+            x, z = float(cx[j, i]), float(cz[j, i])
+            if gl.inside(wall, (x, z)) and not gl.inside(gl.SLICE_GROUND, (x, z)):
+                names[j, i] = gl.ground_material(x, z)
+        points = np.stack([gx, heights, gz], axis=2)
+        for name in sorted(set(names.ravel()) - {''}):
+            scale = self.materials[name].scale
+            mesh.surface(name, points, normals, np.stack([gx / scale, gz / scale], axis=2), cells=names == name)
 
     def _street_sides(self, mesh: MeshBuilder) -> None:
         """A stone facing under each edge of the raised street, which shows where no house stands against it."""
@@ -580,10 +606,9 @@ class LaneScene:
             if abs(a[0]) <= gl.GATE_HALF and abs(b[0]) <= gl.GATE_HALF:
                 continue  # the gate-house stands here
             palisade_run(frame, a, b, self.land(*a), self.land(*b), height=4.4, stream=Stream(self.plan.seed, 'wall', k))
-        for k, index in enumerate((2, 4, 9, 11)):
-            x, z = gl.WALL_LINE[index]
-            towers.append((float(x), float(z)))
-            palisade_tower(frame, float(x), float(z), self.land(x, z), stream=Stream(self.plan.seed, 'tower', k), height=6.6)
+        for k, (x, z) in enumerate(gl.TOWERS):
+            towers.append((x, z))
+            palisade_tower(frame, x, z, self.land(x, z), stream=Stream(self.plan.seed, 'tower', k), height=6.6)
         gate = self.land(0.0, gl.GATE_Z)
         palisade_gate(frame, 0.0, gl.GATE_Z, gate, np.array([0.0, -1.0]), Stream(self.plan.seed, 'gate'), open_leaves=0.0)
         for x in (-2.55, 2.55):

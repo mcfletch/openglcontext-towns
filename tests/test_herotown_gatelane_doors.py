@@ -25,6 +25,8 @@ def underfoot(scene):
     """The triangles of the paving and of every doorstep."""
     mesh = scene.builder()
     scene.paving(mesh)
+    for sector in gl.SECTORS:
+        scene.ring_paving(mesh, sector)
     for house in scene.plan.houses:
         scene.doorstep(mesh, house)
     return triangles_of(mesh)

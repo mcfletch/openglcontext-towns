@@ -22,6 +22,7 @@ __all__ = ['House', 'Item', 'Gatelane', 'plan_gatelane', 'footprint', 'rects_ove
            'blocking_houses', 'ground_material', 'ground_rise', 'old_road_x', 'village_polygon', 'open_polygon',
            'door_span', 'in_street', 'street_height', 'ground_height',
            'GATE_Z', 'GATE_HALF', 'WELL', 'LINES', 'WEST_LINE', 'EAST_LINE', 'WALL_LINE', 'PAVED', 'TOWER_SEEN', 'YARD_VIEW', 'walk_route',
+           'SLICE_GROUND', 'RING_WAY', 'RING_HALF', 'SECTORS', 'TOWERS', 'ring_distance',
            'PASSAGE_WIDTH', 'DOOR_OUT', 'STREET_MARGIN']
 
 Array = np.ndarray
@@ -69,10 +70,26 @@ EAST_LINE: Array = np.concatenate([np.array([(3.9, 154.8), (2.9, 151.0), (2.2, 1
                                    _verge(APPROACH, -VERGE)])
 LINES = {'west': WEST_LINE, 'east': EAST_LINE}
 
-#: The palisade, open at the north where the wall runs into the hill: from the west hill foot, round the gate, to the east hill foot.
-WALL_LINE: Array = np.array([(-17.0, 37.0), (-22.0, 52.0), (-22.0, 70.0), (-28.0, 86.0), (-29.0, 112.0), (-27.0, 137.0), (-19.0, 151.0),
-                             (-10.0, GATE_Z), (-GATE_HALF, GATE_Z), (GATE_HALF, GATE_Z), (10.0, GATE_Z), (20.0, 150.0), (28.0, 137.0),
-                             (30.0, 112.0), (29.0, 90.0), (25.0, 68.0), (21.0, 52.0), (17.0, 37.0)])
+#: The ground the gate lane's own houses stand in: from the hill's foot west of the causeway, round the gate, to its foot east of it.
+SLICE_GROUND: Array = np.array([(-17.0, 37.0), (-22.0, 52.0), (-22.0, 70.0), (-28.0, 86.0), (-29.0, 112.0), (-27.0, 137.0), (-19.0, 151.0),
+                                (-10.0, GATE_Z), (-GATE_HALF, GATE_Z), (GATE_HALF, GATE_Z), (10.0, GATE_Z), (20.0, 150.0), (28.0, 137.0),
+                                (30.0, 112.0), (29.0, 90.0), (25.0, 68.0), (21.0, 52.0), (17.0, 37.0)])
+#: The middle of the lane that goes round the hill's foot, from beside the causeway on the east, north about, to beside it on the west.
+RING_WAY: Array = np.array([(31.0, 45.0), (39.5, 31.0), (43.0, 18.0), (42.3, 10.0), (40.5, 1.6), (39.4, -5.9), (40.6, -13.8), (42.3, -22.7),
+                            (43.4, -32.6), (43.0, -43.3), (34.5, -61.8), (12.7, -69.0), (0.8, -67.3), (-14.5, -68.0), (-30.1, -65.3),
+                            (-43.0, -55.0), (-48.5, -38.7), (-45.0, -21.1), (-41.7, -5.6), (-40.6, 10.4), (-41.0, 16.4), (-38.5, 29.0), (-33.0, 43.0)])
+#: Half the width of the ring lane.
+RING_HALF = 1.7
+#: The quarters the ring is divided into, each a tile of its own.
+SECTORS = ('ring-east', 'ring-north', 'ring-west')
+#: The palisade beyond the ring, from the slice's wall on the east, north about the hill, to the slice's wall on the west.
+_ROUND: Array = np.array([(29.0, 90.0), (44.0, 61.0), (52.0, 34.0), (56.0, 17.0), (55.0, 0.0), (58.0, -21.0), (58.0, -47.0), (45.0, -73.0),
+                          (11.0, -85.0), (-15.0, -84.0), (-35.0, -80.0), (-55.0, -63.0), (-63.0, -36.0), (-60.0, -18.0), (-57.0, -4.0), (-56.0, 13.0),
+                          (-52.0, 34.0), (-44.0, 61.0), (-28.0, 86.0)])
+#: The palisade, closed: round the gate and round the hill.
+WALL_LINE: Array = np.concatenate([SLICE_GROUND[3:15], _ROUND, SLICE_GROUND[3:4]])
+#: Where the palisade's watch towers stand.
+TOWERS = ((-29.0, 112.0), (20.0, 150.0), (44.0, 61.0), (45.0, -73.0), (-35.0, -80.0), (-63.0, -36.0), (-44.0, 61.0))
 
 #: The materials a way or a yard is paved or trodden with; nothing else lies on the ground inside the wall.
 PAVED = frozenset({'cobble_wet', 'cobble_grey', 'flagstone', 'mud', 'stone_dark', 'yard_mud', 'dirt_dark'})
@@ -112,13 +129,11 @@ class House:
     lit: float = 0.6
     facade: str = 'timber'
     centre: Array = field(init=False)
+    width: float = field(init=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, 'centre', (self.start + self.end) / 2.0 - self.out * self.depth / 2.0)
-
-    @property
-    def width(self) -> float:
-        return float(np.linalg.norm(self.end - self.start))
+        object.__setattr__(self, 'width', math.hypot(*(self.end - self.start)))
 
     @property
     def yaw(self) -> float:
@@ -191,8 +206,17 @@ def open_polygon() -> Array:
 
 
 def village_polygon() -> Array:
-    """The ground inside the wall, closed across the north at the hill's foot."""
+    """The ground inside the wall."""
     return WALL_LINE
+
+
+def ring_distance(x: Array, z: Array) -> Array:
+    """Metres from each (x, z) to the middle of the ring lane."""
+    points = np.stack(np.broadcast_arrays(np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')), axis=-1)[..., None, :]
+    a, b = RING_WAY[:-1], RING_WAY[1:]
+    seg = b - a
+    t = np.clip(np.sum((points - a) * seg, axis=-1) / np.sum(seg * seg, axis=1), 0.0, 1.0)
+    return np.min(np.linalg.norm(a + seg * t[..., None] - points, axis=-1), axis=-1)  # type: ignore[no-any-return]
 
 
 def door_span(house: House) -> tuple[float, float]:
@@ -378,31 +402,44 @@ def _passage(houses: list[House]) -> list[House]:
     return houses
 
 
-def _free(candidate: House, placed: list[House], open_ground: Array, wall: Array) -> bool:
+def _free(candidate: House, placed: list[House], open_ground: Array, ground: Array, edge: Array) -> bool:
+    """Whether ``candidate`` stands inside ``ground``, clear of its ``edge``, of ``open_ground`` and of the houses ``placed``."""
     corners = footprint(candidate, jetty=True)
     wider = footprint(candidate, shrink=-0.15)
-    if not all(inside(wall, p) for p in corners):
+    if not all(inside(ground, p) for p in corners):
         return False
-    if any(_distance_to_line(WALL_LINE, p) < 1.6 for p in corners):
+    if any(_distance_to_line(edge, p) < 1.6 for p in corners):
         return False
     probes = np.concatenate([corners, (corners + np.roll(corners, -1, axis=0)) / 2.0, corners.mean(axis=0)[None]])
     if any(inside(open_ground, p) for p in probes):
         return False
-    return not any(rects_overlap(wider, footprint(other)) for other in placed)
+    reach = math.hypot(candidate.width, candidate.depth)
+    x, z = candidate.centre.tolist()
+    return not any(math.dist((x, z), other.centre.tolist()) < (reach + math.hypot(other.width, other.depth)) / 2.0 + 2.0
+                   and rects_overlap(wider, footprint(other)) for other in placed)
 
 
-def _behind(seed: int, front: list[House]) -> list[House]:
-    """The houses behind the frontage: one tucked behind each front house, then whatever else the ground inside the wall will take."""
-    stream = Stream(seed, 'gatelane', 'behind')
-    wall, open_ground = village_polygon(), open_polygon()
-    placed = list(front)
+#: The sizes of the houses that fill a piece of ground: width, depth (least and most of each) and how many places are tried.
+_FILL = ((3.6, 5.2, 3.6, 5.2, 4000), (2.4, 3.4, 2.4, 3.4, 4000))
+
+
+def _behind(stream: Stream, prefix: str, front: list[House], ground: Array, edge: Array, open_ground: Array, taken: Sequence[House] = (),
+            fill: Sequence[tuple[float, float, float, float, int]] = _FILL) -> list[House]:
+    """The houses behind a frontage: one tucked behind each house of ``front``, then whatever else ``ground`` will take, ``1.6`` m
+    clear of its ``edge``, out of ``open_ground`` and off the houses of ``front`` and ``taken``."""
+    placed = [*taken, *front]
     back: list[House] = []
 
     def put(s: Stream, middle: Array, out: Array, width: float, depth: float, row: int) -> None:
+        heart = middle - out * depth / 2.0
+        at = heart.tolist()
+        if not inside(ground, heart) or inside(open_ground, heart) or any(
+                math.dist(at, other.centre.tolist()) < 0.5 * min(other.width, other.depth) for other in placed):
+            return   # no room: found before the house is made
         along = np.array([out[1], -out[0]])
         a, b = middle - along * width / 2.0, middle + along * width / 2.0
-        house = _make(s, 'back-%d' % len(back), 'back', row, a, b, out, depth)
-        if _free(house, placed, open_ground, wall):
+        house = _make(s, '%s-%d' % (prefix, len(back)), prefix, row, a, b, out, depth)
+        if _free(house, placed, open_ground, ground, edge):
             placed.append(house)
             back.append(house)
 
@@ -415,9 +452,9 @@ def _behind(seed: int, front: list[House]) -> list[House]:
             middle = (parent.start + parent.end) / 2.0 - parent.out * (parent.depth + gap) + parent.along * s.child('x').uniform(-1.2, 1.2)
             put(s, middle, parent.out, s.child('wd').uniform(3.6, 5.4), depth, row)
         parents = back[start:]
-    low, high = wall.min(axis=0), wall.max(axis=0)
+    low, high = ground.min(axis=0), ground.max(axis=0)
     # whole houses first, then the sheds and one-room dwellings that take what is left between them
-    for size, (narrow, wide, shallow, deep, attempts) in enumerate(((3.6, 5.2, 3.6, 5.2, 4000), (2.4, 3.4, 2.4, 3.4, 4000))):
+    for size, (narrow, wide, shallow, deep, attempts) in enumerate(fill):
         for n in range(attempts):
             s = stream.child('fill', size, n)
             middle = np.array([s.child('x').uniform(low[0], high[0]), s.child('z').uniform(low[1], high[1])])
@@ -427,6 +464,54 @@ def _behind(seed: int, front: list[House]) -> list[House]:
             depth = s.child('d').uniform(shallow, deep)
             put(s, middle + out * depth / 2.0, out, s.child('wd').uniform(narrow, wide), depth, 3 + size)
     return back
+
+
+# -- the ring round the hill ------------------------------------------------------------------------
+
+def _ring_front(stream: Stream, line: Array, hillward: bool, taken: list[House], depths: tuple[float, float]) -> list[House]:
+    """The houses edge to edge along one side of the ring lane, facing it; a place with no room for a house is left open."""
+    houses: list[House] = []
+    for p, piece in enumerate(_pieces(line)):
+        cuts = _cuts(piece, stream.child('piece', p))
+        for k, (a, b) in enumerate(zip(cuts, cuts[1:])):
+            s = stream.child('house', p, k)
+            along = (b - a) / np.linalg.norm(b - a)
+            out = np.array([-along[1], along[0]]) if hillward else np.array([along[1], -along[0]])
+            depth = s.child('d').uniform(*depths)
+            for d in (depth, depth * 0.65):
+                house = _make(s, 'ring-%d' % len(houses), 'ring', 0, a - along * 0.05, b + along * 0.05, out, d)
+                corners = footprint(house, shrink=0.45)
+                if all(inside(WALL_LINE, c) for c in corners) and not any(rects_overlap(corners, footprint(other)) for other in taken + houses):
+                    houses.append(house)
+                    break
+    return houses
+
+
+def _sector(house: House) -> str:
+    x, z = house.centre
+    return 'ring-north' if z < -42.0 else 'ring-west' if x < 0 else 'ring-east'
+
+
+def _ring(seed: int, taken: list[House]) -> list[House]:
+    """The houses round the hill: a row against the rock and a row across the ring lane from it, the ground out to the palisade
+    filled behind that, and the ground between the gate lane's quarter and the palisade filled too."""
+    stream = Stream(seed, 'gatelane', 'ring')
+    inner, outer = _verge(RING_WAY, RING_HALF), _verge(RING_WAY, -RING_HALF)
+    lane = np.concatenate([inner, outer[::-1]])
+    first = _ring_front(stream.child('rock'), inner, True, taken, (4.2, 5.0))
+    second = _ring_front(stream.child('out'), outer, False, taken + first, (4.6, 6.0))
+    placed = taken + first + [replace(h, id='out-' + h.id) for h in second]
+    round_ground = np.concatenate([outer, _ROUND[1:-1][::-1]])
+    behind = _behind(stream.child('behind'), 'behind', second, round_ground, _ROUND, lane, taken=placed)
+    placed += behind
+    sides: list[House] = []
+    east = np.concatenate([SLICE_GROUND[:-5:-1], _ROUND[:3], RING_WAY[:2]])
+    west = np.concatenate([SLICE_GROUND[:4], _ROUND[-3:], RING_WAY[-2:]])
+    for name, ground in (('east', east), ('west', west)):
+        found = _behind(stream.child(name), name, [], ground, WALL_LINE, lane, taken=placed + sides)
+        sides += found
+    every = first + second + behind + sides
+    return [replace(h, id='%s-%d' % (_sector(h), n), side=_sector(h)) for n, h in enumerate(every)]
 
 
 # -- the things standing about --------------------------------------------------------------------
@@ -469,7 +554,9 @@ def _clutter(seed: int, houses: Sequence[House]) -> list[Item]:
 def plan_gatelane(seed: int = 7) -> Gatelane:
     """The gate lane for ``seed``: the same seed gives the same houses and the same clutter."""
     front = _passage(_frontage(seed, 'west') + _frontage(seed, 'east'))
-    houses = _below_the_tower(seed, front + _behind(seed, front))
+    back = _behind(Stream(seed, 'gatelane', 'behind'), 'back', front, SLICE_GROUND, SLICE_GROUND, open_polygon())
+    houses = _below_the_tower(seed, front + back)
+    houses += _ring(seed, houses)
     return Gatelane(seed, tuple(houses), tuple(_clutter(seed, houses)))
 
 
@@ -528,6 +615,8 @@ def ground_material(x: float, z: float) -> str:
             return 'cobble_grey' if _noise(x, z) < 0.45 else 'flagstone'
         if edge < 0.68:
             return 'stone_dark'
+        return 'cobble_wet'
+    if float(ring_distance(x, z)) < RING_HALF + 0.4:
         return 'cobble_wet'
     value = _noise(x * 0.5, z * 0.5)
     return 'cobble_grey' if value > 0.35 else 'yard_mud' if value > -0.25 else 'dirt_dark'

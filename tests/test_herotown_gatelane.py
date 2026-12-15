@@ -114,8 +114,37 @@ def test_the_way_up_to_the_stronghold_is_lined_with_houses_along_the_causeway(pl
         assert _row(plan, side)[-1].end[1] <= 48.0
 
 
-def test_the_wall_runs_into_the_hill_so_no_way_leads_past_it_to_the_fields():
-    assert gl.WALL_LINE[0][1] <= 40.0 and gl.WALL_LINE[-1][1] <= 40.0
+def test_the_wall_closes_round_the_town_and_the_hill():
+    assert np.array_equal(gl.WALL_LINE[0], gl.WALL_LINE[-1])
+    platform = build_layout(7).site.hill.platform
+    rim, _normals = platform.contour(4.0)
+    assert all(gl.inside(gl.village_polygon(), p) for p in rim)
+
+
+@pytest.mark.parametrize('sector', gl.SECTORS)
+def test_houses_crowd_round_every_side_of_the_hill(plan, sector):
+    hillward, outer = [], []
+    for house in plan.houses:
+        if house.side == sector and house.row == 0:
+            (hillward if np.dot(house.out, house.centre - (0.0, -11.0)) > 0 else outer).append(house)
+    assert len(hillward) >= 8 and len(outer) >= 8
+    assert sum(1 for house in plan.houses if house.side == sector and house.row) >= 10
+
+
+def test_the_houses_against_the_rock_are_not_buried_in_it(plan):
+    hill = build_layout(7).site.hill
+    for house in plan.houses:
+        if house.side in gl.SECTORS:
+            door = hill.height(*house.front_point(house.width / 2.0, gl.DOOR_OUT))
+            corners = gl.footprint(house)
+            assert float(np.max(hill.height(corners[:, 0], corners[:, 1]))) - float(door) <= 2.5, house.id
+
+
+def test_the_ring_lane_is_clear_of_houses(plan):
+    steps = np.concatenate([a + (b - a) * np.linspace(0.0, 1.0, 40)[:, None] for a, b in zip(gl.RING_WAY, gl.RING_WAY[1:])])
+    for house in plan.houses:
+        corners = gl.footprint(house, shrink=0.4)
+        assert not any(gl.inside(corners, p) for p in steps), house.id
 
 
 def test_the_tower_stands_over_the_roofs_as_seen_from_the_well_yard(plan):
