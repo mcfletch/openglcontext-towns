@@ -17,6 +17,7 @@ import numpy as np
 from OpenGLContext import atomicfiles
 
 from openglcontext_towns.bake import SharedTextures, _write
+from openglcontext_towns.herotown.cli import TAVERN_Z
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
 from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
@@ -60,8 +61,9 @@ class TileCost:
     lights: int
 
 
-def cameras(land: Callable[[float, float], float]) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]]:
-    """The named views, each the eye and the point looked at; all but ``outside`` at standing height in the lane."""
+def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]]:
+    """The named views, each the eye and the point looked at, at standing height but for ``outside``. ``top`` is the height of the
+    stronghold's floor."""
     def at(x: float, z: float, up: float = EYE_HEIGHT) -> tuple[float, float, float]:
         return (x, round(land(x, z) + PAVING_LIFT + up, 2), z)
 
@@ -72,6 +74,8 @@ def cameras(land: Callable[[float, float], float]) -> dict[str, tuple[tuple[floa
         'well': (at(5.0, 103.2), at(-2.2, 112.0, 2.4)),
         'back': (at(-0.6, 108.5), at(0.2, 140.0, 3.6)),
         'tavern': (at(*gl.YARD_VIEW), (TOWER[0], TOWER[1] - 12.0, TOWER[2])),
+        # inside the open front door, looking at the hearth: the tavern's own `hearth` view set on the hill
+        'hearth': ((-3.0, round(top + 1.65, 2), TAVERN_Z + 6.5), (0.0, round(top + 1.2, 2), TAVERN_Z)),
         'outside': ((-24.0, round(land(-24.0, 205.0) + 9.0, 2), 205.0), (0.0, 12.0, 80.0)),
     }
 
@@ -215,7 +219,7 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
         children.append({'boundingVolume': {'box': [0.0, 5.0, float(site.top) + 14.0, 32.0, 0.0, 0.0, 0.0, 45.0, 0.0, 0.0, 0.0, 26.0]},
                          'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/tavern.glb'}})
     centre, half = (low + high) / 2.0, (high - low) / 2.0
-    views = cameras(scene.land)
+    views = cameras(scene.land, float(site.top))
     eye, target = views['lane']
     document = {
         'asset': {'version': '1.1', 'gltfUpAxis': 'Y', 'extras': {'unit': 'metre', 'memory': 1536, 'camera': {'eye': list(eye), 'target': list(target)},
@@ -231,16 +235,15 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
 
 
 def _tavern(out: Path, textures: Path, top: float, seed: int) -> TileCost:
-    """The tavern on its hilltop as it is seen from the village, built once and kept."""
+    """The tavern on its hilltop, its front door open: the rooms and their furnishings are in the tile, each shown by the zones to a
+    camera that can see it."""
     from OpenGLContext.loaders.gltf.writer import SceneNode, write_glb
 
     from openglcontext_towns.heroes.library import hero_library
-    from openglcontext_towns.heroes.tavern.build import build_tavern_outside
-    from openglcontext_towns.herotown.cli import TAVERN_Z
+    from openglcontext_towns.heroes.tavern.build import build_tavern
     target = out / 'tiles' / 'tavern.glb'
-    if not target.exists():
-        tavern = build_tavern_outside(hero_library(textures), seed=seed)
-        write_glb([SceneNode(name='wyverns-nest-site', children=[tavern.root], translation=(0.0, top, TAVERN_Z))], path=str(target))
+    tavern = build_tavern(hero_library(textures), seed=seed, ground=False, door_open=True)
+    write_glb([SceneNode(name='wyverns-nest-site', children=[tavern.root], translation=(0.0, top, TAVERN_Z))], path=str(target))
     return _glb_cost('tavern', target)
 
 

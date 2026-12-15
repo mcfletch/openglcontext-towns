@@ -164,7 +164,7 @@ the stronghold. It is built as a tile set of its own, apart from the whole town'
 take.
 
     oglc-herotown slice OUT                    # the tile set, and what each tile costs
-    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, outside
+    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside
     oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
 
 `slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, ray reflections and temporal anti-aliasing
@@ -188,7 +188,8 @@ take.
 Each house is `compose.build_building` on a `HouseSpec` made from the plan's storeys, jetties, roof and colours, so a change to the
 generator changes every house and moves none. `gatelane.scene` adds what is fixed to the ground floor (bars across doors, a painted ward,
 closed shutters, a lamp) and what stands about (barrels, water butts, crates, woodpiles, benches, sacks, ladders, brooms, herbs, washing,
-a shrine with candles, a cart, strings of flags, the gate bell). The tavern is `build_tavern_outside`: its outside and its closed doors.
+a shrine with candles, a cart, strings of flags, the gate bell). The tavern is `build_tavern` with its front door open: the rooms and their furnishings are in its tile, and the `OGLC_zone` regions of
+the tavern show each to a camera that can see it.
 
 ### Light
 

@@ -53,10 +53,9 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument('--no-tavern', action='store_true', help="leave out the tavern's tile (it is about 170 MB)")
     build.add_argument('--textures', type=Path, default=None)
     build.add_argument('--verbose', action='store_true')
-    view = sub.add_parser('view', help='open a built tile set in oglc-view')
+    view = sub.add_parser('view', help='open a built tile set in oglc-view; other options are passed to it')
     view.add_argument('out', type=Path)
     view.add_argument('--camera', default='gate-approach')
-    view.add_argument('viewer_args', nargs=argparse.REMAINDER, help='passed to oglc-view')
     sub.add_parser('cameras', help='list the named viewpoints')
     plan = sub.add_parser('plan', help="print the layout's numbers")
     plan.add_argument('--seed', type=int, default=7)
@@ -77,7 +76,6 @@ def _parser() -> argparse.ArgumentParser:
     lane_view = sub.add_parser('slice-view', help='open a built gate lane in oglc-view with the effects it is lit for')
     lane_view.add_argument('out', type=Path)
     lane_view.add_argument('--camera', default='lane')
-    lane_view.add_argument('viewer_args', nargs=argparse.REMAINDER, help='passed to oglc-view')
     lane_walk = sub.add_parser('slice-walk', help="walk the gate lane with the engine's character controller")
     lane_walk.add_argument('out', type=Path)
     lane_walk.add_argument('--seed', type=int, default=7)
@@ -229,7 +227,12 @@ def _walkcheck(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(sys.argv[1:] if argv is None else argv)
+    parser = _parser()
+    args, others = parser.parse_known_args(sys.argv[1:] if argv is None else argv)
+    if args.command in ('view', 'slice-view'):
+        args.viewer_args = others
+    elif others:
+        parser.error('unrecognized arguments: %s' % ' '.join(others))
     if args.command == 'cameras':
         for name, (eye, target) in _cameras(7).items():
             print('%-18s eye %s  looks at %s' % (name, ','.join('%.0f' % v for v in eye), ','.join('%.0f' % v for v in target)))
