@@ -167,7 +167,8 @@ take.
     oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside
     oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
 
-`slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, ray reflections and temporal anti-aliasing
+`slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, screen-space reflections, temporal upscaling
+from half size and the quality ladder
 (`herotown.cli.SLICE_SETTINGS`); a variable already set is kept. The sky, fog and wet ground come from the tile set's
 `asset.extras.environment`, so the engine needs a 3D Tiles loader that reads its `fog`, `weather` and `dusk` records.
 
@@ -208,9 +209,20 @@ Seed 7:
 | wall | 8 | 35,808 | 19 |
 | watch | 3 | 558 | 17 |
 | land (hill, fields, far trees) | 64 | 132,708 | 0 |
-| tavern (outside only, all levels) | 1,052 | 524,828 | 7 |
+| tavern (whole, all levels) | 3,114 | 1,352,414 | 36 |
 
-Every tile is one level of detail and all are drawn from anywhere in the set. No frame time has been measured on a GPU.
+Every tile is one level of detail and all are drawn from anywhere in the set.
+
+Frame times at 3840x2160, offscreen Vulkan on a Radeon 8060S, `slice-view`'s settings (half-size render scale, traced shadows and
+occlusion, screen-space reflections): `lane` 19 ms, `yard` 19 ms, `outside` 18 ms. The frame is bound by the CPU; the GPU takes about
+14 ms. What was measured on the way there:
+
+- traced reflections at full size took 60 ms of the GPU's 100 ms, and are left off;
+- a zone that scopes lights or an environment turns off the renderer's store of standing shapes for the whole scene (10 ms a frame), so
+  the slice's tavern keeps only the zones that show and hide;
+- particle emitters were over a third of the CPU time.
+
+The Vulkan C dispatch (`OpenGL_accelerate.vkdispatch`, built for the PyOpenGL in use) is worth about 2 ms.
 
 ## The road and the fields
 

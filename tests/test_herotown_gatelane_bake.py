@@ -56,4 +56,6 @@ def test_the_tavern_on_the_hill_is_open_with_its_rooms_shown_by_zones(textures, 
     shown = [zone['extensions']['KHR_node_visibility']['nodes'] for zone in zones if 'KHR_node_visibility' in zone.get('extensions', {})]
     showing = [named for named in shown if hall in named]
     assert nodes['interior-hall']['children'] and showing, 'the hall and what is in it are shown to a camera in a zone'
+    assert not [zone for zone in zones if 'environment' in zone or 'KHR_lights_punctual' in zone.get('extensions', {})], \
+        'no zone scopes a light or an environment: the renderer then keeps what stands still'
     assert nodes['door-closed']['extensions']['KHR_node_visibility']['visible'] is False, 'the front door stands open'

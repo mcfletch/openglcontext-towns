@@ -243,8 +243,21 @@ def _tavern(out: Path, textures: Path, top: float, seed: int) -> TileCost:
     from openglcontext_towns.heroes.tavern.build import build_tavern
     target = out / 'tiles' / 'tavern.glb'
     tavern = build_tavern(hero_library(textures), seed=seed, ground=False, door_open=True)
+    _visibility_zones_only(tavern.root)
     write_glb([SceneNode(name='wyverns-nest-site', children=[tavern.root], translation=(0.0, top, TAVERN_Z))], path=str(target))
     return _glb_cost('tavern', target)
+
+
+def _visibility_zones_only(node: Any) -> None:
+    """Take from ``node`` and what is under it the zones that give lights or an environment, keeping those that show and hide.
+
+    The Vulkan renderer keeps what stands still from frame to frame only in a scene where no zone scopes a light or an
+    environment, and the village's frame rate rests on it. The tavern's lamps then light by their ranges alone.
+    """
+    node.children = [child for child in node.children or ()
+                     if not (child.zone is not None and (child.zone.lights or child.zone.environment is not None))]
+    for child in node.children:
+        _visibility_zones_only(child)
 
 
 def _glb_cost(name: str, path: Path) -> TileCost:

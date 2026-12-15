@@ -34,8 +34,10 @@ TAVERN_Z = 5.0
 #: variable already set in the environment is left as it is.
 SLICE_SETTINGS = {
     'OPENGLCONTEXT_API': 'vulkan', 'OPENGLCONTEXT_BACKEND': 'glfw', 'OPENGLCONTEXT_VOLUMETRIC_FOG': '1', 'OPENGLCONTEXT_WEATHER': '1',
-    'OPENGLCONTEXT_BLOOM': '1', 'OPENGLCONTEXT_RAY_SHADOWS': '1', 'OPENGLCONTEXT_RAY_OCCLUSION': '1', 'OPENGLCONTEXT_RAY_REFLECTIONS': '1',
-    'OPENGLCONTEXT_TAA': 'taa',
+    'OPENGLCONTEXT_BLOOM': '1', 'OPENGLCONTEXT_RAY_SHADOWS': '1', 'OPENGLCONTEXT_RAY_OCCLUSION': '1',
+    # drawn from half the window's size and put together over frames; wet ground reflects what the screen holds, since traced
+    # reflections take most of a frame there; and the renderer gives up quality before it gives up the frame rate
+    'OPENGLCONTEXT_TAA': 'taau', 'OPENGLCONTEXT_RENDER_SCALE': '0.5', 'OPENGLCONTEXT_SSR': '1', 'OPENGLCONTEXT_QUALITY_LADDER': '1',
 }
 
 

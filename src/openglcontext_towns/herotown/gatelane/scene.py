@@ -220,7 +220,7 @@ class LaneScene:
             front: Sequence[Opening] = next((found for wall, storey, found in frame.openings if wall == 'F' and storey == 0), [])
             plain = Frame(mesh, origin, house.yaw, None, detail=0)
             self._ground_floor(plain, house, front, stream.child('dress'))
-        if stream.child('smoke').chance(0.3):
+        if stream.child('smoke').chance(0.12):
             top = base + sum(spec.storeys) + 3.0
             self.spots.append(Spot('smoke', (float(house.centre[0]), top, float(house.centre[1])), 0.6))
 
