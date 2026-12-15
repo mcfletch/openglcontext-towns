@@ -53,7 +53,7 @@ SOOT_LINE = 2.77
 
 #: How high the two doorways of the stair in the wall stand, and the headroom over its pitch line.
 MURAL_DOOR = 2.1
-MURAL_HEADROOM = 2.15
+MURAL_HEADROOM = 2.5
 
 
 def _wall_material(angle: float, y: float) -> str:

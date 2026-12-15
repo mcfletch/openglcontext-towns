@@ -101,9 +101,13 @@ D6. [x] The wing's walls have no inner faces behind its windows: a dark unlit fa
 
 E1. [x] Hearth fire light unshadowed: point lights carry no `castShadows` in glTF, so none cast. The writer's `PunctualLight.cast_shadows`
     writes it; the two hearth fires cast (cube maps, 1.7 m up, clear of the bar top and the stone). Frame times unchanged.
-E2. [ ] Back stairs of the tavern: headroom over the first step meets the capsule. Walk every stair of the tavern, bottom to top, with
-    the controller in a test; the same for houses' interior stairs.
-E3. [ ] Walk mode's near plane inside the capsule: near well inside the capsule radius (and the frustum corners), from the controller.
+E2. [~] Back stairs of the tavern: the stair in the wall (back, -165 to -125 degrees) has a 52 degree pitch line, and a vertical capsule
+    needs 2r/cos(slope) + H - 2r over it, more than its roof gave: `MURAL_HEADROOM` 2.15 to 2.5. The controller now climbs it, and the
+    stair along the wall, in `tests/heroes/test_tavern_stairs_walk.py`. Open: the winding stairs of the hidden routes (a capsule
+    stops on the first treads on every line tried, the postern's lintel is not the cause), the tower stairs, the stable, houses' stairs.
+E3. [x] Walk mode's near plane inside the capsule: `walk_near_plane` puts the plane's corners at half the radius from the eye (about
+    0.085 m for the default capsule at 60 degrees, sized for 21:9); free-fly restores its own. No z-fighting difference in the far view
+    (0.02 percent of pixels differ between near 0.3 and 0.085 from the outside camera; the engine has no reverse-Z).
 E4. [ ] Palisade wall-walk bracing under the walk blocks the capsule: clearance for every walkway and brace, tested.
 E5. [ ] Outdoor walkability audit by walking: gate to lanes, yards, doors, tavern path, field paths, copse and forest edges; fix each
     stop at its source; a test that fails when a named way closes.
