@@ -243,12 +243,17 @@ def wedge(frame: Frame, material: str, r_in: float, r_out: float, angle: float, 
         frame.quad(material, inner0, outer0, outer1, inner1)
 
 
+#: The turn of a surface of revolution whose texture is laid out about one middle: the spacing of a cone roof's lead rolls.
+TEXTURE_BAY = math.radians(15.0)
+
+
 def revolve(frame: Frame, material: str, profile: Sequence[tuple[float, float]], *, a0: float = 0.0, a1: float = TAU,
             step: float = math.radians(7.5), outward: bool = True, ripple: Callable[[float, float], float] | None = None) -> None:
     """A surface of revolution: ``profile`` is ``(radius, height)`` from the bottom up, turned from angle ``a0`` to ``a1``.
 
     The texture runs along the arc and up the slope in metres, so a roof's tiles and slates are one size
-    everywhere on a cone. ``outward`` faces away from the axis. ``ripple`` returns an extra radius for a point of
+    everywhere on a cone. Each :data:`TEXTURE_BAY` of the turn is laid out about its own middle, so on a cone the courses
+    break at the edges of the bays; on a drum they run unbroken. ``outward`` faces away from the axis. ``ripple`` returns an extra radius for a point of
     the surface, for a sagging or uneven roof.
     """
     scale = frame.mesh.materials[material].scale
@@ -266,8 +271,11 @@ def revolve(frame: Frame, material: str, profile: Sequence[tuple[float, float]],
                 return polar(max(radius + extra, 0.0), angle, y)
 
             p00, p10, p11, p01 = at(ra, left, ya), at(ra, right, ya), at(rb, right, yb), at(rb, left, yb)
-            u0, u1 = left * ra / scale, right * ra / scale
-            u2, u3 = right * rb / scale, left * rb / scale
+            # measured from the bay's middle: an arc length from angle 0 would shear a cone more the farther round it is
+            middle = (math.floor((left + right) / 2.0 / TEXTURE_BAY) + 0.5) * TEXTURE_BAY
+            start = middle * profile[0][0]
+            u0, u1 = (start + (left - middle) * ra) / scale, (start + (right - middle) * ra) / scale
+            u2, u3 = (start + (right - middle) * rb) / scale, (start + (left - middle) * rb) / scale
             v0, v1 = -slant[index] / scale, -slant[index + 1] / scale
             if outward:
                 frame.quad(material, p00, p10, p11, p01, uv=[(u0, v0), (u1, v0), (u2, v1), (u3, v1)])
