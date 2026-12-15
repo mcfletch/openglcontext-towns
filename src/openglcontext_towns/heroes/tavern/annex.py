@@ -39,7 +39,7 @@ from openglcontext_towns.parts import (
 )
 from openglcontext_towns.rng import Stream
 
-__all__ = ['Annex', 'build_annex_exterior']
+__all__ = ['Annex', 'BACKING', 'build_annex_exterior', 'window_openings']
 
 
 class Annex:
@@ -90,18 +90,41 @@ def lower_window_spans(face: str) -> list[tuple[float, float]]:
     return sorted(spans)
 
 
+#: How far behind the face of the wall a window's dark backing stands, between the reveal and the inner face of the room's wall.
+BACKING = 0.38
+
+
+def _openings(name: str, width: float) -> tuple[list[Opening], list[Opening]]:
+    """The ground floor's openings and the timber storey's of the ``name`` face, ``width`` long."""
+    if name == 'east':
+        return [Opening(width / 2 - 0.6, 0.0, width / 2 + 0.6, 2.2, 'door')], [Opening(width / 2 - 0.5, 0.2, width / 2 + 0.5, 1.9, 'door')]
+    return ([Opening(s0, 0.9, s1, 2.0, 'window') for s0, s1 in LOWER_WINDOWS],
+            [Opening(2.0, 0.8, 3.1, 2.0, 'window'), Opening(6.0, 0.8, 7.1, 2.0, 'window')])
+
+
+def window_openings() -> list[tuple[str, WallFrame, Opening]]:
+    """Every window of the wing: its face, the frame of its storey's wall and the opening in it."""
+    out = []
+    for name, wall, width in _faces():
+        lower, upper = _openings(name, width)
+        upper_wall = WallFrame(wall.at(0, Annex.lower), wall.right)
+        out += [(name, where, o) for where, openings in ((wall, lower), (upper_wall, upper)) for o in openings if o.kind == 'window']
+    return out
+
+
+def _backing(frame: Frame, wall: WallFrame, o: Opening, margin: float) -> None:
+    """A dark face behind a window, turned outward, so that it shows from outside and is not seen from the room. ``margin`` is how far
+    it reaches past the opening each way, to meet a slanting look."""
+    s0, s1, t0, t1 = o.s0 - margin, o.s1 + margin, o.t0 - margin, o.t1 + margin
+    frame.quad('plain_dark', wall.at(s0, t0, -BACKING), wall.at(s1, t0, -BACKING), wall.at(s1, t1, -BACKING), wall.at(s0, t1, -BACKING),
+               cell=9.0)
+
+
 def build_annex_exterior(frame: Frame, stream: Stream) -> None:
     """Both storeys' outer walls with their plinth, quoins, jetty bearer, corner posts and window and door trim, the roof with its fascia, rafter ends and bargeboards, the hoist, the chimney and the back door."""
     a = Annex
     for name, wall, width in _faces():
-        lower: list[Opening] = []
-        upper: list[Opening] = []
-        if name == 'east':
-            lower.append(Opening(width / 2 - 0.6, 0.0, width / 2 + 0.6, 2.2, 'door'))
-            upper.append(Opening(width / 2 - 0.5, 0.2, width / 2 + 0.5, 1.9, 'door'))
-        else:
-            lower += [Opening(s0, 0.9, s1, 2.0, 'window') for s0, s1 in LOWER_WINDOWS]
-            upper += [Opening(2.0, 0.8, 3.1, 2.0, 'window'), Opening(6.0, 0.8, 7.1, 2.0, 'window')]
+        lower, upper = _openings(name, width)
         wall_panel(frame, 'fieldstone', wall, width, a.lower, lower, reveal=0.3, reveal_material='stone_warm')
         upper_wall = WallFrame(wall.at(0, a.lower), wall.right)
         timber_frame(frame, upper_wall, width, a.upper, upper, stream.child('upper', name), timber='oak_dark', plaster='plaster_cream',
@@ -109,9 +132,11 @@ def build_annex_exterior(frame: Frame, stream: Stream) -> None:
         for o in lower:
             if o.kind == 'window':
                 casement(frame, wall, o)
+                _backing(frame, wall, o, 0.2)
         for o in upper:
             if o.kind == 'window':
                 casement(frame, upper_wall, o)
+                _backing(frame, upper_wall, o, 0.6)     # the timber wall is a single face with no reveal
         if name == 'east':
             _back_door(frame, wall, width, lower[0])
             _hoist(frame, upper_wall, width, upper[0])
