@@ -20,6 +20,7 @@ from openglcontext_towns.compose import build_building
 from openglcontext_towns.fortifications import palisade_gate, palisade_run, palisade_tower
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.gatelane.fields import field_materials
 from openglcontext_towns.herotown.town import hero_materials
 from openglcontext_towns.house import HouseSpec
 from openglcontext_towns.landmarks import bunting
@@ -144,6 +145,7 @@ class LaneScene:
         self.library.add(Material('ward_paint', tint=(0.55, 0.09, 0.05), plain_roughness=0.8))
         self.library.add(Material('wax', tint=(0.86, 0.78, 0.55), emissive=(0.1, 0.07, 0.03), plain_roughness=0.6))
         self.library.add(Material('bronze', tint=(0.42, 0.28, 0.12), plain_roughness=0.4, plain_metallic=0.9))
+        field_materials(self.library)
         self.materials = {name: self.library[name] for name in self.library._materials}
 
     def builder(self, cell: float = CELLS[0]) -> MeshBuilder:

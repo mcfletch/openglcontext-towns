@@ -22,7 +22,7 @@ def test_the_tile_set_names_its_tiles_its_cameras_and_the_night_it_is_seen_in(bu
     named = [child['content']['uri'] for child in document['root']['children']]
     assert named == ['tiles/%s.glb' % cost.name for cost in costs]
     assert all((out / uri).exists() for uri in named)
-    assert {'gate', 'lane', 'yard', 'well', 'back', 'tavern', 'hearth', 'outside', 'ring', 'round'} == set(json.loads((out / 'cameras.json').read_text()))
+    assert {'gate', 'lane', 'yard', 'well', 'back', 'tavern', 'hearth', 'outside', 'ring', 'round', 'fields'} == set(json.loads((out / 'cameras.json').read_text()))
     assert {'dusk', 'light', 'fog', 'weather'} <= set(document['asset']['extras']['environment'])
 
 

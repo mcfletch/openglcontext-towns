@@ -18,6 +18,7 @@ from OpenGLContext import atomicfiles
 
 from openglcontext_towns.bake import SharedTextures, _write
 from openglcontext_towns.herotown.cli import TAVERN_Z
+from openglcontext_towns.herotown.gatelane import fields
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
 from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
@@ -33,7 +34,7 @@ NIGHT: dict[str, Any] = {
     'light': {'direction': [0.45, -0.55, 0.42], 'color': [0.36, 0.52, 1.0], 'intensity': 0.9},
     'fog': {'color': [0.10, 0.14, 0.26], 'range': 320.0, 'extinction': 0.008, 'heightFalloff': 0.05, 'baseHeight': 3.0,
             'ambientIntensity': 0.35, 'anisotropy': 0.35},
-    'weather': {'wetness': 0.45, 'puddles': 0.2, 'overcast': 0.2, 'puddleScale': 2.2},
+    'weather': {'wetness': 0.45, 'puddles': 0.0, 'overcast': 0.2, 'puddleScale': 2.2},
 }
 
 #: The light each lit material throws.
@@ -86,6 +87,7 @@ def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tupl
         'outside': ((-24.0, round(land(-24.0, 205.0) + 9.0, 2), 205.0), (0.0, 12.0, 80.0)),
         'ring': (at(-41.5, -8.0), at(-40.8, 14.0, 2.4)),
         'round': ((-95.0, 62.0, -105.0), (0.0, 6.0, 0.0)),
+        'fields': (at(66.0, 124.0, 4.5), at(88.0, 105.0, 0.8)),
     }
 
 
@@ -151,6 +153,7 @@ def _wood(scene: LaneScene, mesh: MeshBuilder) -> None:
 
 def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> dict[str, tuple[MeshBuilder, list[Spot]]]:
     """Every tile's mesh and the effects that stand in it, apart from the tavern's."""
+    from openglcontext_towns.farmland import FieldMap
     from openglcontext_towns.herotown.hillrock import draw_hill
     from openglcontext_towns.herotown.layout import build_layout
     from openglcontext_towns.herotown.town import HeroGeometry, HeroTown
@@ -190,9 +193,14 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
                 scene.item(mesh, item)
         scene.ring_paving(mesh, sector)
 
+    geometry = HeroGeometry(HeroTown(build_layout(plan.seed)), scene.library, scene.trees)
+    # the fields of this town, in place of the daytime town's
+    geometry.fieldmap = FieldMap(fields.plan_fields(plan.seed), plan.seed)
+    if scene.trees:
+        geometry.fieldmap.tree_planter = scene.trees.boundary
+    things = fields.plan_things(plan.seed, geometry.fieldmap.parcels)
+
     def land(mesh: MeshBuilder) -> None:
-        layout = build_layout(plan.seed)
-        geometry = HeroGeometry(HeroTown(layout), scene.library, scene.trees)
         draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
         geometry.hero_ground(mesh, LAND, 4.0)
         geometry.fieldmap.ground(mesh, LAND, geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
@@ -205,6 +213,8 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     tile('land', land, 4.0)
     for sector in gl.SECTORS:
         tile(sector, lambda mesh, sector=sector: ring(mesh, sector), 4.0)
+    for quarter in fields.QUARTERS:
+        tile(quarter, lambda mesh, quarter=quarter: fields.draw_fields(mesh, geometry.fieldmap, things, geometry.height, quarter, plan.seed), 4.0)
     return out
 
 
@@ -228,7 +238,7 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
         quiet = {key: GLOWS[key] for key in ('lamp', FLAME)}
         glows = {'behind': quiet, 'watch': {FLAME: WATCH}, **dict.fromkeys(gl.SECTORS, RING_GLOWS)}.get(name, GLOWS)
         lights = _lights(mesh, glows)
-        _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)], casts_shadow=name != 'land',
+        _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)], casts_shadow=name != 'land' and name not in fields.QUARTERS,
                shadow_proxy=False)
         box = _box(mesh)
         children.append({'boundingVolume': {'box': box}, 'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/%s.glb' % name}})
