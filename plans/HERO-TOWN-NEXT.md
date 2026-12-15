@@ -60,3 +60,21 @@ Commit after each item and mark it here.
 
 The hill's height: the review says 5 m, and the cliffs were 3.7 to 5.4 m while reading as far too short. The hill is 15 m
 (`site.TOP_RISE`).
+
+## Defects from the second review
+
+Fixed before the remaining items. The user's words:
+
+> Trees are all upside down in the forest /home/mcfletch/Pictures/oglc-view-0100.png
+> Inside the tavern only the furniture visible from outside the door is visible when you walk inside.  /home/mcfletch/Pictures/oglc-view-0103.png
+> The lights outside the tavern blow out to near-white on everything.
+> There's a weird glow around the whole wall of the tavern: /home/mcfletch/Pictures/oglc-view-0101.png it pops a lot when you move around
+> There's an extremely noisy shimmer to everything /home/mcfletch/Pictures/oglc-view-0102.png which shows up as dotted surfaces that look like shadow shimmers?
+> Standing outside the wing looking in you see the courtyard in front of the building through the windows because the walls are all outward facing and the window is transparent: /home/mcfletch/Pictures/oglc-view-0104.png
+
+D1. [ ] Forest trees upside down.
+D2. [ ] Walking into the tavern shows only the furniture seen from the door.
+D3. [ ] Lights outside the tavern blow out to near-white.
+D4. [ ] Glow round the tavern's wall that pops with movement.
+D5. [ ] Noisy shimmer, dotted surfaces.
+D6. [ ] The wing's walls have no inner faces behind its windows.
