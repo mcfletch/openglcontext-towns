@@ -95,7 +95,7 @@ def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tupl
 WATCH = Glow((1.0, 0.45, 0.14), 10.0, 22.0, stand=0.0, cell=2.0)
 #: The share of its candela each of the tavern's lamps gives at night. They are made for the daytime's exposure, at which stone half
 #: a metre from a lamp is white under the night's.
-TAVERN_LIGHT = 0.25
+TAVERN_LIGHT = 0.45
 
 
 def _lights(mesh: Any, glows: dict[str, Glow]) -> list[Any]:

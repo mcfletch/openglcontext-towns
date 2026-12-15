@@ -76,7 +76,8 @@ Fixed before the remaining items. The user's words:
 D1. [x] Forest trees upside down: the card pictures' v was inverted (far trees, grass, hill shrubs). `slice-view ... --camera fields`.
 D2. [x] Walking into the tavern shows only the furniture seen from the door. The engine's static store drew a mesh that several
     nodes share at one of them only; fixed on hero-vk. Walk in at the front door; the tables, benches and tapestries are there.
-D3. [ ] Lights outside the tavern blow out to near-white.
-D4. [ ] Glow round the tavern's wall that pops with movement.
-D5. [ ] Noisy shimmer, dotted surfaces.
+D3. [x] Lights outside the tavern blow out to near-white: the tavern's lamps at 0.45 of their candela, the watch fires 10 from 130.
+D4. [x] Glow round the tavern's wall that pops with movement: the bloom of those fires and lamps on the wall beside them; steady
+    over a moving sequence now.
+D5. [x] Noisy shimmer, dotted surfaces: the sampled traced shadows of many lamps; `slice-view` no longer traces shadows.
 D6. [ ] The wing's walls have no inner faces behind its windows.

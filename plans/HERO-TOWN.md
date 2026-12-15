@@ -166,7 +166,7 @@ the stronghold, and a ring of crowded houses round the hill's foot. It is built 
     oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round, fields
     oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
 
-`slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, screen-space reflections, temporal upscaling
+`slice-view` sets the Vulkan renderer's fog, weather, bloom, ray occlusion, screen-space reflections, temporal upscaling
 from half size and the quality ladder
 (`herotown.cli.SLICE_SETTINGS`); a variable already set is kept. The sky, fog and wet ground come from the tile set's
 `asset.extras.environment`, so the engine needs a 3D Tiles loader that reads its `fog`, `weather` and `dusk` records.
@@ -201,7 +201,7 @@ the tavern show each to a camera that can see it.
 
 ### Light
 
-Lit windows are leaded panes with a glow picture and an emissive strength of 3; lanterns and flames are emissive too. `gatelane.lights`
+The tavern's lamps give 0.45 of their daytime candela in this set (`bake.TAVERN_LIGHT`). Lit windows are leaded panes with a glow picture and an emissive strength of 3; lanterns and flames are emissive too. `gatelane.lights`
 puts a point light where each lit material was drawn. The stronghold's watch keeps fires on its curtain wall, under the tower and on the
 tower's finial. Fires and chimneys carry `fire` and `smoke` hooks.
 
@@ -222,10 +222,11 @@ Seed 7:
 Every tile is one level of detail. The quarters of the ring are separate tiles, so those outside the view are not drawn. The ring's
 windows are gathered into lamps 5.5 m apart (`RING_GLOWS`) where the gate lane's are 2.6 m apart.
 
-Frame times at 3840x2160, offscreen Vulkan on a Radeon 8060S, `slice-view`'s settings (half-size render scale, traced shadows and
-occlusion, screen-space reflections): `lane` 22 ms, `yard` 21 ms, `ring` 20 ms, `outside` 15 ms. The frame is bound by the CPU, at
-485 to 730 shapes. Three things that bound it:
+Frame times at 3840x2160, offscreen Vulkan on a Radeon 8060S, `slice-view`'s settings (half-size render scale, ray occlusion,
+screen-space reflections): `lane` 17 ms, `yard` 17 ms, `hearth` 18 ms, `ring` 16 ms, `outside` 13 ms. The frame is bound by the CPU, at
+540 to 840 shapes. What bounds it, and what is left off:
 
+- traced shadows are off: the sampled shadows of this many lamps draw as dotted patches;
 - traced reflections at full size take 60 ms of GPU time, and are left off;
 - a zone that scopes lights or an environment turns off the renderer's store of standing shapes for the whole scene (10 ms a frame), so
   the tavern keeps only the zones that show and hide;
