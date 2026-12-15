@@ -80,4 +80,5 @@ D3. [x] Lights outside the tavern blow out to near-white: the tavern's lamps at 
 D4. [x] Glow round the tavern's wall that pops with movement: the bloom of those fires and lamps on the wall beside them; steady
     over a moving sequence now.
 D5. [x] Noisy shimmer, dotted surfaces: the sampled traced shadows of many lamps; `slice-view` no longer traces shadows.
-D6. [ ] The wing's walls have no inner faces behind its windows.
+D6. [x] The wing's walls have no inner faces behind its windows: a dark unlit face stands behind every casement. Look into the
+    wing's windows from the court east of it.
