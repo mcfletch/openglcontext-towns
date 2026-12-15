@@ -19,6 +19,7 @@ the tower. Long out of adventuring and with his fortune squandered, Torvald made
 income it brings: the old great hearth is the tavern's hearth, the fallen beams its ceiling timbers and the fallen stone its
 chimney. The floors above are kept up modestly, and a few trophies are what is left of the fortune. Common folk and refugees
 have since built a village and a palisade of their own at the foot of the hill, to live near him (`plans/HERO-TOWN.md`).
+Torvald is old now and can no longer protect them. The things in the wood know it, and are about to invade.
 The inn is named for what they found in it: a wyvern on a nest of sticks is on the sign,
 a wyvern's skull hangs over the door, and the glyphs cut into the door are the wards the wyverns' last survivor
 is said to have been afraid of. The family's room upstairs and the dormitory in the stable's loft each have a way out that the guests do not know about: the thick old wall

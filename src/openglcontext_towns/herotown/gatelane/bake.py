@@ -18,7 +18,7 @@ from OpenGLContext import atomicfiles
 from openglcontext_towns.bake import SharedTextures, _write
 from openglcontext_towns.farmland import Parcel
 from openglcontext_towns.herotown.cli import TAVERN_Z
-from openglcontext_towns.herotown.gatelane import fields, wood
+from openglcontext_towns.herotown.gatelane import fields, omens, wood
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
 from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
@@ -34,7 +34,7 @@ NIGHT: dict[str, Any] = {
     'light': {'direction': [0.45, -0.55, 0.42], 'color': [0.36, 0.52, 1.0], 'intensity': 0.9},
     'fog': {'color': [0.10, 0.14, 0.26], 'range': 320.0, 'extinction': 0.008, 'heightFalloff': 0.05, 'baseHeight': 3.0,
             'ambientIntensity': 0.35, 'anisotropy': 0.35},
-    'weather': {'wetness': 0.45, 'puddles': 0.0, 'overcast': 0.2, 'puddleScale': 2.2},
+    'weather': {'wetness': 0.15, 'puddles': 0.0, 'overcast': 0.2, 'puddleScale': 2.2},
 }
 
 #: The light each lit material throws.
@@ -121,7 +121,7 @@ def _box(mesh: Any) -> list[float]:
     return [float(centre[0]), float(-centre[2]), float(centre[1]), float(half[0]), 0.0, 0.0, 0.0, float(half[2]), 0.0, 0.0, 0.0, float(half[1])]
 
 
-def _wood(scene: LaneScene, mesh: MeshBuilder, parcels: Sequence[Parcel]) -> None:
+def _wood(scene: LaneScene, mesh: MeshBuilder, parcels: Sequence[Parcel], signs: omens.Omens) -> None:
     """The forest beyond the fields: crossed cards of whole trees, thick enough to close the horizon."""
     trees = scene.trees
     if not trees:
@@ -130,7 +130,7 @@ def _wood(scene: LaneScene, mesh: MeshBuilder, parcels: Sequence[Parcel]) -> Non
     def ground(x: np.ndarray, z: np.ndarray) -> Any:
         return scene.site.hill.height(x, z)  # type: ignore[attr-defined]
 
-    for tree in wood.plan_wood(scene.plan.seed, parcels):
+    for tree in wood.plan_wood(scene.plan.seed, parcels, [(signs.shed[0], signs.shed[1], omens.SHED_CLEARING)]):
         trees.plant(mesh, ground, tree.species, tree.x, tree.z, tree.yaw, tree.height, tree.variant, FAR)
 
 
@@ -183,16 +183,22 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
         geometry.fieldmap.tree_planter = scene.trees.boundary
     things = fields.plan_things(plan.seed, geometry.fieldmap.parcels)
     copses = fields.plan_copses(plan.seed)
+    signs = omens.plan_omens(plan.seed, geometry.fieldmap.parcels)
 
     def land(mesh: MeshBuilder) -> None:
         draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
         geometry.hero_ground(mesh, LAND, 4.0)
         geometry.fieldmap.ground(mesh, LAND, geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
-        _wood(scene, mesh, geometry.fieldmap.parcels)
+        _wood(scene, mesh, geometry.fieldmap.parcels, signs)
+        omens.draw_ruin(mesh, scene.trees, signs, geometry.height, plan.seed)
+
+    def wall(mesh: MeshBuilder) -> None:
+        scene.wall(mesh, 0)
+        omens.draw_defences(scene, mesh, signs)
 
     tile('lane', lane)
     tile('behind', behind, 4.0)
-    tile('wall', lambda mesh: scene.wall(mesh, 0))
+    tile('wall', wall)
     tile('watch', scene.watch_fires)
     tile('land', land, 4.0)
     for sector in gl.SECTORS:

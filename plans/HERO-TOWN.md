@@ -18,6 +18,10 @@ use. Years later, long out of adventuring and with his fortune squandered, he ma
 income. The floors above are kept up modestly, and a few trophies are what is left of the fortune (the history is in
 `plans/HERO-BUILDINGS.md`).
 
+Torvald is old now. His knee will not take him up a ladder to the palisade, and he can no longer hold off what he once cleared out of
+this country. The things in the wood know it. They have been at the palisade by night, the farthest shed has been given up to them,
+and they are about to come in force. The village patches its stakes, keeps fires burning outside the gate and waits.
+
 The village and its palisade are the work of common folk, refugees among them, who came to be safe near the adventurer's home. They work
 the fields round it. Their houses are cheap timber, wattle and daub, thatch and shingle, with reused and salvaged material, patched,
 added to as more people arrived, and built in whatever gaps were left. The palisade is their own timber work. None of it is imperial: what
@@ -200,6 +204,13 @@ grass under them, tall in the middle. A copse within 60 m of the wall is drawn a
 grows 135 m of trees behind it (`plan_wood`, about 4,300 at seed 7): stands of firs and stands of oaks and maples, young trees and
 bushes along the edge, an occasional tree of 19 to 24 m, and stragglers on the rough ground in front. Every tree is crossed cards. A
 field whose middle lies 8 m or more short of the edge keeps its ground, so the fields bite into the forest.
+
+### Signs of the attack
+
+`gatelane.omens` (`plan_omens`, `draw_defences`, `draw_ruin`) places new pale stakes lashed over three damaged stretches of the
+palisade, sets of three claw gashes on the gate's leaves and on the old stakes beside each patch, watch fires outside the gate and two
+of the patches, and an abandoned shed east of the road by the forest: boards gone, half the roof fallen, its door and fence on the
+ground and rank grass round it.
 
 ### Buildings
 

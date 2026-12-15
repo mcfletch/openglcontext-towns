@@ -88,8 +88,9 @@ def _tree(stream: Stream, x: float, z: float, depth: float, conifers: tuple[floa
     return Wild(kind, x, z, stream.child('y').uniform(0.0, math.tau), tall, stream.child('v').integer(0, 7))
 
 
-def plan_wood(seed: int, parcels: Sequence[Parcel]) -> list[Wild]:
-    """The trees of the forest and the stragglers before its edge, clear of the palisade, the road and ``parcels``."""
+def plan_wood(seed: int, parcels: Sequence[Parcel], clearings: Sequence[tuple[float, float, float]] = ()) -> list[Wild]:
+    """The trees of the forest and the stragglers before its edge, clear of the palisade, the road, ``parcels`` and ``clearings``,
+    each of those an (x, z, radius)."""
     stream = Stream(seed, 'wood')
     conifers, tallness = _patches(stream.child('conifers'), 190.0), _patches(stream.child('tall'), 110.0)
     spots: list[tuple[float, float, float]] = []   # bearing, distance from CENTRE, depth
@@ -119,5 +120,7 @@ def plan_wood(seed: int, parcels: Sequence[Parcel]) -> list[Wild]:
     free &= ~points_in_polygon(at, gl.village_polygon())
     for parcel in parcels:
         free &= ~points_in_polygon(at, parcel.polygon)
+    for x, z, radius in clearings:
+        free &= np.hypot(at[:, 0] - x, at[:, 1] - z) > radius
     return [_tree(stream.child('tree', n), float(at[n, 0]), float(at[n, 1]), float(where[n, 2]), conifers, tallness)
             for n in map(int, np.flatnonzero(free))]
