@@ -175,7 +175,7 @@ def _court_nodes(library: MaterialLibrary, cache: MaterialCache, models: dict[st
 
 
 def _lamp_light(lamp: Lamp) -> PunctualLight:
-    return PunctualLight('point', lamp.color, lamp.intensity, range=lamp.range, name=lamp.name)
+    return PunctualLight('point', lamp.color, lamp.intensity, range=lamp.range, name=lamp.name, cast_shadows=lamp.shadows or None)
 
 
 def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, seed: int = 7, ground: bool = True,

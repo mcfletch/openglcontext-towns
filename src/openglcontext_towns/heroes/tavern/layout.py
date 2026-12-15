@@ -33,7 +33,7 @@ class Placement:
 
 @dataclass(frozen=True)
 class Lamp:
-    """One punctual light: where, its colour, its intensity in candela, its range and the room it lights."""
+    """One punctual light: where, its colour, its intensity in candela, its range, the room it lights and whether it casts shadows."""
 
     name: str
     x: float
@@ -43,6 +43,7 @@ class Lamp:
     intensity: float
     range: float
     room: str = 'common'
+    shadows: bool = False
 
 
 #: The height the chain of a hanging fixture reaches above its model's origin (see ``chandelier_wheel``, ``lantern_hanging``, ``pot_rack``).
@@ -253,7 +254,8 @@ def _outside(plan: TavernPlan) -> list[Placement]:
 
 def lamps(plan: TavernPlan) -> list[Lamp]:
     """Every light of the building: the two fires, the chandeliers, the candles of the alcoves and the lamps of the rooms above."""
-    out = [Lamp('hearth-south', 0.0, 1.1, 1.5, FIRE, 60.0, 12.0), Lamp('hearth-north', 0.0, 1.1, -1.5, FIRE, 60.0, 12.0)]
+    # the fires are the key lights of the common room: the only lamps that cast shadows, a cube map each
+    out = [Lamp('hearth-south', 0.0, 1.7, 1.6, FIRE, 60.0, 12.0, shadows=True), Lamp('hearth-north', 0.0, 1.7, -1.6, FIRE, 60.0, 12.0, shadows=True)]
     for k, (x, z) in enumerate(((3.6, 0.0), (-3.6, 0.0), (0.0, 5.6), (0.0, -5.6))):
         out.append(Lamp('chandelier-%d' % k, x, plan.beams - CHANDELIER_CHAIN_TOP + 2.5, z, CANDLE, 28.0, 9.0))
     for k, a in enumerate(plan.alcoves()):
