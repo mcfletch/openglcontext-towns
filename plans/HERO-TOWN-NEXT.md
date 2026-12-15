@@ -88,3 +88,26 @@ D4. [x] Glow round the tavern's wall that pops with movement: the bloom of those
 D5. [x] Noisy shimmer, dotted surfaces: the sampled traced shadows of many lamps; `slice-view` no longer traces shadows.
 D6. [x] The wing's walls have no inner faces behind its windows: a dark unlit face stands behind every casement. Look into the
     wing's windows from the court east of it.
+
+## Defects from the third review
+
+> I can't walk up the back stairs in the tavern. Looks like the roof right over the first step hits the top of the capsule.
+> The near clipping plane is inside the diameter of the capsule, so when I run into a wall I'm seeing through to the other side of it.
+> Can't walk under the palisade's walkway because of the cross-bracing. Number of places where we can't walk outside it either making it difficult to navigate.
+> Navigation inside buildings should use slower pace than when outside. It's extremely hard to precisely navigate inside the tavern with outside speeds.
+> Torch is just floating in the air: /home/mcfletch/Pictures/oglc-view-0106.png
+> Penants don't look appropriate in a "dark dangerous" setting.
+> The fire's light is not shadowed on the stones in front of the bar: /home/mcfletch/Pictures/oglc-view-0105.png
+
+E1. [x] Hearth fire light unshadowed: point lights carry no `castShadows` in glTF, so none cast. The writer's `PunctualLight.cast_shadows`
+    writes it; the two hearth fires cast (cube maps, 1.7 m up, clear of the bar top and the stone). Frame times unchanged.
+E2. [ ] Back stairs of the tavern: headroom over the first step meets the capsule. Walk every stair of the tavern, bottom to top, with
+    the controller in a test; the same for houses' interior stairs.
+E3. [ ] Walk mode's near plane inside the capsule: near well inside the capsule radius (and the frustum corners), from the controller.
+E4. [ ] Palisade wall-walk bracing under the walk blocks the capsule: clearance for every walkway and brace, tested.
+E5. [ ] Outdoor walkability audit by walking: gate to lanes, yards, doors, tavern path, field paths, copse and forest edges; fix each
+    stop at its source; a test that fails when a named way closes.
+E6. [ ] Indoor pace: a zone carries a walk-pace factor the walk mode applies smoothly (engine); tavern and house zones 0.5 to 0.6.
+E7. [ ] A floating torch (oglc-view-0106.png): find the unsupported placement; test that every light prop touches a wall, post, ground or hanger.
+E8. [ ] No pennants or bunting in the hero town; across lanes: rope with bells and talismans, hung herbs, bone and feather wards, rags, shuttered lanterns.
+
