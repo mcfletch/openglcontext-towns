@@ -43,7 +43,10 @@ Commit after each item and mark it here.
 3. [x] Tavern interior: its furnishings show in the viewer through the zones. The tile is the whole tavern with its door open
    (`slice-view ... --camera hearth`, or walk in). `--camera` was being passed on to the viewer and ignored, which is fixed, so
    every named camera now opens where it says.
-4. [ ] Frame rate: measure where the time goes, then fix it; 60 fps is the target.
+4. [x] Frame rate: measure where the time goes, then fix it; 60 fps is the target. At 4K offscreen, lane and yard went from
+   about 100 ms (GPU) to 19 ms, outside to 18 ms: 52 to 56 fps, now bound by the CPU (numbers and causes in HERO-TOWN.md,
+   Cost). `slice-view` as before. Left to reach 60: the engine's static store does not work with light or environment zones, and
+   each particle emitter is stepped and drawn on its own.
 5. [ ] Hill: much taller, steep rock sides. 15 m is assumed until the user says (see below).
 6. [ ] The town surrounds the hill, crowding up to the stronghold.
 7. [ ] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles.
