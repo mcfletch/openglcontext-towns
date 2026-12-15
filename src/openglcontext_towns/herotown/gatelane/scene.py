@@ -120,9 +120,9 @@ class LaneScene:
         self.library, self.trees = hero_materials(self.textures, crop_size=self.crop_size)
         # house roofs of split boards take a ridge board of their own
         self.library.add(replace(self.library['roof_planks'], name='roof_planks_ridge', diffuse='roof_planks', texture='roof_planks', tint=(0.7, 0.62, 0.52)))
-        # the trees of the wood are seen at night: their pictures are not to shine by themselves
+        # the trees and grass are seen at night: neither their leaves nor their pictures shine by themselves
         for name in list(self.library._materials):
-            if name.startswith('hero_') and name.endswith('_card'):
+            if name.startswith('hero_') and name.endswith(('_card', '_leaves')):
                 self.library.add(replace(self.library[name], tint=(0.35, 0.45, 0.45), emissive=(0.0, 0.0, 0.0)))
         # sacking and onion skins: browner than the town's, which is pale under a lamp
         self.library.add(replace(self.library['sack'], tint=(0.13, 0.085, 0.045)))

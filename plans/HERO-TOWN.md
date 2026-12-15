@@ -191,6 +191,9 @@ from half size and the quality ladder
 fence, hedge or open edge between neighbours. Within 60 m of the wall a crop stands as tufts of blades in rows (`NEAR`), ploughed land is
 ridged, and scarecrows, tools, sheds and carts stand about. The fields are four tiles (`QUARTERS`) that cast no shadows.
 
+Some cells of the grid are never cleared (`plan_copses`, 15 at seed 7): each holds a copse of oaks, maples, firs and bushes with rank
+grass under them, tall in the middle. A copse within 60 m of the wall is drawn as tree meshes, one further out as cards.
+
 ### Buildings
 
 Each house is `compose.build_building` on a `HouseSpec` made from the plan's storeys, jetties, roof and colours, so a change to the

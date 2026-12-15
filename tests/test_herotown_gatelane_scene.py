@@ -20,3 +20,9 @@ def test_a_lit_window_glows_through_its_leads_once_the_tile_is_joined(scene):
     drawn = [appearance_for(scene.library[p.extras['material']], MaterialCache(scene.library)).material
              for p in consolidate(mesh.mesh(), scene.library).primitives]
     assert [bool(m.emissiveTexture) for m in drawn] == [False, True]
+
+
+def test_no_tree_or_grass_picture_shines_by_itself_in_the_night(scene):
+    shining = [name for name, material in scene.materials.items()
+               if name.startswith('hero_') and name.endswith(('_card', '_leaves')) and max(material.emissive) > 0.0]
+    assert scene.trees and not shining

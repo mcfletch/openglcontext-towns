@@ -202,6 +202,7 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     if scene.trees:
         geometry.fieldmap.tree_planter = scene.trees.boundary
     things = fields.plan_things(plan.seed, geometry.fieldmap.parcels)
+    copses = fields.plan_copses(plan.seed)
 
     def land(mesh: MeshBuilder) -> None:
         draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
@@ -217,7 +218,7 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     for sector in gl.SECTORS:
         tile(sector, lambda mesh, sector=sector: ring(mesh, sector), 4.0)
     for quarter in fields.QUARTERS:
-        tile(quarter, lambda mesh, quarter=quarter: fields.draw_fields(mesh, geometry.fieldmap, things, geometry.height, quarter, plan.seed), 4.0)
+        tile(quarter, lambda mesh, quarter=quarter: fields.draw_fields(mesh, geometry.fieldmap, things, copses, scene.trees, geometry.height, quarter, plan.seed), 4.0)
     return out
 
 

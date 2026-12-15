@@ -1,13 +1,13 @@
-"""The fields round the town: their parcels, what grows in them with height, and what the farmers have left about.
+"""The fields round the town: their parcels, what grows in them with height, what the farmers have left about, and the copses.
 
-The parcels and the furnishings are plain data (:func:`plan_fields`, :func:`plan_things`). :func:`draw_fields` draws the fences,
-gates and ricks of one quarter, the crops standing in rows near the palisade, and the things left in the fields. Metres, x east and
-z south; no GL.
+The parcels, the furnishings and the copses are plain data (:func:`plan_fields`, :func:`plan_things`, :func:`plan_copses`).
+:func:`draw_fields` draws the fences, gates and ricks of one quarter, the crops standing in rows near the palisade, the things left
+in the fields and the copses. Metres, x east and z south; no GL.
 """
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -16,6 +16,7 @@ from openglcontext_towns.farmland import FieldMap, Parcel
 from openglcontext_towns.frame import Frame
 from openglcontext_towns.geometry import distance_to_polyline, points_in_polygon
 from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.trees import FAR, WALKING, HeroTrees
 from openglcontext_towns.materials import Material, MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.outbuildings import ShedSpec, build_shed
@@ -24,7 +25,8 @@ from openglcontext_towns.rng import Stream
 from openglcontext_towns.wayside_farm import scarecrow
 from openglcontext_towns.yard import cart
 
-__all__ = ['Thing', 'QUARTERS', 'CENTRE', 'CLEAR', 'NEAR', 'plan_fields', 'plan_things', 'draw_fields', 'field_materials', 'gate_road']
+__all__ = ['Thing', 'Wild', 'Copse', 'QUARTERS', 'CENTRE', 'CLEAR', 'NEAR', 'plan_fields', 'plan_copses', 'plan_things', 'draw_fields',
+           'draw_copse', 'field_materials', 'gate_road']
 
 Array = np.ndarray
 Ground = Callable[[Array, Array], Array]
@@ -63,6 +65,10 @@ _BLADES = 5
 _FURROW = (1.0, 0.7, 0.2)
 _CROPS = (('wheat', 3.0), ('barley', 1.5), ('oats', 1.0), ('beans', 2.0), ('ploughed', 3.0), ('stubble', 1.5), ('meadow', 1.0))
 _TOOLS = ('rake', 'fork', 'hoe', 'spade', 'bucket', 'barrow')
+#: The share of the grid's cells left uncleared, within ``NEAR`` of the palisade and beyond it.
+_UNCLEARED = (0.22, 0.12)
+#: The kinds of tree in a copse, with their shares.
+_KINDS = (('oak', 4.0), ('maple', 3.0), ('fir', 1.2))
 
 
 @dataclass(frozen=True)
@@ -75,14 +81,36 @@ class Thing:
     yaw: float
 
 
+@dataclass(frozen=True)
+class Wild:
+    """A tree or bush of a copse: its kind, where, how it is turned, how tall and which of the kind's models."""
+
+    species: str
+    x: float
+    z: float
+    yaw: float
+    height: float
+    variant: int
+
+
+@dataclass(frozen=True)
+class Copse:
+    """A stand of trees on ground never cleared: its middle (x, z), how far its trees reach, and the trees."""
+
+    name: str
+    middle: Array
+    reach: float
+    trees: tuple[Wild, ...]
+
+
 def gate_road() -> Array:
     """The road out of the gate."""
     return np.array([(0.0, gl.GATE_Z - 4.0), (0.0, 176.0), (-6.0, 205.0), (-3.0, 262.0)])
 
 
-def plan_fields(seed: int) -> list[Parcel]:
-    """Small fields on a crooked grid, from ``CLEAR`` metres outside the palisade to ``REACH`` from the middle of the town, clear of
-    the road out of the gate. Neighbours share their corners, so one fence stands between them."""
+def _cells(seed: int) -> Iterator[tuple[int, int, Array, bool]]:
+    """The cells of the crooked grid that lie clear of the palisade and the road: each with its grid place, its four corners and
+    whether it is left uncleared. Neighbours share their corners, so one fence stands between them."""
     wall, road = gl.village_polygon(), gate_road()
     stream = Stream(seed, 'town-fields')
     wide, deep = FIELD
@@ -90,8 +118,6 @@ def plan_fields(seed: int) -> list[Parcel]:
     corners = {(i, k): np.array((CENTRE[0] + i * wide, CENTRE[1] + k * deep))
                        + (stream.child('dx', i, k).uniform(-3.5, 3.5), stream.child('dz', i, k).uniform(-3.5, 3.5))
                for i in range(-columns, columns + 1) for k in range(-rows, rows + 1)}
-    names, weights = [n for n, _ in _CROPS], [w for _, w in _CROPS]
-    out = []
     for i in range(-columns, columns):
         for k in range(-rows, rows):
             # anticlockwise in (x, z), as a parcel's polygon is
@@ -101,11 +127,64 @@ def plan_fields(seed: int) -> list[Parcel]:
             if (np.linalg.norm(polygon.mean(axis=0) - CENTRE) > REACH or points_in_polygon(probes, wall).any()
                     or distance_to_polyline(probes, wall).min() < CLEAR or distance_to_polyline(probes, road).min() < 4.0):
                 continue
-            s = stream.child(i, k)
-            edge = polygon[1] - polygon[0] if s.child('across').chance(0.5) else polygon[3] - polygon[0]
-            out.append(Parcel('f%d' % len(out), polygon, s.child('crop').choice(names, weights), math.atan2(edge[1], edge[0]),
-                              s.child('edge').choice(('fence', 'hedge', 'open'), (7.0, 1.0, 1.0)), s.child('gate').integer(0, 3)))
+            near = distance_to_polyline(polygon.mean(axis=0)[None], wall)[0] < NEAR
+            yield i, k, polygon, stream.child(i, k).child('wild').chance(_UNCLEARED[0 if near else 1])
+
+
+def plan_fields(seed: int) -> list[Parcel]:
+    """Small fields on a crooked grid, from ``CLEAR`` metres outside the palisade to ``REACH`` from the middle of the town, clear of
+    the road out of the gate and of the cells left uncleared."""
+    stream = Stream(seed, 'town-fields')
+    names, weights = [n for n, _ in _CROPS], [w for _, w in _CROPS]
+    out: list[Parcel] = []
+    for i, k, polygon, wild in _cells(seed):
+        if wild:
+            continue
+        s = stream.child(i, k)
+        edge = polygon[1] - polygon[0] if s.child('across').chance(0.5) else polygon[3] - polygon[0]
+        out.append(Parcel('f%d' % len(out), polygon, s.child('crop').choice(names, weights), math.atan2(edge[1], edge[0]),
+                          s.child('edge').choice(('fence', 'hedge', 'open'), (7.0, 1.0, 1.0)), s.child('gate').integer(0, 3)))
     return out
+
+
+def _copse(name: str, polygon: Array, stream: Stream) -> Copse:
+    """A stand filling an uneven patch of the cell ``polygon``: tall trees in its middle, young ones and bushes round its edge."""
+    middle = polygon.mean(axis=0)
+    ring = np.vstack([polygon, polygon[:1]])
+    room = float(distance_to_polyline(middle[None], ring)[0]) - 1.0
+    phase = stream.child('phase').uniform(0.0, math.tau)
+    trees: list[Wild] = []
+    spots: list[tuple[float, float]] = []
+    for n in range(160):
+        s = stream.child('tree', n)
+        angle = s.child('a').uniform(0.0, math.tau)
+        out = math.sqrt(s.child('r').uniform(0.0, 1.0))
+        # the edge bulges and draws in round the middle
+        radius = out * room * (1.0 + 0.3 * math.sin(2.0 * angle + phase) + 0.18 * math.sin(5.0 * angle - phase))
+        x, z = float(middle[0] + radius * math.cos(angle)), float(middle[1] + radius * math.sin(angle))
+        apart = 2.2 + 2.2 * (1.0 - out)
+        if not _inside_ring(polygon, x, z) or any(math.hypot(x - px, z - pz) < apart for px, pz in spots):
+            continue
+        spots.append((x, z))
+        bush = out > 0.75 and s.child('bush').chance(0.6)
+        tall = s.child('h').uniform(1.8, 3.6) if bush else (15.0 - 9.0 * out) * s.child('h').uniform(0.7, 1.15)
+        kind = 'maple' if bush else s.child('s').choice([k for k, _ in _KINDS], [w for _, w in _KINDS])
+        trees.append(Wild(kind, x, z, s.child('y').uniform(0.0, math.tau), tall, s.child('v').integer(0, 7)))
+    reach = max(math.hypot(t.x - middle[0], t.z - middle[1]) for t in trees)
+    return Copse(name, middle, reach, tuple(trees))
+
+
+def _inside_ring(polygon: Array, x: float, z: float) -> bool:
+    ring = np.vstack([polygon, polygon[:1]])
+    point = np.array([[x, z]])
+    return bool(points_in_polygon(point, polygon)[0] and distance_to_polyline(point, ring)[0] >= 1.0)
+
+
+def plan_copses(seed: int) -> list[Copse]:
+    """The copses standing in the cells of the fields' grid that were never cleared."""
+    stream = Stream(seed, 'town-copses')
+    wild = [(i, k, polygon) for i, k, polygon, left in _cells(seed) if left]
+    return [_copse('c%d' % n, polygon, stream.child(i, k)) for n, (i, k, polygon) in enumerate(wild)]
 
 
 def _near(parcel: Parcel) -> bool:
@@ -269,8 +348,22 @@ def _tool(frame: Frame, kind: str) -> None:
         beam(frame, 'iron', top, top + (0.08, 0.32, 0.02), 0.2, 0.02, front)
 
 
-def draw_fields(mesh: MeshBuilder, fieldmap: FieldMap, things: Sequence[Thing], height: Ground, quarter: str, seed: int) -> None:
-    """One quarter's fences and gates, its standing crops and ridges near the palisade, and the things left in it."""
+def draw_copse(mesh: MeshBuilder, trees: HeroTrees, copse: Copse, height: Ground, seed: int) -> None:
+    """The trees of ``copse`` and the rank grass under them: tree meshes within ``NEAR`` of the palisade, cards further out."""
+    level = WALKING if distance_to_polyline(copse.middle[None], gl.village_polygon())[0] < NEAR else FAR
+    for tree in copse.trees:
+        trees.plant(mesh, height, tree.species, tree.x, tree.z, tree.yaw, tree.height, tree.variant, level)
+    rng = np.random.default_rng(Stream(seed, 'copse-grass', copse.name).integer(0, 2 ** 31 - 1))
+    count = len(copse.trees) * 6
+    angle, radius = rng.uniform(0.0, math.tau, count), np.sqrt(rng.uniform(0.0, 1.0, count)) * (copse.reach + 1.5)
+    x, z = copse.middle[0] + radius * np.cos(angle), copse.middle[1] + radius * np.sin(angle)
+    trees.tufts(mesh, x, np.asarray(height(x, z)) - 0.05, z, rng.uniform(1.0, 2.2, count), rng.uniform(0.0, math.pi, count),
+                rng.uniform(0.0, 1.0, count))
+
+
+def draw_fields(mesh: MeshBuilder, fieldmap: FieldMap, things: Sequence[Thing], copses: Sequence[Copse], trees: HeroTrees | None,
+                height: Ground, quarter: str, seed: int) -> None:
+    """One quarter's fences and gates, its standing crops and ridges near the palisade, the things left in it and its copses."""
     x0, z0, x1, z1 = QUARTERS[quarter]
     fieldmap.furniture(mesh, (x0, z0, x1, z1), height, detail=1, stream_seed=seed)
     stream = Stream(seed, 'town-crops')
@@ -291,3 +384,7 @@ def draw_fields(mesh: MeshBuilder, fieldmap: FieldMap, things: Sequence[Thing], 
         _plants(mesh, height, points, width, tall, material, rng)
     for k, thing in enumerate(kept):
         _thing(mesh, height, thing, stream.child('thing', k))
+    if trees:
+        for copse in copses:
+            if x0 <= copse.middle[0] < x1 and z0 <= copse.middle[1] < z1:
+                draw_copse(mesh, trees, copse, height, seed)
