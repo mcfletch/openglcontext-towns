@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -202,9 +203,10 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     tile('watch', scene.watch_fires)
     tile('land', land, 4.0)
     for sector in gl.SECTORS:
-        tile(sector, lambda mesh, sector=sector: ring(mesh, sector), 4.0)
+        tile(sector, partial(ring, sector=sector), 4.0)
     for quarter in fields.QUARTERS:
-        tile(quarter, lambda mesh, quarter=quarter: fields.draw_fields(mesh, geometry.fieldmap, things, copses, scene.trees, geometry.height, quarter, plan.seed), 4.0)
+        tile(quarter, partial(fields.draw_fields, fieldmap=geometry.fieldmap, things=things, copses=copses, trees=scene.trees,
+                              height=geometry.height, quarter=quarter, seed=plan.seed), 4.0)
     return out
 
 
@@ -226,7 +228,8 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
     for name, (builder, spots) in _meshes(scene, plan, say).items():
         mesh = builder.mesh(name)
         quiet = {key: GLOWS[key] for key in ('lamp', FLAME)}
-        glows = {'behind': quiet, 'watch': {FLAME: WATCH}, **dict.fromkeys(gl.SECTORS, RING_GLOWS)}.get(name, GLOWS)
+        own: dict[str, dict[str, Glow]] = {'behind': quiet, 'watch': {FLAME: WATCH}, **dict.fromkeys(gl.SECTORS, RING_GLOWS)}
+        glows = own.get(name, GLOWS)
         lights = _lights(mesh, glows)
         _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)], casts_shadow=name != 'land' and name not in fields.QUARTERS,
                shadow_proxy=False)
@@ -234,7 +237,8 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
         children.append({'boundingVolume': {'box': box}, 'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/%s.glb' % name}})
         centre, half = np.array(box[:3]), np.array([box[3], box[7], box[11]])
         low, high = np.minimum(low, centre - half), np.maximum(high, centre + half)
-        costs.append(TileCost(name, len(mesh.primitives), sum(len(p.indices) // 3 for p in mesh.primitives), len(lights)))
+        triangles = sum(len(p.indices) // 3 for p in mesh.primitives if p.indices is not None)
+        costs.append(TileCost(name, len(mesh.primitives), triangles, len(lights)))
     if tavern:
         say('tavern')
         costs.append(_tavern(out, textures, site.top, seed))

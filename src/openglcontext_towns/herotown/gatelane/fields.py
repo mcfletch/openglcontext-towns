@@ -324,8 +324,8 @@ def _tool(frame: Frame, kind: str) -> None:
             beam(frame, 'oak_dark', at, at + (0.02, 0.13, 0.0), 0.02, 0.02, front)
     elif kind == 'fork':
         beam(frame, 'iron', top - (0.12, 0.0, 0.0), top + (0.12, 0.0, 0.0), 0.03, 0.03, front)
-        for k in (-0.11, 0.0, 0.11):
-            beam(frame, 'iron', top + (k, 0.0, 0.0), top + (k + 0.07, 0.3, 0.0), 0.018, 0.018, front)
+        for side in (-0.11, 0.0, 0.11):
+            beam(frame, 'iron', top + (side, 0.0, 0.0), top + (side + 0.07, 0.3, 0.0), 0.018, 0.018, front)
     elif kind == 'hoe':
         beam(frame, 'iron', top, top + (0.2, -0.08, 0.0), 0.16, 0.02, front)
     else:  # spade

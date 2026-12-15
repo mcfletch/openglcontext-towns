@@ -130,8 +130,8 @@ def draw_defences(scene: LaneScene, mesh: MeshBuilder, omens: Omens) -> None:
             radius, tall = s.child('r').uniform(0.11, 0.14), s.child('h').uniform(4.2, 5.2)
             prism(frame, 'timber_new', (0.0, 0.0, 0.0), radius, tall, sides=7, cap=False)
             prism(frame, 'timber_new', (0.0, tall, 0.0), radius, 0.4, sides=7, radius_top=0.01, cap=False)
-        for k in (-1.0, 1.0):
-            x, z = np.array(repair.middle) + along * (k * _NEW_STAKES * 0.14) + out * (_PATCHED + 0.14)
+        for side in (-1.0, 1.0):
+            x, z = np.array(repair.middle) + along * (side * _NEW_STAKES * 0.14) + out * (_PATCHED + 0.14)
             ends.append(np.array((x, scene.land(x, z), z)))
         front = np.array((out[0], 0.0, out[1]))
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
@@ -199,6 +199,6 @@ def draw_ruin(mesh: MeshBuilder, trees: HeroTrees | None, omens: Omens, height: 
     if not trees:
         return
     rng = np.random.default_rng(stream.child('grass').integer(0, 2 ** 31 - 1))
-    px, pz = x + rng.uniform(-5.0, 5.0, 90), z + rng.uniform(-5.0, 5.0, 90)
-    trees.tufts(mesh, px, np.asarray(height(px, pz)) - 0.05, pz, rng.uniform(0.9, 1.9, 90), rng.uniform(0.0, math.pi, 90),
+    gx, gz = x + rng.uniform(-5.0, 5.0, 90), z + rng.uniform(-5.0, 5.0, 90)
+    trees.tufts(mesh, gx, np.asarray(height(gx, gz)) - 0.05, gz, rng.uniform(0.9, 1.9, 90), rng.uniform(0.0, math.pi, 90),
                 rng.uniform(0.0, 1.0, 90))
