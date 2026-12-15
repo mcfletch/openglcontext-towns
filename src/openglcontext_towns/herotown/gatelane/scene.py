@@ -150,15 +150,36 @@ class LaneScene:
         return MeshBuilder(self.materials, cell=cell)
 
     def land(self, x: float, z: float) -> float:
-        """The height of the land at (x, z)."""
-        return float(self.site.hill.height(x, z))  # type: ignore[attr-defined]
+        """The height of what is stood on at (x, z), under any paving."""
+        return gl.ground_height(self.site.hill, x, z)  # type: ignore[attr-defined]
 
     def floor(self, house: gl.House) -> tuple[float, float]:
-        """The height of the house's ground floor, and how far its footing goes down to the land."""
-        front = house.front_point(house.width / 2.0)
-        base = self.land(float(front[0]), float(front[1])) + PAVING_LIFT
-        low = min(self.land(float(p[0]), float(p[1])) for p in gl.footprint(house))
+        """The height of the house's ground floor, which is that of the highest ground along its front door, and how far its footing
+        goes down to the land."""
+        base = max(self._doorway_ground(house))
+        hill = self.site.hill  # type: ignore[attr-defined]
+        corners = gl.footprint(house)
+        points = np.concatenate([corners, (corners + np.roll(corners, -1, axis=0)) / 2.0])
+        low = float(np.min(hill.bed_height(points[:, 0], points[:, 1])))
         return base, max(0.0, base - low) + 0.12
+
+    def _doorway_ground(self, house: gl.House) -> list[float]:
+        """The drawn ground's height outside the front door, at its two sides and its middle."""
+        s0, s1 = gl.door_span(house)
+        out = []
+        for s in (s0 + 0.1, (s0 + s1) / 2.0, s1 - 0.1):
+            x, z = (float(v) for v in house.front_point(s, gl.DOOR_OUT))
+            out.append(self.land(x, z) + PAVING_LIFT + gl.ground_rise(x, z))
+        return out
+
+    def doorstep(self, mesh: MeshBuilder, house: gl.House) -> None:
+        """The stone before the front door, level with its sill, which takes up the fall of the ground across the doorway."""
+        ground = self._doorway_ground(house)
+        base, thick = max(ground), max(ground) - min(ground) + 0.12
+        s0, s1 = gl.door_span(house)
+        origin = (float(house.origin[0]), base, float(house.origin[1]))
+        frame = Frame(mesh, origin, house.yaw, None, detail=0)
+        frame.box('flagstone', np.array([s0 - 0.08, -thick, -0.1]), EYE, (s1 - s0 + 0.16, thick - 0.004, gl.DOOR_OUT + 0.28))
 
     # -- houses ---------------------------------------------------------------------------------
 
@@ -174,7 +195,7 @@ class LaneScene:
             facade=house.facade, style=tuple(s.child('style', k).choice(('panel', 'close', 'grid'), (5.0, 0.5, 1.0)) for k in range(levels)),
             chimney=s.child('chimney').choice(('side', 'ridge', 'none'), (1.0, 2.0, 1.0)),
             dormers=1 if house.ridge == 'x' and house.width > 4.6 and not thatch and s.child('dormer').chance(0.3) else 0,
-            shutters=house.shutters, door_x=house.door, arch=house.passage, arch_width=1.9, arch_height=2.6, plinth=0.4,
+            shutters=house.shutters, door_x=house.door, arch=house.passage, arch_width=gl.PASSAGE_WIDTH, arch_height=2.6, plinth=0.4,
             lit=house.lit, window_boxes=0.3 * house.wealth, open_windows=0.08, ivy=0.0, pots=0.0, lanterns=0, barrels=0,
             gable_overhang=0.22, eave_overhang=0.45, rear=True, back_door=house.row > 0, foundation=math.ceil(drop / 0.25) * 0.25,
             front_gable=s.child('fg').uniform(0.4, 0.55) if house.row == 0 and levels >= 3 and house.ridge == 'x' and house.width >= 5.0 and s.child('fg2').chance(0.35) else 0.0,
@@ -194,6 +215,7 @@ class LaneScene:
             frame.openings = []
             build_building(frame, spec, stream, massing=detail >= 2)
         mesh.uv_offset = (0.0, 0.0)
+        self.doorstep(mesh, house)
         if detail == 0:
             front: Sequence[Opening] = next((found for wall, storey, found in frame.openings if wall == 'F' and storey == 0), [])
             plain = Frame(mesh, origin, house.yaw, None, detail=0)
@@ -379,7 +401,7 @@ class LaneScene:
         xs = np.arange(x0, x1 + cell * 0.999, cell)
         zs = np.arange(z0, z1 + cell * 0.999, cell)
         gx, gz = np.meshgrid(xs, zs)
-        heights = np.asarray(self.site.hill.bed_height(gx, gz), dtype='f8') + PAVING_LIFT  # type: ignore[attr-defined]
+        heights = gl.street_height(self.site.hill, gx, gz) + PAVING_LIFT  # type: ignore[attr-defined]
         rise = np.array([[gl.ground_rise(x, z) for x in xs] for z in zs])
         heights = heights + rise
         dx = np.gradient(heights, cell, axis=1)
@@ -389,14 +411,48 @@ class LaneScene:
         points = np.stack([gx, heights, gz], axis=2)
         cx, cz = (xs[:-1] + xs[1:]) / 2.0, (zs[:-1] + zs[1:]) / 2.0
         names: np.ndarray = np.full((len(cz), len(cx)), '', dtype=object)
+        # the hill draws the ground of its own band, but for the street up it
         hidden = np.asarray(self.site.hill.in_band(*np.meshgrid(cx, cz)))  # type: ignore[attr-defined]
         for j, z in enumerate(cz):
             for i, x in enumerate(cx):
-                if not hidden[j, i] and gl.inside(wall, (x, z)):
+                if gl.in_street(x, z) or (not hidden[j, i] and gl.inside(wall, (x, z))):
                     names[j, i] = gl.ground_material(x, z)
         for name in sorted(set(names.ravel()) - {''}):
             scale = self.materials[name].scale
             mesh.surface(name, points, normals, np.stack([gx / scale, gz / scale], axis=2), cells=names == name)
+        self._street_sides(mesh)
+
+    def _street_sides(self, mesh: MeshBuilder) -> None:
+        """A stone facing under each edge of the raised street, which shows where no house stands against it."""
+        hill = self.site.hill  # type: ignore[attr-defined]
+        size = self.materials['stone_rubble'].scale
+        for side, line in gl.LINES.items():
+            outward = -1.0 if side == 'west' else 1.0
+            for a, b in zip(line, line[1:]):
+                length = float(np.linalg.norm(b - a))
+                if max(a[1], b[1]) > gl.APPROACH[0, 1] or length < 1e-6:
+                    continue
+                count = max(1, int(math.ceil(length / 0.8)))
+                marks = a + (b - a) * np.linspace(0.0, 1.0, count + 1)[:, None]
+                # the unit normal away from the street
+                away = np.array([(b - a)[1], -(b - a)[0]]) / length
+                if away[0] * outward < 0:
+                    away = -away
+                edge = marks + away * (gl.STREET_MARGIN - 0.25)
+                top = gl.street_height(hill, edge[:, 0], edge[:, 1]) + PAVING_LIFT
+                beyond = marks + away * (gl.STREET_MARGIN + 0.6)
+                foot = np.minimum(hill.bed_height(beyond[:, 0], beyond[:, 1]), top) - 0.2
+                for i in range(count):
+                    if max(top[i] - foot[i], top[i + 1] - foot[i + 1]) < 0.35:
+                        continue
+                    p, q = edge[i], edge[i + 1]
+                    corners = [np.array([p[0], foot[i], p[1]]), np.array([q[0], foot[i + 1], q[1]]),
+                               np.array([q[0], top[i + 1], q[1]]), np.array([p[0], top[i], p[1]])]
+                    uv = [(c[0] / size + c[2] / size, c[1] / size) for c in corners]
+                    normal = np.cross(corners[1] - corners[0], corners[3] - corners[0])
+                    if normal[0] * away[0] + normal[2] * away[1] < 0:
+                        corners, uv = corners[::-1], uv[::-1]
+                    mesh.quad('stone_rubble', *corners, uv=uv)
 
     def old_road(self, mesh: MeshBuilder) -> None:
         """The empire's paved road showing through the lane: what is left of its great slabs, some missing, none quite level."""

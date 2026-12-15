@@ -13,11 +13,15 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from openglcontext_towns.cliffs import CliffHill
+from openglcontext_towns.house import front_door_span
 from openglcontext_towns.rng import Stream
 
 __all__ = ['House', 'Item', 'Gatelane', 'plan_gatelane', 'footprint', 'rects_overlap', 'inside', 'open_width', 'centre_x', 'overhang',
            'blocking_houses', 'ground_material', 'ground_rise', 'old_road_x', 'village_polygon', 'open_polygon',
-           'GATE_Z', 'GATE_HALF', 'WELL', 'LINES', 'WEST_LINE', 'EAST_LINE', 'WALL_LINE', 'PAVED', 'TOWER_SEEN', 'YARD_VIEW', 'walk_route']
+           'door_span', 'in_street', 'street_height', 'ground_height',
+           'GATE_Z', 'GATE_HALF', 'WELL', 'LINES', 'WEST_LINE', 'EAST_LINE', 'WALL_LINE', 'PAVED', 'TOWER_SEEN', 'YARD_VIEW', 'walk_route',
+           'PASSAGE_WIDTH', 'DOOR_OUT', 'STREET_MARGIN']
 
 Array = np.ndarray
 
@@ -36,6 +40,12 @@ YARD_VIEW = (-3.5, 113.5)
 APPROACH: Array = np.array([(-2.0, 101.0), (-4.0, 96.0), (0.0, 89.0), (8.0, 80.0), (10.0, 68.0), (5.0, 56.0), (-1.6, 45.6)])
 #: How far each front stands from the middle of the way up: the causeway and a gutter's width beside it.
 VERGE = 3.2
+#: The width of the carriage way through a house.
+PASSAGE_WIDTH = 1.9
+#: How far in front of a door the ground its sill matches is read, metres.
+DOOR_OUT = 0.3
+#: How far behind a front line the street stays level: more than a paving cell's diagonal, so each corner of a cell at a door is level.
+STREET_MARGIN = 0.6
 
 
 def _verge(line: Array, offset: float) -> Array:
@@ -182,6 +192,47 @@ def open_polygon() -> Array:
 def village_polygon() -> Array:
     """The ground inside the wall, closed across the north at the hill's foot."""
     return WALL_LINE
+
+
+def door_span(house: House) -> tuple[float, float]:
+    """The two sides of the house's front door, metres along its front from its origin."""
+    arch = None
+    if house.passage is not None:
+        left = max(0.4, min(house.width - PASSAGE_WIDTH - 0.4, house.passage * house.width - PASSAGE_WIDTH / 2.0))
+        arch = (left, left + PASSAGE_WIDTH)
+    return front_door_span(house.width, house.door, arch)
+
+
+# -- the level of the street ------------------------------------------------------------------------
+
+def in_street(x: float, z: float) -> bool:
+    """Whether (x, z) is on the way up, between the house fronts or just behind them."""
+    if z >= APPROACH[0, 1]:
+        return False
+    point = np.array((float(x), float(z)))
+    return inside(open_polygon(), point) or min(_distance_to_line(WEST_LINE, point), _distance_to_line(EAST_LINE, point)) < STREET_MARGIN
+
+
+def _street_mask(x: Array, z: Array) -> Array:
+    return np.vectorize(in_street, otypes=[bool])(x, z)
+
+
+def street_height(hill: CliffHill, x: Array, z: Array) -> Array:
+    """The land the paving is laid on at each (x, z).
+
+    Up the hill the street is level from front to front at the causeway's level, so that no door stands below the road; elsewhere it
+    is the hill's own bed.
+    """
+    x, z = np.asarray(x, dtype='f8'), np.asarray(z, dtype='f8')
+    level = np.maximum(hill.terrain_height(x, z), hill.road_level(x, z))
+    return np.where(_street_mask(x, z), level, hill.bed_height(x, z))  # type: ignore[no-any-return]
+
+
+def ground_height(hill: CliffHill, x: float, z: float) -> float:
+    """The height of what is stood on at (x, z): the level street up the hill, and the hill's surface elsewhere."""
+    if in_street(x, z):
+        return float(max(float(hill.terrain_height(x, z)), float(hill.road_level(x, z))))
+    return float(hill.height(x, z))
 
 
 def inside(polygon: Array, point: Sequence[float] | Array) -> bool:

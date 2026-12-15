@@ -41,7 +41,7 @@ from openglcontext_towns.ruins import burnt_roof, rubble, wall_tops
 from openglcontext_towns.trades import shop_centre, trade_board, trade_front, trade_sign
 from openglcontext_towns.vecmath import cross
 
-__all__ = ['HouseSpec', 'build_house']
+__all__ = ['HouseSpec', 'build_house', 'front_door_span']
 
 #: Where the back of an open shutter stands off a framed wall: past the timbers' 0.07 m relief.
 FRAMED_SHUTTER = 0.095
@@ -187,6 +187,18 @@ def _bay_opening(spec: HouseSpec, width: float, openings: list[Opening]) -> Open
     return bay
 
 
+def front_door_span(width: float, door_x: float, arch: tuple[float, float] | None = None) -> tuple[float, float]:
+    """Where the front door of a house ``width`` metres wide stands along its front: its two sides, metres from the left.
+
+    ``door_x`` is the fraction of the width asked for; ``arch`` is a carriage arch's two sides, which the door stands clear of.
+    """
+    door_w = 1.0
+    ds = max(0.35, min(width - door_w - 0.35, door_x * width))
+    if arch is not None and ds < arch[1] + 0.4 and ds + door_w > arch[0] - 0.4:
+        ds = max(0.35, arch[0] - door_w - 0.5)
+    return ds, ds + door_w
+
+
 def _arcade_openings(width: float, storey: float, door_x: float) -> list[Opening]:
     """The ground floor's front behind an arcade: a door in the bay nearest ``door_x`` (a fraction of the width) and a window in each other bay, all in the middle of their bay.
 
@@ -268,11 +280,9 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
             openings = _arcade_openings(W, h, spec.door_x)
             _front_openings = openings
         elif i == 0:
-            door_w = 1.0
-            ds = max(0.35, min(W - door_w - 0.35, spec.door_x * W))
-            if arch_o is not None and Opening(ds, 0, ds + door_w, 2.05).overlaps(arch_o.s0, 0, arch_o.s1, 9, 0.4):
-                ds = max(0.35, arch_o.s0 - door_w - 0.5)
-            door_o = Opening(ds, 0.0, ds + door_w, 2.05, 'door')
+            ds, de = front_door_span(W, spec.door_x, None if arch_o is None else (arch_o.s0, arch_o.s1))
+            door_w = de - ds
+            door_o = Opening(ds, 0.0, de, 2.05, 'door')
             openings = [o for o in openings if not o.overlaps(door_o.s0, 0, door_o.s1, 9, 0.35)]
             if spec.shop:
                 sx0 = ds + door_w + 0.5
