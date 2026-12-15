@@ -159,12 +159,11 @@ end of a lane) stand more than 8 m from the next.
 
 ## The gate lane
 
-`herotown.gatelane` is the village's crowded quarter at night: from the gate, along the lane, through the well yard and up the causeway to
-the stronghold. It is built as a tile set of its own, apart from the whole town's, and sets the character the rest of the village is to
-take.
+`herotown.gatelane` is the town at night: a crowded quarter from the gate, along the lane, through the well yard and up the causeway to
+the stronghold, and a ring of crowded houses round the hill's foot. It is built as a tile set of its own, apart from the daytime town's.
 
     oglc-herotown slice OUT                    # the tile set, and what each tile costs
-    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside
+    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round
     oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
 
 `slice-view` sets the Vulkan renderer's fog, weather, bloom, ray shadows, ray occlusion, screen-space reflections, temporal upscaling
@@ -179,7 +178,9 @@ from half size and the quality ladder
 - The lane is 2.5 to 4.8 m between fronts, with no gap along either side. Upper floors jetty 0.3 to 0.95 m over it, leaving 0.9 to 3.2 m
   of sky.
 - Houses are two to four storeys, one row on the street and more behind, until the ground inside the wall takes no more.
-- The palisade runs into the hill on both sides, so there is no way past it to the fields and no view of them from the lane.
+- The palisade closes round the town and the hill, with the one gate. Watch towers stand at `TOWERS`.
+- A lane 3.4 m wide (`RING_WAY`, `RING_HALF`) goes round the hill from beside the causeway on one side to the other. One row of houses
+  stands against the rock, its backs 1 m into the rise; another faces it across the lane; more fill the ground out to the palisade.
 - The way up follows the causeway, its fronts 3.2 m from the road's middle, their ground floors beside the causeway wall.
 - The tower's finial is seen from the lane and from the well yard (`YARD_VIEW`); a house in the yard's line of sight is two storeys.
 - All ground inside the wall is paved or trodden: cobbles, flags, stone gutters and mud at the edges.
@@ -204,23 +205,25 @@ Seed 7:
 
 | tile | draw calls | triangles | lights |
 |---|---|---|---|
-| lane (street houses, clutter, paving) | 77 | 526,194 | 466 |
-| behind (the rows behind) | 37 | 377,985 | 0 |
-| wall | 8 | 35,808 | 19 |
-| watch | 3 | 558 | 17 |
-| land (hill, fields, far trees) | 64 | 132,708 | 0 |
+| lane (street houses, clutter, paving) | 77 | 530,632 | 481 |
+| behind (the rows behind) | 38 | 379,161 | 0 |
+| wall | 8 | 75,660 | 36 |
+| watch | 3 | 558 | 20 |
+| land (hill, fields, far trees) | 69 | 146,173 | 0 |
+| ring-east, ring-north, ring-west (each) | 61 | 382,000 to 409,000 | 141 to 161 |
 | tavern (whole, all levels) | 3,114 | 1,352,414 | 36 |
 
-Every tile is one level of detail and all are drawn from anywhere in the set.
+Every tile is one level of detail. The quarters of the ring are separate tiles, so those outside the view are not drawn. The ring's
+windows are gathered into lamps 5.5 m apart (`RING_GLOWS`) where the gate lane's are 2.6 m apart.
 
 Frame times at 3840x2160, offscreen Vulkan on a Radeon 8060S, `slice-view`'s settings (half-size render scale, traced shadows and
-occlusion, screen-space reflections): `lane` 19 ms, `yard` 19 ms, `outside` 18 ms. The frame is bound by the CPU; the GPU takes about
-14 ms. What was measured on the way there:
+occlusion, screen-space reflections): `lane` 22 ms, `yard` 21 ms, `ring` 20 ms, `outside` 15 ms. The frame is bound by the CPU, at
+485 to 730 shapes. Three things that bound it:
 
-- traced reflections at full size took 60 ms of the GPU's 100 ms, and are left off;
+- traced reflections at full size take 60 ms of GPU time, and are left off;
 - a zone that scopes lights or an environment turns off the renderer's store of standing shapes for the whole scene (10 ms a frame), so
-  the slice's tavern keeps only the zones that show and hide;
-- particle emitters were over a third of the CPU time.
+  the tavern keeps only the zones that show and hide;
+- particle emitters are stepped and drawn one by one.
 
 The Vulkan C dispatch (`OpenGL_accelerate.vkdispatch`, built for the PyOpenGL in use) is worth about 2 ms.
 

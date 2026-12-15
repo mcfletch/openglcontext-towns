@@ -49,7 +49,8 @@ Commit after each item and mark it here.
    each particle emitter is stepped and drawn on its own.
 5. [x] Hill: much taller, steep rock sides. 15 m above the village, the one number `site.TOP_RISE`; bare rock for 11.5 to 13 m of
    it on the three cliffs, the way up now one in five (`slice-view ... --camera outside`, or fly round the tower).
-6. [ ] The town surrounds the hill, crowding up to the stronghold.
+6. [x] The town surrounds the hill, crowding up to the stronghold. A lane round the rock with houses on both sides of it and out
+   to a closed palisade (`slice-view ... --camera round` from above, `--camera ring` in the lane). Frame times now 15 to 22 ms at 4K.
 7. [ ] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles.
 8. [ ] Copses left uncleared among the fields.
 9. [ ] Forest: uneven edge and depth, not a uniform backdrop.
