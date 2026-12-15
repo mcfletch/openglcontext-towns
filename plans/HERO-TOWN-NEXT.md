@@ -47,7 +47,8 @@ Commit after each item and mark it here.
    about 100 ms (GPU) to 19 ms, outside to 18 ms: 52 to 56 fps, now bound by the CPU (numbers and causes in HERO-TOWN.md,
    Cost). `slice-view` as before. Left to reach 60: the engine's static store does not work with light or environment zones, and
    each particle emitter is stepped and drawn on its own.
-5. [ ] Hill: much taller, steep rock sides. 15 m is assumed until the user says (see below).
+5. [x] Hill: much taller, steep rock sides. 15 m above the village, the one number `site.TOP_RISE`; bare rock for 11.5 to 13 m of
+   it on the three cliffs, the way up now one in five (`slice-view ... --camera outside`, or fly round the tower).
 6. [ ] The town surrounds the hill, crowding up to the stronghold.
 7. [ ] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles.
 8. [ ] Copses left uncleared among the fields.
@@ -56,5 +57,5 @@ Commit after each item and mark it here.
 
 ## Question for the user
 
-The hill's height: the review says 5 m, and the cliffs are already 3.7 to 5.4 m while reading as far too short. The work
-assumes 15 m, as one parameter.
+The hill's height: the review says 5 m, and the cliffs were 3.7 to 5.4 m while reading as far too short. The hill is 15 m
+(`site.TOP_RISE`).
