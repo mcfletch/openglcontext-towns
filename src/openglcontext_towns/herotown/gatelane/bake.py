@@ -7,7 +7,6 @@ lies along the ground, and wet paving. The viewer's cameras are :func:`cameras`.
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -17,13 +16,14 @@ import numpy as np
 from OpenGLContext import atomicfiles
 
 from openglcontext_towns.bake import SharedTextures, _write
+from openglcontext_towns.farmland import Parcel
 from openglcontext_towns.herotown.cli import TAVERN_Z
-from openglcontext_towns.herotown.gatelane import fields
+from openglcontext_towns.herotown.gatelane import fields, wood
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
 from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
+from openglcontext_towns.herotown.trees import FAR
 from openglcontext_towns.meshbuilder import MeshBuilder
-from openglcontext_towns.rng import Stream
 from openglcontext_towns.textures import texture_directory
 
 __all__ = ['NIGHT', 'GLOWS', 'bake_gatelane', 'cameras', 'TileCost']
@@ -51,10 +51,6 @@ RING_GLOWS = {**GLOWS, 'glass_lit': Glow((1.0, 0.52, 0.18), 1.1, 5.0, stand=0.5,
 TOWER = gl.TOWER_SEEN
 #: Eye height, metres.
 EYE_HEIGHT = 1.65
-#: How far from the middle of the town the dark wood closes the horizon, metres, and how far it goes on.
-WOOD_FROM, WOOD_TO = 150.0, 320.0
-#: The middle of the town, (x, z).
-TOWN_CENTRE = (0.0, 40.0)
 #: The land drawn round the town: x and z of its north-west corner, then of its south-east.
 LAND = (-190.0, -190.0, 190.0, 260.0)
 
@@ -125,33 +121,17 @@ def _box(mesh: Any) -> list[float]:
     return [float(centre[0]), float(-centre[2]), float(centre[1]), float(half[0]), 0.0, 0.0, 0.0, float(half[2]), 0.0, 0.0, 0.0, float(half[1])]
 
 
-def _wood(scene: LaneScene, mesh: MeshBuilder) -> None:
+def _wood(scene: LaneScene, mesh: MeshBuilder, parcels: Sequence[Parcel]) -> None:
     """The forest beyond the fields: crossed cards of whole trees, thick enough to close the horizon."""
     trees = scene.trees
     if not trees:
         return
-    s = Stream(scene.plan.seed, 'wood')
-    species = [name for name in ('spruce', 'oak', 'maple') if name in trees.species()]
-    weights = [w for name, w in (('spruce', 5.0), ('oak', 1.0), ('maple', 0.6)) if name in trees.species()]
+
     def ground(x: np.ndarray, z: np.ndarray) -> Any:
         return scene.site.hill.height(x, z)  # type: ignore[attr-defined]
 
-    k = 0
-    radius = WOOD_FROM
-    while radius < WOOD_TO:
-        spacing = 3.6 + (radius - WOOD_FROM) * 0.03
-        count = int(math.tau * radius / spacing)
-        for i in range(count):
-            t = s.child(k)
-            k += 1
-            angle = math.tau * (i + t.child('a').uniform(-0.4, 0.4)) / count
-            r = radius + t.child('r').uniform(-2.5, 2.5)
-            x, z = TOWN_CENTRE[0] + r * math.cos(angle), TOWN_CENTRE[1] + r * math.sin(angle)
-            if abs(x) < 4.0 and z > 100.0:
-                continue  # the road out of the gate
-            trees.plant(mesh, ground, t.child('s').choice(species, weights), x, z, t.child('y').uniform(0.0, math.tau),
-                        t.child('h').uniform(9.0, 17.0), t.child('v').integer(0, 7), 2)
-        radius += spacing * 1.7
+    for tree in wood.plan_wood(scene.plan.seed, parcels):
+        trees.plant(mesh, ground, tree.species, tree.x, tree.z, tree.yaw, tree.height, tree.variant, FAR)
 
 
 def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> dict[str, tuple[MeshBuilder, list[Spot]]]:
@@ -208,7 +188,7 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
         draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
         geometry.hero_ground(mesh, LAND, 4.0)
         geometry.fieldmap.ground(mesh, LAND, geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
-        _wood(scene, mesh)
+        _wood(scene, mesh, geometry.fieldmap.parcels)
 
     tile('lane', lane)
     tile('behind', behind, 4.0)

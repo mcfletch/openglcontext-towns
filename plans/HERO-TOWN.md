@@ -187,12 +187,19 @@ from half size and the quality ladder
 
 ### Fields
 
-`gatelane.fields` lays fields of 32 by 26 m on a crooked grid from 7 m outside the palisade to 200 m from the middle of the town, with a
+`gatelane.fields` lays fields of 32 by 26 m on a crooked grid from 7 m outside the palisade to the forest, with a
 fence, hedge or open edge between neighbours. Within 60 m of the wall a crop stands as tufts of blades in rows (`NEAR`), ploughed land is
 ridged, and scarecrows, tools, sheds and carts stand about. The fields are four tiles (`QUARTERS`) that cast no shadows.
 
-Some cells of the grid are never cleared (`plan_copses`, 15 at seed 7): each holds a copse of oaks, maples, firs and bushes with rank
+Some cells of the grid are never cleared (`plan_copses`, 14 at seed 7): each holds a copse of oaks, maples, firs and bushes with rank
 grass under them, tall in the middle. A copse within 60 m of the wall is drawn as tree meshes, one further out as cards.
+
+### The forest
+
+`gatelane.wood` puts the forest's edge 140 to 250 m from the middle of the town, moving in and out with the bearing (`wood_edge`), and
+grows 135 m of trees behind it (`plan_wood`, about 4,300 at seed 7): stands of firs and stands of oaks and maples, young trees and
+bushes along the edge, an occasional tree of 19 to 24 m, and stragglers on the rough ground in front. Every tree is crossed cards. A
+field whose middle lies 8 m or more short of the edge keeps its ground, so the fields bite into the forest.
 
 ### Buildings
 
@@ -218,7 +225,7 @@ Seed 7:
 | behind (the rows behind) | 38 | 379,161 | 0 |
 | wall | 8 | 75,660 | 36 |
 | watch | 3 | 558 | 20 |
-| land (hill, fields, far trees) | 69 | 146,173 | 0 |
+| land (hill, ground, forest) | 69 | 153,558 | 0 |
 | ring-east, ring-north, ring-west (each) | 61 | 382,000 to 409,000 | 141 to 161 |
 | tavern (whole, all levels) | 3,114 | 1,352,414 | 36 |
 

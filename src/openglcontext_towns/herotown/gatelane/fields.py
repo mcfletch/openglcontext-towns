@@ -16,6 +16,7 @@ from openglcontext_towns.farmland import FieldMap, Parcel
 from openglcontext_towns.frame import Frame
 from openglcontext_towns.geometry import distance_to_polyline, points_in_polygon
 from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.gatelane.wood import CENTRE, Wild, gate_road, wood_edge
 from openglcontext_towns.herotown.trees import FAR, WALKING, HeroTrees
 from openglcontext_towns.materials import Material, MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
@@ -25,20 +26,19 @@ from openglcontext_towns.rng import Stream
 from openglcontext_towns.wayside_farm import scarecrow
 from openglcontext_towns.yard import cart
 
-__all__ = ['Thing', 'Wild', 'Copse', 'QUARTERS', 'CENTRE', 'CLEAR', 'NEAR', 'plan_fields', 'plan_copses', 'plan_things', 'draw_fields',
+__all__ = ['Thing', 'Copse', 'QUARTERS', 'CENTRE', 'CLEAR', 'NEAR', 'plan_fields', 'plan_copses', 'plan_things', 'draw_fields',
            'draw_copse', 'field_materials', 'gate_road']
 
 Array = np.ndarray
 Ground = Callable[[Array, Array], Array]
 
-#: The middle of the town, which the fields are measured from, (x, z).
-CENTRE = (0.0, 40.0)
 #: The nearest a field comes to the palisade, metres.
 CLEAR = 7.0
 #: Crops stand with height within this of the palisade, metres; further out the field is its painted ground.
 NEAR = 60.0
-#: How far from the middle of the town the fields go, metres, and the size of one, east to west and north to south.
-REACH = 200.0
+#: How far from the middle of the town the grid of fields is laid, metres, and the size of one, east to west and north to south.
+#: A cell whose middle is in the forest is not a field.
+REACH = 230.0
 FIELD = (32.0, 26.0)
 #: The quarters the fields are drawn in, each a tile: its x and z of the north-west corner, then of the south-east.
 QUARTERS = {
@@ -82,18 +82,6 @@ class Thing:
 
 
 @dataclass(frozen=True)
-class Wild:
-    """A tree or bush of a copse: its kind, where, how it is turned, how tall and which of the kind's models."""
-
-    species: str
-    x: float
-    z: float
-    yaw: float
-    height: float
-    variant: int
-
-
-@dataclass(frozen=True)
 class Copse:
     """A stand of trees on ground never cleared: its middle (x, z), how far its trees reach, and the trees."""
 
@@ -101,11 +89,6 @@ class Copse:
     middle: Array
     reach: float
     trees: tuple[Wild, ...]
-
-
-def gate_road() -> Array:
-    """The road out of the gate."""
-    return np.array([(0.0, gl.GATE_Z - 4.0), (0.0, 176.0), (-6.0, 205.0), (-3.0, 262.0)])
 
 
 def _cells(seed: int) -> Iterator[tuple[int, int, Array, bool]]:
@@ -124,7 +107,8 @@ def _cells(seed: int) -> Iterator[tuple[int, int, Array, bool]]:
             polygon = np.array([corners[i, k], corners[i + 1, k], corners[i + 1, k + 1], corners[i, k + 1]])
             a, b = polygon, np.roll(polygon, -1, axis=0)
             probes = np.concatenate([a + (b - a) * t for t in np.linspace(0.0, 1.0, 8, endpoint=False)] + [polygon.mean(axis=0)[None]])
-            if (np.linalg.norm(polygon.mean(axis=0) - CENTRE) > REACH or points_in_polygon(probes, wall).any()
+            out = polygon.mean(axis=0) - CENTRE
+            if (np.linalg.norm(out) > wood_edge(math.atan2(out[1], out[0]), seed) - 8.0 or points_in_polygon(probes, wall).any()
                     or distance_to_polyline(probes, wall).min() < CLEAR or distance_to_polyline(probes, road).min() < 4.0):
                 continue
             near = distance_to_polyline(polygon.mean(axis=0)[None], wall)[0] < NEAR
