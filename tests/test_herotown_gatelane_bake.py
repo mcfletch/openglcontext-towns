@@ -1,6 +1,7 @@
 """The gate lane written as a tile set, walked, and opened from the command line."""
 import json
 import os
+import struct
 
 import pytest
 
@@ -59,3 +60,12 @@ def test_the_tavern_on_the_hill_is_open_with_its_rooms_shown_by_zones(textures, 
     assert not [zone for zone in zones if 'environment' in zone or 'KHR_lights_punctual' in zone.get('extensions', {})], \
         'no zone scopes a light or an environment: the renderer then keeps what stands still'
     assert nodes['door-closed']['extensions']['KHR_node_visibility']['visible'] is False, 'the front door stands open'
+
+
+def test_no_lamp_on_the_hill_is_bright_enough_to_burn_the_stone_beside_it_white(built):
+    out, _costs = built
+    for name, most in (('tavern', 16.0), ('watch', 20.0)):
+        data = (out / 'tiles' / (name + '.glb')).read_bytes()
+        length = struct.unpack('<I', data[12:16])[0]
+        lights = json.loads(data[20:20 + length])['extensions']['KHR_lights_punctual']['lights']
+        assert lights and max(light['intensity'] for light in lights) <= most, name

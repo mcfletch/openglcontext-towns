@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -92,7 +92,10 @@ def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tupl
 
 
 #: What the stronghold's watch fires throw, which are larger than any fire in the village.
-WATCH = Glow((1.0, 0.45, 0.14), 130.0, 34.0, stand=0.0, cell=2.0)
+WATCH = Glow((1.0, 0.45, 0.14), 10.0, 22.0, stand=0.0, cell=2.0)
+#: The share of its candela each of the tavern's lamps gives at night. They are made for the daytime's exposure, at which stone half
+#: a metre from a lamp is white under the night's.
+TAVERN_LIGHT = 0.25
 
 
 def _lights(mesh: Any, glows: dict[str, Glow]) -> list[Any]:
@@ -276,6 +279,7 @@ def _tavern(out: Path, textures: Path, top: float, seed: int) -> TileCost:
     target = out / 'tiles' / 'tavern.glb'
     tavern = build_tavern(hero_library(textures), seed=seed, ground=False, door_open=True)
     _visibility_zones_only(tavern.root)
+    _dim(tavern.root, TAVERN_LIGHT)
     write_glb([SceneNode(name='wyverns-nest-site', children=[tavern.root], translation=(0.0, top, TAVERN_Z))], path=str(target))
     return _glb_cost('tavern', target)
 
@@ -290,6 +294,14 @@ def _visibility_zones_only(node: Any) -> None:
                      if not (child.zone is not None and (child.zone.lights or child.zone.environment is not None))]
     for child in node.children:
         _visibility_zones_only(child)
+
+
+def _dim(node: Any, share: float) -> None:
+    """Give the lights of ``node`` and what is under it ``share`` of their intensity."""
+    if node.light is not None:
+        node.light = replace(node.light, intensity=node.light.intensity * share)
+    for child in node.children or ():
+        _dim(child, share)
 
 
 def _glb_cost(name: str, path: Path) -> TileCost:
