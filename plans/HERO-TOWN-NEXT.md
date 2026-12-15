@@ -56,7 +56,8 @@ Commit after each item and mark it here.
 8. [x] Copses left uncleared among the fields: fifteen stands of oak, maple, fir and bushes with rank grass, tree meshes near
    the wall and cards further out; tree leaves no longer shine at night (`slice-view ... --camera round` from above, or
    `--camera fields --eye=58,9,132 --look-at=82,4,76`).
-9. [ ] Forest: uneven edge and depth, not a uniform backdrop.
+9. [x] Forest: an edge that comes in and draws back, 135 m of depth, stands of firs and of broadleaves, young trees and
+   stragglers in front, heights 2 to 24 m (`slice-view ... --camera fields --eye=90,14,60 --look-at=200,6,80`).
 10. [ ] Story: the adventurer is too old to protect them, the monsters know it and are about to invade.
 
 ## Question for the user
