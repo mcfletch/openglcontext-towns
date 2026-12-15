@@ -1,0 +1,51 @@
+# Hero town: open work
+
+The work is on branch `hero-night` (worktree `/workspaces/OpenGL-dev/.worktrees/hero-night`), with the engine on
+`hero-vk` (`openglcontext/.claude/worktrees/hero-vk`: `vk-spike` plus `hero-lights`) and the PyOpenGL worktree
+`pyopengl/.claude/worktrees/hero-vk`. Neither branch is merged.
+
+## Review of the night slice
+
+In the user's words:
+
+> So the feel is generally good inside the town. The fields are too monotonous, they just look like a bunch of puddles
+> on a flat floor. The forest is too uniformly set up in the distance, looks more like a set than a real forest. There
+> should be small copses of trees that didn't get cleared in the middle of the fields. The fields should look like
+> fields, with fences and scarecrows and some cheap tools here and there, maybe a shed or two. The town should
+> *surround* the hill on which the tower is built, again, we want the feel of crowding up *to the tower* for security
+> because the "lord" (adventurer) is going to protect them. The hook for the story is that the adventurer is now too old
+> to protect them and the monsters in the wood know it now and are going to invade.
+>
+> The hill for the tower is *far* too short. The idea was a hill that is an actual advantage to the fortification, think
+> 5m high with steep sides on a rock base, something that would make an empire decide to put a garison/fortification
+> there for their army to use.
+>
+> Tavern has a weird split in the roof, half looks like cedar shades, half of it has a weird almost brushed steel look:
+> /home/mcfletch/Pictures/oglc-view-0099.png
+>
+> The mechanisms for loading the furnishings in the tavern don't work in the viewer. I thought we were using a zone to
+> enable visibility for them?
+>
+> Frame rate is horrible, 15fps in the city, 20fps in the fields. The rising street leaves houses adjacent to it with
+> their front door 30cm from the edge of a road that is 1m above the level of the door, meaning folks would have to
+> clamber through the top half of their front doors.
+
+## Work list, in order
+
+Commit after each item and mark it here.
+
+1. [ ] Doors and the rising road: every front door opens onto ground at its sill.
+2. [ ] Tavern roof: one material over the whole roof.
+3. [ ] Tavern interior: its furnishings show in the viewer through the zones.
+4. [ ] Frame rate: measure where the time goes, then fix it; 60 fps is the target.
+5. [ ] Hill: much taller, steep rock sides. 15 m is assumed until the user says (see below).
+6. [ ] The town surrounds the hill, crowding up to the stronghold.
+7. [ ] Fields: fences, scarecrows, cheap tools, a shed or two, crops that read as fields, no flat floor with puddles.
+8. [ ] Copses left uncleared among the fields.
+9. [ ] Forest: uneven edge and depth, not a uniform backdrop.
+10. [ ] Story: the adventurer is too old to protect them, the monsters know it and are about to invade.
+
+## Question for the user
+
+The hill's height: the review says 5 m, and the cliffs are already 3.7 to 5.4 m while reading as far too short. The work
+assumes 15 m, as one parameter.
