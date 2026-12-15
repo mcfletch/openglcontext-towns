@@ -41,6 +41,7 @@ from OpenGLContext.loaders.gltf.writer import (
     zone_box,
 )
 
+from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.engine import MaterialCache
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
@@ -388,16 +389,16 @@ def build_shop(library: MaterialLibrary, plan: ShopPlan | None = None, *, seed: 
     ground_depth = -plan.front_stone - plan.inner_rear
     ground_zc = (-plan.front_stone + plan.inner_rear) / 2.0
     inside_view = SceneNode(name='inside-view', translation=(0.0, 1.7, ground_zc),
-                            zone=ZoneNode('inside-view', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}))
+                            zone=ZoneNode('inside-view', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY}, walk_pace=INDOOR_PACE))
     inside_hide = SceneNode(name='inside-hide', translation=(0.0, 1.7, ground_zc),
                             zone=ZoneNode('inside-hide', zone_box((width, 3.4, ground_depth + 0.4)), priority=5, hides=(standin_node,)))
     wz = (plan.front_inner(1) + plan.inner_rear) / 2.0
     wdepth = plan.front_inner(1) - plan.inner_rear
     workshop_view = SceneNode(name='workshop-view', translation=(0.0, plan.workshop_floor + 1.4, wz),
                               zone=ZoneNode('workshop-view', zone_box((width, 3.0, wdepth + 0.4)), priority=5, blend=0.3, environment={'intensity': INDOOR_SKY},
-                                            shows=(workshop_group, rooms['store'])))
+                                            shows=(workshop_group, rooms['store']), walk_pace=INDOOR_PACE))
     attic_view = SceneNode(name='attic-view', translation=(0.0, plan.attic_floor + 2.2, wz),
-                           zone=ZoneNode('attic-view', zone_box((width, 4.4, wdepth + 0.4)), priority=5, environment={'intensity': INDOOR_SKY}, shows=(workshop_group,)))
+                           zone=ZoneNode('attic-view', zone_box((width, 4.4, wdepth + 0.4)), priority=5, environment={'intensity': INDOOR_SKY}, shows=(workshop_group,), walk_pace=INDOOR_PACE))
     # a camera by the stair can look up through its opening, so the workshop is drawn to one in the storeroom's half that holds the stair
     stair_x0 = 0.4
     stair_view = SceneNode(name='stair-view', translation=((stair_x0 + plan.inner_right) / 2.0, 1.7, (plan.partition_z[1] + plan.inner_rear) / 2.0),

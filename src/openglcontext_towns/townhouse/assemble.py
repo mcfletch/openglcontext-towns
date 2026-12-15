@@ -27,6 +27,7 @@ from OpenGLContext.loaders.gltf.writer import (
     zone_box,
 )
 
+from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.biography import BuildingSpec
 from openglcontext_towns.compose import build_volumes
 from openglcontext_towns.engine import MaterialCache
@@ -210,7 +211,7 @@ def _lights(plan: FloorPlan, furnished: Furnished) -> list[SceneNode]:
         low, high = storey.floor - 0.015, storey.ceiling - 0.005
         centre = (extent.centre[0], (low + high) / 2, extent.centre[1])
         zone = ZoneNode(f'zone-{room.id}', zone_box((extent.width, high - low, extent.depth)), priority=3,
-                        environment={'intensity': INDOOR_SKY}, lights=tuple(by_room.get(room.id, ())))
+                        environment={'intensity': INDOOR_SKY}, lights=tuple(by_room.get(room.id, ())), walk_pace=INDOOR_PACE)
         nodes.append(SceneNode(name=f'zone-{room.id}', translation=centre, zone=zone))
     sun = _direction('sun', *SUN)
     fill = _direction('sky-fill', *FILL)

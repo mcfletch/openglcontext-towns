@@ -113,7 +113,9 @@ E4. [x] Palisade wall-walk bracing under the walk blocks the capsule: the diagon
     between the rails and the posts above it. The watchtowers' leg braces and the gate towers are not walked under and are unchanged.
 E5. [ ] Outdoor walkability audit by walking: gate to lanes, yards, doors, tavern path, field paths, copse and forest edges; fix each
     stop at its source; a test that fails when a named way closes.
-E6. [ ] Indoor pace: a zone carries a walk-pace factor the walk mode applies smoothly (engine); tavern and house zones 0.5 to 0.6.
+E6. [x] Indoor pace: `ZoneWalkPace` (`OGLC_zone` `walkPace`) scales the walking avatar's walk and run speeds, eased over 0.35 s; free-fly
+    is not scaled. `INDOOR_PACE` 0.55 (`openglcontext_towns/pace.py`) is on the tavern (its own `inside-pace` zone, kept in the slice), the
+    townhouse rooms and the shop's rooms. The church and nunnery zones are not yet given one.
 E7. [x] A floating torch (oglc-view-0106.png): the lane's torches were hung at fixed x, 0.6 to 2 m off the house fronts, and one on a jettied
     floor's line. `gatelane.layout.lane_torches` fixes each on the ground-floor front of the nearest house (`wall_mount`); the gate's two on
     the face of its towers. `tests/test_herotown_gatelane_torches.py` holds each to a front within 5 cm. Braziers stand on the ground.

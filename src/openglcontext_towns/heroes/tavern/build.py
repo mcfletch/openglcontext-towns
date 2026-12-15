@@ -40,6 +40,7 @@ from OpenGLContext.loaders.gltf.writer import (
     zone_box,
 )
 
+from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.engine import MaterialCache
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.heroes.court import court_lamps, court_spots, wall_pieces
@@ -278,6 +279,10 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     light_zone = SceneNode(name='inside-lights', translation=(8.0, 7.0, 0.0),
                            zone=ZoneNode('inside-lights', zone_box((2 * plan.r_out + 14.0, 16.0, 2 * plan.r_out)), priority=1, lights=tuple(lights)))
 
+    # the pace of the rooms is a zone of its own, so that the slice's trimming of the zones that scope lights and sky leaves it
+    pace_zone = SceneNode(name='inside-pace', translation=(0.0, 5.0, 0.0),
+                          zone=ZoneNode('inside-pace', zone_box((2 * plan.r_out - 0.6, 10.0, 2 * plan.r_out - 0.6)), priority=0, walk_pace=INDOOR_PACE))
+
     hidden_ways = secret_nodes(library, cache, plan, areas=areas, hidden=(standin_node, upper_node), environment=INDOOR_SKY, open_doors=secret_open)
     models.update(hidden_ways.models)
     secret_named = {n.name: n for n in (*hidden_ways.nodes, *hidden_ways.outdoors) if n.name and n.zone is None}
@@ -301,7 +306,7 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
     outlook = outlook_nodes(cache, plan, shell=exterior_node, shell_model=exterior, outdoors=[*outdoors, *hidden_ways.outdoors], doors=doors)
     models.update(outlook.models)
     children: list[SceneNode] = [exterior_node, upper_node, interior_group, standin_node, door_closed_group, door_open_group,
-                                 *lights, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone,
+                                 *lights, *outside_lights, inside_view, inside_hide, annex_view, annex_hide, light_zone, pace_zone,
                                  *[sight_node(sight, areas) for sight in indoor_sights(plan)], *hidden_ways.nodes, *outlook.nodes]
     root = SceneNode(name='wyverns-nest', children=children, extras={'title': "The Wyvern's Nest", 'kind': 'tavern'})
     return Tavern(root, nodes, missing, models)
