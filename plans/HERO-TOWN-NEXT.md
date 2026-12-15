@@ -34,7 +34,9 @@ In the user's words:
 
 Commit after each item and mark it here.
 
-1. [ ] Doors and the rising road: every front door opens onto ground at its sill.
+1. [x] Doors and the rising road: every front door opens onto ground at its sill. The street up the hill is laid level at the
+   road, houses take their floor from the ground at their door and have a doorstep (`slice-view ... --camera yard`, then
+   walk north up the way; `tests/test_herotown_gatelane_doors.py`).
 2. [ ] Tavern roof: one material over the whole roof.
 3. [ ] Tavern interior: its furnishings show in the viewer through the zones.
 4. [ ] Frame rate: measure where the time goes, then fix it; 60 fps is the target.
