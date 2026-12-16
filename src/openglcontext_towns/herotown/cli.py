@@ -11,7 +11,7 @@ The gate lane is the village's crowded quarter at night, from the gate past the 
 
     oglc-herotown slice OUT       write its tile set to OUT and print what each tile costs
     oglc-herotown slice-view OUT --camera lane
-    oglc-herotown slice-walk OUT  walk an avatar from the gate past the well and up to the stronghold
+    oglc-herotown slice-walk OUT  walk an avatar up and down the main road, every side street and every opening
 """
 from __future__ import annotations
 
@@ -171,12 +171,14 @@ def _slice_view(args: argparse.Namespace) -> int:
 
 
 def _slice_walk(args: argparse.Namespace) -> int:
-    from openglcontext_towns.herotown.gatelane.walk import walk_lane
+    from openglcontext_towns.herotown.gatelane.walk import walk_network, walk_road
     from openglcontext_towns.herotown.layout import build_layout
     hill = build_layout(args.seed).site.hill
-    walked = walk_lane(args.out, lambda x, z: float(hill.height(x, z)))
-    print('gate to the stronghold: %s, stopped at %s' % ('arrived' if walked.arrived else 'did not arrive', tuple(round(v, 1) for v in walked.reached)))
-    return 0 if walked.arrived else 1
+    up, down = walk_road(args.out, hill)
+    walks = {'gate to the tavern door': up, 'tavern door to the gate': down, **walk_network(args.out, hill)}
+    for name, walked in walks.items():
+        print('%s: %s, stopped at %s' % (name, 'arrived' if walked.arrived else 'did not arrive', tuple(round(float(v), 1) for v in walked.reached)))
+    return 0 if all(walked.arrived for walked in walks.values()) else 1
 
 
 def _plan(args: argparse.Namespace) -> int:

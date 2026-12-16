@@ -27,7 +27,7 @@ def test_the_palisade_is_patched_with_new_stakes_on_its_outer_side(signs):
 
 def test_claw_marks_are_on_the_gate_and_the_wall_and_fires_burn_outside(signs):
     wall = gl.village_polygon()
-    assert len(signs.claws) >= 4 and any(abs(c.x) < 2.1 and abs(c.z - gl.GATE_Z) < 0.2 for c in signs.claws)
+    assert len(signs.claws) >= 4 and any(abs(c.x) < 2.1 and abs(c.z - gl.GATE_Z) < 2.1 for c in signs.claws)
     assert len(signs.fires) >= 2 and not points_in_polygon(np.array(signs.fires), wall).any()
 
 

@@ -117,6 +117,8 @@ class HouseSpec:
     pictures: str = ''
     #: The side, -1 left or +1 right, that a wing stands against: its wall is inside the wing and has no windows (set by :mod:`openglcontext_towns.compose`).
     covered_side: int = 0
+    #: Whether a water butt may stand under the downpipe.
+    water_butt: bool = True
     #: The stretch of the back wall, along x, that a wing built against it covers: no windows there (set by :mod:`openglcontext_towns.compose`).
     back_blind: tuple[float, float] = (0.0, 0.0)
     #: A doorway through the front wall, on every storey, that joins a main block to its cross wing: on a house with a cross wing any
@@ -510,7 +512,7 @@ def build_house(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, floa
     if not spec.state:
         roofline(frame, width=W, z_back=zb, z_front=ztop, top=top, over=spec.eave_overhang,
                  gable_over=spec.eave_overhang if spec.hip else spec.gable_overhang, pitch=spec.pitch, ridge_axis=spec.ridge_axis,
-                 flat=flat_front, trim=spec.trim, stream=stream.child('roofline'))
+                 flat=flat_front, trim=spec.trim, stream=stream.child('roofline'), butt=spec.water_butt)
     if flat_front:
         quoins(frame, width=W, z_fronts=list(zf), ys=ys)
     # ---- chimney

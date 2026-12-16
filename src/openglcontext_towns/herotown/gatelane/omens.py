@@ -39,6 +39,8 @@ _NEW_STAKES = 7
 _PATCHED, _SCORED = 0.24, 0.19
 #: The points of the palisade, (x, z), nearest which it has been patched: its north, west and east sides.
 _DAMAGED = ((-20.0, -82.0), (-64.0, -10.0), (48.0, 30.0))
+#: How far from the gate's middle the outer face of an open leaf stands.
+_LEAF_FACE = 2.025
 
 
 @dataclass(frozen=True)
@@ -98,8 +100,8 @@ def plan_omens(seed: int, parcels: Sequence[Parcel]) -> Omens:
     """The signs of the coming attack round a town whose fields are ``parcels``."""
     stream = Stream(seed, 'omens')
     repairs = tuple(_repair(near) for near in _DAMAGED)
-    # on the leaves of the gate, which face south, and on the old stakes beside each patch
-    claws = [Claw(x, up, gl.GATE_Z + 0.075, (1.0, 0.0)) for x, up in ((-0.9, 1.9), (0.7, 1.35), (1.45, 2.3))]
+    # on the faces the gate's leaves turned to the wood, which stand open along its passage, and on the old stakes beside each patch
+    claws = [Claw(side * _LEAF_FACE, up, gl.GATE_Z - back, (0.0, 1.0)) for side, back, up in ((-1.0, 0.9, 1.9), (1.0, 1.3, 1.35), (1.0, 0.6, 2.3))]
     for n, repair in enumerate(repairs):
         side = stream.child('claw', n).choice((-1.0, 1.0))
         reach = side * (_NEW_STAKES * 0.25 / 2.0 + 0.7)

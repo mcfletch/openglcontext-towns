@@ -20,6 +20,7 @@ from openglcontext_towns.compose import build_building
 from openglcontext_towns.fortifications import GATE_TOWER, palisade_gate, palisade_run, palisade_tower
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.gatelane import ways as gw
 from openglcontext_towns.herotown.gatelane.fields import field_materials
 from openglcontext_towns.herotown.gatelane.omens import omen_materials
 from openglcontext_towns.herotown.town import hero_materials
@@ -194,14 +195,16 @@ class LaneScene:
         s = Stream(self.plan.seed, 'gatelane', 'spec', house.id)
         thatch = house.roof.startswith('thatch')
         levels = len(house.storeys)
+        chimney = s.child('chimney').choice(('side', 'ridge', 'none'), (1.0, 2.0, 1.0))
+        clear = gl.walls_clear(house, self.plan.ways)       # for what stands against a side or the back
         return HouseSpec(
             width=house.width, depth=house.depth, storeys=house.storeys, jetty=house.jetty, ridge_axis=house.ridge, pitch=house.pitch,
             roof=house.roof, roof_edge='thatch_edge' if thatch else 'roof_edge', roof_thick=0.28 if thatch else 0.11,
             plaster=house.plaster, timber=house.timber, stone='stone_rubble', ground='plaster', stone_storeys=house.stone_storeys,
             facade=house.facade, style=tuple(s.child('style', k).choice(('panel', 'close', 'grid'), (5.0, 0.5, 1.0)) for k in range(levels)),
-            chimney=s.child('chimney').choice(('side', 'ridge', 'none'), (1.0, 2.0, 1.0)),
+            chimney='ridge' if chimney == 'side' and not clear else chimney, water_butt=clear,
             dormers=1 if house.ridge == 'x' and house.width > 4.6 and not thatch and s.child('dormer').chance(0.3) else 0,
-            shutters=house.shutters, door_x=house.door, arch=house.passage, arch_width=gl.PASSAGE_WIDTH, arch_height=2.6, plinth=0.4,
+            shutters=house.shutters, door_x=house.door, plinth=0.4,
             lit=house.lit, window_boxes=0.3 * house.wealth, open_windows=0.08, ivy=0.0, pots=0.0, lanterns=0, barrels=0,
             gable_overhang=0.22, eave_overhang=0.45, rear=True, back_door=house.row > 0, foundation=math.ceil(drop / 0.25) * 0.25,
             front_gable=s.child('fg').uniform(0.4, 0.55) if house.row == 0 and levels >= 3 and house.ridge == 'x' and house.width >= 5.0 and s.child('fg2').chance(0.35) else 0.0,
@@ -471,11 +474,12 @@ class LaneScene:
                 if away[0] * outward < 0:
                     away = -away
                 edge = marks + away * (gl.STREET_MARGIN - 0.25)
+                open_at = [gl.mouth_near(*mark, gw.OPENING_GAP / 2.0 + 0.1) for mark in marks.tolist()]
                 top = gl.street_height(hill, edge[:, 0], edge[:, 1]) + PAVING_LIFT
                 beyond = marks + away * (gl.STREET_MARGIN + 0.6)
                 foot = np.minimum(hill.bed_height(beyond[:, 0], beyond[:, 1]), top) - 0.2
                 for i in range(count):
-                    if max(top[i] - foot[i], top[i + 1] - foot[i + 1]) < 0.35:
+                    if open_at[i] or open_at[i + 1] or max(top[i] - foot[i], top[i + 1] - foot[i + 1]) < 0.35:
                         continue
                     p, q = edge[i], edge[i + 1]
                     corners = [np.array([p[0], foot[i], p[1]]), np.array([q[0], foot[i + 1], q[1]]),
@@ -485,6 +489,24 @@ class LaneScene:
                     if normal[0] * away[0] + normal[2] * away[1] < 0:
                         corners, uv = corners[::-1], uv[::-1]
                     mesh.quad('stone_rubble', *corners, uv=uv)
+
+    def opening(self, mesh: MeshBuilder, opening: gw.Opening) -> None:
+        """The arched passage of ``opening``: the room built over it between the two houses, and its stair down to the side street."""
+        hill = self.site.hill  # type: ignore[attr-defined]
+        mouth, out = gl.opening_mouth(opening)
+        across = np.array((-out[1], out[0]))
+        floor = gl.ground_height(hill, float(mouth[0]), float(mouth[1])) + PAVING_LIFT
+        frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=0)
+        # over the higher side of the road's slope
+        sides = [gl.ground_height(hill, *(mouth + across * s).tolist()) for s in (-1.2, 1.2)]
+        lane_bridge(frame, mouth + out * 1.4, out, max(floor, *sides) + 3.0, Stream(self.plan.seed, 'opening', opening.id),
+                    span=gw.OPENING_GAP + 0.3, length=2.4, height=2.1)
+        axes = np.array([[across[0], 0.0, across[1]], [0.0, 1.0, 0.0], [-across[1], 0.0, across[0]]])
+        for start, end, top in gl.stair_profile(hill, opening):
+            near, far = mouth + out * start, mouth + out * end
+            foot = min(float(hill.bed_height(*p)) for p in (near, far)) - 0.3
+            corner = near - across * gw.OPENING_GAP / 2.0
+            frame.box('flagstone', np.array([corner[0], foot, corner[1]]), axes, (gw.OPENING_GAP, top - foot, end - start))
 
     def old_road(self, mesh: MeshBuilder) -> None:
         """The empire's paved road showing through the lane: what is left of its great slabs, some missing, none quite level."""
@@ -524,7 +546,7 @@ class LaneScene:
         bracket_lantern(raised, (wx - 1.15, 2.1, wz + 0.55), (-1.0, 0.0, 0.3), 0.3)
         self._shrine(mesh, -5.9, 103.4, ground)
         low = Frame(mesh, (0.0, ground, 0.0), 0.0, None, detail=0)
-        cart(low, 5.2, 112.0, 1.2, Stream(self.plan.seed, 'cart'))
+        cart(low, 4.8, 104.0, 1.2, Stream(self.plan.seed, 'cart'))
         self.brazier(mesh, -5.6, 110.6)
         s = Stream(self.plan.seed, 'wards')
         for k, (a, b) in enumerate((((-6.6, 5.0, 112.5), (6.9, 4.8, 104.0)), ((-7.0, 4.9, 104.5), (6.6, 5.2, 113.0)))):
@@ -553,7 +575,7 @@ class LaneScene:
         for (wx, wz), (ox, oz) in gl.lane_torches(self.plan):
             self.torch(mesh, (wx + 0.03 * ox, self.land(wx, wz) + 2.1, wz + 0.03 * oz), (ox, 0.0, oz))
         # fires beside the way up, to the stronghold's gate
-        for x, z in ((-4.9, 93.5), (10.5, 75.5), (3.4, 57.0)):
+        for x, z in ((-4.9, 93.5), (11.6, 70.5), (3.4, 57.0)):
             self.brazier(mesh, x, z)
         self.brazier(mesh, -3.1, 153.6)
         self.brazier(mesh, 3.3, 153.4)
@@ -604,7 +626,7 @@ class LaneScene:
             self.flame(mesh, x, top + up + 0.42, z, 2.2 if up > 20.0 else 1.3)
 
     def wall(self, mesh: MeshBuilder, detail: int = 0) -> None:
-        """The palisade, its watch towers with their fires, and the gate shut for the night."""
+        """The palisade, its watch towers with their fires, and the gate, its leaves standing open for whoever comes up the road."""
         frame = Frame(mesh, (0.0, 0.0, 0.0), 0.0, None, detail=detail)
         towers = []
         for k, (a, b) in enumerate(zip(gl.WALL_LINE, gl.WALL_LINE[1:])):
@@ -615,7 +637,7 @@ class LaneScene:
             towers.append((x, z))
             palisade_tower(frame, x, z, self.land(x, z), stream=Stream(self.plan.seed, 'tower', k), height=6.6)
         gate = self.land(0.0, gl.GATE_Z)
-        palisade_gate(frame, 0.0, gl.GATE_Z, gate, np.array([0.0, -1.0]), Stream(self.plan.seed, 'gate'), open_leaves=0.0)
+        palisade_gate(frame, 0.0, gl.GATE_Z, gate, np.array([0.0, -1.0]), Stream(self.plan.seed, 'gate'), open_leaves=math.pi / 2)
         for x in (-2.55, 2.55):
             self.torch(mesh, (x, gate + 2.5, gl.GATE_Z - GATE_TOWER / 2.0 - 0.03), (0.0, 0.0, -1.0))
         for x, z in towers:

@@ -21,6 +21,7 @@ from openglcontext_towns.farmland import Parcel
 from openglcontext_towns.herotown.cli import TAVERN_Z
 from openglcontext_towns.herotown.gatelane import fields, omens, wood
 from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.gatelane import ways as gw
 from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
 from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
 from openglcontext_towns.herotown.trees import FAR
@@ -161,6 +162,8 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
         scene.paving(mesh)
         scene.old_road(mesh)
         scene.yard(mesh)
+        for opening in gw.OPENINGS:
+            scene.opening(mesh, opening)
         scene.lane_fixtures(mesh)
 
     def behind(mesh: MeshBuilder) -> None:

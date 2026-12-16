@@ -168,7 +168,7 @@ the stronghold, and a ring of crowded houses round the hill's foot. It is built 
 
     oglc-herotown slice OUT                    # the tile set, and what each tile costs
     oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round, fields
-    oglc-herotown slice-walk OUT               # the character controller, from the gate to the stronghold
+    oglc-herotown slice-walk OUT               # the character controller: the main road both ways, every side street and opening
 
 `slice-view` sets the Vulkan renderer's fog, weather, bloom, ray occlusion, screen-space reflections, temporal upscaling
 from half size and the quality ladder
@@ -177,9 +177,9 @@ from half size and the quality ladder
 
 ### Layout
 
-`gatelane.layout` is data with no GL: house fronts, what stands against them and the walking route.
+`gatelane.layout` is data with no GL: house fronts, what stands against them and the ways.
 
-- The lane is 2.5 to 4.8 m between fronts, with no gap along either side. Upper floors jetty 0.3 to 0.95 m over it, leaving 0.9 to 3.2 m
+- The lane is 2.5 to 4.8 m between fronts, broken along each side only where an opening passes through. Upper floors jetty 0.3 to 0.95 m over it, leaving 0.9 to 3.2 m
   of sky.
 - Houses are two to four storeys, one row on the street and more behind, until the ground inside the wall takes no more.
 - The palisade closes round the town and the hill, with the one gate. Watch towers stand at `TOWERS`.
@@ -188,6 +188,21 @@ from half size and the quality ladder
 - The way up follows the causeway, its fronts 3.2 m from the road's middle, their ground floors beside the causeway wall.
 - The tower's finial is seen from the lane and from the well yard (`YARD_VIEW`); a house in the yard's line of sight is two storeys.
 - All ground inside the wall is paved or trodden: cobbles, flags, stone gutters and mud at the edges.
+
+### Ways
+
+`Gatelane.ways` (`gatelane.ways`, `gatelane.layout.road`) are reserved before anything is placed. No house behind the fronts comes
+within a way's `reach` of its middle, and nothing drawn stands within its `half` of it between 0.35 and 1.8 m above its floor.
+
+| way | course | clear width |
+|---|---|---|
+| main road | from outside the gate (its leaves stand open), up the lane, past the well, up the causeway, through the tavern's gate to its porch | 2.5 m |
+| side streets (`SIDE_STREETS`) | behind the fronts on each side, from an end of the ring lane down to the lane quarter | 2 m |
+| openings (`OPENINGS`) | three a side, in the lane, at the well yard and on the climb: a 3 m break in the fronts with a room built over it, and a stair where the side street is lower | 1.2 m |
+| ring lane (`RING_WAY`) | round the hill's foot, between the side streets' upper ends | 1.6 m |
+
+`tests/test_herotown_road.py` holds the baked tiles' triangles clear of every way, and walks them with the engine's character
+controller.
 
 ### Fields
 

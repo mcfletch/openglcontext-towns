@@ -7,7 +7,7 @@ import pytest
 
 from openglcontext_towns.herotown import cli
 from openglcontext_towns.herotown.gatelane.bake import _tavern, bake_gatelane
-from openglcontext_towns.herotown.gatelane.walk import walk_lane, walk_ways
+from openglcontext_towns.herotown.gatelane.walk import walk_ways
 from openglcontext_towns.herotown.layout import build_layout
 
 
@@ -38,13 +38,6 @@ def test_the_tile_set_names_its_tiles_its_cameras_and_the_night_it_is_seen_in(bu
     assert all((out / uri).exists() for uri in named)
     assert {'gate', 'lane', 'yard', 'well', 'back', 'tavern', 'hearth', 'outside', 'ring', 'round', 'fields'} == set(json.loads((out / 'cameras.json').read_text()))
     assert {'dusk', 'light', 'fog', 'weather'} <= set(document['asset']['extras']['environment'])
-
-
-def test_an_avatar_walks_from_the_gate_past_the_well_to_the_stronghold(built):
-    out, _ = built
-    hill = build_layout(7).site.hill
-    walked = walk_lane(out, lambda x, z: float(hill.height(x, z)))
-    assert walked.arrived, walked
 
 
 def test_the_ring_lane_and_every_door_in_the_street_can_be_walked_to(built):
