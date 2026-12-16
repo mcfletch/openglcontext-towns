@@ -589,23 +589,29 @@ def _ridge_stack_at(spec: HouseSpec, z_back: float, z_front: float) -> tuple[flo
     return spec.width / 2.0, middle if spec.hip else z_back + 0.35 * (z_front - z_back)
 
 
-def _porch(frame: Frame, x0: float, x1: float, z: float, spec: HouseSpec) -> None:
-    """A small gabled porch over a door: two posts, a roof with a ridge toward the street and a bench either side."""
+def _porch(frame: Frame, x0: float, x1: float, z: float, spec: HouseSpec, *, massing: bool = False) -> None:
+    """A small gabled porch over a door: two posts, a roof with a ridge toward the street and a bench either side.
+
+    ``massing`` builds the posts, the roof and its gable alone, for a house seen from further off.
+    """
     cx = (x0 + x1) / 2
     half, reach, rise = 1.05, 1.1, 0.7
     base = 2.35
     for sx in (-1, 1):
         frame.box(spec.timber, np.array([cx + sx * half - 0.06, 0.0, z + reach - 0.06]), np.eye(3), (0.12, base, 0.12))
-        frame.box(spec.timber, np.array([cx + sx * half - 0.03, base - 0.05, z]), np.eye(3), (0.06, 0.06, reach))
-    frame.box(spec.timber, np.array([cx - half, base, z + reach - 0.05]), np.eye(3), (2 * half, 0.1, 0.1))
+        if not massing:
+            frame.box(spec.timber, np.array([cx + sx * half - 0.03, base - 0.05, z]), np.eye(3), (0.06, 0.06, reach))
+    if not massing:
+        frame.box(spec.timber, np.array([cx - half, base, z + reach - 0.05]), np.eye(3), (2 * half, 0.1, 0.1))
+    cell = 30.0 if massing else 0.5
     for sx in (-1, 1):
         a = (cx + sx * (half + 0.2), base + 0.02, z)
         b = (cx + sx * (half + 0.2), base + 0.02, z + reach + 0.15)
         ridge_a, ridge_b = (cx, base + rise, z), (cx, base + rise, z + reach + 0.15)
         if sx > 0:
-            frame.quad(spec.roof, a, b, ridge_b, ridge_a, cell=0.5)
+            frame.quad(spec.roof, a, b, ridge_b, ridge_a, cell=cell)
         else:
-            frame.quad(spec.roof, ridge_a, ridge_b, b, a, cell=0.5)
+            frame.quad(spec.roof, ridge_a, ridge_b, b, a, cell=cell)
     frame.polygon(spec.plaster, [(cx - half - 0.2, base, z + reach + 0.1), (cx + half + 0.2, base, z + reach + 0.1), (cx, base + rise, z + reach + 0.1)])
 
 
@@ -999,6 +1005,9 @@ def build_massing(frame: Frame, spec: HouseSpec, stream: Stream) -> dict[str, fl
     for x0, x1, height in (() if picture else openings):
         if 'opening_dark' in frame.mesh.materials:
             frame.quad('opening_dark', (x0, 0.0, front), (x1, 0.0, front), (x1, height, front), (x0, height, front), cell=30.0)
+    if spec.porch and not spec.arcade:
+        arch = None if spec.arch is None else (openings[0][0], openings[0][1])
+        _porch(frame, *front_door_span(W, spec.door_x, arch), zfs[1], spec, massing=True)
     if spec.wing > 0.0 and spec.wing_depth > 1.5:
         _build_wing(frame, spec, stream, zb, massing=True)
     if spec.front_gable > 0.0 and len(spec.storeys) >= 2:

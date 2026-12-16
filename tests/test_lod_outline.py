@@ -1,6 +1,8 @@
 """The medium build of a building stands where the full build stands: its footing goes as deep and its outline reaches as far."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -46,3 +48,10 @@ def test_the_medium_build_reaches_the_sides_and_height_of_the_full_build(geometr
         assert np.abs(low_full[[0, 2]] - low_medium[[0, 2]]).max() < 1.0, label
         assert np.abs(high_full[[0, 2]] - high_medium[[0, 2]]).max() < 1.0, label
         assert abs(high_full[1] - high_medium[1]) < 1.2, label
+
+
+def test_the_medium_build_keeps_the_porch(geometry) -> None:
+    spec = next(s for s in geometry.town.buildings if s.house.porch and not s.house.arcade)
+    bare = replace(spec, house=replace(spec.house, porch=False))
+    reach = extent(geometry.house_component(spec, 1, 0.12))[1][2]
+    assert reach > extent(geometry.house_component(bare, 1, 0.12))[1][2] + 0.4
