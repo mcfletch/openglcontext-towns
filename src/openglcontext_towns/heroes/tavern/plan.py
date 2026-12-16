@@ -403,6 +403,7 @@ class TavernPlan:
             steps = int((a1 - a0 - 2.0 * UPPER_SLIT_EDGE) / math.radians(2.0))
             candidates = [a0 + UPPER_SLIT_EDGE + k * math.radians(2.0) for k in range(steps + 1)]
             usable = [c for c in candidates if all(separation(c, k) > UPPER_SLIT_CLEAR for k in keep)
+                      and not self._opens_into_the_stair(c)
                       and min(broken_top(self, c + d) for d in (-math.radians(2.0), 0.0, math.radians(2.0))) >= self.stone_top + 2.4]
             wanted = 2 if a1 - a0 > math.radians(45.0) else 1
             for k in range(wanted):
@@ -411,6 +412,16 @@ class TavernPlan:
                 if options:
                     out.append(min(options, key=lambda c: abs(c - target)))
         return sorted(wrap(a) for a in out)
+
+    def _opens_into_the_stair(self, angle: float) -> bool:
+        """Whether a slit of the upper stage at ``angle`` would cut the stair in the wall, whose roof climbs above the slit's sill."""
+        from openglcontext_towns.heroes.tavern.inside import MURAL_HEADROOM
+        splay = math.asin(UPPER_SPLAY_WIDTH / 2.0 / self.r_in)
+        door = math.asin(1.15 / 2.0 / self.r_in)
+        start, end = self.mural_stair
+        foot, head = start + door, end - door
+        share = max(0.0, (self.upper_splay[0] - MURAL_HEADROOM - self.gallery) / (self.upper_floor - self.gallery))
+        return angle + splay > foot + (head - foot) * share and angle - splay < end + door
 
     def alcove_face(self, alcove: Alcove) -> float:
         """How far from the axis the front of the alcove's lintel stands: what hangs over the alcove's mouth hangs inside this."""
