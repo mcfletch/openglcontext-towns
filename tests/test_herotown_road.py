@@ -1,14 +1,17 @@
-"""The main road from the gate to the tavern's door, the side streets and the openings between them: all clear, all walked."""
+"""The main road from the gate to the tavern's door, the side streets and the openings between them, and the imperial road out of
+the gate into the forest: all clear, all walked, on ground that runs to the horizon."""
 import json
+import math
 
 import numpy as np
 import pytest
 
 from openglcontext_towns.glbmodel import _accessor, _chunks
+from openglcontext_towns.herotown.gatelane import fields, imperial, omens, outland, wood
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane import ways as gw
 from openglcontext_towns.herotown.gatelane.bake import bake_gatelane
-from openglcontext_towns.herotown.gatelane.walk import walk_network, walk_road
+from openglcontext_towns.herotown.gatelane.walk import walk_imperial, walk_network, walk_road
 from openglcontext_towns.herotown.layout import build_layout
 
 #: Walking height above a way's floor: above what is stepped over, up to the top of a walker's capsule.
@@ -105,9 +108,9 @@ def _underfoot(document, primitive):
     return any(part in uri for part in UNDERFOOT)
 
 
-def triangles(path):
-    """The triangles (n, 3, 3) drawn by the glb at ``path``, in the world, without what is hidden, stands in for a model far off or
-    is underfoot (:data:`UNDERFOOT`)."""
+def triangles(path, *, underfoot=False):
+    """The triangles (n, 3, 3) drawn by the glb at ``path``, in the world, without what is hidden, stands in for a model far off or,
+    unless ``underfoot``, is underfoot (:data:`UNDERFOOT`)."""
     document, blob = _chunks(path.read_bytes())
     nodes = document['nodes']
     out = []
@@ -132,7 +135,7 @@ def triangles(path):
         if 'mesh' in node:
             assert 'EXT_mesh_gpu_instancing' not in node.get('extensions', {})
             for primitive in document['meshes'][node['mesh']]['primitives']:
-                if _underfoot(document, primitive):
+                if not underfoot and _underfoot(document, primitive):
                     continue
                 positions = np.asarray(_accessor(document, blob, primitive['attributes']['POSITION']), dtype='f8').reshape(-1, 3)
                 indices = np.asarray(_accessor(document, blob, primitive['indices'])).reshape(-1, 3).astype(int)
@@ -212,3 +215,129 @@ def test_an_avatar_walks_from_the_road_to_every_side_street_and_back(built, hill
     walks = walk_network(built, hill)
     assert len(walks) >= 16
     assert not {name: walked for name, walked in walks.items() if not walked.arrived}
+
+
+# -- the imperial road and the land round it ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope='module')
+def beyond(hill):
+    return outland.Outland(hill, 7)
+
+
+def _tiles(built):
+    return {child['content']['uri'].split('/')[-1][:-4]: built / child['content']['uri']
+            for child in json.loads((built / 'tileset.json').read_text())['root']['children']}
+
+
+class Below:
+    """The heights of the triangles over and under any place, from their outlines in (x, z) bucketed by ``cell`` metres."""
+
+    def __init__(self, corners, cell=8.0):
+        self.corners, self.cell, self.buckets = corners, cell, {}
+        low = np.floor(corners[:, :, [0, 2]].min(axis=1) / cell).astype(int)
+        high = np.floor(corners[:, :, [0, 2]].max(axis=1) / cell).astype(int)
+        for index, ((i0, j0), (i1, j1)) in enumerate(zip(low.tolist(), high.tolist())):
+            for i in range(i0, i1 + 1):
+                for j in range(j0, j1 + 1):
+                    self.buckets.setdefault((i, j), []).append(index)
+
+    def at(self, x, z):
+        found = self.buckets.get((int(x // self.cell), int(z // self.cell)))
+        if not found:
+            return np.zeros(0)
+        a, b, c = (self.corners[found][:, k] for k in range(3))
+        det = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2])
+        flat = np.abs(det) > 1e-9
+        a, b, c, det = a[flat], b[flat], c[flat], det[flat]
+        u = ((b[:, 2] - c[:, 2]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (z - c[:, 2])) / det
+        v = ((c[:, 2] - a[:, 2]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z - c[:, 2])) / det
+        w = 1.0 - u - v
+        inside = (u >= -1e-6) & (v >= -1e-6) & (w >= -1e-6)
+        return (u * a[:, 1] + v * b[:, 1] + w * c[:, 1])[inside]
+
+
+@pytest.fixture(scope='module')
+def ground(built):
+    names = ('land', 'forest', 'horizon', 'road', 'deep-road', *fields.QUARTERS)
+    tiles = _tiles(built)
+    return Below(np.concatenate([triangles(tiles[name], underfoot=True) for name in names if name in tiles]))
+
+
+def test_the_imperial_road_runs_straight_from_the_gate_to_deep_in_the_forest(beyond):
+    line = wood.gate_road()
+    assert np.ptp(line[:, 0]) == 0.0 and line[0][1] < gl.GATE_Z and line[-1][1] > beyond.forest + 150.0
+    assert gl.GATE_Z + 60.0 < beyond.forest < gl.GATE_Z + 220.0
+
+
+def test_the_paving_is_mostly_there_and_some_has_been_taken(beyond):
+    stones = [s for s in beyond.road.stones() if s.outline.shape[0] >= 4 and abs(s.outline[:, 0].mean()) < imperial.HALF]
+    area = sum(abs(float(np.sum(s.outline[:, 0] * np.roll(s.outline[:, 1], -1) - np.roll(s.outline[:, 0], -1) * s.outline[:, 1]))) / 2.0
+               for s in stones)
+    share = area / ((imperial.END - 9.0 - imperial.PAVED) * 2.0 * imperial.HALF)
+    assert 0.8 < share < 0.97
+
+
+def test_the_forest_closes_over_the_paving_the_further_it_goes(beyond):
+    widths = beyond._visible(beyond.forest + np.array([-10.0, 0.0, 40.0, 100.0, 140.0]))
+    assert widths[0] > 2.0 * imperial.HALF and all(np.diff(widths) < 0) and widths[-1] < 1.5
+
+
+def test_no_field_lies_on_the_road_and_no_tree_stands_on_it(plan):
+    parcels = fields.plan_fields(7)
+    for parcel in parcels:
+        assert np.abs(parcel.polygon[:, 0]).min() > imperial.CORRIDOR - 0.5 or parcel.polygon[:, 1].max() < gl.GATE_Z, parcel.id
+    trees = wood.plan_wood(7, parcels)
+    assert min(abs(t.x) for t in trees if t.z > gl.GATE_Z) >= wood.ROAD_CLEAR - 0.01
+
+
+def test_every_tree_of_the_forest_stands_on_ground(beyond, ground):
+    parcels = fields.plan_fields(7)
+    shed = omens.plan_omens(7, parcels).shed
+    trees = wood.plan_wood(7, parcels, [(shed[0], shed[1], omens.SHED_CLEARING)])
+    assert len(trees) > 3000
+    base = beyond.height(np.array([t.x for t in trees]), np.array([t.z for t in trees]))
+    floating = [(round(t.x, 1), round(t.z, 1)) for t, y in zip(trees, base) if not np.any(np.abs(ground.at(t.x, t.z) - y) < 0.5)]
+    assert not floating, (len(floating), floating[:5])
+
+
+def test_the_ground_has_no_hole_through_the_forest_band(beyond, hill, ground):
+    xs = np.arange(-397.0, 398.0, 5.0)
+    gx, gz = (v.ravel() for v in np.meshgrid(xs, xs + wood.CENTRE[1]))
+    depth = beyond.depth(gx, gz)
+    keep = (depth > -12.0) & (depth < wood.DEPTH + 40.0)
+    holes = [(x, z) for x, z in zip(gx[keep].tolist(), gz[keep].tolist()) if not len(ground.at(x, z))]
+    assert keep.sum() > 4000
+    assert not holes, (len(holes), holes[:5])
+
+
+def test_the_ground_runs_on_to_the_horizon(ground):
+    for radius in (420.0, 560.0, 700.0, 880.0):
+        for bearing in np.linspace(0.0, math.tau, 91):
+            x, z = radius * math.cos(bearing), wood.CENTRE[1] + radius * math.sin(bearing)
+            assert len(ground.at(x, z)), (radius, round(x), round(z))
+
+
+def test_nothing_stands_in_the_imperial_road(built, beyond):
+    blocked = {}
+    half = 1.25
+    for name, path in _tiles(built).items():
+        corners = triangles(path)
+        low, high = corners.min(axis=1), corners.max(axis=1)
+        near = (low[:, 0] < half) & (high[:, 0] > -half) & (high[:, 2] > gl.GATE_Z + 4.0) & (low[:, 2] < beyond.forest + 150.0)
+        if not near.any():
+            continue
+        points = surface_points(corners[near])
+        points = points[(np.abs(points[:, 0]) < half) & (points[:, 2] > gl.GATE_Z + 4.0) & (points[:, 2] < beyond.forest + 150.0)]
+        up = points[:, 1] - beyond.road.surface(points[:, 0], points[:, 2])
+        standing = points[(up > LOW) & (up < HIGH)]
+        if len(standing):
+            blocked[name] = (len(standing), tuple(np.round(standing[0], 2).tolist()))
+    assert not blocked
+
+
+def test_an_avatar_walks_the_imperial_road_from_the_gate_to_deep_forest_and_back(built, hill):
+    for side in (0.0, 1.1):
+        out, home = walk_imperial(built, hill, side=side)
+        assert out.arrived, (side, out)
+        assert home.arrived, (side, home)

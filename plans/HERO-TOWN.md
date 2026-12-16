@@ -167,8 +167,8 @@ end of a lane) stand more than 8 m from the next.
 the stronghold, and a ring of crowded houses round the hill's foot. It is built as a tile set of its own, apart from the daytime town's.
 
     oglc-herotown slice OUT                    # the tile set, and what each tile costs
-    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round, fields
-    oglc-herotown slice-walk OUT               # the character controller: the main road both ways, every side street and opening
+    oglc-herotown slice-view OUT --camera lane # gate, lane, yard, well, back, tavern, hearth, outside, ring, round, fields, road, wood
+    oglc-herotown slice-walk OUT               # the character controller: the main road, the road into the forest, side streets and openings
 
 `slice-view` sets the Vulkan renderer's fog, weather, bloom, ray occlusion, screen-space reflections, temporal upscaling
 from half size and the quality ladder
@@ -204,6 +204,26 @@ within a way's `reach` of its middle, and nothing drawn stands within its `half`
 `tests/test_herotown_road.py` holds the baked tiles' triangles clear of every way, and walks them with the engine's character
 controller.
 
+### The imperial road
+
+The gate road is the empire's paved road, the one whose slabs show through the lane (`gatelane.imperial`). Outside the gate it runs
+dead straight due south, through the fields and on into the forest, to z=468.
+
+- A raised bed, cambered 8 cm: 5 m of large fitted stones, a kerb, a shoulder, a ditch each side and a bank out to 12 m from the
+  middle. Its grade is the land's smoothed over 24 m, so it cuts through rises and banks over hollows.
+- Stones are solid, each with a worn edge and its own settle and tilt; some are cracked in two. Some have been taken, more of them
+  near the town and in patches, and the gravel bed shows. Prised-up slabs lie beside it, and two milestones lean on the shoulder.
+- From the forest's edge, earth and leaf litter lie over the paving from both sides (`outland.Outland.overgrowth`): 5 m bare at the
+  edge, 2.8 m at 30 m in, 1.5 m at 90 m. Grass grows in the joints and ditches, and roots run across the shoulders.
+- Fields keep 13 m from its middle and trees 7.5 m.
+
+### The land outside
+
+`gatelane.outland` draws the ground on one grid whose lines run to the horizon, about 940 m out: every 4 m over the fields, then
+8 to 64 m, so that its tiles meet corner for corner. Under the forest it is forest floor (leaf litter, mud and leaves), and within
+22 m of the road there is undergrowth, bushes, stones and fallen boughs, with the trees within 17 m of the road drawn as tree meshes.
+The `horizon` tile is left out of the set's root box, by which a viewer sets its speeds and opening view.
+
 ### Fields
 
 `gatelane.fields` lays fields of 32 by 26 m on a crooked grid from 7 m outside the palisade to the forest, with a
@@ -217,7 +237,8 @@ grass under them, tall in the middle. A copse within 60 m of the wall is drawn a
 
 `gatelane.wood` puts the forest's edge 140 to 250 m from the middle of the town, moving in and out with the bearing (`wood_edge`), and
 grows 135 m of trees behind it (`plan_wood`, about 4,300 at seed 7): stands of firs and stands of oaks and maples, young trees and
-bushes along the edge, an occasional tree of 19 to 24 m, and stragglers on the rough ground in front. Every tree is crossed cards. A
+bushes along the edge, an occasional tree of 19 to 24 m, and stragglers on the rough ground in front. Trees are crossed cards, but for
+those beside the road. A
 field whose middle lies 8 m or more short of the edge keeps its ground, so the fields bite into the forest.
 
 ### Signs of the attack
@@ -251,7 +272,11 @@ Seed 7:
 | behind (the rows behind) | 38 | 379,161 | 0 |
 | wall | 8 | 75,660 | 36 |
 | watch | 3 | 558 | 20 |
-| land (hill, ground, forest) | 69 | 153,558 | 0 |
+| land (hill, painted ground) | 68 | 95,770 | 0 |
+| forest (forest floor, trees as cards) | 11 | 88,218 | 0 |
+| horizon | 1 | 19,712 | 0 |
+| road (in the fields) | 12 | 38,477 | 0 |
+| deep-road (in the forest, with its floor and near trees) | 27 | 248,067 | 0 |
 | ring-east, ring-north, ring-west (each) | 61 | 382,000 to 409,000 | 141 to 161 |
 | tavern (whole, all levels) | 3,114 | 1,352,414 | 36 |
 
@@ -417,6 +442,8 @@ and 661,964 triangles. These counts are upper bounds; no frame time was measured
   and the yard, paving, the walking route.
 - `tests/test_herotown_gatelane_bake.py`: the tile set, its environment and cameras, the walk with the character controller, the view
   command's settings.
+- `tests/test_herotown_road.py`: the ways and the imperial road clear and walked, the paving's gaps, the forest closing over it,
+  ground under every tree and to the horizon.
 - `tests/test_herotown_gatelane_lights.py`, `tests/test_herotown_gatelane_scene.py`: the point lights and the lit windows.
 - `tests/test_herotown_site.py`: platform level, one walkable way up at 1 and 0.5 m, causeway grade, three cliffs, relief 5 to 10 m, no water,
   the envelope ring (its size, the hill and every lane inside it, the gate on it, determinism, `fitted`), the well.

@@ -22,7 +22,9 @@ from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane import ways as gw
 from openglcontext_towns.herotown.gatelane.fields import field_materials
+from openglcontext_towns.herotown.gatelane.imperial import road_materials
 from openglcontext_towns.herotown.gatelane.omens import omen_materials
+from openglcontext_towns.herotown.gatelane.outland import outland_materials
 from openglcontext_towns.herotown.town import hero_materials
 from openglcontext_towns.house import HouseSpec
 from openglcontext_towns.landmarks import warding_line
@@ -151,6 +153,8 @@ class LaneScene:
         self.library.add(Material('bronze', tint=(0.42, 0.28, 0.12), plain_roughness=0.4, plain_metallic=0.9))
         field_materials(self.library)
         omen_materials(self.library)
+        road_materials(self.library)
+        outland_materials(self.library)
         self.materials = {name: self.library[name] for name in self.library._materials}
 
     def builder(self, cell: float = CELLS[0]) -> MeshBuilder:

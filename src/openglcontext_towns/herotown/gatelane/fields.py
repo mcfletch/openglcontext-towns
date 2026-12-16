@@ -32,6 +32,8 @@ __all__ = ['Thing', 'Copse', 'QUARTERS', 'CENTRE', 'CLEAR', 'NEAR', 'plan_fields
 Array = np.ndarray
 Ground = Callable[[Array, Array], Array]
 
+#: The nearest a field comes to the middle of the road: past the ground the road is built on.
+ROAD_VERGE = 13.0
 #: The nearest a field comes to the palisade, metres.
 CLEAR = 7.0
 #: Crops stand with height within this of the palisade, metres; further out the field is its painted ground.
@@ -109,7 +111,7 @@ def _cells(seed: int) -> Iterator[tuple[int, int, Array, bool]]:
             probes = np.concatenate([a + (b - a) * t for t in np.linspace(0.0, 1.0, 8, endpoint=False)] + [polygon.mean(axis=0)[None]])
             out = polygon.mean(axis=0) - CENTRE
             if (np.linalg.norm(out) > wood_edge(math.atan2(out[1], out[0]), seed) - 8.0 or points_in_polygon(probes, wall).any()
-                    or distance_to_polyline(probes, wall).min() < CLEAR or distance_to_polyline(probes, road).min() < 4.0):
+                    or distance_to_polyline(probes, wall).min() < CLEAR or distance_to_polyline(probes, road).min() < ROAD_VERGE):
                 continue
             near = distance_to_polyline(polygon.mean(axis=0)[None], wall)[0] < NEAR
             yield i, k, polygon, stream.child(i, k).child('wild').chance(_UNCLEARED[0 if near else 1])

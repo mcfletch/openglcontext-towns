@@ -2,7 +2,8 @@
 
 The tiles that can be stood on or walked into are loaded and their shapes made the physics world's scenery. :func:`walk_road`
 walks the main road from outside the gate to the tavern's door and back, :func:`walk_network` every side street and opening both
-ways, and :func:`walk_ways` the lane round the hill and the way to each door in the street.
+ways, :func:`walk_imperial` the imperial road from inside the gate to deep in the forest and back, and :func:`walk_ways` the lane
+round the hill and the way to each door in the street.
 """
 from __future__ import annotations
 
@@ -12,15 +13,19 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from openglcontext_towns.cliffs import CliffHill
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane import ways as gw
 from openglcontext_towns.herotown.walkcheck import Walked
 
-__all__ = ['walk_road', 'walk_network', 'walk_ways', 'WALKED_TILES', 'DOOR_REACH']
+__all__ = ['walk_road', 'walk_network', 'walk_imperial', 'walk_ways', 'WALKED_TILES', 'DOOR_REACH', 'DEEP']
 
 #: The tiles of the set a walker can reach; the tavern's is left out of a set built without it.
-WALKED_TILES = ('lane', 'behind', 'wall', 'land', 'ring-east', 'ring-north', 'ring-west', 'tavern')
+WALKED_TILES = ('lane', 'behind', 'wall', 'land', 'forest', 'road', 'deep-road', 'ring-east', 'ring-north', 'ring-west', 'tavern')
+#: How far past the forest's edge the imperial road is walked, metres.
+DEEP = 150.0
 #: How near a door's front the avatar must come, metres: the ground there climbs to the sill.
 DOOR_REACH = 0.8
 
@@ -73,6 +78,28 @@ def walk_network(out: Path, hill: CliffHill) -> dict[str, Walked]:
                 found[way.id] = _follow(walker, hill, way, way.points)
                 found[way.id + ' back'] = _follow(walker, hill, way, way.points[::-1])
     return found
+
+
+def walk_imperial(out: Path, hill: CliffHill, seed: int = 7, side: float = 0.0) -> tuple[Walked, Walked]:
+    """Walk the imperial road from inside the gate to :data:`DEEP` metres into the forest, and back, ``side`` metres from its
+    middle outside the gate."""
+    from openglcontext_towns.herotown.gatelane.outland import Outland
+    from openglcontext_towns.townhouse.walkcheck import _Avatar
+    road = Outland(hill, seed).road
+    start, end = gl.GATE_Z - 6.0, road.forest + DEEP
+    out_points = [(0.0, start), (0.0, gl.GATE_Z + 4.0), *((side, float(z)) for z in np.arange(gl.GATE_Z + 10.0, end, 8.0)),
+                  (side, end)]
+
+    def follow(walker: Any, avatar: Any, points: Sequence[tuple[float, float]]) -> Walked:
+        arrived = all(avatar.toward(x, z, 0.3) for x, z in points[1:])
+        here = avatar.position
+        x, z = points[-1]
+        floor = float(road.surface(np.array(x), np.array(z)))
+        return Walked(arrived and abs(here[1] - floor) < 0.8 and math.hypot(here[0] - x, here[2] - z) < 1.0, here, (x, floor, z))
+
+    with _walking(out) as walker:
+        avatar = _Avatar(walker, (0.0, float(road.surface(np.array(0.0), np.array(start))) + 0.4, start))
+        return follow(walker, avatar, out_points), follow(walker, avatar, out_points[::-1])
 
 
 def walk_ways(out: Path, height: Callable[[float, float], float], seed: int = 7) -> dict[str, bool]:

@@ -1,4 +1,5 @@
-"""The gate lane written as a 3D Tiles set: one tile each for the lane, the houses behind it, the wall, the watch fires, the land and the tavern.
+"""The gate lane written as a 3D Tiles set: one tile each for the lane, the houses behind it, the wall, the watch fires, the land, the
+forest, the land to the horizon, the imperial road through the fields and through the forest, and the tavern.
 
 Each tile carries the point lights of its windows, lanterns and flames and the ``fire`` and ``smoke`` hooks the engine draws
 particles for. ``tileset.json`` names the night the set opens in (:data:`NIGHT`): a painted sky, a low moon, a haze that
@@ -17,14 +18,12 @@ import numpy as np
 from OpenGLContext import atomicfiles
 
 from openglcontext_towns.bake import SharedTextures, _write
-from openglcontext_towns.farmland import Parcel
 from openglcontext_towns.herotown.cli import TAVERN_Z
-from openglcontext_towns.herotown.gatelane import fields, omens, wood
+from openglcontext_towns.herotown.gatelane import fields, imperial, omens, outland, wood
 from openglcontext_towns.herotown.gatelane import layout as gl
 from openglcontext_towns.herotown.gatelane import ways as gw
 from openglcontext_towns.herotown.gatelane.lights import Glow, glow_lights
 from openglcontext_towns.herotown.gatelane.scene import FLAME, PAVING_LIFT, LaneScene, Spot
-from openglcontext_towns.herotown.trees import FAR
 from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.textures import texture_directory
 
@@ -53,8 +52,10 @@ RING_GLOWS = {**GLOWS, 'glass_lit': Glow((1.0, 0.52, 0.18), 1.1, 5.0, stand=0.5,
 TOWER = gl.TOWER_SEEN
 #: Eye height, metres.
 EYE_HEIGHT = 1.65
-#: The land drawn round the town: x and z of its north-west corner, then of its south-east.
+#: The painted land drawn round the town: x and z of its north-west corner, then of its south-east.
 LAND = (-190.0, -190.0, 190.0, 260.0)
+#: The tiles of open country, which cast no shadow.
+_OPEN_GROUND = ('land', 'forest', 'horizon', 'road', 'deep-road')
 
 
 @dataclass
@@ -67,11 +68,17 @@ class TileCost:
     lights: int
 
 
-def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]]:
+def cameras(land: Callable[[float, float], float], top: float,
+            road: imperial.ImperialRoad) -> dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]]:
     """The named views, each the eye and the point looked at, at standing height but for ``outside``. ``top`` is the height of the
     stronghold's floor."""
     def at(x: float, z: float, up: float = EYE_HEIGHT) -> tuple[float, float, float]:
         return (x, round(land(x, z) + PAVING_LIFT + up, 2), z)
+
+    def on_road(x: float, z: float, up: float = EYE_HEIGHT) -> tuple[float, float, float]:
+        return (x, round(float(road.surface(np.array(x), np.array(z))) + up, 2), z)
+
+    forest = road.forest
 
     return {
         'gate': (at(0.2, 153.8), at(-0.4, 130.0, 3.0)),
@@ -86,6 +93,8 @@ def cameras(land: Callable[[float, float], float], top: float) -> dict[str, tupl
         'ring': (at(-41.5, -8.0), at(-40.8, 14.0, 2.4)),
         'round': ((-95.0, 62.0, -105.0), (0.0, 6.0, 0.0)),
         'fields': (at(66.0, 124.0, 4.5), at(88.0, 105.0, 0.8)),
+        'road': (on_road(-0.8, 176.0), on_road(0.3, 215.0, 1.0)),
+        'wood': (on_road(-0.6, forest + 34.0), on_road(0.2, forest + 70.0, 1.0)),
     }
 
 
@@ -121,19 +130,6 @@ def _box(mesh: Any) -> list[float]:
     low, high = positions.min(axis=0), positions.max(axis=0)
     centre, half = (low + high) / 2.0, (high - low) / 2.0 + 0.5
     return [float(centre[0]), float(-centre[2]), float(centre[1]), float(half[0]), 0.0, 0.0, 0.0, float(half[2]), 0.0, 0.0, 0.0, float(half[1])]
-
-
-def _wood(scene: LaneScene, mesh: MeshBuilder, parcels: Sequence[Parcel], signs: omens.Omens) -> None:
-    """The forest beyond the fields: crossed cards of whole trees, thick enough to close the horizon."""
-    trees = scene.trees
-    if not trees:
-        return
-
-    def ground(x: np.ndarray, z: np.ndarray) -> Any:
-        return scene.site.hill.height(x, z)  # type: ignore[attr-defined]
-
-    for tree in wood.plan_wood(scene.plan.seed, parcels, [(signs.shed[0], signs.shed[1], omens.SHED_CLEARING)]):
-        trees.plant(mesh, ground, tree.species, tree.x, tree.z, tree.yaw, tree.height, tree.variant, FAR)
 
 
 def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> dict[str, tuple[MeshBuilder, list[Spot]]]:
@@ -189,12 +185,35 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     copses = fields.plan_copses(plan.seed)
     signs = omens.plan_omens(plan.seed, geometry.fieldmap.parcels)
 
+    beyond = outland.Outland(scene.site.hill, plan.seed)  # type: ignore[attr-defined]
+    wild = wood.plan_wood(plan.seed, geometry.fieldmap.parcels, [(signs.shed[0], signs.shed[1], omens.SHED_CLEARING)])
+
     def land(mesh: MeshBuilder) -> None:
         draw_hill(geometry, mesh, (-90.0, -110.0, 90.0, 101.0), 0, 2.0)
-        geometry.hero_ground(mesh, LAND, 4.0)
+        geometry.hero_ground(mesh, LAND, 4.0, keep=beyond.open_ground)
         geometry.fieldmap.ground(mesh, LAND, geometry.height, cell=4.0, lift=0.06, library=scene.library, shade=geometry.relief)
-        _wood(scene, mesh, geometry.fieldmap.parcels, signs)
         omens.draw_ruin(mesh, scene.trees, signs, geometry.height, plan.seed)
+
+    def forest(mesh: MeshBuilder) -> None:
+        beyond.ground(mesh, LAND, geometry.relief, horizon=False)
+        if scene.trees:
+            beyond.plant(mesh, scene.trees, wild, walked=False)
+
+    def horizon(mesh: MeshBuilder) -> None:
+        beyond.ground(mesh, LAND, None, horizon=True)
+
+    def road(mesh: MeshBuilder) -> None:
+        beyond.road_ground(mesh, geometry.relief)
+        beyond.road.draw(mesh, imperial.PAVED, beyond.forest)
+        beyond.verges(mesh, scene.trees, imperial.START, beyond.forest)
+
+    def deep(mesh: MeshBuilder) -> None:
+        beyond.road.draw(mesh, beyond.forest, imperial.END)
+        beyond.overgrowth(mesh, imperial.START, imperial.END)
+        beyond.verges(mesh, scene.trees, beyond.forest, imperial.END)
+        beyond.floor(mesh, scene.trees)
+        if scene.trees:
+            beyond.plant(mesh, scene.trees, wild, walked=True)
 
     def wall(mesh: MeshBuilder) -> None:
         scene.wall(mesh, 0)
@@ -205,6 +224,10 @@ def _meshes(scene: LaneScene, plan: gl.Gatelane, say: Callable[[str], None]) -> 
     tile('wall', wall)
     tile('watch', scene.watch_fires)
     tile('land', land, 4.0)
+    tile('forest', forest, 4.0)
+    tile('horizon', horizon, 4.0)
+    tile('road', road, 4.0)
+    tile('deep-road', deep, 4.0)
     for sector in gl.SECTORS:
         tile(sector, partial(ring, sector=sector), 4.0)
     for quarter in fields.QUARTERS:
@@ -234,12 +257,14 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
         own: dict[str, dict[str, Glow]] = {'behind': quiet, 'watch': {FLAME: WATCH}, **dict.fromkeys(gl.SECTORS, RING_GLOWS)}
         glows = own.get(name, GLOWS)
         lights = _lights(mesh, glows)
-        _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)], casts_shadow=name != 'land' and name not in fields.QUARTERS,
-               shadow_proxy=False)
+        _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)],
+               casts_shadow=name not in _OPEN_GROUND and name not in fields.QUARTERS, shadow_proxy=False)
         box = _box(mesh)
         children.append({'boundingVolume': {'box': box}, 'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/%s.glb' % name}})
-        centre, half = np.array(box[:3]), np.array([box[3], box[7], box[11]])
-        low, high = np.minimum(low, centre - half), np.maximum(high, centre + half)
+        # the set's own box, which a viewer sizes its speeds and its opening view by, leaves out the land to the horizon
+        if name != 'horizon':
+            centre, half = np.array(box[:3]), np.array([box[3], box[7], box[11]])
+            low, high = np.minimum(low, centre - half), np.maximum(high, centre + half)
         triangles = sum(len(p.indices) // 3 for p in mesh.primitives if p.indices is not None)
         costs.append(TileCost(name, len(mesh.primitives), triangles, len(lights)))
     if tavern:
@@ -248,7 +273,7 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
         children.append({'boundingVolume': {'box': [0.0, 5.0, float(site.top) + 14.0, 32.0, 0.0, 0.0, 0.0, 45.0, 0.0, 0.0, 0.0, 26.0]},
                          'geometricError': 0.0, 'refine': 'ADD', 'content': {'uri': 'tiles/tavern.glb'}})
     centre, half = (low + high) / 2.0, (high - low) / 2.0
-    views = cameras(scene.land, float(site.top))
+    views = cameras(scene.land, float(site.top), outland.Outland(site.hill, seed).road)
     eye, target = views['lane']
     document = {
         'asset': {'version': '1.1', 'gltfUpAxis': 'Y', 'extras': {'unit': 'metre', 'memory': 1536, 'camera': {'eye': list(eye), 'target': list(target)},

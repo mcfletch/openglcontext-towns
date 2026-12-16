@@ -87,7 +87,7 @@ def _repair(near: tuple[float, float]) -> Repair:
 
 def _shed(seed: int, parcels: Sequence[Parcel]) -> tuple[float, float, float]:
     """A place east of the road, out past the fields by the forest and in no field."""
-    for x in np.arange(12.0, 28.0, 2.0):
+    for x in np.arange(16.0, 32.0, 2.0):
         edge = CENTRE[1] + float(wood_edge(math.atan2(1.0, x / 180.0), seed))
         for z in np.arange(min(edge - 6.0, _SHED_FURTHEST), 170.0, -3.0):
             around = np.array([(x + dx, z + dz) for dx in (-4.0, 0.0, 4.0) for dz in (-4.0, 0.0, 4.0)])

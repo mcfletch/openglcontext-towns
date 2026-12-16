@@ -190,8 +190,10 @@ class HeroGeometry(TownGeometry):
 
     # -- ground ---------------------------------------------------------------------------------------------------
 
-    def hero_ground(self, mesh: MeshBuilder, bounds: Bounds, cell: float) -> None:
-        """Ground over ``bounds``: painted near the village, meadow beyond, none where a field or the hill's faces and flank are."""
+    def hero_ground(self, mesh: MeshBuilder, bounds: Bounds, cell: float,
+                    keep: Callable[[Array, Array], Array] | None = None) -> None:
+        """Ground over ``bounds``: painted near the village, meadow beyond, none where a field or the hill's faces and flank are,
+        and none of the cells whose middle ``keep(x, z)`` answers False for."""
         x0, z0, x1, z1 = bounds
         i0, i1 = math.ceil(x0 / cell - 0.5), math.ceil(x1 / cell - 0.5)
         j0, j1 = math.ceil(z0 / cell - 0.5), math.ceil(z1 / cell - 0.5)
@@ -202,6 +204,8 @@ class HeroGeometry(TownGeometry):
         hill = self.site.hill
         # a field's own surface covers the cells it fills whole; the cells its outline cuts stay, under the field's edge
         cells = ~(hill.in_band(cx, cz) | self.fieldmap.whole_cells(xs, zs))
+        if keep is not None:
+            cells &= keep(cx, cz)
         if not cells.any():
             return
         gx, gz = np.meshgrid(xs, zs)

@@ -16,6 +16,7 @@ import numpy.typing as npt
 from openglcontext_towns.farmland import Parcel
 from openglcontext_towns.geometry import distance_to_polyline, points_in_polygon
 from openglcontext_towns.herotown.gatelane import layout as gl
+from openglcontext_towns.herotown.gatelane.imperial import END, ROAD_X
 from openglcontext_towns.rng import Stream
 
 __all__ = ['Wild', 'CENTRE', 'DEPTH', 'wood_edge', 'plan_wood', 'gate_road']
@@ -24,6 +25,8 @@ Array = np.ndarray
 
 #: The middle of the town, which the fields and the forest are measured from, (x, z).
 CENTRE = (0.0, 40.0)
+#: How far from the middle of the road no tree stands: past its ditches.
+ROAD_CLEAR = 7.5
 #: How far the forest goes back from its edge, metres.
 DEPTH = 135.0
 #: The mean distance of the forest's edge from ``CENTRE``, and the waves that move it in and out: how many in a turn, how far.
@@ -44,8 +47,8 @@ class Wild:
 
 
 def gate_road() -> Array:
-    """The road out of the gate."""
-    return np.array([(0.0, gl.GATE_Z - 4.0), (0.0, 176.0), (-6.0, 205.0), (-3.0, 262.0)])
+    """The middle of the imperial road out of the gate, straight and due south into the forest."""
+    return np.array([(ROAD_X, gl.GATE_Z - 4.0), (ROAD_X, END)])
 
 
 def wood_edge(bearing: npt.ArrayLike, seed: int) -> Array:
@@ -116,7 +119,7 @@ def plan_wood(seed: int, parcels: Sequence[Parcel], clearings: Sequence[tuple[fl
 
     where = np.array(spots)
     at = np.stack([CENTRE[0] + where[:, 1] * np.cos(where[:, 0]), CENTRE[1] + where[:, 1] * np.sin(where[:, 0])], axis=1)
-    free = distance_to_polyline(at, gate_road()) > 4.5
+    free = distance_to_polyline(at, gate_road()) > ROAD_CLEAR
     free &= ~points_in_polygon(at, gl.village_polygon())
     for parcel in parcels:
         free &= ~points_in_polygon(at, parcel.polygon)
