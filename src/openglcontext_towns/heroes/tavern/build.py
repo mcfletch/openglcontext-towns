@@ -45,13 +45,14 @@ from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.heroes.court import court_lamps, court_spots, wall_pieces
 from openglcontext_towns.heroes.court_ground import build_ground
 from openglcontext_towns.heroes.court_models import any_model, collider_for
+from openglcontext_towns.heroes.flames import flame_effects
 from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from openglcontext_towns.heroes.grounds import GROUNDS, grounds_model
 from openglcontext_towns.heroes.model import Model, build_model, placed
 from openglcontext_towns.heroes.tavern import annex, secret, upstairs
 from openglcontext_towns.heroes.tavern.areas import AREAS, area_of, shell_models
 from openglcontext_towns.heroes.tavern.door import build_door_leaf, swung_origin
-from openglcontext_towns.heroes.tavern.layout import FIRE, Lamp, lamps, layout
+from openglcontext_towns.heroes.tavern.layout import FIRE, Lamp, Placement, lamps, layout
 from openglcontext_towns.heroes.tavern.outlook import DOOR, outlook_nodes, postern
 from openglcontext_towns.heroes.tavern.plan import TavernPlan
 from openglcontext_towns.heroes.tavern.secret_nodes import secret_nodes
@@ -175,6 +176,26 @@ def _court_nodes(library: MaterialLibrary, cache: MaterialCache, models: dict[st
     return out
 
 
+#: The furnishings that burn: where each one's flame stands in its own frame (across, up, out) and how tall it is, metres.
+#: The firedogs' flames are over the embers of their hearth.
+FIRES = {
+    'fire_basket': ((0.0, 1.02, 0.0), 0.8),
+    'standing_torch': ((0.0, 1.9, 0.0), 0.36),
+    'wall_torch': ((0.0, 0.72, 0.33), 0.36),
+    'firedogs': ((0.0, 0.24, -0.12), 0.75),
+}
+
+
+def _fire(item: Placement, seed: int) -> SceneNode:
+    """The moving flame of the burning furnishing placed by ``item``."""
+    (across, up, out), height = FIRES[item.name]
+    c, s = math.cos(item.yaw), math.sin(item.yaw)
+    position = (item.x + c * across + s * out, item.y + up, item.z - s * across + c * out)
+    # the open fires burn brighter than a hearth's in its firebox, to read against the lit stone
+    changes: dict[str, object] = {} if item.name == 'firedogs' else {'alpha': 0.7, 'rate': 30.0}
+    return flame_effects('%s-fire-%d' % (item.name, seed), position, height, seed, sparks=item.name in ('fire_basket', 'firedogs'), **changes)
+
+
 def _lamp_light(lamp: Lamp) -> PunctualLight:
     return PunctualLight('point', lamp.color, lamp.intensity, range=lamp.range, name=lamp.name, cast_shadows=lamp.shadows or None)
 
@@ -228,7 +249,11 @@ def build_tavern(library: MaterialLibrary, plan: TavernPlan | None = None, *, se
             continue
         if item.name not in models:
             models[item.name] = furnishing_model(library, item.name)
-        (outdoors if item.room == 'outside' else held[area_of(item, plan)]).append(placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name))
+        holder = outdoors if item.room == 'outside' else held[area_of(item, plan)]
+        node = placed(models[item.name], cache, (item.x, item.y, item.z), item.yaw, name=item.name)
+        # a burning thing and its flame stand as one, shown together; beside the node rather than under it, so that the flame
+        # outlasts its levels of detail
+        holder.append(SceneNode(name='%s-burning' % item.name, children=[node, _fire(item, len(holder))]) if item.name in FIRES else node)
 
     lights = [SceneNode(name='light-%s' % lamp.name, translation=(lamp.x, lamp.y, lamp.z), light=_lamp_light(lamp)) for lamp in lamps(plan)
               if lamp.room != 'outside']

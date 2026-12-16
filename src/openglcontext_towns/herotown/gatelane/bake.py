@@ -18,6 +18,7 @@ import numpy as np
 from OpenGLContext import atomicfiles
 
 from openglcontext_towns.bake import SharedTextures, _write
+from openglcontext_towns.heroes.flames import flame_effects, flame_sheet_png
 from openglcontext_towns.herotown.cli import TAVERN_Z
 from openglcontext_towns.herotown.gatelane import fields, imperial, omens, outland, wood
 from openglcontext_towns.herotown.gatelane import layout as gl
@@ -98,6 +99,12 @@ def cameras(land: Callable[[float, float], float], top: float,
     }
 
 
+#: Where the sheet of the flames' tongues lies, from a tile.
+FLAME_SHEET = 'textures/flame_sheet.png'
+#: A fire of this height, metres, or more throws sparks.
+_SPARKING = 0.7
+#: The least and the most a fire's size multiplies its light by.
+FIRE_SCALE = (0.5, 2.0)
 #: What the stronghold's watch fires throw, which are larger than any fire in the village.
 WATCH = Glow((1.0, 0.45, 0.14), 10.0, 22.0, stand=0.0, cell=2.0)
 #: The share of its candela each of the tavern's lamps gives at night. They are made for the daytime's exposure, at which stone half
@@ -120,8 +127,28 @@ def _lights(mesh: Any, glows: dict[str, Glow]) -> list[Any]:
 
 
 def _hooks(spots: Sequence[Spot]) -> list[Any]:
+    """The effects of the spots: a plume of flame (:mod:`~openglcontext_towns.heroes.flames`) over each fire, sparks over the
+    larger ones, and the engine's smoke from each chimney."""
     from OpenGLContext.loaders.gltf.writer import SceneNode
-    return [SceneNode(name=spot.kind, translation=list(spot.position), hook={'kind': spot.kind, 'scale': spot.scale}) for spot in spots]
+    out = []
+    for k, spot in enumerate(spots):
+        if spot.kind == 'fire':
+            x, y, z = spot.position
+            # the plume starts above the lip of its basket, and burns brighter than a hearth's against the lit street
+            out.append(flame_effects('fire-%d' % k, (x, y + 0.2 * spot.scale, z), 1.3 * spot.scale, seed=11 + 2 * k,
+                                     sparks=spot.scale >= _SPARKING, texture=FLAME_SHEET, alpha=0.7, rate=30.0))
+        else:
+            out.append(SceneNode(name=spot.kind, translation=list(spot.position), hook={'kind': spot.kind, 'scale': spot.scale}))
+    return out
+
+
+def _fire_lights(spots: Sequence[Spot], glow: Glow) -> list[Any]:
+    """The point light of each fire among ``spots``: ``glow``'s, more of it for a larger fire."""
+    from OpenGLContext.loaders.gltf.writer import PunctualLight, SceneNode
+    low, high = FIRE_SCALE
+    return [SceneNode(name='light', translation=[spot.position[0], spot.position[1] + 0.35 * spot.scale, spot.position[2]],
+                      light=PunctualLight('point', glow.color, glow.intensity * min(max(3.7 * spot.scale, low), high), glow.range))
+            for spot in spots if spot.kind == 'fire']
 
 
 def _box(mesh: Any) -> list[float]:
@@ -247,6 +274,8 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
     site = build_layout(seed).site
     scene = LaneScene(plan, textures, site, crop_size=crop_size)
     shared = SharedTextures(scene.library, out / 'tiles' / 'textures')
+    (out / 'tiles' / FLAME_SHEET).parent.mkdir(exist_ok=True)
+    atomicfiles.write_bytes(str(out / 'tiles' / FLAME_SHEET), flame_sheet_png())
     costs: list[TileCost] = []
     children = []
     low = np.full(3, np.inf)
@@ -256,7 +285,7 @@ def bake_gatelane(out: Path, *, seed: int = 7, textures: Path | None = None, cro
         quiet = {key: GLOWS[key] for key in ('lamp', FLAME)}
         own: dict[str, dict[str, Glow]] = {'behind': quiet, 'watch': {FLAME: WATCH}, **dict.fromkeys(gl.SECTORS, RING_GLOWS)}
         glows = own.get(name, GLOWS)
-        lights = _lights(mesh, glows)
+        lights = [*_lights(mesh, glows), *_fire_lights(spots, glows[FLAME])]
         _write(mesh, builder.cloths, shared, out / 'tiles' / (name + '.glb'), extra=[*lights, *_hooks(spots)],
                casts_shadow=name not in _OPEN_GROUND and name not in fields.QUARTERS, shadow_proxy=False)
         box = _box(mesh)

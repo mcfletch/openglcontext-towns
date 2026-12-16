@@ -285,12 +285,12 @@ def standing_torch(f: Frame) -> None:
     _torch(f, (0.0, 1.55, 0.0), (0.0, 1.0, 0.0), 0.28, 0.075)
 
 
-@furnishing('fire_basket', (0.6, 1.3, 0.6), 'an iron brazier on three legs, a hooped basket of bars heaped with glowing coals and burning, for the porch and the yard')
+@furnishing('fire_basket', (0.64, 1.06, 0.62), 'an iron brazier on three legs, a hooped basket of bars heaped with glowing coals and burning, for the porch and the yard')
 def fire_basket(f: Frame) -> None:
     if f.detail >= 2:
         massing(f, ('iron', (-0.3, 0.55, -0.3), (0.3, 0.9, 0.3)), ('iron', (-0.26, 0.0, -0.26), (0.26, 0.55, 0.26)),
                 ('tavern_ember', (-0.2, 0.86, -0.2), (0.2, 0.9, 0.2)))
-        flame_cards(f, (0.0, 0.9, 0.0), 0.4)
+        flame_cards(f, (0.0, 0.88, 0.0), 0.18, 0.22)
         return
     feet = [(math.cos(math.radians(90 + 120 * k)), math.sin(math.radians(90 + 120 * k))) for k in range(3)]
     for cx, cz in feet:
@@ -318,10 +318,11 @@ def fire_basket(f: Frame) -> None:
             r = 0.04 + 0.025 * (k % 4) + 0.05 * (k % 2)
             lump = np.array([r * math.cos(a), 0.845 + 0.015 * (k % 3), r * math.sin(a)])
             obox(f, 'tavern_ember' if k % 3 else 'plain_dark', lump, _axes((math.cos(a * 1.7), 0.4, math.sin(a * 1.3))), (0.034, 0.022, 0.028))
-    flame_cards(f, (0.0, 0.88, 0.0), 0.42, 0.24)
+    # a low core: a scene that wants the fire to move stands particles over it (openglcontext_towns.heroes.flames)
+    flame_cards(f, (0.0, 0.86, 0.0), 0.2, 0.22)
     if f.detail == 0:
-        flame_cards(f, (0.11, 0.86, 0.06), 0.26, 0.15)
-        flame_cards(f, (-0.1, 0.86, -0.07), 0.22, 0.13)
+        flame_cards(f, (0.11, 0.86, 0.06), 0.14, 0.13)
+        flame_cards(f, (-0.1, 0.86, -0.07), 0.12, 0.11)
 
 
 @furnishing('cresset_hanging', (0.5, 1.2, 0.5), 'an iron fire cage on three chains for a porch ceiling or a stable: the cage hangs at y = 2.2 to 2.6 with flames inside, '

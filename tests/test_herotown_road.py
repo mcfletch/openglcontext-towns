@@ -341,3 +341,44 @@ def test_an_avatar_walks_the_imperial_road_from_the_gate_to_deep_forest_and_back
         out, home = walk_imperial(built, hill, side=side)
         assert out.arrived, (side, out)
         assert home.arrived, (side, home)
+
+
+# -- the fires ---------------------------------------------------------------------------------------------------------
+
+
+def test_every_fire_has_a_moving_flame_whose_picture_the_tile_reaches(built):
+    """Braziers, torches and watch fires: particles with a sheet of tongues, upright, and a light where each stands."""
+    fires = {}
+    for name, path in _tiles(built).items():
+        document, _blob = _chunks(path.read_bytes())
+        for node in document['nodes']:
+            hook = node.get('extensions', {}).get('OGLC_hook')
+            if not hook or hook['kind'] != 'fire':
+                continue
+            params = hook.get('params', hook)
+            assert params['upright'] and params['sheetColumns'] * params['sheetRows'] == 4
+            picture = params['texture']
+            assert picture.startswith('data:image/png') or (path.parent / picture).is_file(), (name, picture)
+            fires[name] = fires.get(name, 0) + 1
+    assert fires['lane'] >= 8 and fires['wall'] >= 8 and fires['watch'] >= 5 and fires['tavern'] >= 8
+
+
+def test_the_flames_of_a_tile_load_as_emitters_that_move(built):
+    from OpenGLContext.loaders.gltf.loader import load_gltf
+
+    scene = load_gltf(str(_tiles(built)['lane']))
+    emitters, todo = [], [scene.group]
+    while todo:
+        node = todo.pop()
+        if type(node).__name__ == 'ParticleEmitter' and node.upright:
+            emitters.append(node)
+        todo.extend(getattr(node, 'children', None) or ())
+    assert len(emitters) >= 8
+    fire = emitters[0]
+    assert fire.texture and fire.rate > 0
+    for _ in range(30):
+        fire.simulate(1.0 / 30.0)
+    before = fire.pool.position[:fire.pool.live].copy()
+    fire.simulate(0.1)
+    after = fire.pool.position[:fire.pool.live]
+    assert len(before) >= 5 and not np.array_equal(before[:5], after[:5])

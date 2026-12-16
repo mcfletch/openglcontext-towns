@@ -260,7 +260,12 @@ the tavern show each to a camera that can see it.
 
 The tavern's lamps give 0.45 of their daytime candela in this set (`bake.TAVERN_LIGHT`). Lit windows are leaded panes with a glow picture and an emissive strength of 3; lanterns and flames are emissive too. `gatelane.lights`
 puts a point light where each lit material was drawn. The stronghold's watch keeps fires on its curtain wall, under the tower and on the
-tower's finial. Fires and chimneys carry `fire` and `smoke` hooks.
+tower's finial. Chimneys carry the engine's `smoke` hook.
+
+Every brazier, torch and watch fire, the tavern's among them, is a low core of static cards with a plume of particles over it
+(`heroes.flames`): upright sprites from a sheet of four tongues, rising, reddening and fading, sparks over the larger fires. The
+engine steps them as they are drawn, a fire out of view not at all and a far one every third frame. A fire's light stands at its
+spot, its intensity by the fire's height (`bake.FIRE_SCALE`).
 
 ### Cost
 

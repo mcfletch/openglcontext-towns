@@ -258,7 +258,8 @@ class TestTheEngineReadsIt:
         sights = len(indoor_sights(TavernPlan()))
         # each region of a place that looks out one way hides and shows, and one that looks through a door hides more while it is shut
         outlooks = sum(len(place.regions) * (2 + (place.opening != NORTH)) for place in places(TavernPlan()))
-        assert len(scene.zones) == 12 + sights + outlooks
+        # thirteen of the building's own: the views, the doors, the lamps and the indoor walk pace
+        assert len(scene.zones) == 13 + sights + outlooks
         assert sum(zone.setting(VISIBILITY) is not None for zone in scene.zones) == 8 + sights + outlooks
         assert sum(zone.setting(LIGHTS) is not None for zone in scene.zones) == 1
 

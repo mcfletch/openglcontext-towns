@@ -36,12 +36,14 @@ from openglcontext_towns.rng import Stream
 from openglcontext_towns.tiles import CELLS
 from openglcontext_towns.yard import cart, well
 
-__all__ = ['LaneScene', 'Spot', 'FLAME', 'WATCH_FIRES', 'bake_flame', 'bake_night_pane']
+__all__ = ['LaneScene', 'Spot', 'FLAME', 'FLAME_CORE', 'WATCH_FIRES', 'bake_flame', 'bake_night_pane']
 
 #: How many times brighter than a white surface the lit windows, the lanterns and the flames are.
 WINDOW_STRENGTH, LAMP_STRENGTH, FLAME_STRENGTH = 3.0, 4.0, 2.2
 #: The material of a flame: emissive, so that it shows in the dark and a light can be placed where it is drawn.
 FLAME = 'flame'
+#: The glowing heart of a fire whose light and moving flame stand at its spot, drawn as :data:`FLAME` is.
+FLAME_CORE = 'flame_core'
 #: How far the paving lies above the land, so that it covers the ground painted outside the wall where the two meet.
 PAVING_LIFT = 0.06
 #: The side of a cell of paving, metres.
@@ -147,6 +149,8 @@ class LaneScene:
         bake_flame(self.library.textures)
         self.library.add(Material(FLAME, texture='flame', mask=True, double_sided=True, emissive=(1.0, 1.0, 1.0), scale=1.0,
                                   metallic=0.0, roughness=1.0, emissive_strength=FLAME_STRENGTH))
+        # lit from its spot rather than from its faces
+        self.library.add(replace(self.library[FLAME], name=FLAME_CORE))
         self.library.add(Material('ember', tint=(0.5, 0.12, 0.03), emissive=(0.8, 0.16, 0.02), plain_roughness=1.0))
         self.library.add(Material('ward_paint', tint=(0.55, 0.09, 0.05), plain_roughness=0.8))
         self.library.add(Material('wax', tint=(0.86, 0.78, 0.55), emissive=(0.1, 0.07, 0.03), plain_roughness=0.6))
@@ -365,20 +369,21 @@ class LaneScene:
 
     # -- fire -----------------------------------------------------------------------------------------
 
-    def tongue(self, mesh: MeshBuilder, x: float, y: float, z: float, tall: float, wide: float, turn: float = 0.0) -> None:
+    def tongue(self, mesh: MeshBuilder, x: float, y: float, z: float, tall: float, wide: float, turn: float = 0.0,
+               material: str = FLAME) -> None:
         """A flame's picture on three upright faces crossed about (x, y, z), ``tall`` by ``wide`` metres."""
         for k in range(3):
             a = turn + math.pi * k / 3.0
             across = np.array([math.cos(a), 0.0, math.sin(a)]) * wide / 2.0
             foot = np.array([x, y, z])
-            mesh.quad(FLAME, foot - across, foot + across, foot + across + UP * tall, foot - across + UP * tall,
+            mesh.quad(material, foot - across, foot + across, foot + across + UP * tall, foot - across + UP * tall,
                       uv=[(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)])
 
     def flame(self, mesh: MeshBuilder, x: float, y: float, z: float, size: float) -> None:
-        """A fire ``size`` metres tall at (x, y, z), with the effect that moves about it."""
-        for k, (dx, dz, tall, wide) in enumerate(((0.0, 0.0, 1.0, 0.6), (0.14, 0.07, 0.66, 0.4), (-0.13, -0.08, 0.74, 0.42), (0.03, -0.15, 0.52, 0.34))):
-            self.tongue(mesh, x + dx * size, y, z + dz * size, tall * size, wide * size, k * 0.4)
-        self.spots.append(Spot('fire', (x, y + 0.25 * size, z), size * 0.7))
+        """A fire ``size`` metres tall at (x, y, z): a low core of glowing tongues, and the spot where its moving flame stands."""
+        for k, (tall, wide) in enumerate(((0.4, 0.4), (0.3, 0.3))):
+            self.tongue(mesh, x, y, z, tall * size, wide * size, k * 1.5, FLAME_CORE)
+        self.spots.append(Spot('fire', (x, y, z), size))
 
     def torch(self, mesh: MeshBuilder, base: Sequence[float], outward: Sequence[float]) -> None:
         """A burning brand in an iron cresset on a wall at ``base``, leaning ``outward``."""

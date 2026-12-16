@@ -74,7 +74,7 @@ def _logs(frame: Frame, sign: int, stream: Stream) -> None:
     for k in range(3):
         angle = k * math.pi / 3
         c, s = math.cos(angle), math.sin(angle)
-        for height, width, dx in ((0.62, 0.5, 0.0), (0.4, 0.34, 0.32), (0.45, 0.34, -0.3)):
+        for height, width, dx in ((0.34, 0.46, 0.0), (0.24, 0.32, 0.32), (0.26, 0.32, -0.3)):
             base = np.array([dx, 0.34, z])
             a, b = base + np.array([-c, 0.0, -s]) * width / 2, base + np.array([c, 0.0, s]) * width / 2
             tip = base + np.array([0.0, height, 0.0])
