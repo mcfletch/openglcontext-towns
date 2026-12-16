@@ -100,9 +100,10 @@ class TestBake:
     def test_every_picture_has_a_painter(self):
         assert set(_painters()) == set(ARTWORK)
 
-    def test_the_jobs_board_has_three_notices(self):
-        assert {'notice_a', 'notice_b', 'notice_c'} <= set(ARTWORK)
-        assert all(ARTWORK[n].aspect == 0.72 and ARTWORK[n].size == 512 for n in ('notice_a', 'notice_b', 'notice_c'))
+    def test_the_jobs_board_has_six_notices(self):
+        notices = ['notice_' + variant for variant in 'abcdef']
+        assert set(notices) <= set(ARTWORK)
+        assert all(ARTWORK[n].aspect == 0.72 and ARTWORK[n].size == 512 for n in notices)
 
     def test_each_set_has_the_files_its_kind_needs(self, baked):
         for art in ARTWORK.values():

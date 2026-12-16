@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from openglcontext_towns.heroes import furnishings_fixtures
 from openglcontext_towns.heroes.furnishings import FURNISHINGS, furnishing_model
 from openglcontext_towns.heroes.model import Model
 
@@ -63,6 +64,15 @@ class TestRegistry:
     def test_each_carries_its_name_a_size_and_notes(self):
         for name, item in FURNISHINGS.items():
             assert item.name == name and len(item.size) == 3 and min(item.size) > 0 and item.notes
+
+
+class TestJobsBoard:
+    def test_every_sheet_pinned_to_it_is_a_written_notice(self, hero_lib, monkeypatch):
+        used = []
+        monkeypatch.setattr(furnishings_fixtures, '_paper', lambda f, material, *rest: used.append(material))
+        furnishing_model(hero_lib, 'jobs_board')
+        assert used and all(name.startswith('notice_') for name in used), used
+        assert len(set(used)) == 6
 
 
 @pytest.mark.parametrize('name', sorted(FURNISHINGS))

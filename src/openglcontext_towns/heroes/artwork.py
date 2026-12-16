@@ -50,6 +50,7 @@ from openglcontext_towns.heroes.artwork_shop import (
 )
 from openglcontext_towns.heroes.artwork_signs import (
     GATE_ASPECT,
+    NOTICE_VARIANTS,
     WYVERN_ASPECT,
     notice,
     sign_gate,
@@ -154,7 +155,7 @@ ARTWORK: dict[str, Art] = {art.name: art for art in (
     _art('map_parchment', (190, 165, 120), size=512, scale=0.9, tiled=False, aspect=MAP_ASPECT, double_sided=True),
     # parchment notices for the jobs board
     *(_art('notice_' + variant, (214, 196, 150), size=512, scale=0.3, tiled=False, aspect=0.72, double_sided=True)
-      for variant in 'abc'),
+      for variant in NOTICE_VARIANTS),
 )}
 
 
@@ -195,7 +196,7 @@ def _painters() -> dict[str, Callable[[Art, int], Picture]]:
         table[name] = lambda art, size: leather(size, art.name)
     for name, painter in (('quilt_patch', quilt_patch), ('rug_braided', rug_braided), ('rug_rag', rug_rag), ('map_parchment', map_parchment)):
         table[name] = plain(painter)
-    for variant in 'abc':
+    for variant in NOTICE_VARIANTS:
         table['notice_' + variant] = plain(partial(notice, variant=variant))
     return table
 

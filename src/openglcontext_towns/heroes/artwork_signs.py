@@ -29,7 +29,7 @@ from openglcontext_towns.heroes.artwork_core import (
 )
 from openglcontext_towns.heroes.artwork_surfaces import oak_grain
 
-__all__ = ['sign_wyvern', 'sign_gate', 'notice', 'WYVERN_ASPECT', 'GATE_ASPECT']
+__all__ = ['sign_wyvern', 'sign_gate', 'notice', 'NOTICE_VARIANTS', 'WYVERN_ASPECT', 'GATE_ASPECT']
 
 Array = np.ndarray
 
@@ -37,6 +37,12 @@ Array = np.ndarray
 WYVERN_ASPECT = 0.9
 GATE_ASPECT = 0.8
 NOTICE_ASPECT = 0.72
+
+#: The notices drawn for the jobs board, each with the beast or thing sketched on it and how it is signed.
+NOTICE_VARIANTS = 'abcdef'
+_NOTICE_SKETCHES = {'a': 'wolf', 'b': 'tower', 'c': 'coins', 'd': 'wyvern', 'e': 'serpent', 'f': 'griffin'}
+_NOTICE_SIGNATURES = {'a': ('scribble', 'blot'), 'b': ('seal',), 'c': ('left_seal', 'scribble'), 'd': ('seal',), 'e': ('scribble',),
+                      'f': ('left_seal', 'scribble')}
 
 
 def _square(image: Image.Image, size: int) -> Array:
@@ -64,10 +70,10 @@ def _script_row(sketch: Sketch, mask: Image.Image, x0: float, x1: float, baselin
         x += x_height * rng.uniform(0.5, 0.9)
 
 
-def _sketch_wolf(sketch: Sketch, mask: Image.Image, box: tuple[float, float, float, float]) -> None:
+def _sketch_beast(sketch: Sketch, mask: Image.Image, box: tuple[float, float, float, float], name: str) -> None:
     x0, y0, x1, y1 = box
     height = round((y1 - y0) * sketch.height)
-    layers = render_beast(BEASTS['wolf'], height, 2.0 / 3.0, ss=2, mark_width=0.5)
+    layers = render_beast(BEASTS[name], height, 2.0 / 3.0, ss=2, mark_width=0.5)
     label = layers.label
     covered = label >= 0
     edge = np.zeros(label.shape, dtype=bool)
@@ -80,10 +86,6 @@ def _sketch_wolf(sketch: Sketch, mask: Image.Image, box: tuple[float, float, flo
     fill[covered] = 150
     mask.paste(Image.fromarray(fill), (left, top), Image.fromarray(fill))
     mask.paste(Image.fromarray(ink), (left, top), Image.fromarray(ink))
-    return
-    fill = np.zeros(label.shape, dtype=np.uint8)
-    fill[covered] = 150
-    mask.paste(Image.fromarray(fill), (left, top), Image.fromarray(fill))
 
 
 def _sketch_tower(sketch: Sketch, mask: Image.Image, box: tuple[float, float, float, float]) -> None:
@@ -166,8 +168,13 @@ def notice(size: int, variant: str) -> Picture:
     sketch.line(ink, [(0.1, 0.125), (w - 0.1, 0.125)], 0.003)
     sketch.line(ink, [(0.1, 0.135), (w - 0.1, 0.135)], 0.0015)
     box = (0.14, 0.145, w - 0.14, 0.42)
-    drawn = {'a': _sketch_wolf, 'b': _sketch_tower, 'c': _sketch_coins}[variant]
-    drawn(sketch, ink, box)
+    subject = _NOTICE_SKETCHES[variant]
+    if subject == 'tower':
+        _sketch_tower(sketch, ink, box)
+    elif subject == 'coins':
+        _sketch_coins(sketch, ink, box)
+    else:
+        _sketch_beast(sketch, ink, box, subject)
     y = 0.44
     row = 0
     while y < 0.86:
@@ -176,14 +183,15 @@ def notice(size: int, variant: str) -> Picture:
         _script_row(sketch, ink, 0.1 + indent, end, y, 0.014, rng, 0.0017)
         y += 0.034
         row += 1
-    if variant == 'a':
-        _scribble(sketch, ink, (w * 0.45, 0.935), rng)
-        sketch.ellipse(ink, (w * 0.84, 0.95), 0.012, 0.008, value=200)
-    elif variant == 'b':
+    signed = _NOTICE_SIGNATURES[variant]
+    if 'seal' in signed:
         _seal(sketch, wax, (w * 0.5, 0.925), 0.052, rng)
-    else:
+    if 'left_seal' in signed:
         _seal(sketch, wax, (w * 0.28, 0.92), 0.046, rng)
-        _scribble(sketch, ink, (w * 0.5, 0.94), rng)
+    if 'scribble' in signed:
+        _scribble(sketch, ink, (w * (0.5 if 'left_seal' in signed else 0.45), 0.935), rng)
+    if 'blot' in signed:
+        sketch.ellipse(ink, (w * 0.84, 0.95), 0.012, 0.008, value=200)
     ink_a = blur(_square(ink, size), 0.5, False)
     ink_a = np.clip(ink_a * (0.8 + 0.3 * fbm(size, rng, 4, 40, 0.5)), 0, 1)
     wax_a = np.clip(blur(_square(wax, size), 0.6, False) * 1.4, 0, 1)

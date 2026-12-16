@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.artwork_signs import NOTICE_VARIANTS
 from openglcontext_towns.heroes.furnishings_base import (
     Pose,
     band,
@@ -68,7 +69,8 @@ def jobs_board(f: Frame) -> None:
     roof.box(f, 'oak_weathered', (-0.92, 0.0, 0.0), (0.92, 0.03, 0.15), bevel=0.006, grain=0)
     roof.box(f, 'oak_dark', (-0.94, 0.0, 0.14), (0.94, 0.035, 0.155), bevel=0.005, grain=0)
     # notices, pinned in rows and overlapping
-    kinds = (pick(f, 'notice_a', 'parchment'), 'parchment', pick(f, 'notice_b', 'parchment'), pick(f, 'notice_c', 'parchment'))
+    kinds = tuple(pick(f, 'notice_' + variant, 'parchment') for variant in NOTICE_VARIANTS)
+    roll = pick(f, 'ws_parchment', 'parchment')
     layer = 0
     for row, y in enumerate((1.5, 1.22, 0.94)):
         for col in range(5):
@@ -76,7 +78,7 @@ def jobs_board(f: Frame) -> None:
             x = -0.58 + col * 0.29 + 0.04 * jitter
             w = (0.2, 0.22, 0.19)[(row + col) % 3]
             h = w / 0.72
-            kind = kinds[(row * 5 + col * 3) % 4]
+            kind = kinds[(row * 5 + col) % len(kinds)]  # no two neighbours the same
             z = 0.0475 + 0.0014 * layer
             layer += 1
             _paper(f, kind, x, y + 0.03 * math.cos(col * 2.3), w, h, z, (row + col) % 4 if (row * col) % 2 == 0 else -1, 0.06 * jitter)
@@ -85,7 +87,7 @@ def jobs_board(f: Frame) -> None:
     for x, y in ((-0.66, 0.84), (0.2, 0.8), (0.66, 0.86)):
         nail(f, (x, y + 0.08, 0.05), size=0.016)
         bar(f, 'sack', (x, y + 0.08, 0.05), (x - 0.06, y - 0.01, 0.065), 0.004, 0.004)
-        revolve(f, 'parchment', (x - 0.14, y - 0.02, 0.07), [(0.0, 0.0), (0.022, 0.0), (0.022, 0.22), (0.0, 0.22)], 8, axis=(1.0, 0.0, 0.0))
+        revolve(f, roll, (x - 0.14, y - 0.02, 0.07), [(0.0, 0.0), (0.022, 0.0), (0.022, 0.22), (0.0, 0.22)], 8, axis=(1.0, 0.0, 0.0))
         for t in (0.04, 0.18):
             revolve(f, 'sack', (x - 0.14 + t, y - 0.02, 0.07), [(0.0225, 0.0), (0.0235, 0.0), (0.0235, 0.012), (0.0225, 0.012)], 8, axis=(1.0, 0.0, 0.0))
     # a coin purse on a nail
