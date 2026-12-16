@@ -41,7 +41,6 @@ from OpenGLContext.loaders.gltf.writer import (
     zone_box,
 )
 
-from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.engine import MaterialCache
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.heroes.furnishings_shop import SHOP_PIECES, shop_model
@@ -71,6 +70,7 @@ from openglcontext_towns.heroes.shop.workshop_layout import Placement as Worksho
 from openglcontext_towns.heroes.shop.workshop_layout import workshop_lamps, workshop_layout
 from openglcontext_towns.heroes.tavern.secret_nodes import turn
 from openglcontext_towns.materials import MaterialLibrary
+from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.views import View
 

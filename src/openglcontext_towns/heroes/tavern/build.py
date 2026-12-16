@@ -40,7 +40,6 @@ from OpenGLContext.loaders.gltf.writer import (
     zone_box,
 )
 
-from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.engine import MaterialCache
 from openglcontext_towns.frame import Frame, Weathering
 from openglcontext_towns.heroes.court import court_lamps, court_spots, wall_pieces
@@ -60,6 +59,7 @@ from openglcontext_towns.heroes.tavern.sight import doorstep_sights, indoor_sigh
 from openglcontext_towns.heroes.tavern.standin import build_standin
 from openglcontext_towns.heroes.tavern.tower import build_exterior
 from openglcontext_towns.materials import MaterialLibrary
+from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.views import View
 

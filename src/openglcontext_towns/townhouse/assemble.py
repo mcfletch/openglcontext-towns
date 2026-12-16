@@ -27,7 +27,6 @@ from OpenGLContext.loaders.gltf.writer import (
     zone_box,
 )
 
-from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.biography import BuildingSpec
 from openglcontext_towns.compose import build_volumes
 from openglcontext_towns.engine import MaterialCache
@@ -36,6 +35,7 @@ from openglcontext_towns.heroes.furnishings import furnishing_model
 from openglcontext_towns.heroes.model import Model, mesh_primitives, placed
 from openglcontext_towns.materials import MaterialLibrary
 from openglcontext_towns.meshbuilder import MeshBuilder
+from openglcontext_towns.pace import INDOOR_PACE
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.townhouse.carve import Box, carve, interior_boxes, wing_boxes, wing_doorways
 from openglcontext_towns.townhouse.floorplan import FloorPlan, Room, front_door_leaf, plan_house

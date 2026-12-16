@@ -12,7 +12,6 @@ from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.rng import Stream
 
 
-
 @pytest.fixture(scope='module')
 def geometry(textures: Path) -> HeroGeometry:
     library, trees = hero_materials(textures, crop_size=64)
