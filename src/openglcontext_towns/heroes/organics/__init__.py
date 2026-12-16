@@ -42,6 +42,8 @@ class Look:
 
     roughness: float = 0.7
     alpha: float = 1.0
+    #: Draw both faces: thin leaves, whose far side shows between them. A surface seen through (``alpha`` under one) always does.
+    double_sided: bool = False
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
@@ -63,6 +65,8 @@ LOOKS: dict[str, Look] = {
     'pig_carcass': _MEAT, 'sheep_carcass': _MEAT, 'beef_side': _MEAT, 'ham': Look(0.6), 'fowl': Look(0.6), 'hare': Look(0.9),
     'fish_herring': Look(0.3), 'fish_trout': Look(0.3), 'fish_pike': Look(0.35), 'wyvern_skeleton': _BONE, 'eagle_finial': Look(0.85),
     'sheep': _FUR, 'pig': _SKIN, 'hen': Look(0.8), 'cow': Look(0.75),
+    'cabbage': Look(0.9, double_sided=True), 'cabbage_white': Look(0.9, double_sided=True), 'lettuce': Look(0.9, double_sided=True), 'pumpkin': Look(0.75), 'squash': Look(0.8), 'onion_bulb': Look(0.7),
+    'scarecrow': Look(0.95),
 }
 
 #: Materials that draw a model's skin in another tint: name to (model, tint).
@@ -70,6 +74,7 @@ VARIANTS: dict[str, tuple[str, tuple[float, float, float]]] = {
     'org_spider_dried': ('spider', (0.75, 0.6, 0.45)),
     'org_toad_pale': ('toad', (1.0, 0.95, 0.75)),
     'org_apple_rotten': ('apple', (0.3, 0.22, 0.16)),
+    'org_lettuce_bronze': ('lettuce', (0.85, 0.5, 0.45)),
 }
 
 
@@ -144,7 +149,7 @@ def organic_materials(names: Iterable[str] | None = None) -> list[Material]:
     def skin(material: str, model: str, tint: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> Material:
         look = LOOKS[model]
         return Material(material, texture='organic_' + model, tint=tint, roughness=look.roughness, metallic=0.0, alpha=look.alpha,
-                        emissive=look.emissive, double_sided=look.alpha < 1.0)
+                        emissive=look.emissive, double_sided=look.double_sided or look.alpha < 1.0)
 
     wanted = None if names is None else set(names)
     present = tuple(name for name in stored() if wanted is None or name in wanted)

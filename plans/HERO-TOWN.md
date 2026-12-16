@@ -95,6 +95,13 @@ The tavern's tile (`tiles/tavern.glb`, 171 MB, built by `heroes.tavern.build.bui
 faces the causeway, which is the only way down. Its curtain wall spans x -21.8 to 22.4 and z -46.5 to 28 on a platform whose rectangle spans x -28 to 28 and
 z -55 to 33.
 
+### The kitchen garden
+
+The garden behind the tavern (`heroes.grounds.build_garden`) has fourteen raised beds, a pumpkin patch and a scarecrow. Its heads and
+fruit are generated models (cabbages, lettuces, pumpkins, squashes, onions, the scarecrow and its ravens), and its leaves and small
+plants are cards of a generated leaf atlas bent along a curve (`heroes.garden_plants`, `heroes.garden_atlas`); `tools/organics/README.md`
+says how both are made. It draws under 260,000 triangles near and under 35,000 at the middle level.
+
 ## The palisade
 
 `fortifications.palisade_run`, `palisade_tower`, `palisade_gate` and `palisade_pieces` draw a palisade round a closed ring. The ring is

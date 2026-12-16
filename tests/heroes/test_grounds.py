@@ -1,10 +1,14 @@
 """The outbuildings and grounds of the Wyvern's Nest: every model builds at three levels, within its size, from the hero materials."""
 from __future__ import annotations
 
+from importlib.resources import files
+
 import numpy as np
 import pytest
+from PIL import Image
 
 from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.garden_atlas import ATLAS_FILE, CELLS, MATERIAL, cell_uv
 from openglcontext_towns.heroes.grounds import (
     BEDS,
     DEPTH,
@@ -59,8 +63,8 @@ class TestLevels:
 
     def test_the_garden_meets_its_triangle_budgets(self, models):
         garden = models['garden']
-        assert garden.triangles(0) < 120_000
-        assert garden.triangles(1) < 25_000
+        assert garden.triangles(0) < 260_000
+        assert garden.triangles(1) < 35_000
         assert garden.triangles(2) < 600
 
     def test_the_garden_is_dense_enough_to_be_a_hero(self, models):
@@ -104,7 +108,18 @@ class TestMaterials:
 
     def test_the_full_garden_draws_leaf_cards(self, models):
         used = {p.extras['material'] for p in models['garden'].levels[0].primitives}
-        assert {'clump_leaf', 'clump_leaf_light'} <= used
+        assert {'clump_leaf', 'clump_leaf_light', MATERIAL} <= used
+
+    def test_the_garden_s_heads_and_figure_are_stored_models(self, models):
+        used = {p.extras['material'] for p in models['garden'].levels[0].primitives}
+        assert {'org_cabbage', 'org_cabbage_white', 'org_lettuce', 'org_pumpkin', 'org_squash', 'org_onion_bulb', 'org_scarecrow'} <= used
+
+    def test_every_cell_of_the_leaf_atlas_is_drawn_from_a_picture(self):
+        atlas = np.asarray(Image.open(files('openglcontext_towns.heroes') / 'data' / ATLAS_FILE))
+        for name in CELLS:
+            left, top, right, bottom = cell_uv(name)
+            cell = atlas[int(top * len(atlas)):int(bottom * len(atlas)), int(left * atlas.shape[1]):int(right * atlas.shape[1]), 3]
+            assert 0.08 < (cell > 127).mean() < 0.9, name
 
 
 class TestDeterminism:

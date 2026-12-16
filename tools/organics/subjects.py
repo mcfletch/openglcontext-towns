@@ -117,4 +117,19 @@ SUBJECTS: dict[str, Subject] = {
                    'yellow legs, a short fanned tail. Full side view of the whole bird with its legs and feet.', 1, 450),
     'cow': Subject('A live dairy cow standing on all four legs in a side view with its head to the left, a brown and white patched hide, short horns, a pink nose, a full udder, '
                    'a tail hanging down. Full side view of the whole animal with all four legs and hooves.', 1, 2000, 1024, turn=90),
+    'cabbage': Subject('One whole savoy cabbage as it grows in a garden: a tight pale green crinkled head cupped by large open dark blue-green outer leaves '
+                       'with pale veins, matte leaves with a dusty bloom. Three quarter view from above.', 2, 600),
+    'cabbage_white': Subject('One whole white cabbage as it grows in a garden: a round pale grey-green smooth head with a few broad loose outer leaves spreading flat '
+                             'around it, matte dusty leaves, some holes and yellowing edges. Three quarter view from above.', 3, 550),
+    'lettuce': Subject('One whole loose-leaf lettuce as it grows in a garden: an open rosette of ruffled light green leaves tinged bronze at the edges, matte. '
+                       'Three quarter view from above.', 2, 500),
+    'pumpkin': Subject('One whole ripe field pumpkin, deep dull orange, broad and a little flattened, deeply ribbed, mottled matte skin with pale scars, '
+                       'a thick dry curved tan stalk. Three quarter view from slightly above.', 4, 900),
+    'squash': Subject('One whole heirloom winter squash, matte grey-green and warty, ribbed, squat, with a short dry brown stalk. '
+                      'Three quarter view from slightly above.', 2, 800),
+    'onion_bulb': Subject('One freshly pulled onion standing on its roots, papery golden-brown matte skin, a short neck of folded dry leaves at the top. Front view.', 2, 220, 256, plate=0.1),
+    'scarecrow': Subject('An old weathered farm scarecrow in a field, the whole figure: its head a lumpy faded burlap sack tied at the neck with twine, two mismatched dark '
+                         'buttons for eyes and a crooked line of black stitches for a mouth, no nose, under a torn drooping straw hat; a ragged patched dull brown tunic '
+                         'belted with rope over torn trousers, both arms straight out to the sides on a wooden crossbar, ragged straw bursting from the cuffs, neck and hem, '
+                         'on a single rough wooden post. Muted dirty colours. Front view.', 5, 3000, 1024),
 }

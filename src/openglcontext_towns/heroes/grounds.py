@@ -20,13 +20,31 @@ import numpy as np
 from opengl_extrusions import Primitive
 
 from openglcontext_towns.frame import Frame
+from openglcontext_towns.heroes.garden_atlas import MATERIAL
+from openglcontext_towns.heroes.garden_plants import (
+    bean_card,
+    beetroot,
+    cabbage,
+    carrot,
+    clump,
+    leaf,
+    leek,
+    lettuce,
+    onion,
+    potato,
+    pumpkin,
+    strawberry,
+    sunflower_head,
+    tone,
+)
 from openglcontext_towns.heroes.model import Model, build_model
+from openglcontext_towns.heroes.organics import load_organic, place_organic
 from openglcontext_towns.leafcards import card_uv
 from openglcontext_towns.materials import MaterialLibrary
 from openglcontext_towns.parts import EYE, beam, gable_roof
 from openglcontext_towns.rng import Stream, hash_u64
 
-__all__ = ['GROUNDS', 'Furnishing', 'Solid', 'Stamps', 'blade_solid', 'cylinder_solid', 'disc_solid', 'grounds_model', 'sphere_solid', 'yaw_axes']
+__all__ = ['GROUNDS', 'Furnishing', 'Solid', 'Stamps', 'blade_solid', 'cylinder_solid', 'disc_solid', 'grounds_model', 'sphere_solid', 'tone', 'yaw_axes']
 
 Vec = Sequence[float] | np.ndarray
 UP = np.array([0.0, 1.0, 0.0])
@@ -335,7 +353,7 @@ class Stamps:
             uvs = np.concatenate([item[3] for item in items])
             colours = np.concatenate([item[4] for item in items])
             indices = np.concatenate([item[5].astype('u4') + np.uint32(offset) for item, offset in zip(items, counts)])
-            if not material.startswith('clump_'):
+            if not material.startswith(('clump_', MATERIAL)):
                 # a texture repeats every ``scale`` metres; the template's texture coordinates are in metres
                 shifts = np.repeat(np.array([(hash_u64(SEED, material, i) % 1000) / 1000.0 for i in range(len(items))]),
                                    np.diff(counts))
@@ -732,6 +750,8 @@ def build_woodyard_barrow(frame: Frame) -> None:
 HALF_WIDTH, DEPTH = 17.0, 26.0
 #: Height of the soil in a raised bed and of the planks that edge it, metres.
 SOIL, EDGE = 0.21, 0.30
+#: Height of the pumpkin patch's turned earth, over the town's ground the garden stands on (0.06 m).
+PATCH = 0.08
 
 
 @dataclass(frozen=True)
@@ -786,40 +806,6 @@ def splay(azimuth: float, tilt: float) -> np.ndarray:
     return np.stack([x, y, np.cross(x, y)], axis=1)
 
 
-def tone(stream: Stream, low: float = 0.78, high: float = 1.0, warm: float = 0.0) -> tuple[float, float, float]:
-    """A grey multiplier between ``low`` and ``high``, shifted toward red and away from blue by ``warm``."""
-    t = stream.uniform(low, high)
-    return (min(1.0, t * (1.0 + warm)), t, t * (1.0 - warm))
-
-
-@cache
-def ribbed_solid(ribs: int = 10, rings: int = 6, depth: float = 0.07) -> Solid:
-    """A sphere of radius 1 with ``ribs`` shallow grooves running from pole to pole: a pumpkin or a squash."""
-    sides = ribs * 2
-    p: list[Any] = []
-    n: list[Any] = []
-    t: list[Any] = []
-    uv: list[Any] = []
-    h: list[Any] = []
-    idx: list[Any] = []
-    for r in range(rings + 1):
-        phi = -math.pi / 2 + math.pi * r / rings
-        for k in range(sides + 1):
-            a = 2 * math.pi * k / sides
-            groove = 1.0 - depth * (0.5 - 0.5 * math.cos(ribs * a)) * math.cos(phi)
-            point = (math.cos(phi) * math.cos(a) * groove, math.sin(phi), math.cos(phi) * math.sin(a) * groove)
-            p.append(point)
-            n.append((math.cos(phi) * math.cos(a), math.sin(phi), math.cos(phi) * math.sin(a)))
-            t.append((-math.sin(a), 0.0, math.cos(a)))
-            uv.append((a, phi + math.pi / 2))
-            h.append((math.sin(phi) + 1.0) / 2.0)
-    for r in range(rings):
-        for k in range(sides):
-            a = r * (sides + 1) + k
-            idx += [a, a + 1, a + sides + 2, a, a + sides + 2, a + sides + 1]
-    return _solid(p, n, t, uv, h, idx)
-
-
 def _rows(bed: Bed, pitch_x: float, pitch_z: float, stream: Stream, *, margin: float = 0.22, miss: float = 0.04) -> Iterator[tuple[float, float, int, Stream]]:
     """Planting places in rows along the bed: ``(x, z, row, stream)`` for each, the rows a little uneven and a few places empty."""
     width = bed.x1 - bed.x0 - 2 * margin
@@ -839,105 +825,10 @@ def _rows(bed: Bed, pitch_x: float, pitch_z: float, stream: Stream, *, margin: f
             yield x, z, row, s
 
 
-# --- the plants ----------------------------------------------------------------------------------------------------
-
-def _cabbage(st: Stamps, at: Vec, s: Stream, grown: float) -> None:
-    """A cabbage: a heart and a wrap of overlapping squashed balls in two greens, and a few loose outer leaves."""
-    x, y, z = at
-    r = 0.16 + 0.13 * grown
-    heart = s.choice((('leaf_light', 0.85), ('leaf', 1.0)))
-    st.ball(heart[0], (x, y + r * 0.55, z), (r * 0.62, r * 0.55, r * 0.62), sides=6, rings=3, colour=tone(s, 0.8, 1.0))
-    turn = s.uniform(0.0, 6.28)
-    for k in range(5 if grown > 0.45 else 3):
-        a = turn + k * 2 * math.pi / (5 if grown > 0.45 else 3) + s.uniform(-0.3, 0.3)
-        material = s.choice(('leaf', 'leaf_light', 'leaf_dark'), (3.0, 2.0, 2.0))
-        d = r * s.uniform(0.38, 0.55)
-        st.ball(material, (x + math.cos(a) * d, y + r * s.uniform(0.38, 0.55), z + math.sin(a) * d),
-                (r * 0.58, r * s.uniform(0.42, 0.55), r * 0.58), sides=6, rings=3, yaw=a, colour=tone(s, 0.75, 1.0))
-    for k in range(4):
-        a = turn + 0.8 + k * math.pi / 2 + s.uniform(-0.3, 0.3)
-        st.add('leaf_dark', blade_solid(0.5, 2, True), (x + math.cos(a) * r * 0.5, y + r * 0.12, z + math.sin(a) * r * 0.5),
-               scale=(r * 1.2, r * 1.15, r * 1.25), rotation=splay(a, 1.15), colour=tone(s, 0.7, 1.0))
-
-
-def _leek(st: Stamps, at: Vec, s: Stream) -> None:
-    x, y, z = at
-    height = s.uniform(0.17, 0.26)
-    st.rod('flower_white', (x, y - 0.03, z), (x, y + height, z), 0.022, 0.026, sides=5, caps='none', colour=tone(s, 0.85, 1.0))
-    base = s.uniform(0.0, 6.28)
-    for k in range(5):
-        a = base + k * 2 * math.pi / 5 + s.uniform(-0.3, 0.3)
-        length = s.uniform(0.32, 0.5)
-        st.add(s.choice(('leaf', 'leaf_dark', 'leaf_light'), (3.0, 2.0, 1.0)), blade_solid(0.3, 2, True), (x, y + height - 0.02, z),
-               scale=(length, length, 0.07), rotation=splay(a, s.uniform(0.2, 0.5)), colour=tone(s, 0.7, 1.0))
-
-
-def _onion(st: Stamps, at: Vec, s: Stream) -> None:
-    x, y, z = at
-    r = s.uniform(0.04, 0.07)
-    st.ball('hay', (x, y + r * 0.35, z), (r, r * 0.8, r), sides=5, rings=2, colour=(1.0, s.uniform(0.7, 0.95), s.uniform(0.55, 0.9)))
-    flop = s.chance(0.5)
-    for k in range(3):
-        a = s.uniform(0.0, 6.28)
-        length = s.uniform(0.18, 0.3)
-        material = 'hay' if flop and k else 'leaf_light'
-        st.add(material, blade_solid(0.6 if flop else 0.25, 2, True), (x, y + r * 0.7, z), scale=(length, length, 0.03),
-               rotation=splay(a, 1.0 if flop else s.uniform(0.15, 0.4)), colour=tone(s, 0.75, 1.0))
-
-
-def _carrot(st: Stamps, at: Vec, s: Stream) -> None:
-    x, y, z = at
-    st.cards('leaf_light', (x, y + 0.12, z), 0.24, 0.26, yaw=s.uniform(0.0, 3.14), count=2, colour=tone(s, 0.8, 1.0))
-    st.add('flower_yellow', disc_solid(5), (x, y + 0.012, z), scale=0.03, colour=(1.0, 0.5, 0.28))
-
-
-def _beetroot(st: Stamps, at: Vec, s: Stream) -> None:
-    x, y, z = at
-    r = s.uniform(0.045, 0.07)
-    st.ball('flower_pink', (x, y + r * 0.4, z), (r, r * 0.9, r), sides=5, rings=2, colour=(0.55, 0.16, 0.38))
-    base = s.uniform(0.0, 6.28)
-    for k in range(5):
-        a = base + k * 2 * math.pi / 5 + s.uniform(-0.3, 0.3)
-        length = s.uniform(0.22, 0.34)
-        ruby = s.chance(0.55)
-        st.add('flower_pink' if ruby else 'leaf_dark', blade_solid(0.4, 2, True), (x, y + r * 0.8, z), scale=(length, length, 0.1),
-               rotation=splay(a, s.uniform(0.5, 0.9)), colour=(0.45, 0.18, 0.24) if ruby else tone(s, 0.8, 1.0))
-
-
-def _lettuce(st: Stamps, at: Vec, s: Stream) -> None:
-    x, y, z = at
-    red = s.chance(0.25)
-    base = s.uniform(0.0, 6.28)
-    count = 6
-    for k in range(count):
-        a = base + k * 2 * math.pi / count
-        st.add('flower_pink' if red else 'leaf_light', blade_solid(0.7, 2, True), (x, y + 0.01, z),
-               scale=(s.uniform(0.11, 0.16), s.uniform(0.13, 0.18), 0.16), rotation=splay(a, 0.9 - 0.4 * (k % 2)),
-               colour=(0.5, 0.2, 0.18) if red else tone(s, 0.65, 1.0))
-    st.ball('leaf_light', (x, y + 0.06, z), (0.06, 0.06, 0.06), sides=5, rings=2, colour=tone(s, 0.8, 1.0))
-
-
-def _strawberry(st: Stamps, at: Vec, s: Stream, berries: bool = True) -> None:
-    x, y, z = at
-    st.cards('leaf', (x, y + 0.06, z), 0.3, 0.12, yaw=s.uniform(0.0, 3.14), count=2, colour=tone(s, 0.8, 1.0))
-    st.flat('leaf_light', (x, y + 0.1, z), 0.26, yaw=s.uniform(0.0, 6.28), colour=tone(s, 0.8, 1.0))
-    if berries:
-        for _ in range(s.integer(0, 3)):
-            a = s.uniform(0.0, 6.28)
-            d = s.uniform(0.05, 0.12)
-            st.ball('flower_red', (x + math.cos(a) * d, y + 0.045, z + math.sin(a) * d), 0.02, sides=5, rings=3, colour=tone(s, 0.85, 1.0))
-    if s.chance(0.25):
-        st.ball('flower_white', (x + s.uniform(-0.06, 0.06), y + 0.1, z + s.uniform(-0.06, 0.06)), 0.015, sides=4, rings=2)
-
-
-def _potato(st: Stamps, at: Vec, s: Stream) -> None:
-    x, y, z = at
-    st.cards('leaf', (x, y + 0.2, z), 0.5, 0.42, yaw=s.uniform(0.0, 3.14), count=2, colour=tone(s, 0.6, 0.85, warm=0.12))
-    st.ball('leaf_dark', (x, y + 0.12, z), (0.18, 0.1, 0.18), sides=6, rings=3, colour=tone(s, 0.6, 0.85, warm=0.12))
-
+# --- the climbers ---------------------------------------------------------------------------------------------------
 
 def _teepee(st: Stamps, at: Vec, s: Stream, height: float = 1.8, poles: int = 4) -> None:
-    """Bean poles lashed at the top with a ring of twine, vines of leaf cards climbing them, flowers and pods."""
+    """Bean poles lashed at the top with a ring of twine, runner bean vines climbing them."""
     x, y, z = at
     apex = np.array([x + s.uniform(-0.03, 0.03), y + height, z + s.uniform(-0.03, 0.03)])
     turn = s.uniform(0.0, 6.28)
@@ -949,13 +840,7 @@ def _teepee(st: Stamps, at: Vec, s: Stream, height: float = 1.8, poles: int = 4)
             t = 0.08 + j * 0.1 + s.uniform(-0.02, 0.02)
             point = foot + (apex - foot) * t
             side = s.uniform(-0.05, 0.05)
-            st.cards('leaf' if j % 2 else 'leaf_light', point + np.array([side, 0.0, -side]), s.uniform(0.17, 0.26), s.uniform(0.18, 0.25),
-                     yaw=s.uniform(0.0, 3.14), count=2, colour=tone(s, 0.75, 1.0))
-            if j % 3 == 1:
-                st.ball('flower_red', point + np.array([0.04, 0.04, 0.03]), 0.016, sides=4, rings=2)
-            if j % 3 == 2:
-                st.rod('leaf_light', point + np.array([0.02, -0.04, 0.0]), point + np.array([0.03, -0.2 - s.uniform(0.0, 0.1), 0.0]), 0.008, 0.007,
-                       sides=3, caps='none', colour=tone(s, 0.8, 1.0))
+            bean_card(st, point + np.array([side, 0.0, -side]), s)
     st.rod('sack', apex - np.array([0.0, 0.18, 0.0]) + np.array([0.06, 0.0, 0.0]), apex - np.array([0.0, 0.18, 0.0]) - np.array([0.06, 0.0, 0.0]),
            0.05, sides=6)
 
@@ -975,21 +860,19 @@ def _cane_row(st: Stamps, bed: Bed, stream: Stream) -> None:
             for j in range(6):
                 t = 0.12 + j * 0.14 + s.uniform(-0.03, 0.03)
                 point = foot + (top - foot) * t
-                st.cards('leaf' if (j + k) % 2 else 'leaf_light', point, s.uniform(0.2, 0.3), s.uniform(0.2, 0.28), yaw=s.uniform(0, 3.14),
-                         count=2, colour=tone(s, 0.7, 1.0, warm=0.05))
+                for _ in range(2):
+                    bean_card(st, point, s, warm=0.05)
     st.rod('oak_mid', (cx, 1.82, bed.z0 - 0.2), (cx, 1.82, bed.z1 + 0.2), 0.016, sides=5)
 
 
 # --- beds ----------------------------------------------------------------------------------------------------------
 
-#: What each crop draws at detail 1 as masses: leaf material, height of the mass, rows to the metre of width, and a tint.
+#: What each crop draws at detail 1 in place of its rows: the leaf picture, the width and height of one clump, and a tint.
 _MASSES: dict[str, tuple[str, float, float, tuple[float, float, float]]] = {
-    'herb': ('leaf_light', 0.22, 2.0, (0.95, 0.95, 0.9)), 'lettuce': ('leaf_light', 0.14, 2.0, (1.0, 1.0, 1.0)),
-    'strawberry': ('leaf', 0.14, 2.0, (1.0, 1.0, 1.0)), 'carrot': ('leaf_light', 0.22, 2.0, (0.9, 0.95, 0.9)),
-    'cabbage': ('leaf', 0.32, 1.6, (0.95, 1.0, 0.95)), 'leek': ('leaf_dark', 0.45, 1.6, (1.0, 1.0, 1.0)),
-    'beetroot': ('leaf_dark', 0.25, 1.8, (1.0, 0.8, 0.8)), 'onion': ('leaf_light', 0.3, 1.8, (0.95, 0.9, 0.7)),
-    'potato': ('leaf', 0.4, 1.4, (0.8, 0.75, 0.55)), 'teepee': ('leaf', 0.3, 0.8, (1.0, 1.0, 1.0)),
-    'cane': ('leaf', 0.3, 0.8, (1.0, 1.0, 1.0)),
+    'herb': ('sage', 0.55, 0.3, (0.9, 0.9, 0.9)), 'strawberry': ('strawberry', 0.55, 0.22, (0.9, 0.9, 0.9)),
+    'carrot': ('carrot', 0.45, 0.3, (0.85, 0.9, 0.85)), 'leek': ('onion', 0.45, 0.48, (0.8, 0.9, 0.85)),
+    'beetroot': ('chard', 0.45, 0.32, (0.85, 0.8, 0.8)), 'onion': ('onion', 0.4, 0.3, (0.9, 0.85, 0.65)),
+    'potato': ('potato', 0.7, 0.45, (0.8, 0.75, 0.55)),
 }
 
 
@@ -1024,19 +907,26 @@ def _bed_frame(frame: Frame, st: Stamps, bed: Bed, stream: Stream) -> None:
                        colour=tone(stream.child('ridge', r), 0.8, 1.3))
 
 
-def _bed_masses(st: Stamps, bed: Bed, stream: Stream) -> None:
-    """A crop as a few squashed balls along each row: the medium level of detail."""
-    material, height, density, colour = _MASSES[bed.crop]
+def _bed_masses(frame: Frame, st: Stamps, bed: Bed, stream: Stream) -> None:
+    """A crop as a few broad clumps, or a thinner planting of its heads: the medium level of detail."""
+    if bed.crop in ('cabbage', 'lettuce'):
+        for x, z, _row, s in _rows(bed, 0.75, 0.75, stream):
+            if bed.crop == 'cabbage':
+                cabbage(frame, (x, SOIL, z), s, s.uniform(0.5, 1.0), white=bed.name == 'late cabbages')
+            else:
+                lettuce(frame, (x, SOIL, z), s, 0.5)
+        return
+    cell, clump_width, height, colour = _MASSES[bed.crop]
     width, length = bed.x1 - bed.x0 - 0.4, bed.z0 - bed.z1 - 0.4
-    rows = max(1, round(width * density / 2.0))
-    count = max(2, round(length / 1.1))
+    rows = max(2, round(width / 1.1))
+    count = max(3, round(length / 0.7))
     for r in range(rows):
         x = bed.x0 + 0.2 + (r + 0.5) * width / rows
         for k in range(count):
             s = stream.child('mass', r, k)
             z = bed.z0 - 0.2 - (k + 0.5) * length / count
-            st.ball(material, (x + s.uniform(-0.05, 0.05), SOIL + height * 0.35, z), (width / rows * 0.5, height * 0.6, length / count * 0.48),
-                    sides=6, rings=3, colour=tuple(c * s.uniform(0.8, 1.0) for c in colour))
+            clump(st, cell, (x + s.uniform(-0.08, 0.08), SOIL, z), clump_width, height, s, count=3, lean=0.4,
+                  colour=tuple(c * s.uniform(0.8, 1.0) for c in colour))
 
 
 def _plant_bed(frame: Frame, st: Stamps, bed: Bed, stream: Stream) -> None:
@@ -1045,34 +935,34 @@ def _plant_bed(frame: Frame, st: Stamps, bed: Bed, stream: Stream) -> None:
     y = SOIL
     if crop == 'cabbage':
         for x, z, _row, s in _rows(bed, 0.62, 0.62, stream):
-            _cabbage(st, (x, y, z), s, s.uniform(0.15, 1.0))
+            cabbage(frame, (x, y, z), s, s.uniform(0.15, 1.0), white=bed.name == 'late cabbages')
     elif crop == 'leek':
         for x, z, _row, s in _rows(bed, 0.34, 0.36, stream, miss=0.08):
-            _leek(st, (x, y, z), s)
+            leek(st, (x, y, z), s)
     elif crop == 'onion':
-        for x, z, _row, s in _rows(bed, 0.26, 0.25, stream, miss=0.08):
-            _onion(st, (x, y, z), s)
+        for x, z, _row, s in _rows(bed, 0.28, 0.27, stream, miss=0.08):
+            onion(frame, st, (x, y, z), s)
     elif crop == 'carrot':
-        for x, z, _row, s in _rows(bed, 0.22, 0.24, stream, miss=0.1):
-            _carrot(st, (x, y, z), s)
+        for x, z, _row, s in _rows(bed, 0.24, 0.26, stream, miss=0.1):
+            carrot(st, (x, y, z), s)
     elif crop == 'beetroot':
-        for x, z, _row, s in _rows(bed, 0.36, 0.32, stream, miss=0.07):
-            _beetroot(st, (x, y, z), s)
+        for x, z, row, s in _rows(bed, 0.4, 0.34, stream, miss=0.07):
+            beetroot(st, (x, y, z), s, chard=row % 2 == 1)
     elif crop == 'lettuce':
-        for x, z, _row, s in _rows(bed, 0.4, 0.4, stream, miss=0.05):
-            _lettuce(st, (x, y, z), s)
+        for x, z, _row, s in _rows(bed, 0.46, 0.46, stream, miss=0.05):
+            lettuce(frame, (x, y, z), s)
     elif crop == 'strawberry':
         for x, z, _row, s in _rows(bed, 0.5, 0.42, stream):
-            _strawberry(st, (x, y, z), s)
+            strawberry(st, (x, y, z), s)
     elif crop == 'potato':
         for x, z, _row, s in _rows(bed, 0.72, 0.62, stream, miss=0.1):
-            _potato(st, (x, y, z), s)
+            potato(st, (x, y, z), s)
     elif crop == 'teepee':
         cx, cz = bed.centre
         for k, dz in enumerate((-1.9, 0.0, 1.9)):
             _teepee(st, (cx + stream.child('t', k).uniform(-0.2, 0.2), y, cz + dz), stream.child('teepee', k))
         for x, z, _row, s in _rows(Bed('', '', bed.x0, bed.x1, bed.z0, bed.z1), 0.7, 0.7, stream.child('under'), miss=0.5):
-            _lettuce(st, (x, y, z), s)
+            lettuce(frame, (x, y, z), s)
     elif crop == 'cane':
         _cane_row(st, bed, stream)
     elif crop == 'herb':
@@ -1082,27 +972,20 @@ def _plant_bed(frame: Frame, st: Stamps, bed: Bed, stream: Stream) -> None:
 def _herb_bed(frame: Frame, st: Stamps, bed: Bed, stream: Stream) -> None:
     """Mixed herbs and small flowers round a sundial on a flagged ring."""
     cx, cz = bed.centre
-    blooms = ('flower_yellow', 'flower_pink', 'flower_white', 'flower_red')
-    for x, z, _row, s in _rows(bed, 0.5, 0.5, stream, margin=0.2, miss=0.03):
+    blooms = ('marigold', 'daisy', 'geranium')
+    for x, z, row, s in _rows(bed, 0.5, 0.5, stream, margin=0.2, miss=0.03):
         if math.hypot(x - cx, z - cz) < 0.85:
             continue
         kind = s.integer(0, 5)
-        r = s.uniform(0.1, 0.17)
-        if kind <= 1:                                     # sage and mint: low mounds of leaf
-            st.ball('leaf_light' if kind else 'leaf', (x, SOIL + r * 0.3, z), (r * 1.2, r * 0.6, r * 1.2), sides=6, rings=3,
-                    colour=tone(s, 0.65, 0.95, warm=-0.05 if kind else 0.0))
-            st.cards('leaf_light', (x, SOIL + r * 0.6, z), r * 2.2, r * 1.3, yaw=s.uniform(0, 3), count=2, colour=tone(s, 0.7, 1.0))
-        elif kind == 2:                                   # chives: upright blades with a pink head
-            for _blade in range(6):
-                a = s.uniform(0.0, 6.28)
-                st.add('leaf', blade_solid(0.15, 2, True), (x, SOIL, z), scale=(0.3, 0.3, 0.025), rotation=splay(a, s.uniform(0.0, 0.3)),
-                       colour=tone(s, 0.8, 1.0))
-            st.cards('flower_pink', (x, SOIL + 0.33, z), 0.14, 0.1, count=2)
-        else:                                             # flowers: a ball of leaf and a card of blossom
-            bloom = blooms[(kind + _row) % 4]
-            st.ball('leaf', (x, SOIL + r * 0.4, z), (r, r * 0.6, r), sides=6, rings=3, colour=tone(s, 0.7, 1.0))
-            st.cards(bloom, (x, SOIL + r * 1.1, z), r * 2.6, r * 1.9, yaw=s.uniform(0, 3), count=2, colour=tone(s, 0.88, 1.0))
-            st.flat(bloom, (x, SOIL + r * 1.9, z), r * 2.0, yaw=s.uniform(0, 6))
+        at = (x, SOIL, z)
+        if kind == 0:
+            clump(st, 'sage', at, s.uniform(0.28, 0.38), s.uniform(0.22, 0.3), s, lean=0.45, colour=tone(s, 0.5, 0.68))
+        elif kind == 1:
+            clump(st, 'parsley', at, s.uniform(0.24, 0.3), s.uniform(0.2, 0.28), s, lean=0.45, colour=tone(s, 0.7, 0.95))
+        elif kind == 2:
+            clump(st, 'chives', at, s.uniform(0.2, 0.26), s.uniform(0.3, 0.38), s, count=3, lean=0.2, colour=tone(s, 0.75, 1.0))
+        else:
+            clump(st, blooms[(kind + row) % 3], at, s.uniform(0.26, 0.34), s.uniform(0.3, 0.42), s, lean=0.3, colour=tone(s, 0.7, 0.92))
     st.add('flagstone', disc_solid(14), (cx, SOIL + 0.01, cz), scale=0.78)
     _sundial(frame, st, cx, cz)
 
@@ -1119,47 +1002,48 @@ def _sundial(frame: Frame, st: Stamps, x: float, z: float) -> None:
     frame.polygon('brass', [top + np.array([0.0, 0.0, 0.0]), top + np.array([0.0, 0.14, 0.0]), top + np.array([0.0, 0.0, 0.17])])
 
 
+def _pumpkin_leaf(st: Stamps, at: np.ndarray, s: Stream) -> None:
+    """A broad leaf of a pumpkin vine on its stalk, rising from ``at``."""
+    top = at + np.array([s.uniform(-0.06, 0.06), s.uniform(0.1, 0.24), s.uniform(-0.06, 0.06)])
+    st.rod('leaf_dark', at, top, 0.008, 0.007, sides=4, caps='none')
+    size = s.uniform(0.28, 0.42)
+    azimuth = s.uniform(0.0, math.tau)
+    leaf(st, 'sunflower_leaf', top - np.array([math.cos(azimuth), 0.0, math.sin(azimuth)]) * size * 0.4, azimuth, size, size,
+         lift=1.35, droop=0.45, cup=0.12, segments=2, colour=tone(s, 0.45, 0.66))
+
+
 def _pumpkin_patch(frame: Frame, st: Stamps, stream: Stream) -> None:
-    """Ten pumpkins among vines and big leaves on a patch of turned earth."""
+    """Pumpkins and grey squashes among their vines and big leaves on a patch of turned earth."""
     x0, x1, z0, z1 = PUMPKIN_PATCH
-    frame.quad('soil', (x0, 0.012, z0), (x1, 0.012, z0), (x1, 0.012, z1), (x0, 0.012, z1), cell=6.0)
+    frame.quad('soil', (x0, PATCH, z0), (x1, PATCH, z0), (x1, PATCH, z1), (x0, PATCH, z1), cell=6.0)
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     detail = frame.detail
-    for k in range(10):
-        s = stream.child('pumpkin', k)
-        a = k * 2 * math.pi / 10 * 1.0 + s.uniform(-0.3, 0.3)
-        d = 0.6 + (k % 3) * 0.55 + s.uniform(-0.15, 0.15)
-        x, z = cx + math.cos(a) * d * 1.05, cz + math.sin(a) * d * 1.45
-        r = s.uniform(0.2, 0.36) if k < 8 else 0.14
-        ripe = k < 8
-        colour = (1.0, s.uniform(0.46, 0.6), s.uniform(0.25, 0.38)) if ripe else (0.55, 0.9, 0.6)
-        material = 'flower_yellow' if ripe else 'leaf_light'
-        if detail == 2:
-            continue
-        sides = 10 if detail == 0 else 6
-        st.add(material, ribbed_solid(sides if detail == 0 else 6, 6 if detail == 0 else 3, 0.08), (x, r * 0.78, z), scale=(r, r * 0.8, r),
-               roll=s.uniform(0.0, 6.28), colour=colour, shade=(0.7, 1.0))
-        st.rod('leaf_dark', (x, r * 1.5, z), (x + 0.03, r * 1.5 + 0.1, z + 0.02), 0.025, 0.018, sides=5, colour=(0.8, 0.75, 0.6))
     if detail == 2:
         return
-    for k in range(6 if detail == 0 else 0):
+    for k in range(10):
+        s = stream.child('pumpkin', k)
+        a = k * 2 * math.pi / 10 + s.uniform(-0.3, 0.3)
+        d = 0.6 + (k % 3) * 0.55 + s.uniform(-0.15, 0.15)
+        x, z = cx + math.cos(a) * d * 1.05, cz + math.sin(a) * d * 1.45
+        ripe = k < 8
+        pumpkin(frame, (x, PATCH, z), s, s.uniform(0.38, 0.62) if ripe else 0.24, squash=not ripe or k in (2, 5))
+    if detail == 1:
+        for k in range(16):
+            s = stream.child('cover', k)
+            _pumpkin_leaf(st, np.array([s.uniform(x0 + 0.4, x1 - 0.4), PATCH, s.uniform(z1 + 0.4, z0 - 0.4)]), s)
+        return
+    for k in range(6):
         s = stream.child('vine', k)
         heading = k * 2 * math.pi / 6 + s.uniform(-0.3, 0.3)
-        p = np.array([cx, 0.05, cz])
+        p = np.array([cx, PATCH + 0.03, cz])
         for j in range(8):
             heading += s.uniform(-0.45, 0.45)
-            q = p + np.array([math.cos(heading) * 0.42, s.uniform(-0.01, 0.03), math.sin(heading) * 0.42])
+            q = p + np.array([math.cos(heading) * 0.42, s.uniform(-0.01, 0.01), math.sin(heading) * 0.42])
             q[0] = min(max(q[0], x0 + 0.15), x1 - 0.15)
             q[2] = min(max(q[2], z1 + 0.15), z0 - 0.15)
             st.rod('leaf_dark', p, q, 0.014, 0.012, sides=4, caps='none', colour=tone(s, 0.8, 1.0))
-            if j % 2 == 0:
-                st.cards('leaf', q + np.array([0.0, 0.3, 0.0]), s.uniform(0.5, 0.7), s.uniform(0.45, 0.6), yaw=s.uniform(0, 3), count=2,
-                         colour=tone(s, 0.7, 1.0))
-            st.flat('leaf_light', q + np.array([0.0, 0.17, 0.0]), s.uniform(0.5, 0.7), yaw=s.uniform(0, 6.28), tilt=s.uniform(-0.2, 0.2),
-                    colour=tone(s, 0.75, 1.0))
+            _pumpkin_leaf(st, q, s.child('leaf', j))
             p = q
-    if detail == 1:
-        st.ball('leaf', (cx, 0.3, cz), (1.6, 0.35, 2.4), sides=8, rings=3, colour=(0.8, 0.9, 0.8))
 
 
 # --- the fence, gate and paths --------------------------------------------------------------------------------------
@@ -1251,66 +1135,31 @@ def _paths(frame: Frame, stream: Stream) -> None:
 
 # --- things in the garden -------------------------------------------------------------------------------------------
 
-def _crow(st: Stamps, at: Vec, yaw: float, s: Stream) -> None:
-    """A crow perched at ``at`` (its feet), facing ``yaw``."""
-    x, y, z = at
-    c, d = math.cos(yaw), math.sin(yaw)
-    forward = np.array([c, 0.0, d])
-    st.ball('plain_dark', (x, y + 0.09, z), (0.12, 0.065, 0.07), sides=6, rings=3, yaw=-yaw, tilt=(0.0, 1.0, 0.0), colour=(1.0, 1.0, 1.1))
-    centre = np.array([x, y + 0.09, z])
-    st.ball('plain_dark', centre + forward * 0.1 + UP * 0.05, 0.04, sides=6, rings=3, colour=(1.0, 1.0, 1.1))
-    st.rod('iron', centre + forward * 0.13 + UP * 0.05, centre + forward * 0.2 + UP * 0.04, 0.014, 0.003, sides=4, caps='none')
-    st.add('plain_dark', blade_solid(0.0, 1, True), centre - forward * 0.1, scale=(0.03, 0.14, 0.07),
-           rotation=basis(-forward * 1.0 + UP * 0.25) @ np.eye(3))
-    for side in (-1, 1):
-        foot = np.array([x, y, z]) + np.array([-d, 0.0, c]) * 0.03 * side
-        st.rod('iron', foot, foot + UP * 0.05, 0.006, sides=3, caps='none')
+#: Height of the scarecrow above the soil, metres.
+_SCARECROW_HEIGHT = 1.85
 
 
-def _scarecrow(frame: Frame, st: Stamps, x: float, z: float, stream: Stream) -> None:
-    """A scarecrow in a patched tunic and a straw hat on a pole and crossbar, stuffing at hem and cuffs, and two crows."""
-    detail = frame.detail
+def _arm_perch(height: float) -> np.ndarray:
+    """Where a bird stands on the scarecrow's arm, from the scarecrow's foot: the top of its mesh most of the way out along +x."""
+    model = load_organic('scarecrow')
+    positions = model.levels[0].positions
+    out = positions[:, 0].max() * 0.66
+    near = positions[np.abs(positions[:, 0] - out) < 0.03]
+    top = near[near[:, 1].argmax()]
+    return np.array([out, top[1], top[2]]) * (height / float(model.extent[1]))
+
+
+def _scarecrow(frame: Frame, st: Stamps, x: float, z: float) -> None:
+    """A scarecrow in a patched tunic and a straw hat on a post, a raven on its arm and another on a stake beside it."""
     y0 = SOIL
-    if detail == 2:
+    if frame.detail == 2:
         st.rod('oak_dark', (x, y0, z), (x, y0 + 1.7, z), 0.04, sides=4)
         return
-    s = stream.child('scarecrow')
-    st.rod('oak_dark', (x, y0 - 0.05, z), (x, y0 + 1.72, z), 0.042, 0.034, sides=6, colour=(0.8, 0.8, 0.8))
-    arm = y0 + 1.3
-    st.rod('oak_dark', (x - 0.78, arm + 0.02, z), (x + 0.78, arm - 0.04, z), 0.03, sides=5)
-    st.rod('wool_grey', (x - 0.6, arm, z), (x + 0.6, arm - 0.03, z), 0.075, 0.07, sides=8, caps='both', colour=(0.95, 0.95, 0.95))
-    st.ball('wool_grey', (x, y0 + 1.12, z), (0.21, 0.3, 0.15), sides=8, rings=4, colour=(0.9, 0.9, 0.9))
-    st.rod('wool_grey', (x, y0 + 0.74, z), (x, y0 + 0.98, z), 0.27, 0.22, sides=8, caps='none', colour=(0.9, 0.9, 0.9))
-    st.rod('leather', (x, y0 + 0.96, z), (x, y0 + 1.0, z), 0.225, 0.225, sides=8, caps='none')
-    for k, (px, py, colour, material) in enumerate(((0.07, 0.2, (1, 1, 1), 'wool_red'), (-0.09, -0.12, (1, 1, 1), 'linen'),
-                                                     (0.1, -0.2, (0.9, 0.9, 0.9), 'wool_red'))):
-        ps = stream.child('patch', k)
-        frame.quad(material, (x + px - 0.05, y0 + 1.12 + py, z + 0.158), (x + px + 0.05, y0 + 1.12 + py, z + 0.158),
-                   (x + px + 0.05, y0 + 1.12 + py + 0.1, z + 0.158), (x + px - 0.05, y0 + 1.12 + py + 0.1, z + 0.158), cell=2.0,
-                   color=tuple(c * ps.uniform(0.9, 1.0) for c in colour))
-    st.ball('sack', (x, y0 + 1.57, z), (0.125, 0.14, 0.12), sides=8, rings=4, colour=(1.0, 0.95, 0.85))
-    for sx in (-0.045, 0.045):
-        st.ball('plain_dark', (x + sx, y0 + 1.6, z + 0.108), 0.014, sides=4, rings=2)
-    for k in range(5):
-        st.ball('plain_dark', (x - 0.05 + k * 0.025, y0 + 1.53 - 0.008 * abs(k - 2), z + 0.11), 0.009, sides=4, rings=2)
-    st.rod('sack', (x, y0 + 1.57, z + 0.12), (x, y0 + 1.56, z + 0.17), 0.025, 0.01, sides=4, caps='none')
-    st.add('hay', cylinder_solid(12, 1.0, 'both', True), (x, y0 + 1.66, z), scale=(0.34, 0.025, 0.34), axis=(0.06, 1.0, 0.04), colour=(0.95, 0.9, 0.8))
-    st.add('hay', cylinder_solid(10, 0.8, 'top', True), (x, y0 + 1.665, z), scale=(0.17, 0.17, 0.17), colour=(0.95, 0.9, 0.8))
-    st.rod('wool_red', (x, y0 + 1.7, z), (x, y0 + 1.74, z), 0.176, 0.176, sides=10, caps='none')
-    for k in range(34):
-        s2 = stream.child('stuff', k)
-        a = s2.uniform(0.0, 6.28)
-        if k < 14:
-            base = np.array([x + math.cos(a) * 0.23, y0 + 0.76, z + math.sin(a) * 0.19])
-            tip = base + np.array([math.cos(a) * 0.05, -s2.uniform(0.1, 0.2), math.sin(a) * 0.05])
-        else:
-            end = -1 if k % 2 else 1
-            base = np.array([x + end * 0.62, arm - 0.03, z + s2.uniform(-0.03, 0.03)])
-            tip = base + np.array([end * s2.uniform(0.05, 0.14), s2.uniform(-0.12, 0.08), s2.uniform(-0.08, 0.08)])
-        st.rod('hay', base, tip, 0.008, 0.004, sides=3, caps='none', colour=tone(s2, 0.8, 1.0))
-    _crow(st, (x + 0.7, arm + 0.03, z), 0.9, s.child('a'))
+    foot = np.array([x, y0 - 0.06, z])
+    place_organic(frame, 'scarecrow', foot, height=_SCARECROW_HEIGHT)
     st.rod('oak_dark', (x + 1.25, y0 - 0.05, z + 0.4), (x + 1.25, y0 + 1.1, z + 0.4), 0.025, sides=5)
-    _crow(st, (x + 1.25, y0 + 1.1, z + 0.4), 2.6, s.child('b'))
+    place_organic(frame, 'raven', foot + _arm_perch(_SCARECROW_HEIGHT) - UP * 0.01, height=0.24, yaw=-0.6)
+    place_organic(frame, 'raven', (x + 1.25, y0 + 1.09, z + 0.4), height=0.24, yaw=1.1)
 
 
 def _cold_frame(frame: Frame, st: Stamps, x: float, z: float, stream: Stream, open_lid: bool) -> None:
@@ -1346,7 +1195,8 @@ def _cold_frame(frame: Frame, st: Stamps, x: float, z: float, stream: Stream, op
     if detail == 0:
         for k in range(12):
             s = stream.child('seed', x, z, k)
-            _lettuce(st, (x0 + 0.2 + s.uniform(0.0, w - 0.4), 0.12, zb + 0.2 + s.uniform(0.0, d - 0.4)), s)
+            clump(st, 'chard', (x0 + 0.2 + s.uniform(0.0, w - 0.4), 0.12, zb + 0.2 + s.uniform(0.0, d - 0.4)), 0.07, 0.09, s,
+                  count=3, lean=0.7)
 
 
 def _compost(frame: Frame, st: Stamps, x: float, z: float, stream: Stream) -> None:
@@ -1585,28 +1435,25 @@ def _espalier(frame: Frame, st: Stamps, at: Vec, along: Vec, stream: Stream, fru
 
 
 def _sunflower(st: Stamps, x: float, z: float, height: float, facing: Vec, s: Stream) -> None:
-    """A sunflower in early autumn: a hairy stalk, big leaves, and a heavy head with a dark disc, nodding toward ``facing``."""
+    """A sunflower in early autumn: a stalk, big leaves, and a heavy head nodding toward ``facing``."""
     stem = np.array([x, 0.0, z])
     lean = np.asarray(facing, dtype='f8') * s.uniform(0.04, 0.12)
     top = stem + UP * height + lean
     st.rod('leaf', stem, top, 0.024, 0.018, sides=5, caps='none', colour=tone(s, 0.7, 0.95))
-    for k in range(6):
-        t = 0.2 + k * 0.12
-        a = s.uniform(0.0, 6.28)
-        st.add('leaf', blade_solid(0.4, 2, True), stem + (top - stem) * t, scale=(0.4, 0.34, 0.2), rotation=splay(a, 1.15),
-               colour=tone(s, 0.6, 0.9))
+    turn = s.uniform(0.0, 6.28)
+    for k in range(7):
+        t = 0.18 + k * 0.11
+        length = s.uniform(0.3, 0.4) * (1.0 - 0.3 * t)
+        leaf(st, 'sunflower_leaf', stem + (top - stem) * t, turn + k * 2.4, length, length * 0.85, lift=s.uniform(0.8, 1.2), droop=0.9,
+             cup=0.12, colour=tone(s, 0.6, 0.85))
     head = top + UP * 0.02
     out = np.asarray(facing, dtype='f8')
     out = out / np.linalg.norm(out)
     normal = out * 0.8 + UP * 0.45
-    r = s.uniform(0.11, 0.15)
-    st.add('soil', cylinder_solid(14, 1.0, 'top', False), head, scale=(r, 0.035, r), axis=normal, colour=(1.3, 1.1, 0.9))
-    turn = basis(normal, s.uniform(0, 6))
-    for k in range(18):
-        a = k * 2 * math.pi / 18
-        st.add('flower_yellow', blade_solid(0.0, 1, True), head + turn @ np.array([math.cos(a) * r * 0.95, 0.012, math.sin(a) * r * 0.95]),
-               scale=(r * 0.9, r * 0.75, r * 0.34), rotation=turn @ splay(a, 1.45), colour=tone(s, 0.85, 1.0, warm=0.0))
-    st.add('leaf', cylinder_solid(10, 1.0, 'bottom', True), head - normal * 0.002, scale=(r * 1.02, 0.045, r * 1.02), axis=-normal * 1.0 + normal * 2.0,
+    normal = normal / np.linalg.norm(normal)
+    r = s.uniform(0.14, 0.19)
+    sunflower_head(st, head + normal * 0.03, normal, r, s.uniform(-3.14, 3.14), colour=tone(s, 0.75, 0.95))
+    st.add('leaf', cylinder_solid(10, 0.35, 'bottom', True), head + normal * 0.02, scale=(r * 0.55, 0.05, r * 0.55), axis=-normal,
            colour=tone(s, 0.5, 0.8))
 
 
@@ -1655,11 +1502,11 @@ def build_garden(frame: Frame) -> None:
                 elif bed.crop == 'cane':
                     _cane_row(st, bed, stream.child('cane'))
                 else:
-                    _bed_masses(st, bed, stream.child('mass', k))
+                    _bed_masses(frame, st, bed, stream.child('mass', k))
         _pumpkin_patch(frame, st, stream.child('pumpkins'))
         for k, (x, z) in enumerate(COLD_FRAMES):
             _cold_frame(frame, st, x, z, stream.child('frame', k), open_lid=k == 1)
-        _scarecrow(frame, st, *SCARECROW, stream.child('scarecrow'))
+        _scarecrow(frame, st, *SCARECROW)
         _compost(frame, st, *COMPOST, stream.child('compost'))
         _shed(frame, st, *SHED, stream.child('shed'))
         _skeps(frame, st, *SKEP_BENCH, stream.child('skeps'))

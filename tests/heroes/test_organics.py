@@ -11,6 +11,7 @@ import pytest
 
 from openglcontext_towns.heroes.furnishings_shop import shop_model
 from openglcontext_towns.heroes.furnishings_workshop import WORKSHOP_PIECES, workshop_model
+from openglcontext_towns.heroes.garden_plants import GARDEN_MODELS
 from openglcontext_towns.heroes.model import build_model
 from openglcontext_towns.heroes.organics import (
     FAR,
@@ -97,6 +98,19 @@ def test_every_look_is_a_model_the_maker_describes():
     assert set(runpy.run_path(str(source))['SUBJECTS']) == set(LOOKS)
 
 
+def test_a_surface_the_reduction_stalls_on_still_comes_down_to_a_few_triangles(monkeypatch):
+    for module in ('opengl_decimate', 'xatlas', 'pygltflib', 'scipy'):
+        pytest.importorskip(module)
+    tools = Path(__file__).parents[2] / 'tools' / 'organics'
+    monkeypatch.syspath_prepend(str(tools))
+    clustered = runpy.run_path(str(tools / 'make.py'))['clustered']
+    rng = np.random.default_rng(1)
+    positions = rng.random((900, 3))
+    merged, faces = clustered(positions, np.arange(900).reshape(-1, 3), 20)
+    # eight cells hold eight vertices, which make at most 56 different triangles
+    assert 0 < len(faces) <= 56 and faces.max() < len(merged)
+
+
 def test_the_materials_are_one_per_stored_model_one_per_variant_of_one_and_one_for_the_distance():
     variants = {name for name, (source, _) in VARIANTS.items() if source in stored()}
     assert {m.name for m in organic_materials()} == {'org_' + n for n in stored()} | variants | {FAR}
@@ -170,4 +184,4 @@ def test_a_furnishing_draws_its_creature_from_the_stored_model(hero_lib, piece):
 def test_every_stored_model_the_trades_do_not_place_is_used_somewhere():
     from openglcontext_towns.herotown.animals import BREEDS
     livestock = {breed.model for breed in BREEDS.values()}  # the hero town's pens place these
-    assert set().union(*WORN_BY.values()) == set(stored()) - set(ORGANICS) - livestock
+    assert set().union(*WORN_BY.values()) == set(stored()) - set(ORGANICS) - livestock - set(GARDEN_MODELS)

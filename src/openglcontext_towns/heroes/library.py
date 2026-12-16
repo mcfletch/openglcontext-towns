@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from openglcontext_towns.heroes.artwork import artwork_materials, bake_artwork
+from openglcontext_towns.heroes.garden_atlas import ATLAS, MATERIAL, install_atlas
 from openglcontext_towns.heroes.library_cathedral import add_cathedral_materials
 from openglcontext_towns.heroes.library_cellar import add_cellar_materials
 from openglcontext_towns.heroes.library_nunnery import add_nunnery_materials
@@ -28,6 +29,8 @@ def hero_library(textures: Path, *, artwork_size: int | None = None) -> Material
     bake_artwork(textures, artwork_size)
     bake_stone(textures)
     install_organics(textures)
+    install_atlas(textures)
+    library.add(Material(MATERIAL, texture=ATLAS, mask=True, double_sided=True, metallic=0.0, roughness=0.9))
     for material in (*artwork_materials(), *stone_materials(), *organic_materials()):
         library.add(material)
     library.add(Material('tavern_ember', tint=(1.0, 0.42, 0.1), emissive=(1.0, 0.32, 0.06), plain_roughness=0.9))

@@ -1,7 +1,8 @@
 # Organic models
 
 Creatures, specimens, bones, plants and food in the magic shop, the carcasses, hams, fowl, hares and fish of the butcher's and
-fishmonger's, and the sheep, pigs, hens and cows of the hero town's pens, are meshes generated from pictures, not geometry written in code. Each is stored in `src/openglcontext_towns/heroes/organics/`
+fishmonger's, and the sheep, pigs, hens and cows of the hero town's pens, and the cabbages, pumpkins, onions and scarecrow of the tavern's kitchen
+garden, are meshes generated from pictures, not geometry written in code. Each is stored in `src/openglcontext_towns/heroes/organics/`
 as `<name>.glb`, and placed with `openglcontext_towns.heroes.organics.place_organic`. A model file is a standard glTF binary: one root node
 whose mesh is the finest level, the two coarser levels as its `MSFT_lod` alternatives, and the skin of the finest level embedded as a JPEG
 base-colour texture. The coarser levels carry their colour in `COLOR_0` and share one plain material. `oglc-view` opens a model
@@ -85,3 +86,27 @@ Each stands on its feet facing +z, its head up as the picture shows it.
 
 The meshes of `pig` and `cow` come out of the mesher lying at an angle to +z, so their entries carry `turn=-43` and `turn=90`. The pig's
 ears and tail are single thin shells whose back faces show the colour of their rims.
+
+## The kitchen garden
+
+The tavern's garden (`openglcontext_towns.heroes.garden_plants`) places seven stored models and draws its leaves and small plants from
+one picture, the leaf atlas.
+
+| name | what it is | levels (triangles) | skin | size placed |
+| --- | --- | --- | --- | --- |
+| `cabbage` | a savoy cabbage in its open outer leaves | 600, 150, 20 | 512 | 0.32 to 0.54 m across |
+| `cabbage_white` | a white cabbage with flat loose leaves, the bed of late cabbages | 550, 137, 20 | 512 | 0.32 to 0.54 m across |
+| `lettuce` | an open rosette; `org_lettuce_bronze` tints it for one plant in four | 500, 125, 20 | 512 | 0.3 to 0.5 m across |
+| `pumpkin`, `squash` | an orange field pumpkin and a grey-green squash | 900 and 800, a quarter, 20 | 512 | 0.24 to 0.62 m across |
+| `onion_bulb` | an onion, set half into the soil | 220, 100, 20 | 256 | 0.08 to 0.12 m tall |
+| `scarecrow` | the whole figure on its post, arms out; ravens perch on the arm and beside it | 3000, 750, 60 | 1024 | 1.85 m tall |
+
+The counts are the targets of `subjects.py`; a reduced level comes out near them.
+
+### The leaf atlas
+
+    python tools/organics/leaves.py --service http://172.17.0.1:8000
+
+draws each picture of `leaves.PROMPTS` with FLUX.2 [klein] (kept as `pictures/leaf_<name>.jpg`), cuts it from its white background,
+stretches it to fill a 384 pixel cell and writes the sixteen cells to `src/openglcontext_towns/heroes/data/garden_leaves_diff.png`.
+`--new <name>` draws a picture again. `garden_atlas.CELLS` names the cells; a card's own width and height set its proportions.

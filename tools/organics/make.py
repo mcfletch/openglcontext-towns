@@ -53,9 +53,9 @@ def _post(url: str, body: dict[str, object]) -> dict:
         return json.loads(response.read())
 
 
-def draw_picture(service: str, subject: Subject, out: Path) -> None:
-    """The subject's picture from its prompt."""
-    answer = _post(service + '/v1/images/generations', {'prompt': subject.prompt + ' ' + STUDIO, 'size': '1024x1024', 'seed': subject.seed})
+def draw_picture(service: str, subject: Subject, out: Path, *, style: str = STUDIO) -> None:
+    """The subject's picture from its prompt, with ``style`` after it."""
+    answer = _post(service + '/v1/images/generations', {'prompt': subject.prompt + ' ' + style, 'size': '1024x1024', 'seed': subject.seed})
     picture = Image.open(io.BytesIO(base64.b64decode(answer['data'][0]['b64_json']))).convert('RGB').resize((768, 768), Image.Resampling.LANCZOS)
     out.parent.mkdir(parents=True, exist_ok=True)
     with staged_file(str(out)) as stream:
@@ -154,9 +154,12 @@ def welded(positions: np.ndarray, triangles: np.ndarray) -> tuple[np.ndarray, np
 
 
 def clustered(positions: np.ndarray, triangles: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray]:
-    """The surface with its vertices merged by the cells of the finest grid that leaves at most ``count`` triangles."""
+    """The surface with its vertices merged by the cells of the finest grid that leaves at most ``count`` triangles.
+
+    Where the coarsest grid, two cells an axis, leaves more than ``count``, its surface is returned.
+    """
     low, size = positions.min(axis=0), np.ptp(positions, axis=0) + 1e-9
-    best = (positions, triangles)
+    best = None
     for cells in range(2, 65):
         cell = np.minimum((positions - low) / size * cells, cells - 1e-6).astype(int)
         _, first, inverse = np.unique(cell, axis=0, return_index=True, return_inverse=True)
@@ -166,10 +169,13 @@ def clustered(positions: np.ndarray, triangles: np.ndarray, count: int) -> tuple
         faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
         _, keep = np.unique(np.sort(faces, axis=1), axis=0, return_index=True)
         faces = faces[np.sort(keep)]
-        if len(faces) > count:
+        if len(faces) > count and best is not None:
             break
         used, relabel = np.unique(faces, return_inverse=True)
         best = (merged[used], relabel.reshape(-1, 3))
+        if len(faces) > count:
+            break
+    assert best is not None
     return best
 
 
