@@ -75,6 +75,10 @@ def _parser() -> argparse.ArgumentParser:
     lane.add_argument('out', type=Path)
     lane.add_argument('--seed', type=int, default=7, help='the houses and what stands about them (default %(default)s)')
     lane.add_argument('--textures', type=Path, default=None)
+    lane.add_argument('--trees', type=Path, default=None,
+                      help='the folder holding the four grass-card pictures of GRASS_CARDS (default: $OPENGLCONTEXT_TOWNS_TREES, else the forest demo\'s assets)')
+    lane.add_argument('--allow-missing-inputs', action='store_true',
+                      help='bake with the meadow\'s grass cards left out where the trees folder lacks them; the town then differs from one baked with them')
     lane.add_argument('--no-tavern', action='store_true', help="leave out the stronghold's tile")
     lane_view = sub.add_parser('slice-view', help='open a built gate lane in oglc-view with the effects it is lit for')
     lane_view.add_argument('out', type=Path)
@@ -155,6 +159,18 @@ def _view(args: argparse.Namespace) -> int:
 
 def _slice(args: argparse.Namespace) -> int:
     from openglcontext_towns.herotown.gatelane.bake import bake_gatelane
+    from openglcontext_towns.herotown.trees import missing_grass_cards
+    from openglcontext_towns.trees import trees_directory
+    if args.trees is not None:
+        os.environ['OPENGLCONTEXT_TOWNS_TREES'] = str(args.trees)
+    folder = trees_directory()
+    missing = missing_grass_cards(folder)
+    print('grass cards from %s' % (folder if folder is not None else 'no folder'), flush=True)
+    if missing and not args.allow_missing_inputs:
+        print('the meadow is drawn from grass cards that are not in the trees folder: %s\n'
+              'name the folder with --trees DIR or $OPENGLCONTEXT_TOWNS_TREES, or bake without them with --allow-missing-inputs'
+              % ', '.join(missing), file=sys.stderr)
+        return 2
     started = time.time()
     costs = bake_gatelane(args.out, seed=args.seed, textures=args.textures, tavern=not args.no_tavern,
                           say=lambda text: print(text, flush=True))

@@ -22,7 +22,7 @@ from openglcontext_towns.meshbuilder import MeshBuilder
 from openglcontext_towns.rng import Stream
 from openglcontext_towns.trees import Tree, TreeCatalogue, trees_directory
 
-__all__ = ['HeroTrees', 'TREES_DIRECTORY', 'GRASS_CARDS']
+__all__ = ['HeroTrees', 'TREES_DIRECTORY', 'GRASS_CARDS', 'missing_grass_cards']
 
 #: The folder of the shipped tree models.
 TREES_DIRECTORY = Path(__file__).resolve().parent / 'data' / 'trees'
@@ -32,6 +32,11 @@ GRASS_CARDS = {
     'grass_medium_01_large_a_card.png': (0.45, 0.44), 'grass_medium_01_large_c_card.png': (0.45, 0.44),
     'grass_medium_02_b_card.png': (0.6, 0.06), 'grass_medium_02_d_card.png': (0.55, 0.06),
 }
+
+def missing_grass_cards(folder: Path | None) -> list[str]:
+    """The pictures of :data:`GRASS_CARDS` that ``folder`` does not hold; all of them where there is no folder."""
+    return [picture for picture in GRASS_CARDS if folder is None or not (folder / picture).is_file()]
+
 
 #: The leaf pictures are dark green and the town's light is low; these factors bring a species' leaves, and the picture of the whole tree
 #: that stands in for it, up to a green that reads in sun and in shade.
